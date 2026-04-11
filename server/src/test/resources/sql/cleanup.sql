@@ -1,0 +1,3 @@
+DELETE FROM sessions;
+DELETE FROM auth;
+DELETE FROM users;
