@@ -1,0 +1,68 @@
+package com.meow.common.exception
+
+import com.meow.common.api.ApiResponse
+import jakarta.validation.ConstraintViolationException
+import org.slf4j.LoggerFactory
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.validation.BindException
+import org.springframework.validation.FieldError
+import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.RestControllerAdvice
+
+@RestControllerAdvice
+class GlobalExceptionHandler {
+
+    private val logger = LoggerFactory.getLogger(javaClass)
+
+    @ExceptionHandler(MethodArgumentNotValidException::class)
+    fun handleMethodArgumentNotValidException(ex: MethodArgumentNotValidException): ResponseEntity<ApiResponse<Void>> {
+        val message = ex.bindingResult.fieldErrors.joinToString("; ") { formatFieldError(it) }
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(ApiResponse.fail(ErrorCode.BAD_REQUEST.code, message))
+    }
+
+    @ExceptionHandler(BindException::class)
+    fun handleBindException(ex: BindException): ResponseEntity<ApiResponse<Void>> {
+        val message = ex.bindingResult.fieldErrors.joinToString("; ") { formatFieldError(it) }
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(ApiResponse.fail(ErrorCode.BAD_REQUEST.code, message))
+    }
+
+    @ExceptionHandler(ConstraintViolationException::class)
+    fun handleConstraintViolationException(ex: ConstraintViolationException): ResponseEntity<ApiResponse<Void>> {
+        val message = ex.constraintViolations.joinToString("; ") { it.message }
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(ApiResponse.fail(ErrorCode.BAD_REQUEST.code, message))
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException::class)
+    fun handleHttpMessageNotReadableException(): ResponseEntity<ApiResponse<Void>> {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(ApiResponse.fail(ErrorCode.BAD_REQUEST.code, "请求体格式错误"))
+    }
+
+    @ExceptionHandler(BusinessException::class)
+    fun handleBusinessException(ex: BusinessException): ResponseEntity<ApiResponse<Void>> {
+        return ResponseEntity.status(resolveHttpStatus(ex.code))
+            .body(ApiResponse.fail(ex.code, ex.message))
+    }
+
+    @ExceptionHandler(Exception::class)
+    fun handleException(ex: Exception): ResponseEntity<ApiResponse<Void>> {
+        logger.error("Unhandled exception", ex)
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+            .body(ApiResponse.fail(ErrorCode.INTERNAL_SERVER_ERROR.code, ErrorCode.INTERNAL_SERVER_ERROR.message))
+    }
+
+    private fun formatFieldError(fieldError: FieldError): String = "${fieldError.field}: ${fieldError.defaultMessage}"
+
+    private fun resolveHttpStatus(code: Int): HttpStatus = when (code) {
+        ErrorCode.UNAUTHORIZED.code -> HttpStatus.UNAUTHORIZED
+        ErrorCode.FORBIDDEN.code -> HttpStatus.FORBIDDEN
+        ErrorCode.INTERNAL_SERVER_ERROR.code -> HttpStatus.INTERNAL_SERVER_ERROR
+        else -> HttpStatus.BAD_REQUEST
+    }
+}

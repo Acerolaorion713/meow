@@ -1,3 +1,35 @@
+server:
+  port: 8080
+
 spring:
   application:
-    name: meow
+    name: meow-server
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  datasource:
+    url: jdbc:postgresql://localhost:5432/meow
+    username: ${MEOW_DB_USERNAME:postgres}
+    password: ${MEOW_DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+  jackson:
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+  sql:
+    init:
+      mode: always
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+
+jwt:
+  issuer: meow-server
+  secret: ReplaceThisWithAtLeast32CharactersSecretKey123
+  access-token-expire-seconds: 1800
+  refresh-token-expire-seconds: 604800
+
+logging:
+  level:
+    com.meow: info
