@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: meow-server
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
@@ -33,3 +37,9 @@ jwt:
 logging:
   level:
     com.meow: info
+
+meow:
+  storage:
+    local:
+      base-path: ${MEOW_STORAGE_BASE_PATH:./data/storage}
+      temp-path: ${MEOW_STORAGE_TEMP_PATH:./data/temp}
