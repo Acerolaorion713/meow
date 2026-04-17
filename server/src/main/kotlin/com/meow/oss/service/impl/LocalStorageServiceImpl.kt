@@ -213,6 +213,9 @@ class LocalStorageServiceImpl(
 
             cleanupDirectory(uploadDir)
             return key
+        } catch (ex: BusinessException) {
+            Files.deleteIfExists(destination)
+            throw ex
         } catch (ex: Exception) {
             Files.deleteIfExists(destination)
             throw BusinessException(ErrorCode.STORAGE_IO_ERROR, "分片合并失败: ${ex.message}")
