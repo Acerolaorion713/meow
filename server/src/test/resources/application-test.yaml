@@ -32,4 +32,3 @@ meow:
     local:
       base-path: ./target/test-storage
       temp-path: ./target/test-temp
-
