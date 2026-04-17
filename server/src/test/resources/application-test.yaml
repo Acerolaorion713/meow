@@ -26,3 +26,10 @@ logging:
   level:
     root: warn
     com.meow: info
+
+meow:
+  storage:
+    local:
+      base-path: ./target/test-storage
+      temp-path: ./target/test-temp
+
