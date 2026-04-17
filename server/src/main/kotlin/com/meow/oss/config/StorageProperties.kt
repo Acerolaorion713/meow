@@ -1,0 +1,9 @@
+package com.meow.oss.config
+
+import org.springframework.boot.context.properties.ConfigurationProperties
+
+@ConfigurationProperties(prefix = "meow.storage.local")
+data class StorageProperties(
+    val basePath: String,
+    val tempPath: String,
+)
