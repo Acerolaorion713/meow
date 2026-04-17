@@ -103,6 +103,27 @@ meow:
 
 作用：把新模块的数据层接入了 Spring 的 IoC 容器
 
+5.test目录下的sql测试和appplication-test.yaml
+作用:增加了一些测试的基础架构,为测试环境增加独立存储目录配置
+
 ## 我新增了什么？
 
-oss/目录下的所有文件。具体见readme.md
+1.oss/目录下的所有文件。具体见`readme.md`
+2.test/../oss下的所有文件,包括:
+OSS 集成测试文件
+`StorageIntegrationTest.kt`
+包含 3 个核心用例：
+
+简单上传 + 元数据查询 + 全量下载 + Range 下载（206）
+分片上传完整流程（initiate -> upload part -> complete -> 下载验证）
+分片校验文件被篡改后，complete 返回业务错误（STORAGE_MULTIPART_INCOMPLETE）
+
+新增控制器契约测试
+`StorageControllerTest.kt`
+覆盖 5 个用例：
+
+1. 初始化分片缺少必填字段返回 400
+2. 简单上传返回 key/url
+3. 元数据查询返回结构正确
+4. Range 下载返回 206 + Content-Range
+5. 删除接口返回成功包体
