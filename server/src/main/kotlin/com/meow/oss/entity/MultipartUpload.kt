@@ -4,9 +4,13 @@ import java.time.LocalDateTime
 
 data class MultipartUpload(
     var id: Long? = null,
-    var originalFilename: String = "",
+    var uploadId: String = "",
+    var bucketName: String = "",
+    var objectKey: String = "",
     var contentType: String? = null,
-    var status: String = "INITIATED",
+    var fileHash: String? = null,
+    var totalParts: Int = 0,
+    var uploadedParts: Int = 0,
     var createdAt: LocalDateTime = LocalDateTime.now(),
-    var completedAt: LocalDateTime? = null,
+    var expiresAt: LocalDateTime = LocalDateTime.now().plusHours(24),
 )

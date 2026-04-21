@@ -4,15 +4,15 @@ import com.meow.oss.entity.MultipartUpload
 import org.apache.ibatis.annotations.Insert
 import org.apache.ibatis.annotations.Mapper
 import org.apache.ibatis.annotations.Options
+import org.apache.ibatis.annotations.Delete
 import org.apache.ibatis.annotations.Select
-import org.apache.ibatis.annotations.Update
 
 @Mapper
 interface MultipartUploadMapper {
     @Insert(
         """
-        INSERT INTO multipart_upload (original_filename, content_type, status, created_at)
-        VALUES (#{originalFilename}, #{contentType}, #{status}, #{createdAt})
+            INSERT INTO multipart_upload (upload_id, bucket_name, object_key, file_hash, total_parts, uploaded_parts, created_at, expires_at)
+            VALUES (#{uploadId}, #{bucketName}, #{objectKey}, #{fileHash}, #{totalParts}, #{uploadedParts}, #{createdAt}, #{expiresAt})
         """,
     )
     @Options(useGeneratedKeys = true, keyProperty = "id")
@@ -20,21 +20,14 @@ interface MultipartUploadMapper {
 
     @Select(
         """
-        SELECT id, original_filename, content_type, status, created_at, completed_at
+            SELECT id, upload_id, bucket_name, object_key, file_hash, total_parts, uploaded_parts, created_at, expires_at
         FROM multipart_upload
-        WHERE id = #{id}
+        WHERE upload_id = #{uploadId}
         LIMIT 1
         """,
     )
-    fun findById(id: Long): MultipartUpload?
+    fun findByUploadId(uploadId: String): MultipartUpload?
 
-    @Update(
-        """
-        UPDATE multipart_upload
-        SET status = #{status},
-            completed_at = #{completedAt}
-        WHERE id = #{id}
-        """,
-    )
-    fun updateStatus(upload: MultipartUpload): Int
+    @Delete("DELETE FROM multipart_upload WHERE upload_id = #{uploadId}")
+    fun deleteByUploadId(uploadId: String): Int
 }

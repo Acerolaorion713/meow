@@ -2,22 +2,27 @@ package com.meow.oss.service.impl
 
 import com.meow.common.exception.BusinessException
 import com.meow.common.exception.ErrorCode
-import com.meow.oss.entity.MultipartUpload
 import com.meow.oss.config.StorageProperties
+import com.meow.oss.entity.MultipartUpload
 import com.meow.oss.entity.ObjectMetaData
 import com.meow.oss.mapper.MultipartUploadMapper
 import com.meow.oss.mapper.ObjectMetaDataMapper
 import com.meow.oss.service.StorageService
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import java.io.InputStream
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
-import java.security.DigestInputStream
 import java.security.MessageDigest
+import java.security.DigestInputStream
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.util.Comparator
 import java.util.UUID
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 import kotlin.streams.toList
 
 @Service
@@ -35,13 +40,22 @@ class LocalStorageServiceImpl(
         Files.createDirectories(tempPath)
     }
 
-    override fun putObject(inputStream: InputStream, originalFilename: String, contentType: String?, size: Long): String {
-        val key = generateObjectKey(originalFilename)
-        val destination = basePath.resolve(key)
+    @Transactional(transactionManager = "storageTransactionManager")
+    override fun putObject(
+        bucketName: String,
+        objectKey: String,
+        inputStream: InputStream,
+        contentType: String?,
+        size: Long,
+    ): String {
+        val safeBucket = normalizeBucket(bucketName)
+        val safeKey = normalizeObjectKey(objectKey)
         val now = LocalDateTime.now()
 
         val digest = MessageDigest.getInstance("SHA-256")
         val tempFile = Files.createTempFile(tempPath, "obj-", ".tmp")
+        var wroteNewFile = false
+        var finalPhysicalPath: Path? = null
         try {
             DigestInputStream(inputStream, digest).use { digestStream ->
                 Files.newOutputStream(tempFile).use { output ->
@@ -49,14 +63,33 @@ class LocalStorageServiceImpl(
                 }
             }
 
-            Files.move(tempFile, destination, StandardCopyOption.REPLACE_EXISTING)
-            val finalSize = Files.size(destination)
+            val finalSize = Files.size(tempFile)
             val hash = digest.toHexString()
-            val resolvedContentType = resolveContentType(contentType, destination)
+            val resolvedContentType = resolveContentType(contentType, tempFile)
 
+            val existingPhysicalPath = objectMetaDataMapper.findAnyPhysicalPathByFileHash(hash)
+                ?.let { Path.of(it) }
+                ?.takeIf { Files.exists(it) }
+            val destination = existingPhysicalPath ?: resolveHashedPath(hash)
+
+            if (existingPhysicalPath == null) {
+                Files.createDirectories(destination.parent)
+                if (Files.exists(destination)) {
+                    Files.deleteIfExists(tempFile)
+                } else {
+                    Files.move(tempFile, destination, StandardCopyOption.ATOMIC_MOVE)
+                    wroteNewFile = true
+                }
+            } else {
+                Files.deleteIfExists(tempFile)
+            }
+            finalPhysicalPath = destination
+
+            objectMetaDataMapper.deleteByBucketAndKey(safeBucket, safeKey)
             objectMetaDataMapper.insert(
                 ObjectMetaData(
-                    objectKey = key,
+                    bucketName = safeBucket,
+                    objectKey = safeKey,
                     physicalPath = destination.toString(),
                     fileHash = hash,
                     mimeType = resolvedContentType,
@@ -64,44 +97,56 @@ class LocalStorageServiceImpl(
                     createdAt = now,
                 ),
             )
-            return key
+            return safeKey
         } catch (ex: Exception) {
             Files.deleteIfExists(tempFile)
-            Files.deleteIfExists(destination)
+            if (wroteNewFile && finalPhysicalPath != null && objectMetaDataMapper.countByFileHash(hashFromPath(finalPhysicalPath)) == 0L) {
+                Files.deleteIfExists(finalPhysicalPath)
+            }
             throw BusinessException(ErrorCode.STORAGE_IO_ERROR, "文件上传失败: ${ex.message}")
         }
     }
 
-    override fun getObjectPath(key: String): Path = Path.of(getObjectMeta(key).physicalPath)
+    override fun getObjectPath(bucketName: String, objectKey: String): Path =
+        Path.of(getObjectMeta(bucketName, objectKey).physicalPath)
 
-    override fun getObjectMeta(key: String): ObjectMetaData {
-        return objectMetaDataMapper.findByObjectKey(key)
+    override fun getObjectMeta(bucketName: String, objectKey: String): ObjectMetaData {
+        val safeBucket = normalizeBucket(bucketName)
+        val safeKey = normalizeObjectKey(objectKey)
+        return objectMetaDataMapper.findByBucketAndKey(safeBucket, safeKey)
             ?: throw BusinessException(ErrorCode.STORAGE_OBJECT_NOT_FOUND)
     }
 
-    override fun deleteObject(key: String) {
-        val metadata = getObjectMeta(key)
+    @Transactional(transactionManager = "storageTransactionManager")
+    override fun deleteObject(bucketName: String, objectKey: String) {
+        val safeBucket = normalizeBucket(bucketName)
+        val safeKey = normalizeObjectKey(objectKey)
+        val metadata = getObjectMeta(safeBucket, safeKey)
         val path = Path.of(metadata.physicalPath)
         try {
-            Files.deleteIfExists(path)
-            objectMetaDataMapper.deleteByObjectKey(key)
+            objectMetaDataMapper.deleteByBucketAndKey(safeBucket, safeKey)
+            if (objectMetaDataMapper.countByFileHash(metadata.fileHash) == 0L) {
+                Files.deleteIfExists(path)
+            }
         } catch (ex: Exception) {
             throw BusinessException(ErrorCode.STORAGE_IO_ERROR, "文件删除失败: ${ex.message}")
         }
     }
 
-    override fun initiateMultipartUpload(originalFilename: String, contentType: String?): String {
+    override fun initiateMultipartUpload(bucketName: String, objectKey: String, contentType: String?): String {
+        val safeBucket = normalizeBucket(bucketName)
+        val safeKey = normalizeObjectKey(objectKey)
+        val uploadId = UUID.randomUUID().toString()
         val upload = MultipartUpload(
-            originalFilename = originalFilename,
+            uploadId = uploadId,
+            bucketName = safeBucket,
+            objectKey = safeKey,
             contentType = contentType,
-            status = "INITIATED",
             createdAt = LocalDateTime.now(),
+            expiresAt = LocalDateTime.now().plusSeconds(storageProperties.writeTokenExpireSeconds),
         )
         try {
             multipartUploadMapper.insert(upload)
-            val uploadId = upload.id?.toString()
-                ?: throw BusinessException(ErrorCode.STORAGE_UPLOAD_INIT_FAILED, "未获取到上传任务 ID")
-
             val uploadDir = tempPath.resolve(uploadId)
             Files.createDirectories(uploadDir)
             return uploadId
@@ -110,11 +155,10 @@ class LocalStorageServiceImpl(
         }
     }
 
-    override fun uploadPart(uploadId: String, partNumber: Int, inputStream: InputStream) {
-        val upload = findUpload(uploadId)
-        if (upload.status != "INITIATED") {
-            throw BusinessException(ErrorCode.STORAGE_UPLOAD_NOT_FOUND, "上传任务状态异常")
-        }
+    override fun uploadPart(bucketName: String, objectKey: String, uploadId: String, partNumber: Int, inputStream: InputStream) {
+        val safeBucket = normalizeBucket(bucketName)
+        val safeKey = normalizeObjectKey(objectKey)
+        val upload = findUpload(uploadId, safeBucket, safeKey)
 
         if (partNumber <= 0) {
             throw BusinessException(ErrorCode.STORAGE_PART_INVALID)
@@ -139,11 +183,11 @@ class LocalStorageServiceImpl(
         }
     }
 
-    override fun completeMultipartUpload(uploadId: String): String {
-        val upload = findUpload(uploadId)
-        if (upload.status != "INITIATED") {
-            throw BusinessException(ErrorCode.STORAGE_UPLOAD_NOT_FOUND, "上传任务状态异常")
-        }
+    @Transactional(transactionManager = "storageTransactionManager")
+    override fun completeMultipartUpload(bucketName: String, objectKey: String, uploadId: String): String {
+        val safeBucket = normalizeBucket(bucketName)
+        val safeKey = normalizeObjectKey(objectKey)
+        val upload = findUpload(uploadId, safeBucket, safeKey)
 
         val uploadDir = tempPath.resolve(uploadId)
         if (!Files.isDirectory(uploadDir)) {
@@ -160,11 +204,12 @@ class LocalStorageServiceImpl(
             throw BusinessException(ErrorCode.STORAGE_MULTIPART_INCOMPLETE)
         }
 
-        val key = generateObjectKey(upload.originalFilename)
-        val destination = basePath.resolve(key)
+        val mergedTemp = Files.createTempFile(tempPath, "merge-", ".tmp")
         val digest = MessageDigest.getInstance("SHA-256")
+        var wroteNewFile = false
+        var finalPhysicalPath: Path? = null
         try {
-            Files.newOutputStream(destination).use { output ->
+            Files.newOutputStream(mergedTemp).use { output ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 for (part in partFiles) {
                     val expectedHash = readExpectedPartHash(uploadDir, part)
@@ -192,39 +237,115 @@ class LocalStorageServiceImpl(
                 }
             }
 
-            val size = Files.size(destination)
+            val size = Files.size(mergedTemp)
+            val mergedHash = digest.toHexString()
+            val existingPhysicalPath = objectMetaDataMapper.findAnyPhysicalPathByFileHash(mergedHash)
+                ?.let { Path.of(it) }
+                ?.takeIf { Files.exists(it) }
+            val destination = existingPhysicalPath ?: resolveHashedPath(mergedHash)
+
+            if (existingPhysicalPath == null) {
+                Files.createDirectories(destination.parent)
+                if (Files.exists(destination)) {
+                    Files.deleteIfExists(mergedTemp)
+                } else {
+                    Files.move(mergedTemp, destination, StandardCopyOption.ATOMIC_MOVE)
+                    wroteNewFile = true
+                }
+            } else {
+                Files.deleteIfExists(mergedTemp)
+            }
+            finalPhysicalPath = destination
+
+            objectMetaDataMapper.deleteByBucketAndKey(upload.bucketName, upload.objectKey)
             objectMetaDataMapper.insert(
                 ObjectMetaData(
-                    objectKey = key,
+                    bucketName = upload.bucketName,
+                    objectKey = upload.objectKey,
                     physicalPath = destination.toString(),
-                    fileHash = digest.toHexString(),
+                    fileHash = mergedHash,
                     mimeType = resolveContentType(upload.contentType, destination),
                     size = size,
                     createdAt = LocalDateTime.now(),
                 ),
             )
 
-            multipartUploadMapper.updateStatus(
-                upload.copy(
-                    status = "COMPLETED",
-                    completedAt = LocalDateTime.now(),
-                ),
-            )
+            multipartUploadMapper.deleteByUploadId(upload.uploadId)
 
             cleanupDirectory(uploadDir)
-            return key
+            return upload.objectKey
         } catch (ex: BusinessException) {
-            Files.deleteIfExists(destination)
+            Files.deleteIfExists(mergedTemp)
             throw ex
         } catch (ex: Exception) {
-            Files.deleteIfExists(destination)
+            Files.deleteIfExists(mergedTemp)
+            if (wroteNewFile && finalPhysicalPath != null && objectMetaDataMapper.countByFileHash(hashFromPath(finalPhysicalPath)) == 0L) {
+                Files.deleteIfExists(finalPhysicalPath)
+            }
             throw BusinessException(ErrorCode.STORAGE_IO_ERROR, "分片合并失败: ${ex.message}")
         }
     }
 
-    private fun findUpload(uploadId: String): MultipartUpload {
-        val id = uploadId.toLongOrNull() ?: throw BusinessException(ErrorCode.STORAGE_UPLOAD_NOT_FOUND)
-        return multipartUploadMapper.findById(id) ?: throw BusinessException(ErrorCode.STORAGE_UPLOAD_NOT_FOUND)
+    override fun createWriteToken(bucketName: String, objectKey: String, expireSeconds: Long?): Pair<String, Long> {
+        val safeBucket = normalizeBucket(bucketName)
+        val safeKey = normalizeObjectKey(objectKey)
+        val ttl = (expireSeconds ?: storageProperties.writeTokenExpireSeconds)
+            .coerceAtLeast(30)
+            .coerceAtMost(7 * 24 * 3600)
+        val expires = nowEpochSecond() + ttl
+        val signature = signPayload("w:$safeBucket:$safeKey:$expires")
+        return "$expires.$signature" to expires
+    }
+
+    override fun verifyWriteToken(bucketName: String, objectKey: String, token: String) {
+        val safeBucket = normalizeBucket(bucketName)
+        val safeKey = normalizeObjectKey(objectKey)
+        val parts = token.split('.')
+        if (parts.size != 2) {
+            throw BusinessException(ErrorCode.TOKEN_INVALID, "写令牌格式非法")
+        }
+        val expires = parts[0].toLongOrNull() ?: throw BusinessException(ErrorCode.TOKEN_INVALID, "写令牌无效")
+        if (expires < nowEpochSecond()) {
+            throw BusinessException(ErrorCode.TOKEN_EXPIRED, "写令牌已过期")
+        }
+        val expected = signPayload("w:$safeBucket:$safeKey:$expires")
+        if (!constantTimeEquals(expected, parts[1])) {
+            throw BusinessException(ErrorCode.TOKEN_INVALID, "写令牌签名无效")
+        }
+    }
+
+    override fun createReadSignature(bucketName: String, objectKey: String, expireSeconds: Long?): Pair<String, Long> {
+        val safeBucket = normalizeBucket(bucketName)
+        val safeKey = normalizeObjectKey(objectKey)
+        val ttl = (expireSeconds ?: storageProperties.readSignExpireSeconds)
+            .coerceAtLeast(30)
+            .coerceAtMost(7 * 24 * 3600)
+        val expires = nowEpochSecond() + ttl
+        val sign = signPayload("r:$safeBucket:$safeKey:$expires")
+        return sign to expires
+    }
+
+    override fun verifyReadSignature(bucketName: String, objectKey: String, expires: Long, sign: String) {
+        val safeBucket = normalizeBucket(bucketName)
+        val safeKey = normalizeObjectKey(objectKey)
+        if (expires < nowEpochSecond()) {
+            throw BusinessException(ErrorCode.TOKEN_EXPIRED, "下载签名已过期")
+        }
+        val expected = signPayload("r:$safeBucket:$safeKey:$expires")
+        if (!constantTimeEquals(expected, sign)) {
+            throw BusinessException(ErrorCode.TOKEN_INVALID, "下载签名无效")
+        }
+    }
+
+    private fun findUpload(uploadId: String, bucketName: String, objectKey: String): MultipartUpload {
+        val upload = multipartUploadMapper.findByUploadId(uploadId) ?: throw BusinessException(ErrorCode.STORAGE_UPLOAD_NOT_FOUND)
+        if (upload.bucketName != bucketName || upload.objectKey != objectKey) {
+            throw BusinessException(ErrorCode.STORAGE_UPLOAD_NOT_FOUND)
+        }
+        if (upload.expiresAt.isBefore(LocalDateTime.now())) {
+            throw BusinessException(ErrorCode.STORAGE_UPLOAD_NOT_FOUND, "上传任务已过期")
+        }
+        return upload
     }
 
     private fun cleanupDirectory(dir: Path) {
@@ -254,16 +375,31 @@ class LocalStorageServiceImpl(
         return checksum
     }
 
-    private fun generateObjectKey(originalFilename: String): String {
-        val extension = originalFilename.substringAfterLast('.', "")
-            .trim()
-            .lowercase()
-            .replace(Regex("[^a-z0-9]"), "")
-            .takeIf { it.isNotBlank() }
-            ?.let { ".${it}" }
-            ?: ""
-        return "${UUID.randomUUID()}$extension"
+    private fun normalizeBucket(bucketName: String): String {
+        val normalized = bucketName.trim().lowercase()
+        if (normalized != "public" && normalized != "private") {
+            throw BusinessException(ErrorCode.BAD_REQUEST, "bucket 仅支持 public/private")
+        }
+        return normalized
     }
+
+    private fun normalizeObjectKey(objectKey: String): String {
+        val normalized = objectKey.trim().trim('/')
+        if (normalized.isBlank()) {
+            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 不能为空")
+        }
+        return normalized
+    }
+
+    private fun resolveHashedPath(fileHash: String): Path {
+        val level1 = fileHash.substring(0, 2)
+        val level2 = fileHash.substring(2, 4)
+        val path = basePath.resolve(level1).resolve(level2).resolve(fileHash)
+        path.parent?.let { Files.createDirectories(it) }
+        return path
+    }
+
+    private fun hashFromPath(path: Path): String = path.fileName.toString()
 
     private fun partFileName(partNumber: Int): String = "part-${partNumber.toString().padStart(6, '0')}"
 
@@ -273,6 +409,23 @@ class LocalStorageServiceImpl(
         }
         return Files.probeContentType(path) ?: "application/octet-stream"
     }
+
+    private fun signPayload(payload: String): String {
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(storageProperties.tokenSecret.toByteArray(StandardCharsets.UTF_8), "HmacSHA256"))
+        return base64Url(mac.doFinal(payload.toByteArray(StandardCharsets.UTF_8)))
+    }
+
+    private fun constantTimeEquals(left: String, right: String): Boolean {
+        val leftBytes = left.toByteArray(StandardCharsets.UTF_8)
+        val rightBytes = right.toByteArray(StandardCharsets.UTF_8)
+        return MessageDigest.isEqual(leftBytes, rightBytes)
+    }
+
+    private fun base64Url(bytes: ByteArray): String =
+        java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+
+    private fun nowEpochSecond(): Long = LocalDateTime.now().toEpochSecond(ZoneOffset.UTC)
 
     private fun MessageDigest.toHexString(): String = digest().joinToString("") { "%02x".format(it) }
 }

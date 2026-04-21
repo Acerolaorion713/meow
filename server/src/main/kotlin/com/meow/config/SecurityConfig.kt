@@ -45,7 +45,8 @@ class SecurityConfig(
                     "/swagger-ui.html",
                     "/error",
                 ).permitAll()
-                it.requestMatchers(HttpMethod.GET, "/api/storage/objects/**").permitAll()
+                it.requestMatchers(HttpMethod.GET, "/file/**").permitAll()
+                it.requestMatchers(HttpMethod.HEAD, "/file/**").permitAll()
                 it.anyRequest().authenticated()
             }
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter::class.java)

@@ -6,4 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 data class StorageProperties(
     val basePath: String,
     val tempPath: String,
+    val tokenSecret: String,
+    val writeTokenExpireSeconds: Long,
+    val readSignExpireSeconds: Long,
 )

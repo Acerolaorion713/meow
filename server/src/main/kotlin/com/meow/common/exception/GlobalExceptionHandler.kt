@@ -60,7 +60,9 @@ class GlobalExceptionHandler {
     private fun formatFieldError(fieldError: FieldError): String = "${fieldError.field}: ${fieldError.defaultMessage}"
 
     private fun resolveHttpStatus(code: Int): HttpStatus = when (code) {
-        ErrorCode.UNAUTHORIZED.code -> HttpStatus.UNAUTHORIZED
+        ErrorCode.UNAUTHORIZED.code,
+        ErrorCode.TOKEN_INVALID.code,
+        ErrorCode.TOKEN_EXPIRED.code -> HttpStatus.UNAUTHORIZED
         ErrorCode.FORBIDDEN.code -> HttpStatus.FORBIDDEN
 
         // Storage module status mappings

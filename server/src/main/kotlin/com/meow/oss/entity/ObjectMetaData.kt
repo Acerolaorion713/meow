@@ -4,6 +4,7 @@ import java.time.LocalDateTime
 
 data class ObjectMetaData(
     var id: Long? = null,
+    var bucketName: String = "",
     var objectKey: String = "",
     var physicalPath: String = "",
     var fileHash: String = "",
