@@ -8,7 +8,7 @@ import io.github.cdimascio.dotenv.Dotenv
 
 @SpringBootApplication
 @ConfigurationPropertiesScan
-@MapperScan(basePackages = ["com.meow.auth.mapper", "com.meow.oss.mapper"])
+@MapperScan(basePackages = ["com.meow.auth.mapper"])
 class MeowApplication
 
 fun main(args: Array<String>) {

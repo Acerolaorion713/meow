@@ -34,3 +34,6 @@ build/
 
 # credentials
 .env
+
+### Local storage files ###
+data/

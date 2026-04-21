@@ -42,26 +42,3 @@ CREATE TABLE IF NOT EXISTS sessions (
 
 CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);
-
-CREATE TABLE IF NOT EXISTS object_meta (
-    id BIGSERIAL PRIMARY KEY,
-    object_key VARCHAR(128) UNIQUE NOT NULL,
-    physical_path VARCHAR(512) NOT NULL,
-    file_hash VARCHAR(64) NOT NULL,
-    mime_type VARCHAR(64),
-    size BIGINT NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE INDEX IF NOT EXISTS idx_object_meta_created_at ON object_meta(created_at);
-
-CREATE TABLE IF NOT EXISTS multipart_upload (
-    id BIGSERIAL PRIMARY KEY,
-    original_filename VARCHAR(255) NOT NULL,
-    content_type VARCHAR(100),
-    status VARCHAR(20) NOT NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    completed_at TIMESTAMP NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_multipart_upload_status ON multipart_upload(status);
