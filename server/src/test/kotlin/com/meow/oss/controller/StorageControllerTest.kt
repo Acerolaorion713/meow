@@ -5,6 +5,9 @@ import com.meow.common.exception.ErrorCode
 import com.meow.oss.entity.ObjectMetaData
 import com.meow.oss.service.StorageService
 import com.meow.security.jwt.JwtTokenProvider
+import java.io.ByteArrayInputStream
+import java.nio.file.Files
+import java.time.LocalDateTime
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyLong
@@ -24,14 +27,12 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delet
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.request
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
-import java.io.ByteArrayInputStream
-import java.nio.file.Files
-import java.time.LocalDateTime
 
 @SpringBootTest
 @AutoConfigureMockMvc(addFilters = false)
@@ -51,20 +52,32 @@ class StorageControllerTest {
     private lateinit var jwtTokenProvider: JwtTokenProvider
 
     @Test
-    fun shouldReturnBadRequestWhenInitiateMultipartMissingOriginalFilename() {
+    fun shouldCreateWriteToken() {
+        given(storageService.createWriteToken("public", "a/b/c.txt", 300)).willReturn("token-1" to 1234567890L)
+
         mockMvc.perform(
-            post("/api/storage/multipart")
+            post("/api/storage/token/write")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(mapOf("contentType" to "video/mp4"))),
-        ).andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.code").value(ErrorCode.BAD_REQUEST.code))
+                .content(
+                    objectMapper.writeValueAsString(
+                        mapOf(
+                            "bucket" to "public",
+                            "key" to "a/b/c.txt",
+                            "expireSeconds" to 300,
+                        ),
+                    ),
+                ),
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$.code").value(0))
+            .andExpect(jsonPath("$.data.token").value("token-1"))
+            .andExpect(jsonPath("$.data.expires").value(1234567890L))
     }
 
     @Test
     fun shouldUploadObjectWithMultipartFile() {
         given(
-            storageService.putObject(anyInputStream(), anyString(), anyString(), anyLong()),
-        ).willReturn("obj-123")
+            storageService.putObject(anyString(), anyString(), anyInputStream(), anyString(), anyLong()),
+        ).willReturn("docs/hello.txt")
 
         val file = MockMultipartFile(
             "file",
@@ -73,18 +86,27 @@ class StorageControllerTest {
             "hello".toByteArray(),
         )
 
-        mockMvc.perform(multipart("/api/storage/objects").file(file))
+        mockMvc.perform(
+            multipart("/file/public/docs/hello.txt")
+                .file(file)
+                .with { request ->
+                    request.method = "PUT"
+                    request
+                }
+                .header("X-Write-Token", "test-token"),
+        )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(0))
-            .andExpect(jsonPath("$.data.key").value("obj-123"))
-            .andExpect(jsonPath("$.data.url").value(org.hamcrest.Matchers.containsString("/api/storage/objects/obj-123")))
+            .andExpect(jsonPath("$.data.key").value("docs/hello.txt"))
+            .andExpect(jsonPath("$.data.url").value(org.hamcrest.Matchers.containsString("/file/public/docs/hello.txt")))
     }
 
     @Test
     fun shouldReturnObjectMeta() {
-        val key = "obj-meta-1"
-        given(storageService.getObjectMeta(key)).willReturn(
+        val key = "docs/meta.txt"
+        given(storageService.getObjectMeta("public", key)).willReturn(
             ObjectMetaData(
+                bucketName = "public",
                 objectKey = key,
                 physicalPath = "/tmp/$key",
                 fileHash = "a".repeat(64),
@@ -94,7 +116,7 @@ class StorageControllerTest {
             ),
         )
 
-        mockMvc.perform(get("/api/storage/meta/$key"))
+        mockMvc.perform(get("/file/public/$key").param("meta", "1"))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(0))
             .andExpect(jsonPath("$.data.key").value(key))
@@ -105,12 +127,13 @@ class StorageControllerTest {
 
     @Test
     fun shouldSupportRangeDownload() {
-        val key = "obj-range-1"
+        val key = "docs/range.txt"
         val file = Files.createTempFile("storage-controller-test-", ".txt")
         Files.writeString(file, "hello-storage")
 
-        given(storageService.getObjectMeta(key)).willReturn(
+        given(storageService.getObjectMeta("public", key)).willReturn(
             ObjectMetaData(
+                bucketName = "public",
                 objectKey = key,
                 physicalPath = file.toString(),
                 fileHash = "b".repeat(64),
@@ -119,10 +142,10 @@ class StorageControllerTest {
                 createdAt = LocalDateTime.now(),
             ),
         )
-        given(storageService.getObjectPath(key)).willReturn(file)
+        given(storageService.getObjectPath("public", key)).willReturn(file)
 
         val result = mockMvc.perform(
-            get("/api/storage/objects/$key")
+            get("/file/public/$key")
                 .header(HttpHeaders.RANGE, "bytes=0-4"),
         ).andExpect(request().asyncStarted())
             .andReturn()
@@ -138,10 +161,20 @@ class StorageControllerTest {
 
     @Test
     fun shouldDeleteObject() {
-        val key = "obj-del-1"
-        mockMvc.perform(delete("/api/storage/objects/$key"))
+        val key = "docs/delete.txt"
+        mockMvc.perform(
+            delete("/file/public/$key")
+                .header("X-Write-Token", "test-token"),
+        )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(0))
+    }
+
+    @Test
+    fun shouldRejectPrivateReadWithoutSignature() {
+        mockMvc.perform(get("/file/private/docs/private.txt"))
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
     }
 
     private fun anyInputStream(): java.io.InputStream {
