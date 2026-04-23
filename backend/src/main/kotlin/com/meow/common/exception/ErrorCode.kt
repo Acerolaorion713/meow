@@ -14,5 +14,11 @@ enum class ErrorCode(val code: Int, val message: String) {
     TOKEN_EXPIRED(1008, "Token 已过期"),
     SESSION_INVALID(1009, "会话无效或已登出"),
     AUTH_RECORD_NOT_FOUND(1010, "认证信息不存在"),
+    STORAGE_OBJECT_NOT_FOUND(2001, "文件不存在"),
+    STORAGE_UPLOAD_INIT_FAILED(2002, "初始化分片上传失败"),
+    STORAGE_UPLOAD_NOT_FOUND(2003, "上传任务不存在"),
+    STORAGE_PART_INVALID(2004, "分片编号无效"),
+    STORAGE_MULTIPART_INCOMPLETE(2005, "分片上传不完整"),
+    STORAGE_IO_ERROR(2500, "存储读写异常"),
     INTERNAL_SERVER_ERROR(5000, "服务器内部异常"),
 }

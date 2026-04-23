@@ -26,3 +26,17 @@ logging:
   level:
     root: warn
     com.meow: info
+
+meow:
+  storage:
+    datasource:
+      url: jdbc:h2:mem:meow_storage_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+      username: sa
+      password:
+      driver-class-name: org.h2.Driver
+    local:
+      base-path: ./target/test-storage
+      temp-path: ./target/test-temp
+      token-secret: TestStorageTokenSecretNeedsAtLeast32Chars123
+      write-token-expire-seconds: 900
+      read-sign-expire-seconds: 300

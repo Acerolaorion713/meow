@@ -60,8 +60,21 @@ class GlobalExceptionHandler {
     private fun formatFieldError(fieldError: FieldError): String = "${fieldError.field}: ${fieldError.defaultMessage}"
 
     private fun resolveHttpStatus(code: Int): HttpStatus = when (code) {
-        ErrorCode.UNAUTHORIZED.code -> HttpStatus.UNAUTHORIZED
+        ErrorCode.UNAUTHORIZED.code,
+        ErrorCode.TOKEN_INVALID.code,
+        ErrorCode.TOKEN_EXPIRED.code -> HttpStatus.UNAUTHORIZED
         ErrorCode.FORBIDDEN.code -> HttpStatus.FORBIDDEN
+
+        // Storage module status mappings
+        ErrorCode.STORAGE_OBJECT_NOT_FOUND.code,
+        ErrorCode.STORAGE_UPLOAD_NOT_FOUND.code -> HttpStatus.NOT_FOUND
+
+        ErrorCode.STORAGE_PART_INVALID.code,
+        ErrorCode.STORAGE_MULTIPART_INCOMPLETE.code -> HttpStatus.BAD_REQUEST
+
+        ErrorCode.STORAGE_IO_ERROR.code,
+        ErrorCode.STORAGE_UPLOAD_INIT_FAILED.code -> HttpStatus.INTERNAL_SERVER_ERROR
+
         ErrorCode.INTERNAL_SERVER_ERROR.code -> HttpStatus.INTERNAL_SERVER_ERROR
         else -> HttpStatus.BAD_REQUEST
     }

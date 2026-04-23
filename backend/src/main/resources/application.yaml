@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: meow-server
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
@@ -33,3 +37,17 @@ jwt:
 logging:
   level:
     com.meow: info
+
+meow:
+  storage:
+    datasource:
+      url: ${MEOW_STORAGE_DB_URL:jdbc:postgresql://localhost:5432/meow_storage}
+      username: ${MEOW_STORAGE_DB_USERNAME:${MEOW_DB_USERNAME:postgres}}
+      password: ${MEOW_STORAGE_DB_PASSWORD:${MEOW_DB_PASSWORD:}}
+      driver-class-name: org.postgresql.Driver
+    local:
+      base-path: ${MEOW_STORAGE_BASE_PATH:./data/storage}
+      temp-path: ${MEOW_STORAGE_TEMP_PATH:./data/temp}
+      token-secret: ${MEOW_STORAGE_TOKEN_SECRET:ReplaceThisWithAtLeast32CharsStorageTokenSecret}
+      write-token-expire-seconds: ${MEOW_STORAGE_WRITE_TOKEN_EXPIRE_SECONDS:900}
+      read-sign-expire-seconds: ${MEOW_STORAGE_READ_SIGN_EXPIRE_SECONDS:300}

@@ -5,6 +5,7 @@ import com.meow.security.handler.AuthenticationEntryPointImpl
 import com.meow.security.jwt.JwtAuthenticationFilter
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.http.HttpMethod
 import org.springframework.security.config.Customizer
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
@@ -44,6 +45,8 @@ class SecurityConfig(
                     "/swagger-ui.html",
                     "/error",
                 ).permitAll()
+                it.requestMatchers(HttpMethod.GET, "/file/**").permitAll()
+                it.requestMatchers(HttpMethod.HEAD, "/file/**").permitAll()
                 it.anyRequest().authenticated()
             }
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter::class.java)
