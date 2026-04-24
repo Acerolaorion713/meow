@@ -31,6 +31,18 @@ $$
 - c
 - d
 
+[高亮第一步](action://highlight?step=1)
+[高亮第一步第一段落](action://highlight?step=1&para=1)
+[高亮第一步第二段落](action://highlight?step=1&para=2)
+[高亮第一步第三段落](action://highlight?step=1&para=3)
+[高亮第一步第四段落](action://highlight?step=1&para=4)
+[高亮第一步第五段落](action://highlight?step=1&para=5)
+[高亮第一步第六段落](action://highlight?step=1&para=6)
+[高亮第一步第七段落](action://highlight?step=1&para=7)
+[高亮第一步第八段落](action://highlight?step=1&para=8)
+[高亮第一步第九段落](action://highlight?step=1&para=9)
+
+
 ---
 00:00:18.000 - 00:00:36.000
 >- 这是第二步的 fast-track 内容，可用于快速回看。<-
@@ -59,6 +71,17 @@ fn main() {
     println!("Hello, World!");
 }
 ```
+
+[高亮第二步](action://highlight?step=2)
+[高亮第二步第一段落](action://highlight?step=2&para=1)
+[高亮第二步第二段落](action://highlight?step=2&para=2)
+[高亮第二步第三段落](action://highlight?step=2&para=3)
+[高亮第二步第四段落](action://highlight?step=2&para=4)
+[高亮第二步第五段落](action://highlight?step=2&para=5)
+[高亮第二步第六段落](action://highlight?step=2&para=6)
+[高亮第二步第七段落](action://highlight?step=2&para=7)
+[高亮第二步第八段落](action://highlight?step=2&para=8)
+[高亮第二步第九段落](action://highlight?step=2&para=9)
 ---
 00:00:36.000 - 00:00:54.000
 >- 这是第三步的 fast-track 内容，可用于快速回看。<-
@@ -74,6 +97,17 @@ fn main() {
 > 这是一个引用文本。
 > > 这是一个嵌套引用文本。
 
+[高亮第三步](action://highlight?step=3)
+[高亮第三步第一段落](action://highlight?step=3&para=1)
+[高亮第三步第二段落](action://highlight?step=3&para=2)
+[高亮第三步第三段落](action://highlight?step=3&para=3)
+[高亮第三步第四段落](action://highlight?step=3&para=4)
+[高亮第三步第五段落](action://highlight?step=3&para=5)
+[高亮第三步第六段落](action://highlight?step=3&para=6)
+[高亮第三步第七段落](action://highlight?step=3&para=7)
+[高亮第三步第八段落](action://highlight?step=3&para=8)
+[高亮第三步第九段落](action://highlight?step=3&para=9)
+
 ---
 00:00:54.000 - 00:01:12.000
 >- 这是第四步的 fast-track 内容，可用于快速回看。<-
@@ -88,6 +122,7 @@ fn main() {
 [百度](https://www.baidu.com)
 ### 动作链接
 [高亮第一步](action://highlight?step=1)
+[高亮第一步第三段落](action://highlight?step=1&para=2)
 [高亮第二步](action://highlight?step=2)
 [高亮第三步](action://highlight?step=3)
 [高亮第四步](action://highlight?step=4)
