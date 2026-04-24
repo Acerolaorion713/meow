@@ -8,31 +8,37 @@
       暂无可渲染步骤，请输入教程内容。
     </v-alert>
 
-    <v-sheet v-else class="d-flex flex-column ga-4" color="transparent">
-      <v-card v-for="step in renderedSteps" :key="step.order" :data-step="step.order" variant="outlined"
-        :elevation="activeStep === step.order ? 10 : 2" :class="{ 'step-card--active': activeStep === step.order }">
-        <v-card-title class="d-flex align-center ga-3 text-subtitle-1">
+    <section v-else-if="currentStepData" class="step-content">
+      <header class="step-header">
+        <div class="step-meta-row">
           <v-chip size="small" color="primary" variant="tonal">
-            Step {{ step.order }}
+            Step {{ currentStepData.order }} / {{ renderedSteps.length }}
           </v-chip>
-          <span :class="{ 'my-active-title': activeStep === step.order }">
-            {{ step.title }}
-          </span>
-        </v-card-title>
+          <v-pagination v-model="currentPage" :length="renderedSteps.length" :total-visible="6" density="comfortable"
+            rounded="circle" class="step-pagination"  @update:model-value="onPageChange" />
+        </div>
 
-        <v-divider />
+        <h2 class="text-h5 step-title" :class="{ 'active-step-title': highlightMode !== 'none' }">
+          {{ currentStepData.title }}
+        </h2>
+      </header>
 
-        <v-card-text>
-          <div class="markdown-body" :class="{ 'active-markdown': activeStep === step.order }"
-            v-html="step.htmlContent" />
-        </v-card-text>
-      </v-card>
-    </v-sheet>
+      <div class="markdown-body no-border" v-html="currentStepData.htmlContent" />
+
+      <footer class="step-footer">
+        <div class="step-nav-row">
+          <v-btn class="soft-nav-btn" variant="outlined" size="small" :disabled="currentPage <= 1"
+            @click="goPrevPage">上一页</v-btn>
+          <v-btn class="soft-nav-btn" variant="outlined" size="small" :disabled="currentPage >= renderedSteps.length"
+            @click="goNextPage">下一页</v-btn>
+        </div>
+      </footer>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, watch, onMounted } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useCopyCode } from 'markdown-it-copy-code'
 import { parseDSL, renderToHtml, TutorialCompileError } from '@/utils/compiler'
 import 'katex/dist/katex.min.css';
@@ -46,14 +52,55 @@ interface RenderedStep {
   htmlContent: string
 }
 
+type HighlightMode = 'none' | 'page' | 'paragraph'
+
 const props = defineProps<{
   source: string
 }>()
 
 const rootRef = ref<HTMLElement | null>(null)
-const activeStep = ref<number | null>(null)
+const currentPage = ref<number>(1)
+const activePara = ref<number | null>(null)
+const highlightMode = ref<HighlightMode>('none')
 const renderedSteps = ref<RenderedStep[]>([])
 const compileError = ref<TutorialCompileError | null>(null)
+
+const currentStepData = computed<RenderedStep | null>(() => {
+  if (renderedSteps.value.length === 0) {
+    return null
+  }
+  return renderedSteps.value.find((step) => step.order === currentPage.value) ?? null
+})
+
+function applyActiveParagraphClass(): void {
+  const container = rootRef.value?.querySelector<HTMLElement>('.markdown-body')
+  if (!container) {
+    return
+  }
+
+  container.classList.remove('page-highlight')
+
+  container.querySelectorAll<HTMLElement>('[data-para]').forEach((el) => {
+    el.classList.remove('active-paragraph')
+  })
+
+  if (highlightMode.value === 'page') {
+    container.classList.add('page-highlight')
+    return
+  }
+
+  if (highlightMode.value !== 'paragraph' || activePara.value === null) {
+    return
+  }
+
+  const current = container.querySelector<HTMLElement>(`[data-para="${activePara.value}"]`)
+  current?.classList.add('active-paragraph')
+}
+
+function resetHighlight(): void {
+  activePara.value = null
+  highlightMode.value = 'none'
+}
 
 watch(
   () => props.source,
@@ -66,13 +113,24 @@ watch(
         htmlContent: renderToHtml(node.content),
       }))
       compileError.value = null
+      resetHighlight()
 
-      if (activeStep.value && activeStep.value > renderedSteps.value.length) {
-        activeStep.value = null
+      if (renderedSteps.value.length === 0) {
+        currentPage.value = 1
+        return
       }
+
+      if (currentPage.value < 1 || currentPage.value > renderedSteps.value.length) {
+        currentPage.value = 1
+      }
+
+      nextTick(() => {
+        applyActiveParagraphClass()
+      })
     } catch (error: unknown) {
       renderedSteps.value = []
-      activeStep.value = null
+      currentPage.value = 1
+      resetHighlight()
       if (error instanceof TutorialCompileError) {
         compileError.value = error
         return
@@ -87,16 +145,57 @@ watch(
   { immediate: true },
 )
 
-function highlightStep(stepNumber: number): void {
+watch(currentPage, () => {
+  nextTick(() => {
+    applyActiveParagraphClass()
+  })
+})
+
+function onPageChange(page: number): void {
+  currentPage.value = page
+  resetHighlight()
+}
+
+function goPrevPage(): void {
+  if (currentPage.value <= 1) {
+    return
+  }
+  currentPage.value -= 1
+  resetHighlight()
+}
+
+function goNextPage(): void {
+  if (currentPage.value >= renderedSteps.value.length) {
+    return
+  }
+  currentPage.value += 1
+  resetHighlight()
+}
+
+async function highlightStep(stepNumber: number, paraNumber?: number): Promise<void> {
   if (stepNumber < 1 || stepNumber > renderedSteps.value.length) {
     return
   }
 
-  activeStep.value = stepNumber
-  nextTick(() => {
-    const target = rootRef.value?.querySelector<HTMLElement>(`[data-step="${stepNumber}"]`)
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  })
+  currentPage.value = stepNumber
+  if (typeof paraNumber === 'number' && paraNumber > 0) {
+    activePara.value = paraNumber
+    highlightMode.value = 'paragraph'
+  } else {
+    activePara.value = null
+    highlightMode.value = 'page'
+  }
+
+  await nextTick()
+  applyActiveParagraphClass()
+
+  if (highlightMode.value === 'paragraph' && activePara.value !== null) {
+    const target = rootRef.value?.querySelector<HTMLElement>(`[data-para="${activePara.value}"]`)
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    return
+  }
+
+  rootRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 function onDelegatedClick(event: MouseEvent): void {
@@ -118,7 +217,7 @@ function onDelegatedClick(event: MouseEvent): void {
     return
   }
 
-  if (url.hostname !== 'highlight') {
+  if (!['highlight', 'highlight-page', 'highlight-para'].includes(url.hostname)) {
     return
   }
 
@@ -128,12 +227,31 @@ function onDelegatedClick(event: MouseEvent): void {
     return
   }
 
+  const paraRaw = url.searchParams.get('para')
+  const paraNumber = paraRaw ? Number.parseInt(paraRaw, 10) : Number.NaN
+
+  if (url.hostname === 'highlight-page') {
+    event.preventDefault()
+    void highlightStep(stepNumber)
+    return
+  }
+
+  if (url.hostname === 'highlight-para') {
+    if (Number.isNaN(paraNumber) || paraNumber <= 0) {
+      return
+    }
+    event.preventDefault()
+    void highlightStep(stepNumber, paraNumber)
+    return
+  }
+
   event.preventDefault()
-  highlightStep(stepNumber)
+  void highlightStep(stepNumber, Number.isNaN(paraNumber) ? undefined : paraNumber)
 }
 
 onMounted(() => {
   useCopyCode()
+  applyActiveParagraphClass()
 })
 </script>
 
@@ -144,63 +262,168 @@ onMounted(() => {
   min-height: 100%;
 }
 
-.my-active-title {
-  color: rgb(255, 34, 229) !important;
-  font-weight: bold;
+.step-content {
+  padding: 0;
+  background: transparent;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
-.step-card--active {
-  border-color: rgb(255, 34, 229) !important;
-  box-shadow: 0 0 0 1px rgb(255, 34, 229);
+.step-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
 }
 
-/* 1. 基础容器只负责过渡效果，不要设置 color */
-.active-markdown {
-  transition: all 0.3s ease;
+.step-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
 }
 
-/* 2. 精确打击：只给段落、列表、标题等文本标签上色 */
-.active-markdown :deep(p),
-.active-markdown :deep(li),
-.active-markdown :deep(h1),
-.active-markdown :deep(h2),
-.active-markdown :deep(h3),
-.active-markdown :deep(h4),
-.active-markdown :deep(mark),
-/* .active-markdown :deep(td),
-.active-markdown :deep(th), */
-.active-markdown :deep(a),
-.active-markdown :deep(strong) {
-  color: rgb(255, 34, 229) !important;
+.step-pagination {
+  margin-left: auto;
+}
+
+.step-nav-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.step-footer {
+  margin-top: auto;
+  padding-top: 1.25rem;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.step-title {
+  margin: 0;
+}
+
+.active-step-title {
+  color: rgb(var(--v-theme-primary));
+}
+
+.no-border {
+  border: none !important;
+  background: transparent !important;
+}
+
+:deep([data-para]) {
   transition: color 0.3s ease;
+  margin-bottom: 1.5rem;
 }
 
-/* 3. 彻底放开代码块：直接删除之前的 inherit 代码 */
-/* 因为我们没有在 .active-markdown 容器上设颜色，
-   所以代码块内部的 <span> 标签会自动寻找 highlight.js 定义的颜色，
-   不会被干扰。 */
-.active-markdown :deep(pre.hljs) {
-  /* 确保背景色和边框依然保持正常，不被颜色过滤影响 */
-  filter: none !important;
-}
-
-.active-markdown :deep(code:not(pre code)) {
-  color: rgb(var(--v-theme-on-surface)) !important;
-  /* 恢复为普通文本颜色 */
-}
-
-/* 4. 如果你觉得高亮时代码块太暗，可以给它一点点亮度提升（可选） */
-.active-markdown :deep(pre.hljs) {
-  border-color: rgba(var(--v-theme-primary), 0.4) !important;
-}
-
-/* 5. 保持链接颜色 */
-/* .active-markdown :deep(a) {
+:deep(.active-paragraph:is(p, h3, h4, h5, h6, li)) {
   color: rgb(var(--v-theme-primary)) !important;
-  font-weight: bold;
+  transition: color 0.4s ease;
+}
+
+:deep(.active-paragraph:is(ul, ol) li) {
+  color: rgb(var(--v-theme-primary)) !important;
+}
+
+:deep(.active-paragraph a),
+:deep(.active-paragraph strong),
+:deep(.active-paragraph em),
+:deep(.active-paragraph mark),
+:deep(.active-paragraph blockquote),
+:deep(.active-paragraph pre),
+:deep(.active-paragraph code),
+:deep(.active-paragraph table),
+:deep(.active-paragraph .katex) {
+  color: rgb(var(--v-theme-primary)) !important;
+}
+
+/* :deep(.active-paragraph pre),
+:deep(.active-paragraph code),
+:deep(.active-paragraph table),
+:deep(.active-paragraph .katex) {
+  color: initial !important;
 } */
 
-.active-markdown :deep(.katex) {
-  color: initial !important;
+
+:deep(.markdown-body.page-highlight p),
+:deep(.markdown-body.page-highlight li),
+:deep(.markdown-body.page-highlight h3),
+:deep(.markdown-body.page-highlight h4),
+:deep(.markdown-body.page-highlight h5),
+:deep(.markdown-body.page-highlight h6),
+:deep(.markdown-body.page-highlight blockquote),
+:deep(.markdown-body.page-highlight a),
+:deep(.markdown-body.page-highlight strong),
+:deep(.markdown-body.page-highlight em),
+:deep(.markdown-body.page-highlight mark),
+:deep(.markdown-body.page-highlight pre),
+:deep(.markdown-body.page-highlight code),
+:deep(.markdown-body.page-highlight table),
+:deep(.markdown-body.page-highlight .katex) {
+  color: rgb(var(--v-theme-primary)) !important;
 }
+
+
+/* :deep(.markdown-body.page-highlight pre),
+:deep(.markdown-body.page-highlight code),
+:deep(.markdown-body.page-highlight table),
+:deep(.markdown-body.page-highlight .katex) {
+  color: initial !important;
+} */
+
+
+/* 1. 彻底移除所有按钮的默认遮罩层（防止变黑/变灰） */
+:deep(.v-btn__overlay) {
+  display: none !important;
+}
+
+/* 2. 统一基础样式：透明背景，极淡边框 */
+:deep(.soft-nav-btn),
+:deep(.v-pagination .v-btn) {
+  background-color: transparent !important;
+  border: 1px solid rgba(39, 85, 236, 0.08) !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  color: rgba(0, 0, 0, 0.7) !important;
+  /* 默认文字颜色 */
+  box-shadow: none !important;
+}
+
+/* 3. 悬停状态 (Hover)：极浅蓝色边框 + 文字变蓝 */
+:deep(.soft-nav-btn:hover),
+:deep(.v-pagination .v-btn:not(.v-pagination__item--active):hover) {
+  /* 背景保持几乎透明（0.03 仅作为微弱感知） */
+  background-color: rgba(33, 150, 243, 0.03) !important;
+  /* 边框变为浅蓝色 */
+  border-color: rgba(33, 150, 243, 0.3) !important;
+  /* 只有文字变蓝，不加背景遮挡 */
+  color: #2196F3 !important;
+  /* 使用外发光（阴影）替代色块反馈 */
+  box-shadow: 0 0 10px rgba(33, 150, 243, 0.1) !important;
+}
+
+/* 4. 修改那个“深色实心”的激活项样式 */
+:deep(.v-pagination__item--active .v-btn) {
+  /* 移除实心蓝色，改为浅蓝色边框和背景 */
+  background-color: rgba(33, 150, 243, 0.1) !important;
+  color: #1976D2 !important;
+  border: 1px solid rgba(33, 150, 243, 0.5) !important;
+  font-weight: bold;
+}
+
+/* 5. 点击状态 (Active)：物理反馈 */
+:deep(.soft-nav-btn:active),
+:deep(.v-pagination .v-btn:active) {
+  background-color: rgba(33, 150, 243, 0.1) !important;
+  transform: scale(0.95);
+  /* 按钮轻微缩小，这是最好的点击反馈 */
+}
+
+/* 6. 禁用波纹效果（它在点击时会产生扩散的色块，干扰文字） */
+:deep(.v-ripple__container) {
+  display: none !important;
+}
+
 </style>
