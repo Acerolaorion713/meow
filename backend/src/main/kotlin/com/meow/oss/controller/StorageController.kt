@@ -11,6 +11,7 @@ import jakarta.validation.Valid
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import java.io.InputStream
+import java.nio.charset.StandardCharsets
 import kotlin.math.min
 import org.springframework.core.io.FileSystemResource
 import org.springframework.core.io.Resource
@@ -33,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.multipart.MultipartFile
 import org.springframework.web.servlet.HandlerMapping
+import org.springframework.web.util.UriUtils
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder
 import org.springframework.util.AntPathMatcher
@@ -281,10 +283,15 @@ class StorageController(private val storageService: StorageService) {
         val bestMatchPattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) as? String
             ?: throw BusinessException(ErrorCode.BAD_REQUEST, "无法解析对象路径")
         val key = AntPathMatcher().extractPathWithinPattern(bestMatchPattern, pathWithinMapping)
-        if (key.isBlank()) {
+        val decodedKey = try {
+            UriUtils.decode(key, StandardCharsets.UTF_8)
+        } catch (_: IllegalArgumentException) {
+            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 编码非法")
+        }
+        if (decodedKey.isBlank()) {
             throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 不能为空")
         }
-        return key
+        return decodedKey
     }
 
     private fun buildObjectUrl(bucket: String, key: String): String {
