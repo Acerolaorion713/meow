@@ -1,13 +1,136 @@
 import katex from '@vscode/markdown-it-katex'
 import hljs from 'highlight.js'
 import MarkdownItCopyCode from 'markdown-it-copy-code'
-import MarkdownIt, { type Options as MarkdownItOptions, type PluginSimple } from 'markdown-it'
+import MarkdownIt, { type PluginSimple } from 'markdown-it'
 // @ts-expect-error: markdown-it-mark lacks type definitions
 import mark from 'markdown-it-mark'
 // @ts-expect-error: markdown-it-quote lacks type definitions
 import markdownQuote from 'markdown-it-quote'
 
-const escapeHtml = MarkdownIt().utils.escapeHtml
+let currentParaIndex = 0
+
+type MarkdownTokenLike = {
+    type: string
+}
+
+type RuleName =
+    | 'paragraph_open'
+    | 'heading_open'
+    | 'table_open'
+    | 'bullet_list_open'
+    | 'ordered_list_open'
+    | 'fence'
+    | 'math_block'
+
+const blockRules: RuleName[] = [
+    'paragraph_open',
+    'heading_open',
+    'table_open',
+    'bullet_list_open',
+    'ordered_list_open',
+    'fence',
+    'math_block',
+]
+
+function isParagraphInsideList(tokens: MarkdownTokenLike[], idx: number): boolean {
+    let listDepth = 0
+
+    for (let i = 0; i < idx; i += 1) {
+        const token = tokens[i]
+        if (typeof token === 'undefined') {
+            continue
+        }
+
+        if (token.type === 'bullet_list_open' || token.type === 'ordered_list_open') {
+            listDepth += 1
+            continue
+        }
+
+        if (token.type === 'bullet_list_close' || token.type === 'ordered_list_close') {
+            listDepth = Math.max(0, listDepth - 1)
+        }
+    }
+
+    return listDepth > 0
+}
+
+function nextParaIndex(): string {
+    currentParaIndex += 1
+    return String(currentParaIndex)
+}
+
+function addDataParaToOpeningTag(html: string, dataPara: string): string {
+    const openingTagMatch = html.match(/^<([a-zA-Z][\w-]*)\b/)
+    if (!openingTagMatch) {
+        return html
+    }
+    const tagName = openingTagMatch[1]
+    const openTagRegex = new RegExp(`^<${tagName}\\b`)
+    return html.replace(openTagRegex, `<${tagName} data-para="${dataPara}"`)
+}
+
+function isBlockSyntaxLine(line: string): boolean {
+    return (
+        /^#{1,6}\s/.test(line)
+        || /^>\s?/.test(line)
+        || /^([-*+]\s|\d+\.\s)/.test(line)
+        || /^\|.*\|$/.test(line)
+        || /^[:\-\s|]+$/.test(line)
+        || /^```/.test(line)
+        || /^---+$/.test(line)
+        || /^\[\[.*\]\]/.test(line)
+    )
+}
+
+function normalizeParagraphsByNewline(content: string): string {
+    const lines = content.split(/\r?\n/)
+    const normalized: string[] = []
+    let inCodeFence = false
+
+    for (let i = 0; i < lines.length; i += 1) {
+        const line = lines[i]
+        if (typeof line === 'undefined') {
+            continue
+        }
+
+        const trimmed = line.trim()
+
+        if (/^```/.test(trimmed)) {
+            inCodeFence = !inCodeFence
+            normalized.push(line)
+            continue
+        }
+
+        if (inCodeFence) {
+            normalized.push(line)
+            continue
+        }
+
+        normalized.push(line)
+
+        if (trimmed === '') {
+            continue
+        }
+
+        const nextLine = lines[i + 1]
+        if (typeof nextLine === 'undefined') {
+            continue
+        }
+
+        const nextTrimmed = nextLine.trim()
+        if (nextTrimmed === '') {
+            continue
+        }
+
+        if (isBlockSyntaxLine(trimmed) || isBlockSyntaxLine(nextTrimmed)) {
+            continue
+        }
+
+        normalized.push('')
+    }
+
+    return normalized.join('\n')
+}
 
 const highlight: (str: string, lang: string) => string = (str, lang) => {
     if (lang && hljs.getLanguage(lang)) {
@@ -43,6 +166,38 @@ md.use(MarkdownItCopyCode, {
 
 const defaultValidateLink = md.validateLink
 
+blockRules.forEach((rule) => {
+    const defaultRender = md.renderer.rules[rule]
+
+    md.renderer.rules[rule] = (tokens, idx, options, env, self): string => {
+        const token = tokens[idx]
+        if (!token) {
+            return defaultRender ? defaultRender(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options)
+        }
+
+        if (rule === 'heading_open') {
+            const headingLevel = Number.parseInt(token.tag.replace('h', ''), 10)
+            if (Number.isNaN(headingLevel) || headingLevel < 3 || headingLevel > 6) {
+                return defaultRender ? defaultRender(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options)
+            }
+        }
+
+        if (rule === 'paragraph_open' && isParagraphInsideList(tokens, idx)) {
+            return defaultRender ? defaultRender(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options)
+        }
+
+        const dataPara = nextParaIndex()
+
+        if (rule === 'fence' || rule === 'math_block') {
+            const rendered = defaultRender ? defaultRender(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options)
+            return addDataParaToOpeningTag(rendered, dataPara)
+        }
+
+        token.attrSet('data-para', dataPara)
+        return defaultRender ? defaultRender(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options)
+    }
+})
+
 md.validateLink = (url: string): boolean => {
     if (url.startsWith('action://')) {
         return true
@@ -55,5 +210,7 @@ export function renderContent(content: string): string {
         return ''
     }
 
-    return md.render(content)
+    currentParaIndex = 0
+    const normalizedContent = normalizeParagraphsByNewline(content)
+    return md.render(normalizedContent)
 }
