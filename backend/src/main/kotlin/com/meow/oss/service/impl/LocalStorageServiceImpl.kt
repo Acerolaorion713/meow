@@ -51,6 +51,7 @@ class LocalStorageServiceImpl(
         val safeBucket = normalizeBucket(bucketName)
         val safeKey = normalizeObjectKey(objectKey)
         val now = LocalDateTime.now()
+        val previousMeta = objectMetaDataMapper.findByBucketAndKey(safeBucket, safeKey)
 
         val digest = MessageDigest.getInstance("SHA-256")
         val tempFile = Files.createTempFile(tempPath, "obj-", ".tmp")
@@ -97,6 +98,8 @@ class LocalStorageServiceImpl(
                     createdAt = now,
                 ),
             )
+
+            cleanupIfUnreferenced(previousMeta)
             return safeKey
         } catch (ex: Exception) {
             Files.deleteIfExists(tempFile)
@@ -188,6 +191,7 @@ class LocalStorageServiceImpl(
         val safeBucket = normalizeBucket(bucketName)
         val safeKey = normalizeObjectKey(objectKey)
         val upload = findUpload(uploadId, safeBucket, safeKey)
+        val previousMeta = objectMetaDataMapper.findByBucketAndKey(safeBucket, safeKey)
 
         val uploadDir = tempPath.resolve(uploadId)
         if (!Files.isDirectory(uploadDir)) {
@@ -203,6 +207,7 @@ class LocalStorageServiceImpl(
         if (partFiles.isEmpty()) {
             throw BusinessException(ErrorCode.STORAGE_MULTIPART_INCOMPLETE)
         }
+        validateContiguousParts(partFiles)
 
         val mergedTemp = Files.createTempFile(tempPath, "merge-", ".tmp")
         val digest = MessageDigest.getInstance("SHA-256")
@@ -273,6 +278,7 @@ class LocalStorageServiceImpl(
             multipartUploadMapper.deleteByUploadId(upload.uploadId)
 
             cleanupDirectory(uploadDir)
+            cleanupIfUnreferenced(previousMeta)
             return upload.objectKey
         } catch (ex: BusinessException) {
             Files.deleteIfExists(mergedTemp)
@@ -388,7 +394,46 @@ class LocalStorageServiceImpl(
         if (normalized.isBlank()) {
             throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 不能为空")
         }
+        if (Regex("(?i)%2e|%2f|%5c").containsMatchIn(normalized)) {
+            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 含有危险编码")
+        }
+        if (normalized.contains('\\')) {
+            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 不允许包含反斜杠")
+        }
+        val segments = normalized.split('/')
+        if (segments.any { it.isBlank() || it == "." || it == ".." }) {
+            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 非法")
+        }
         return normalized
+    }
+
+    private fun validateContiguousParts(partFiles: List<Path>) {
+        val partNumbers = partFiles.map { parsePartNumber(it.fileName.toString()) }.sorted()
+        if (partNumbers.first() != 1) {
+            throw BusinessException(ErrorCode.STORAGE_MULTIPART_INCOMPLETE, "分片不完整，必须从 part 1 开始")
+        }
+        val hasGap = partNumbers.zipWithNext().any { (left, right) -> right != left + 1 }
+        if (hasGap) {
+            throw BusinessException(ErrorCode.STORAGE_MULTIPART_INCOMPLETE, "分片不完整，存在缺失分片")
+        }
+    }
+
+    private fun parsePartNumber(fileName: String): Int {
+        val number = fileName.removePrefix("part-").toIntOrNull()
+            ?: throw BusinessException(ErrorCode.STORAGE_PART_INVALID, "分片文件名非法: $fileName")
+        if (number <= 0) {
+            throw BusinessException(ErrorCode.STORAGE_PART_INVALID, "分片编号无效: $fileName")
+        }
+        return number
+    }
+
+    private fun cleanupIfUnreferenced(previousMeta: ObjectMetaData?) {
+        if (previousMeta == null) {
+            return
+        }
+        if (objectMetaDataMapper.countByFileHash(previousMeta.fileHash) == 0L) {
+            Files.deleteIfExists(Path.of(previousMeta.physicalPath))
+        }
     }
 
     private fun resolveHashedPath(fileHash: String): Path {
