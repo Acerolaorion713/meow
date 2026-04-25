@@ -5,6 +5,7 @@
 - 将 OSS 现有功能集成测试从单文件拆分为可维护的专题文件。
 - 新增压力测试与性能测试样例，形成分层测试结构。
 - 保证默认 CI 只跑功能集成，压力/性能测试按需执行。
+- 统一资源语义，全面废弃包含 JSON Body 的历史令牌/签名申请接口。
 
 ## 主要改动
 
@@ -62,6 +63,13 @@
    1. `stress-tests`：运行 `stress`
    2. `perf-tests`：运行 `perf`
 
+### 5. API 风格纯净度提升（废弃历史接口）
+
+1. 移除了旧版的 `POST /api/storage/token/write` 和 `POST /api/storage/sign/read` 接口。
+2. 令牌与签名申请全面切换至基于对象路径和 Query 参数重载的 S3 风格：`POST /file/{bucket}/{key}?tokenWrite=1`。
+3. 移除了繁琐的 JSON Request Body，实现生命周期与资源路径的高度统一。
+4. 同步更新了项目 README 与 OSS 模块 README 的接口契约，并完成了全部集成测试套件的接口平移。
+
 ## 验证结果
 
 1. `./mvnw.cmd clean test` 通过，CI 默认链路可用。
@@ -82,4 +90,5 @@
 ## 结论
 
 - OSS 测试体系从“单体功能集成测试”升级为“CI 集成 + 压力 + 性能”三层结构。
+- 存储访问层接口彻底完成了向 RESTful/S3 风格的演进，不再需要冗余的 JSON Body。
 - 后续可基于该结构持续扩展 1GiB~10GiB 长时样例与历史性能趋势跟踪。
