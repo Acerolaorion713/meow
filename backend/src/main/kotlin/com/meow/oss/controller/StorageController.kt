@@ -25,7 +25,6 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
-import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestMethod
@@ -63,19 +62,6 @@ class StorageController(private val storageService: StorageService) {
         val key = extractObjectKey(request)
         val (sign, expires) = storageService.createReadSignature(bucket, key, expireSeconds)
         val url = buildSignedReadUrl(bucket, key, expires, sign)
-        return ApiResponse.success(ReadSignResponse(sign = sign, expires = expires, url = url))
-    }
-
-    @PostMapping("/api/storage/token/write")
-    fun createWriteToken(@Valid @RequestBody request: WriteTokenRequest): ApiResponse<WriteTokenResponse> {
-        val (token, expires) = storageService.createWriteToken(request.bucket, request.key, request.expireSeconds)
-        return ApiResponse.success(WriteTokenResponse(token = token, expires = expires))
-    }
-
-    @PostMapping("/api/storage/sign/read")
-    fun createReadSign(@Valid @RequestBody request: ReadSignRequest): ApiResponse<ReadSignResponse> {
-        val (sign, expires) = storageService.createReadSignature(request.bucket, request.key, request.expireSeconds)
-        val url = buildSignedReadUrl(request.bucket, request.key, expires, sign)
         return ApiResponse.success(ReadSignResponse(sign = sign, expires = expires, url = url))
     }
 
@@ -345,27 +331,9 @@ class StorageController(private val storageService: StorageService) {
         val size: Long,
     )
 
-    data class WriteTokenRequest(
-        @field:NotBlank(message = "bucket 不能为空")
-        val bucket: String,
-        @field:NotBlank(message = "key 不能为空")
-        val key: String,
-        @field:Min(value = 30, message = "expireSeconds 不能小于 30 秒")
-        val expireSeconds: Long? = null,
-    )
-
     data class WriteTokenResponse(
         val token: String,
         val expires: Long,
-    )
-
-    data class ReadSignRequest(
-        @field:NotBlank(message = "bucket 不能为空")
-        val bucket: String,
-        @field:NotBlank(message = "key 不能为空")
-        val key: String,
-        @field:Min(value = 30, message = "expireSeconds 不能小于 30 秒")
-        val expireSeconds: Long? = null,
     )
 
     data class ReadSignResponse(
