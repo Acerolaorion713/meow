@@ -43,6 +43,29 @@ import org.springframework.util.AntPathMatcher
 @RestController
 class StorageController(private val storageService: StorageService) {
 
+    @PostMapping(value = ["/file/{bucket}/**"], params = ["tokenWrite"])
+    fun createWriteTokenByObject(
+        @PathVariable bucket: String,
+        @RequestParam(value = "expireSeconds", required = false) expireSeconds: Long?,
+        request: HttpServletRequest,
+    ): ApiResponse<WriteTokenResponse> {
+        val key = extractObjectKey(request)
+        val (token, expires) = storageService.createWriteToken(bucket, key, expireSeconds)
+        return ApiResponse.success(WriteTokenResponse(token = token, expires = expires))
+    }
+
+    @PostMapping(value = ["/file/{bucket}/**"], params = ["signRead"])
+    fun createReadSignByObject(
+        @PathVariable bucket: String,
+        @RequestParam(value = "expireSeconds", required = false) expireSeconds: Long?,
+        request: HttpServletRequest,
+    ): ApiResponse<ReadSignResponse> {
+        val key = extractObjectKey(request)
+        val (sign, expires) = storageService.createReadSignature(bucket, key, expireSeconds)
+        val url = buildSignedReadUrl(bucket, key, expires, sign)
+        return ApiResponse.success(ReadSignResponse(sign = sign, expires = expires, url = url))
+    }
+
     @PostMapping("/api/storage/token/write")
     fun createWriteToken(@Valid @RequestBody request: WriteTokenRequest): ApiResponse<WriteTokenResponse> {
         val (token, expires) = storageService.createWriteToken(request.bucket, request.key, request.expireSeconds)
@@ -52,12 +75,7 @@ class StorageController(private val storageService: StorageService) {
     @PostMapping("/api/storage/sign/read")
     fun createReadSign(@Valid @RequestBody request: ReadSignRequest): ApiResponse<ReadSignResponse> {
         val (sign, expires) = storageService.createReadSignature(request.bucket, request.key, request.expireSeconds)
-        val url = ServletUriComponentsBuilder.fromCurrentContextPath()
-            .path("/file/{bucket}/{key}")
-            .queryParam("expires", expires)
-            .queryParam("sign", sign)
-            .buildAndExpand(request.bucket, request.key)
-            .toUriString()
+        val url = buildSignedReadUrl(request.bucket, request.key, expires, sign)
         return ApiResponse.success(ReadSignResponse(sign = sign, expires = expires, url = url))
     }
 
@@ -297,6 +315,15 @@ class StorageController(private val storageService: StorageService) {
     private fun buildObjectUrl(bucket: String, key: String): String {
         return ServletUriComponentsBuilder.fromCurrentContextPath()
             .path("/file/{bucket}/{key}")
+            .buildAndExpand(bucket, key)
+            .toUriString()
+    }
+
+    private fun buildSignedReadUrl(bucket: String, key: String, expires: Long, sign: String): String {
+        return ServletUriComponentsBuilder.fromCurrentContextPath()
+            .path("/file/{bucket}/{key}")
+            .queryParam("expires", expires)
+            .queryParam("sign", sign)
             .buildAndExpand(bucket, key)
             .toUriString()
     }
