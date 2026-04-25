@@ -71,12 +71,13 @@
 补充实测（2026-04-25）：
 
 1. `./mvnw.cmd test -Pperf-tests` 全量通过。
-2. `./mvnw.cmd test -Pstress-tests` 发现并发 `complete` 场景下存在 500，定位于 `StorageMultipartStressTest.shouldHandleConcurrentCompleteAttemptsWithoutServerError`。
+2. `./mvnw.cmd test -Pstress-tests` 在修复前发现并发 `complete` 场景下存在 500，定位于 `StorageMultipartStressTest.shouldHandleConcurrentCompleteAttemptsWithoutServerError`。
+3. 修复后复测：`./mvnw.cmd test -Pstress-tests` 全量通过（9/9）。
 
-## 已知问题
+## 问题处理
 
-1. 并发完成同一 `uploadId` 时，服务端当前仍可能抛出 500。
-2. 该问题属于并发一致性缺口，建议后续在服务层加状态机保护（幂等完成或显式冲突码），并补充对应回归测试。
+1. 在 `LocalStorageServiceImpl.completeMultipartUpload` 增加 uploadId 级别互斥锁，确保同一 uploadId 并发 complete 串行化。
+2. 修复效果：并发 complete 不再出现 500，第二请求会落到业务态（例如任务不存在），符合压力测试预期。
 
 ## 结论
 
