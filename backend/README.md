@@ -31,7 +31,7 @@
 
 ## 3. 前端需要知道的 API 与数据契约
 
-以下是前端联调时最常用的约定。
+以下内容面向前端联调，覆盖当前后端所有对外 API（auth/user/oss）。
 
 ### 3.1 通用响应结构
 
@@ -56,22 +56,162 @@
 2. OSS 写操作额外需要 `X-Write-Token`。
 3. OSS 私有读需要 `expires + sign` 查询参数。
 
-### 3.3 OSS 常用联调接口
+### 3.3 Auth 模块 API 与数据契约
+
+#### 3.3.1 注册
+
+`POST /api/auth/register`
+
+请求体：
+
+```json
+{
+	"username": "demo_user",
+	"nickname": "Demo",
+	"email": "demo@example.com",
+	"password": "123456"
+}
+```
+
+字段约束：
+
+1. `username`: 4-50
+2. `nickname`: 2-50
+3. `email`: 合法邮箱，最长 100
+4. `password`: 6-20
+
+成功响应：`data = null`
+
+#### 3.3.2 登录
+
+`POST /api/auth/login`
+
+请求体：
+
+```json
+{
+	"account": "demo_user",
+	"password": "123456"
+}
+```
+
+响应 `data`：
+
+```json
+{
+	"accessToken": "...",
+	"refreshToken": "...",
+	"tokenType": "Bearer",
+	"expiresIn": 1800,
+	"user": {
+		"id": 1,
+		"username": "demo_user",
+		"nickname": "Demo",
+		"email": "demo@example.com",
+		"avatarUrl": null,
+		"role": "USER",
+		"status": "ACTIVE",
+		"level": 1,
+		"createdAt": "2026-04-25T15:00:00"
+	}
+}
+```
+
+#### 3.3.3 刷新 token
+
+`POST /api/auth/refresh`
+
+请求体：
+
+```json
+{
+	"refreshToken": "..."
+}
+```
+
+响应 `data`：
+
+```json
+{
+	"accessToken": "...",
+	"tokenType": "Bearer",
+	"expiresIn": 1800
+}
+```
+
+#### 3.3.4 登出
+
+`POST /api/auth/logout`
+
+请求体：
+
+```json
+{
+	"refreshToken": "..."
+}
+```
+
+成功响应：`data = null`
+
+### 3.4 User 模块 API 与数据契约
+
+#### 3.4.1 当前用户信息
+
+`GET /api/users/me`
+
+请求头：
+
+1. `Authorization: Bearer <accessToken>`
+
+响应 `data`：
+
+```json
+{
+	"id": 1,
+	"username": "demo_user",
+	"nickname": "Demo",
+	"email": "demo@example.com",
+	"avatarUrl": null,
+	"role": "USER",
+	"status": "ACTIVE",
+	"level": 1,
+	"createdAt": "2026-04-25T15:00:00"
+}
+```
+
+### 3.5 OSS 模块 API 与数据契约
 
 详细行为见 [OSS 模块说明](src/main/kotlin/com/meow/oss/README.md)。
 
 高频接口：
 
-1. `POST /api/storage/token/write`：申请写令牌
-2. `POST /api/storage/sign/read`：申请私有读签名
-3. `PUT /file/{bucket}/{key}`：上传对象
-4. `GET /file/{bucket}/{key}`：下载对象（支持 Range）
-5. `GET /file/{bucket}/{key}?meta=1`：对象元数据
-6. `POST /file/{bucket}/{key}?uploads=1`：初始化分片
-7. `PUT /file/{bucket}/{key}?uploadId=...&partNumber=...`：上传分片
-8. `POST /file/{bucket}/{key}?uploadId=...&complete=1`：完成分片
+1. `PUT /file/{bucket}/{key}`：上传对象
+2. `GET /file/{bucket}/{key}`：下载对象（支持 Range）
+3. `GET /file/{bucket}/{key}?meta=1`：对象元数据
+4. `POST /file/{bucket}/{key}?uploads=1`：初始化分片
+5. `PUT /file/{bucket}/{key}?uploadId=...&partNumber=...`：上传分片
+6. `POST /file/{bucket}/{key}?uploadId=...&complete=1`：完成分片
 
-### 3.4 常见错误码（前端需适配）
+写令牌/读签名接口（两套风格，兼容共存）：
+
+1. 旧接口（保留）：
+	1. `POST /api/storage/token/write`
+	2. `POST /api/storage/sign/read`
+2. 类 S3 风格新接口（推荐）：
+	1. `POST /file/{bucket}/{key}?tokenWrite=1&expireSeconds=300`
+	2. `POST /file/{bucket}/{key}?signRead=1&expireSeconds=300`
+
+签名返回结构：
+
+```json
+{
+  "sign": "...",
+  "expires": 1760000000,
+  "url": "http://localhost:8080/file/private/a/b.txt?expires=1760000000&sign=..."
+}
+```
+
+### 3.6 常见错误码（前端需适配）
 
 1. `1007 TOKEN_INVALID`
 2. `1008 TOKEN_EXPIRED`
@@ -79,6 +219,7 @@
 4. `2003 STORAGE_UPLOAD_NOT_FOUND`
 5. `2004 STORAGE_PART_INVALID`
 6. `2005 STORAGE_MULTIPART_INCOMPLETE`
+7. `2500 STORAGE_IO_ERROR`
 
 ## 4. 本地启动指南
 
