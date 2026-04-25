@@ -8,6 +8,7 @@ import com.meow.security.jwt.JwtTokenProvider
 import java.io.ByteArrayInputStream
 import java.nio.file.Files
 import java.time.LocalDateTime
+import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyLong
@@ -37,6 +38,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 @SpringBootTest
 @AutoConfigureMockMvc(addFilters = false)
 @ActiveProfiles("test")
+@Tag("ci")
 class StorageControllerTest {
 
     @Autowired
