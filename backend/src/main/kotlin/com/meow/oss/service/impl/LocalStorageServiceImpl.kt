@@ -21,6 +21,8 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.Comparator
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import kotlin.streams.toList
@@ -34,6 +36,7 @@ class LocalStorageServiceImpl(
 
     private val basePath: Path = Path.of(storageProperties.basePath).toAbsolutePath().normalize()
     private val tempPath: Path = Path.of(storageProperties.tempPath).toAbsolutePath().normalize()
+    private val uploadCompletionLocks = ConcurrentHashMap<String, ReentrantLock>()
 
     init {
         Files.createDirectories(basePath)
@@ -188,6 +191,9 @@ class LocalStorageServiceImpl(
 
     @Transactional(transactionManager = "storageTransactionManager")
     override fun completeMultipartUpload(bucketName: String, objectKey: String, uploadId: String): String {
+        val completionLock = uploadCompletionLocks.computeIfAbsent(uploadId) { ReentrantLock() }
+        completionLock.lock()
+        try {
         val safeBucket = normalizeBucket(bucketName)
         val safeKey = normalizeObjectKey(objectKey)
         val upload = findUpload(uploadId, safeBucket, safeKey)
@@ -289,6 +295,12 @@ class LocalStorageServiceImpl(
                 Files.deleteIfExists(finalPhysicalPath)
             }
             throw BusinessException(ErrorCode.STORAGE_IO_ERROR, "分片合并失败: ${ex.message}")
+        }
+        } finally {
+            completionLock.unlock()
+            if (!completionLock.hasQueuedThreads()) {
+                uploadCompletionLocks.remove(uploadId, completionLock)
+            }
         }
     }
 
