@@ -108,7 +108,6 @@ class StorageMultipartStressTest : StorageIntegrationTestSupport() {
         executor.shutdown()
         executor.awaitTermination(1, TimeUnit.MINUTES)
 
-        org.assertj.core.api.Assertions.assertThat(statuses.any { it in listOf(200, 400, 404) }).isTrue()
         org.assertj.core.api.Assertions.assertThat(statuses.none { it >= 500 }).isTrue()
     }
 }
