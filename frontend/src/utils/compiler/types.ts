@@ -59,3 +59,12 @@ export interface HtmlNode {
   content: string
   htmlContent?: string
 }
+
+export interface TutorialStep {
+  title: string
+  meta: Record<string, any>
+  content: string
+  htmlContent: string
+  briefHtmlContent: string | null
+  metaRaw: string
+}

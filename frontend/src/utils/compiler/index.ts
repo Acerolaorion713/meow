@@ -1,7 +1,7 @@
 import { CompilerError } from './errors'
 import { lexSource } from './lexer'
 import { parseContentChunk, parseMetaChunk } from './parser'
-import type { StepNode, Paragraph, HtmlNode } from './types'
+import type { StepNode, Paragraph, TutorialStep } from './types'
 import { renderContent } from './renderer'
 
 export * from './errors'
@@ -73,14 +73,49 @@ function flattenContentToMarkdown(content: { paragraphs: Paragraph[] }): string 
   return content.paragraphs.map((paragraph) => paragraphToMarkdown(paragraph)).join('\n\n')
 }
 
-export function parseDSL(rawMarkdown: string): HtmlNode[] {
+const SECTION_REGEX =
+  /---\r?\n([\s\S]*?)\r?\n---\r?\n+##\s+([^\r\n]+)\r?\n([\s\S]*?)(?=\r?\n---\r?\n|$)/g
+const BRIEF_REGEX = />-([\s\S]*?)<-/
+
+function parseBySectionRegex(rawMarkdown: string): TutorialStep[] {
+  const sections = Array.from(rawMarkdown.matchAll(SECTION_REGEX))
+  if (sections.length === 0) {
+    return []
+  }
+
+  return sections.map((section) => {
+    const metaRaw = (section[1] ?? '').trim()
+    const title = (section[2] ?? '').trim()
+    const content = (section[3] ?? '').trim()
+    const briefRaw = section[1]?.match(BRIEF_REGEX)?.[1]?.trim() ?? ''
+
+    return {
+      title,
+      meta: {},
+      content,
+      htmlContent: renderToHtml(content),
+      briefHtmlContent: briefRaw ? renderToHtml(briefRaw) : null,
+      metaRaw,
+    }
+  })
+}
+
+export function parseDSL(rawMarkdown: string): TutorialStep[] {
   try {
+    const regexParsed = parseBySectionRegex(rawMarkdown)
+    if (regexParsed.length > 0) {
+      return regexParsed
+    }
+
     const steps = compileSteps(rawMarkdown)
 
     return steps.map((step) => ({
       title: step.content.title,
       meta: step.meta as Record<string, any>,
       content: flattenContentToMarkdown(step.content),
+      htmlContent: renderToHtml(flattenContentToMarkdown(step.content)),
+      briefHtmlContent: step.meta.fastTrack ? renderToHtml(step.meta.fastTrack) : null,
+      metaRaw: '',
     }))
   } catch (error: unknown) {
     if (error instanceof CompilerError) {

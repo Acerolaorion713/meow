@@ -14,8 +14,12 @@
                     <v-chip size="small" color="primary" variant="tonal">
                         Step {{ currentStepData.order }} / {{ renderedSteps.length }}
                     </v-chip>
+                    <v-btn v-if="currentStepData.briefHtmlContent" class="soft-nav-btn" variant="outlined" size="small"
+                        prepend-icon="mdi-flash-outline" @click="toggleBriefMode">
+                        {{ isBriefMode ? '返回全文' : '极速省流' }}
+                    </v-btn>
                     <v-pagination v-model="currentPage" :length="renderedSteps.length" :total-visible="6"
-                        density="comfortable" rounded="circle" class="step-pagination"
+                        density="comfortable" rounded="lg" class="step-pagination"
                         @update:model-value="onPageChange" />
                 </div>
 
@@ -24,7 +28,11 @@
                 </h2>
             </header>
 
-            <div class="markdown-body no-border" v-html="currentStepData.htmlContent" />
+            <transition name="fade" mode="out-in">
+                <div :key="`${currentPage}-${isBriefMode ? 'brief' : 'full'}`" class="markdown-body no-border"
+                    :class="{ 'is-brief-view': isBriefMode }"
+                    v-html="isBriefMode && currentStepData.briefHtmlContent ? currentStepData.briefHtmlContent : currentStepData.htmlContent" />
+            </transition>
 
             <footer class="step-footer">
                 <div class="step-nav-row">
@@ -41,7 +49,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useCopyCode } from 'markdown-it-copy-code'
-import { parseDSL, renderToHtml, TutorialCompileError } from '@/utils/compiler'
+import { parseDSL, TutorialCompileError } from '@/utils/compiler'
 import 'katex/dist/katex.min.css'
 import 'highlight.js/styles/atom-one-dark.css'
 import 'markdown-it-copy-code/styles/base.css'
@@ -51,6 +59,8 @@ interface RenderedStep {
     order: number
     title: string
     htmlContent: string
+    briefHtmlContent: string | null
+    metaRaw: string
 }
 
 type HighlightMode = 'none' | 'page' | 'paragraph'
@@ -63,6 +73,7 @@ const rootRef = ref<HTMLElement | null>(null)
 const currentPage = ref<number>(1)
 const activePara = ref<number | null>(null)
 const highlightMode = ref<HighlightMode>('none')
+const isBriefMode = ref<boolean>(false)
 const renderedSteps = ref<RenderedStep[]>([])
 const compileError = ref<TutorialCompileError | null>(null)
 
@@ -111,10 +122,13 @@ watch(
             renderedSteps.value = nodes.map((node, index) => ({
                 order: index + 1,
                 title: node.title,
-                htmlContent: renderToHtml(node.content),
+                htmlContent: node.htmlContent,
+                briefHtmlContent: node.briefHtmlContent,
+                metaRaw: node.metaRaw,
             }))
             compileError.value = null
             resetHighlight()
+            isBriefMode.value = false
 
             if (renderedSteps.value.length === 0) {
                 currentPage.value = 1
@@ -147,10 +161,26 @@ watch(
 )
 
 watch(currentPage, () => {
+    if (!currentStepData.value?.briefHtmlContent) {
+        isBriefMode.value = false
+    }
+
     nextTick(() => {
         applyActiveParagraphClass()
     })
 })
+
+function toggleBriefMode(): void {
+    if (!currentStepData.value?.briefHtmlContent) {
+        isBriefMode.value = false
+        return
+    }
+
+    isBriefMode.value = !isBriefMode.value
+    nextTick(() => {
+        applyActiveParagraphClass()
+    })
+}
 
 function onPageChange(page: number): void {
     currentPage.value = page
@@ -373,54 +403,4 @@ onMounted(() => {
   color: initial !important;
 } */
 
-/* 1. 彻底移除所有按钮的默认遮罩层（防止变黑/变灰） */
-:deep(.v-btn__overlay) {
-    display: none !important;
-}
-
-/* 2. 统一基础样式：透明背景，极淡边框 */
-:deep(.soft-nav-btn),
-:deep(.v-pagination .v-btn) {
-    background-color: transparent !important;
-    border: 1px solid rgba(39, 85, 236, 0.08) !important;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
-    color: rgba(0, 0, 0, 0.7) !important;
-    /* 默认文字颜色 */
-    box-shadow: none !important;
-}
-
-/* 3. 悬停状态 (Hover)：极浅蓝色边框 + 文字变蓝 */
-:deep(.soft-nav-btn:hover),
-:deep(.v-pagination .v-btn:not(.v-pagination__item--active):hover) {
-    /* 背景保持几乎透明（0.03 仅作为微弱感知） */
-    background-color: rgba(33, 150, 243, 0.03) !important;
-    /* 边框变为浅蓝色 */
-    border-color: rgba(33, 150, 243, 0.3) !important;
-    /* 只有文字变蓝，不加背景遮挡 */
-    color: #2196f3 !important;
-    /* 使用外发光（阴影）替代色块反馈 */
-    box-shadow: 0 0 10px rgba(33, 150, 243, 0.1) !important;
-}
-
-/* 4. 修改那个“深色实心”的激活项样式 */
-:deep(.v-pagination__item--active .v-btn) {
-    /* 移除实心蓝色，改为浅蓝色边框和背景 */
-    background-color: rgba(33, 150, 243, 0.1) !important;
-    color: #1976d2 !important;
-    border: 1px solid rgba(33, 150, 243, 0.5) !important;
-    font-weight: bold;
-}
-
-/* 5. 点击状态 (Active)：物理反馈 */
-:deep(.soft-nav-btn:active),
-:deep(.v-pagination .v-btn:active) {
-    background-color: rgba(33, 150, 243, 0.1) !important;
-    transform: scale(0.95);
-    /* 按钮轻微缩小，这是最好的点击反馈 */
-}
-
-/* 6. 禁用波纹效果（它在点击时会产生扩散的色块，干扰文字） */
-:deep(.v-ripple__container) {
-    display: none !important;
-}
 </style>
