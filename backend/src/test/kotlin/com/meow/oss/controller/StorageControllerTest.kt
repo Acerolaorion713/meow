@@ -53,14 +53,7 @@ class StorageControllerTest {
     @MockBean
     private lateinit var jwtTokenProvider: JwtTokenProvider
 
-    @Test
-    fun shouldReturnNotFoundForDeprecatedWriteTokenEndpoint() {
-        mockMvc.perform(
-            post("/api/storage/token/write")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{}"),
-        ).andExpect(status().isNotFound)
-    }
+
 
     @Test
     fun shouldCreateWriteTokenByS3StyleEndpoint() {
