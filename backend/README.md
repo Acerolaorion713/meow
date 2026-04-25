@@ -192,14 +192,10 @@
 5. `PUT /file/{bucket}/{key}?uploadId=...&partNumber=...`：上传分片
 6. `POST /file/{bucket}/{key}?uploadId=...&complete=1`：完成分片
 
-写令牌/读签名接口（两套风格，兼容共存）：
+写令牌/读签名接口：
 
-1. 旧接口（保留）：
-	1. `POST /api/storage/token/write`
-	2. `POST /api/storage/sign/read`
-2. 类 S3 风格新接口（推荐）：
-	1. `POST /file/{bucket}/{key}?tokenWrite=1&expireSeconds=300`
-	2. `POST /file/{bucket}/{key}?signRead=1&expireSeconds=300`
+1. `POST /file/{bucket}/{key}?tokenWrite=1&expireSeconds=300`
+2. `POST /file/{bucket}/{key}?signRead=1&expireSeconds=300`
 
 签名返回结构：
 
