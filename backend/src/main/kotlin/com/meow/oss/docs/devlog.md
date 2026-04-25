@@ -6,6 +6,7 @@
 
 1. [2026-04-17 - OSS V1 基础落地](./devlog/2026-04-17-oss-v1-bootstrap.md)
 2. [2026-04-24 - OSS 鲁棒性增强与测试补全](./devlog/2026-04-24-oss-hardening-and-test-expansion.md)
+3. [2026-04-25 - OSS 测试分层与压测样例落地](./devlog/2026-04-25-oss-test-layering-and-bench-samples.md)
 
 ## 维护约定
 
