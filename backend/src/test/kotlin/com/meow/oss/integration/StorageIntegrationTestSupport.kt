@@ -76,18 +76,10 @@ abstract class StorageIntegrationTestSupport {
 
     protected fun createWriteToken(accessToken: String, bucket: String, key: String): String {
         val result = mockMvc.perform(
-            post("/api/storage/token/write")
-                .contentType(MediaType.APPLICATION_JSON)
+            post("/file/$bucket/$key")
+                .param("tokenWrite", "1")
+                .param("expireSeconds", "300")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .content(
-                    jsonTestUtil.toJson(
-                        mapOf(
-                            "bucket" to bucket,
-                            "key" to key,
-                            "expireSeconds" to 300,
-                        ),
-                    ),
-                ),
         ).andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(0))
             .andReturn()
@@ -98,18 +90,10 @@ abstract class StorageIntegrationTestSupport {
 
     protected fun createReadSignature(accessToken: String, bucket: String, key: String): Pair<Long, String> {
         val result = mockMvc.perform(
-            post("/api/storage/sign/read")
-                .contentType(MediaType.APPLICATION_JSON)
+            post("/file/$bucket/$key")
+                .param("signRead", "1")
+                .param("expireSeconds", "300")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .content(
-                    jsonTestUtil.toJson(
-                        mapOf(
-                            "bucket" to bucket,
-                            "key" to key,
-                            "expireSeconds" to 300,
-                        ),
-                    ),
-                ),
         ).andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(0))
             .andReturn()
