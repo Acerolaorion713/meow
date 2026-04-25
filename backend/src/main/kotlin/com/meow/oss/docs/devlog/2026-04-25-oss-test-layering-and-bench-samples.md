@@ -68,6 +68,16 @@
 2. `./mvnw.cmd test -Pstress-tests -Dtest=StorageSoakStressTest` 通过。
 3. `./mvnw.cmd test -Pperf-tests -Dtest=StorageUploadPerformanceTest` 通过。
 
+补充实测（2026-04-25）：
+
+1. `./mvnw.cmd test -Pperf-tests` 全量通过。
+2. `./mvnw.cmd test -Pstress-tests` 发现并发 `complete` 场景下存在 500，定位于 `StorageMultipartStressTest.shouldHandleConcurrentCompleteAttemptsWithoutServerError`。
+
+## 已知问题
+
+1. 并发完成同一 `uploadId` 时，服务端当前仍可能抛出 500。
+2. 该问题属于并发一致性缺口，建议后续在服务层加状态机保护（幂等完成或显式冲突码），并补充对应回归测试。
+
 ## 结论
 
 - OSS 测试体系从“单体功能集成测试”升级为“CI 集成 + 压力 + 性能”三层结构。
