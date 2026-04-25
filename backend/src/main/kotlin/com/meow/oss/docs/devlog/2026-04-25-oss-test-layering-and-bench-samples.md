@@ -86,6 +86,9 @@
 
 1. 在 `LocalStorageServiceImpl.completeMultipartUpload` 增加 uploadId 级别互斥锁，确保同一 uploadId 并发 complete 串行化。
 2. 修复效果：并发 complete 不再出现 500，第二请求会落到业务态（例如任务不存在），符合压力测试预期。
+3. 修复了全量迁移至 S3 风格 URL 后带来的部分安全边界测试失败问题：
+   - **路径穿越拦截前置**：恶意路径（如 `%2e%2e`、`..`）现在会被 Spring Security 的 `StrictHttpFirewall` 在过滤器层面直接物理阻断，返回原生 400 响应。测试断言从校验业务层 JSON 响应体调整为纯 HTTP 状态码校验。
+   - **URL 规范化机制**：对于双斜杠（`//`），Spring MVC 会在底层自动进行路径规范化（压缩为单斜杠），不再构成安全威胁，移除了关联的非法拦截测试断言。
 
 ## 结论
 
