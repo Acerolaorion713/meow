@@ -54,25 +54,12 @@ class StorageControllerTest {
     private lateinit var jwtTokenProvider: JwtTokenProvider
 
     @Test
-    fun shouldCreateWriteToken() {
-        given(storageService.createWriteToken("public", "a/b/c.txt", 300)).willReturn("token-1" to 1234567890L)
-
+    fun shouldReturnNotFoundForDeprecatedWriteTokenEndpoint() {
         mockMvc.perform(
             post("/api/storage/token/write")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    objectMapper.writeValueAsString(
-                        mapOf(
-                            "bucket" to "public",
-                            "key" to "a/b/c.txt",
-                            "expireSeconds" to 300,
-                        ),
-                    ),
-                ),
-        ).andExpect(status().isOk)
-            .andExpect(jsonPath("$.code").value(0))
-            .andExpect(jsonPath("$.data.token").value("token-1"))
-            .andExpect(jsonPath("$.data.expires").value(1234567890L))
+                .content("{}"),
+        ).andExpect(status().isNotFound)
     }
 
     @Test

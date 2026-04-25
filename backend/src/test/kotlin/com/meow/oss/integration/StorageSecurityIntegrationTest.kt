@@ -51,18 +51,10 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
             .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
 
         val signResult = mockMvc.perform(
-            post("/api/storage/sign/read")
-                .contentType(MediaType.APPLICATION_JSON)
+            post("/file/private/$key")
+                .param("signRead", "1")
+                .param("expireSeconds", "300")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .content(
-                    jsonTestUtil.toJson(
-                        mapOf(
-                            "bucket" to "private",
-                            "key" to key,
-                            "expireSeconds" to 300,
-                        ),
-                    ),
-                ),
         ).andExpect(status().isOk)
             .andReturn()
 
@@ -108,18 +100,10 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
         ).andExpect(status().isOk)
 
         val signResult = mockMvc.perform(
-            post("/api/storage/sign/read")
-                .contentType(MediaType.APPLICATION_JSON)
+            post("/file/private/$key")
+                .param("signRead", "1")
+                .param("expireSeconds", "30")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .content(
-                    jsonTestUtil.toJson(
-                        mapOf(
-                            "bucket" to "private",
-                            "key" to key,
-                            "expireSeconds" to 30,
-                        ),
-                    ),
-                ),
         ).andExpect(status().isOk)
             .andReturn()
 

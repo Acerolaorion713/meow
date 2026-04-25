@@ -31,34 +31,34 @@ class StorageKeyValidationIntegrationTest : StorageIntegrationTestSupport() {
         val accessToken = createAccessToken("storage_user_key_validation")
 
         mockMvc.perform(
-            post("/api/storage/token/write")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .content(jsonTestUtil.toJson(mapOf("bucket" to "public", "key" to "../evil.txt", "expireSeconds" to 300))),
+            post("/file/public/%2e%2e/evil.txt")
+                .param("tokenWrite", "1")
+                .param("expireSeconds", "300")
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken)),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value(ErrorCode.BAD_REQUEST.code))
 
         mockMvc.perform(
-            post("/api/storage/token/write")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .content(jsonTestUtil.toJson(mapOf("bucket" to "public", "key" to "a/../../b.txt", "expireSeconds" to 300))),
+            post("/file/public/a/../../b.txt")
+                .param("tokenWrite", "1")
+                .param("expireSeconds", "300")
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken)),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value(ErrorCode.BAD_REQUEST.code))
 
         mockMvc.perform(
-            post("/api/storage/token/write")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .content(jsonTestUtil.toJson(mapOf("bucket" to "public", "key" to "a//b.txt", "expireSeconds" to 300))),
+            post("/file/public/a//b.txt")
+                .param("tokenWrite", "1")
+                .param("expireSeconds", "300")
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken)),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value(ErrorCode.BAD_REQUEST.code))
 
         mockMvc.perform(
-            post("/api/storage/token/write")
-                .contentType(MediaType.APPLICATION_JSON)
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .content(jsonTestUtil.toJson(mapOf("bucket" to "public", "key" to "%2e%2e/evil.txt", "expireSeconds" to 300))),
+            post("/file/public/%2e%2e/evil2.txt")
+                .param("tokenWrite", "1")
+                .param("expireSeconds", "300")
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken)),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value(ErrorCode.BAD_REQUEST.code))
 
