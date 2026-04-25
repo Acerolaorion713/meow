@@ -76,6 +76,35 @@ class StorageControllerTest {
     }
 
     @Test
+    fun shouldCreateWriteTokenByS3StyleEndpoint() {
+        given(storageService.createWriteToken("public", "a/b/c.txt", 300)).willReturn("token-2" to 1234567999L)
+
+        mockMvc.perform(
+            post("/file/public/a/b/c.txt")
+                .param("tokenWrite", "1")
+                .param("expireSeconds", "300"),
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$.code").value(0))
+            .andExpect(jsonPath("$.data.token").value("token-2"))
+            .andExpect(jsonPath("$.data.expires").value(1234567999L))
+    }
+
+    @Test
+    fun shouldCreateReadSignByS3StyleEndpoint() {
+        given(storageService.createReadSignature("private", "docs/private.txt", 300)).willReturn("sign-abc" to 2233445566L)
+
+        mockMvc.perform(
+            post("/file/private/docs/private.txt")
+                .param("signRead", "1")
+                .param("expireSeconds", "300"),
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$.code").value(0))
+            .andExpect(jsonPath("$.data.sign").value("sign-abc"))
+            .andExpect(jsonPath("$.data.expires").value(2233445566L))
+            .andExpect(jsonPath("$.data.url").value(org.hamcrest.Matchers.containsString("/file/private/docs/private.txt")))
+    }
+
+    @Test
     fun shouldUploadObjectWithMultipartFile() {
         given(
             storageService.putObject(anyString(), anyString(), anyInputStream(), anyString(), anyLong()),
