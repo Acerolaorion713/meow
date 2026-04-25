@@ -83,6 +83,8 @@
 | ------------ | ------ | -------------------------------------------------- | --------------------------- | ----------------------------- |
 | 申请写令牌   | POST   | `/api/storage/token/write`                         | Bearer                      | 返回 `token` 与 `expires`     |
 | 申请读签名   | POST   | `/api/storage/sign/read`                           | Bearer                      | 返回 `sign`、`expires`、`url` |
+| 申请写令牌(S3风格) | POST   | `/file/{bucket}/{key}?tokenWrite=1`               | Bearer                      | 按 bucket/key 申请写令牌       |
+| 申请读签名(S3风格) | POST   | `/file/{bucket}/{key}?signRead=1`                 | Bearer                      | 按 bucket/key 申请读签名       |
 | 小文件上传   | PUT    | `/file/{bucket}/{key}`                             | Bearer + `X-Write-Token`    | 支持 multipart 或 raw bytes   |
 | 初始化分片   | POST   | `/file/{bucket}/{key}?uploads=1`                   | Bearer + `X-Write-Token`    | 返回 `uploadId`               |
 | 上传分片     | PUT    | `/file/{bucket}/{key}?uploadId=...&partNumber=...` | Bearer + `X-Write-Token`    | 上传单个分片                  |
@@ -134,6 +136,10 @@ JSON 接口统一返回 `ApiResponse<T>`：
 }
 ```
 
+S3 风格等价接口：
+
+`POST /file/{bucket}/{key}?tokenWrite=1&expireSeconds=900`
+
 ### 4.3 申请私有读签名
 
 `POST /api/storage/sign/read`
@@ -157,6 +163,10 @@ JSON 接口统一返回 `ApiResponse<T>`：
   "url": "http://localhost:8080/file/private/video/secret.mp4?expires=...&sign=..."
 }
 ```
+
+S3 风格等价接口：
+
+`POST /file/{bucket}/{key}?signRead=1&expireSeconds=300`
 
 ### 4.4 上传对象（PutObject）
 
