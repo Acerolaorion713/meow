@@ -68,23 +68,21 @@
 
 ### 2.3 写令牌机制
 
-1. 先调用 `POST /api/storage/token/write` 申请写令牌。
+1. 先调用 `POST /file/{bucket}/{key}?tokenWrite=1` 申请写令牌。
 2. 写请求在 header 中携带 `X-Write-Token: <token>`。
 3. 写令牌绑定 bucket + key + 过期时间，不能串用。
 
 ### 2.4 私有读签名机制
 
-1. 先调用 `POST /api/storage/sign/read` 获取 `sign` 和 `expires`。
+1. 先调用 `POST /file/{bucket}/{key}?signRead=1` 获取 `sign` 和 `expires`。
 2. 访问私有对象时拼接 `?expires=...&sign=...`。
 
 ## 3. API 总览（当前实现）
 
 | 分类         | Method | Path                                               | 认证要求                    | 说明                          |
 | ------------ | ------ | -------------------------------------------------- | --------------------------- | ----------------------------- |
-| 申请写令牌   | POST   | `/api/storage/token/write`                         | Bearer                      | 返回 `token` 与 `expires`     |
-| 申请读签名   | POST   | `/api/storage/sign/read`                           | Bearer                      | 返回 `sign`、`expires`、`url` |
-| 申请写令牌(S3风格) | POST   | `/file/{bucket}/{key}?tokenWrite=1`               | Bearer                      | 按 bucket/key 申请写令牌       |
-| 申请读签名(S3风格) | POST   | `/file/{bucket}/{key}?signRead=1`                 | Bearer                      | 按 bucket/key 申请读签名       |
+| 申请写令牌 | POST   | `/file/{bucket}/{key}?tokenWrite=1`               | Bearer                      | 按 bucket/key 申请写令牌       |
+| 申请读签名 | POST   | `/file/{bucket}/{key}?signRead=1`                 | Bearer                      | 按 bucket/key 申请读签名       |
 | 小文件上传   | PUT    | `/file/{bucket}/{key}`                             | Bearer + `X-Write-Token`    | 支持 multipart 或 raw bytes   |
 | 初始化分片   | POST   | `/file/{bucket}/{key}?uploads=1`                   | Bearer + `X-Write-Token`    | 返回 `uploadId`               |
 | 上传分片     | PUT    | `/file/{bucket}/{key}?uploadId=...&partNumber=...` | Bearer + `X-Write-Token`    | 上传单个分片                  |
@@ -115,17 +113,8 @@ JSON 接口统一返回 `ApiResponse<T>`：
 
 ### 4.2 申请写令牌
 
-`POST /api/storage/token/write`
+`POST /file/{bucket}/{key}?tokenWrite=1&expireSeconds=300`
 
-请求体：
-
-```json
-{
-  "bucket": "public",
-  "key": "docs/readme.txt",
-  "expireSeconds": 900
-}
-```
 
 响应 `data`：
 
@@ -136,23 +125,10 @@ JSON 接口统一返回 `ApiResponse<T>`：
 }
 ```
 
-S3 风格等价接口：
-
-`POST /file/{bucket}/{key}?tokenWrite=1&expireSeconds=900`
 
 ### 4.3 申请私有读签名
 
-`POST /api/storage/sign/read`
-
-请求体：
-
-```json
-{
-  "bucket": "private",
-  "key": "video/secret.mp4",
-  "expireSeconds": 300
-}
-```
+`POST /file/{bucket}/{key}?signRead=1&expireSeconds=300`
 
 响应 `data`：
 
@@ -163,10 +139,6 @@ S3 风格等价接口：
   "url": "http://localhost:8080/file/private/video/secret.mp4?expires=...&sign=..."
 }
 ```
-
-S3 风格等价接口：
-
-`POST /file/{bucket}/{key}?signRead=1&expireSeconds=300`
 
 ### 4.4 上传对象（PutObject）
 
@@ -339,10 +311,8 @@ curl -X POST "http://localhost:8080/api/auth/login" \
 ### 7.2 申请写令牌
 
 ```bash
-curl -X POST "http://localhost:8080/api/storage/token/write" \
-   -H "Authorization: Bearer <accessToken>" \
-   -H "Content-Type: application/json" \
-   -d '{"bucket":"public","key":"docs/demo.txt","expireSeconds":900}'
+curl -X POST "http://localhost:8080/file/public/docs/demo.txt?tokenWrite=1&expireSeconds=900" \
+   -H "Authorization: Bearer <accessToken>"
 ```
 
 ### 7.3 上传对象
