@@ -1,35 +1,73 @@
 @import './base.css';
 
+html,
+body,
 #app {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 2rem;
-  font-weight: normal;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+}
+
+#app {
+    max-width: none;
+    min-height: 100vh;
+    padding: 0;
+    font-weight: normal;
 }
 
 a,
 .green {
-  text-decoration: none;
-  color: hsla(160, 100%, 37%, 1);
-  transition: 0.4s;
-  padding: 3px;
+    text-decoration: none;
+    color: hsla(160, 100%, 37%, 1);
+    transition: 0.4s;
+    padding: 3px;
 }
 
 @media (hover: hover) {
-  a:hover {
-    background-color: hsla(160, 100%, 37%, 0.2);
-  }
+    a:hover {
+        background-color: hsla(160, 100%, 37%, 0.2);
+    }
 }
 
-@media (min-width: 1024px) {
-  body {
-    display: flex;
-    place-items: center;
-  }
+/* 1. 基础状态：让过渡更顺滑 */
+.v-btn--variant-outlined {
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
 
-  #app {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 0 2rem;
-  }
+/* 2. 悬停状态 (Hover)：核心反馈 */
+/* 增加选择器权重，确保覆盖 Vuetify 默认样式 */
+.v-btn--variant-outlined:hover:not(.v-btn--loading) {
+    /* 边框变深一点点蓝 */
+    border-color: rgba(33, 150, 243, 0.5) !important;
+    /* 文字变蓝 */
+    color: #2196f3 !important;
+    /* 背景淡淡的蓝色，增加视觉丰满度 */
+    background-color: rgba(33, 150, 243, 0.04) !important;
+    /* 轻微阴影，营造悬浮感 */
+    box-shadow: 0 2px 8px rgba(33, 150, 243, 0.15) !important;
+}
+
+/* 3. 分页组件特殊处理：非激活项的悬停 */
+.v-pagination__item:not(.v-pagination__item--active) .v-btn:hover {
+    border-color: #2196f3 !important;
+    color: #2196f3 !important;
+}
+
+/* 4. 点击状态 (Active)：物理缩放反馈 */
+.v-btn:active {
+    transform: scale(0.94);
+}
+.v-pagination .v-btn {
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* 3. 统一调整全局分页的激活态效果 */
+.v-pagination__item--active .v-btn {
+    /* 激活时稍微加一点点内阴影或外发光，更有质感 */
+    box-shadow: 0 2px 4px rgba(33, 150, 243, 0.1) !important;
+    font-weight: 600 !important;
+}
+
+.v-pagination .v-btn--variant-outlined:not(:hover) {
+    border-color: rgba(1, 4, 11, 0.205) !important;
 }
