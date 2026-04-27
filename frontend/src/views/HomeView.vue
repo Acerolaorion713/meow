@@ -2,8 +2,15 @@
     <v-container fluid class="pa-0 home-fullscreen">
         <v-row class="ma-0 align-start">
             <v-col cols="12" md="6" class="pa-4 editor-column">
-                <v-textarea v-model="markdownSource" label="Markdown 编辑器" variant="outlined" hide-details no-resize
-                    rows="1" class="editor-pane" />
+                <v-textarea
+                    v-model="markdownSource"
+                    label="Markdown 编辑器"
+                    variant="outlined"
+                    hide-details
+                    no-resize
+                    rows="1"
+                    class="editor-pane"
+                />
             </v-col>
             <v-col cols="12" md="6" class="pa-4">
                 <MarkdownViewer :source="markdownSource" />

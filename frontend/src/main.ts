@@ -20,7 +20,7 @@ const myCustomTheme = {
         // 覆盖全局悬停透明度，设为 0 可以配合你自己写的 hover 效果
         'hover-opacity': 0,
         'activated-opacity': 0.1,
-    }
+    },
 }
 
 const vuetify = createVuetify({
@@ -40,21 +40,19 @@ const vuetify = createVuetify({
     defaults: {
         VBtn: {
             variant: 'outlined', // 默认使用外框模式 (替代你 CSS 的第 2 点)
-            elevation: 1,       
+            elevation: 1,
             color: 'rgba(0, 0, 0, 0.7)', // 默认文字颜色
-            style: [
-                { border: '1px solid rgba(39, 85, 236, 0.08)' }
-            ]
+            style: [{ border: '1px solid rgba(39, 85, 236, 0.08)' }],
         },
         VPagination: {
-            variant: 'outlined',      // 统一描边模式
-            activeColor: 'primary',   // 统一激活颜色
-            density: 'comfortable',   // 统一间距
-            rounded: 'lg',            // 统一圆角
+            variant: 'outlined', // 统一描边模式
+            activeColor: 'primary', // 统一激活颜色
+            density: 'comfortable', // 统一间距
+            rounded: 'lg', // 统一圆角
             // 核心调整：通过 CSS 变量直接把边框透明度拉低到 0.05
-            style: [{ '--v-border-opacity': '0.05' }]
-        }
-    }
+            style: [{ '--v-border-opacity': '0.05' }],
+        },
+    },
 })
 
 const app = createApp(App)
