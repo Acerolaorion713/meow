@@ -1,10 +1,22 @@
 <template>
     <div ref="rootRef" class="markdown-viewer" @click="onDelegatedClick">
-        <v-alert v-if="compileError" type="error" variant="tonal" border="start" density="comfortable" class="mb-4">
+        <v-alert
+            v-if="compileError"
+            type="error"
+            variant="tonal"
+            border="start"
+            density="comfortable"
+            class="mb-4"
+        >
             第 {{ compileError.lineNumber }} 行：{{ compileError.message }}
         </v-alert>
 
-        <v-alert v-else-if="renderedSteps.length === 0" type="info" variant="tonal" density="comfortable">
+        <v-alert
+            v-else-if="renderedSteps.length === 0"
+            type="info"
+            variant="tonal"
+            density="comfortable"
+        >
             暂无可渲染步骤，请输入教程内容。
         </v-alert>
 
@@ -14,32 +26,68 @@
                     <v-chip size="small" color="primary" variant="tonal">
                         Step {{ currentStepData.order }} / {{ renderedSteps.length }}
                     </v-chip>
-                    <v-btn v-if="currentStepData.briefHtmlContent" class="soft-nav-btn" variant="outlined" size="small"
-                        prepend-icon="mdi-flash-outline" @click="toggleBriefMode">
+                    <v-btn
+                        v-if="currentStepData.briefHtmlContent"
+                        class="soft-nav-btn"
+                        variant="outlined"
+                        size="small"
+                        prepend-icon="mdi-flash-outline"
+                        @click="toggleBriefMode"
+                    >
                         {{ isBriefMode ? '返回全文' : '极速省流' }}
                     </v-btn>
-                    <v-pagination v-model="currentPage" :length="renderedSteps.length" :total-visible="6"
-                        density="comfortable" rounded="lg" class="step-pagination"
-                        @update:model-value="onPageChange" />
+                    <v-pagination
+                        v-model="currentPage"
+                        :length="renderedSteps.length"
+                        :total-visible="6"
+                        density="comfortable"
+                        rounded="lg"
+                        class="step-pagination"
+                        @update:model-value="onPageChange"
+                    />
                 </div>
 
-                <h2 class="text-h5 step-title" :class="{ 'active-step-title': highlightMode !== 'none' }">
+                <h2
+                    class="text-h5 step-title"
+                    :class="{ 'active-step-title': highlightMode !== 'none' }"
+                >
                     {{ currentStepData.title }}
                 </h2>
             </header>
 
             <transition name="fade" mode="out-in">
-                <div :key="`${currentPage}-${isBriefMode ? 'brief' : 'full'}`" class="markdown-body no-border"
+                <!-- eslint-disable vue/no-v-html -->
+                <div
+                    :key="`${currentPage}-${isBriefMode ? 'brief' : 'full'}`"
+                    class="markdown-body no-border"
                     :class="{ 'is-brief-view': isBriefMode }"
-                    v-html="isBriefMode && currentStepData.briefHtmlContent ? currentStepData.briefHtmlContent : currentStepData.htmlContent" />
+                    v-html="
+                        isBriefMode && currentStepData.briefHtmlContent
+                            ? currentStepData.briefHtmlContent
+                            : currentStepData.htmlContent
+                    "
+                />
+                <!-- eslint-enable vue/no-v-html -->
             </transition>
 
             <footer class="step-footer">
                 <div class="step-nav-row">
-                    <v-btn class="soft-nav-btn" variant="outlined" size="small" :disabled="currentPage <= 1"
-                        @click="goPrevPage">上一页</v-btn>
-                    <v-btn class="soft-nav-btn" variant="outlined" size="small"
-                        :disabled="currentPage >= renderedSteps.length" @click="goNextPage">下一页</v-btn>
+                    <v-btn
+                        class="soft-nav-btn"
+                        variant="outlined"
+                        size="small"
+                        :disabled="currentPage <= 1"
+                        @click="goPrevPage"
+                        >上一页</v-btn
+                    >
+                    <v-btn
+                        class="soft-nav-btn"
+                        variant="outlined"
+                        size="small"
+                        :disabled="currentPage >= renderedSteps.length"
+                        @click="goNextPage"
+                        >下一页</v-btn
+                    >
                 </div>
             </footer>
         </section>
@@ -51,7 +99,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useCopyCode } from 'markdown-it-copy-code'
 import { parseDSL, TutorialCompileError } from '@/utils/compiler'
 import 'katex/dist/katex.min.css'
-import 'highlight.js/styles/atom-one-dark.css'
+import 'highlight.js/styles/atom-one-light.css'
 import 'markdown-it-copy-code/styles/base.css'
 import 'markdown-it-copy-code/styles/medium.css'
 
@@ -105,7 +153,9 @@ function applyActiveParagraphClass(): void {
         return
     }
 
-    const current = container.querySelector<HTMLElement>(`[data-para="${activePara.value}"]`)
+    const current = container.querySelector<HTMLElement>(
+        `[data-para="${String(activePara.value)}"]`,
+    )
     current?.classList.add('active-paragraph')
 }
 
@@ -139,7 +189,7 @@ watch(
                 currentPage.value = 1
             }
 
-            nextTick(() => {
+            void nextTick(() => {
                 applyActiveParagraphClass()
             })
         } catch (error: unknown) {
@@ -165,7 +215,7 @@ watch(currentPage, () => {
         isBriefMode.value = false
     }
 
-    nextTick(() => {
+    void nextTick(() => {
         applyActiveParagraphClass()
     })
 })
@@ -177,7 +227,7 @@ function toggleBriefMode(): void {
     }
 
     isBriefMode.value = !isBriefMode.value
-    nextTick(() => {
+    void nextTick(() => {
         applyActiveParagraphClass()
     })
 }
@@ -221,7 +271,9 @@ async function highlightStep(stepNumber: number, paraNumber?: number): Promise<v
     applyActiveParagraphClass()
 
     if (highlightMode.value === 'paragraph' && activePara.value !== null) {
-        const target = rootRef.value?.querySelector<HTMLElement>(`[data-para="${activePara.value}"]`)
+        const target = rootRef.value?.querySelector<HTMLElement>(
+            `[data-para="${String(activePara.value)}"]`,
+        )
         target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
         return
     }
@@ -402,5 +454,4 @@ onMounted(() => {
 :deep(.markdown-body.page-highlight .katex) {
   color: initial !important;
 } */
-
 </style>
