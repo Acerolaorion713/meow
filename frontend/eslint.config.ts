@@ -6,33 +6,54 @@ import pluginVitest from '@vitest/eslint-plugin'
 import pluginOxlint from 'eslint-plugin-oxlint'
 import skipFormatting from 'eslint-config-prettier/flat'
 
-// To allow more languages other than `ts` in `.vue` files, uncomment the following lines:
-// import { configureVueProject } from '@vue/eslint-config-typescript'
-// configureVueProject({ scriptLangs: ['ts', 'tsx'] })
-// More info at https://github.com/vuejs/eslint-config-typescript/#advanced-setup
-
 export default defineConfigWithVueTs(
-  {
-    name: 'app/files-to-lint',
-    files: ['**/*.{vue,ts,mts,tsx}'],
-  },
+	{
+		name: 'app/files-to-lint',
+		files: ['**/*.{vue,ts,mts,tsx}'],
+	},
 
-  globalIgnores(['**/dist/**', '**/dist-ssr/**', '**/coverage/**']),
+	globalIgnores(['**/dist/**', '**/dist-ssr/**', '**/coverage/**']),
 
-  ...pluginVue.configs['flat/essential'],
-  vueTsConfigs.recommended,
+	// 1. 基础 JS 推荐规则
+	{
+		name: 'javascript/recommended',
+		rules: {
+			'no-unused-vars': 'warn',
+			'no-undef': 'error',
+		}
+	},
 
-  {
-    ...pluginPlaywright.configs['flat/recommended'],
-    files: ['e2e/**/*.{test,spec}.{js,ts,jsx,tsx}'],
-  },
+	// 2. Vue 规则从 essential 升级到 recommended
+	...pluginVue.configs['flat/recommended'],
 
-  {
-    ...pluginVitest.configs.recommended,
-    files: ['src/**/__tests__/*'],
-  },
+	// 3. TS 规则升级到 strict（如果需要类型分析，请确保配置了 tsconfig）
+	vueTsConfigs.strictTypeChecked,
+	vueTsConfigs.stylisticTypeChecked,
 
-  ...pluginOxlint.buildFromOxlintConfigFile('.oxlintrc.json'),
+	{
+		...pluginPlaywright.configs['flat/recommended'],
+		files: ['e2e/**/*.{test,spec}.{js,ts,jsx,tsx}'],
+	},
 
-  skipFormatting,
+	{
+		...pluginVitest.configs.recommended,
+		files: ['src/**/__tests__/*', 'test/**/*.ts'],
+		rules: {
+			'@typescript-eslint/restrict-template-expressions': 'off',
+			'@typescript-eslint/no-unnecessary-template-expression': 'off',
+		},
+	},
+
+	// 4. 自定义补充规则（可选，针对你觉得太松的地方）
+	{
+		rules: {
+			'vue/multi-word-component-names': 'error', // 强制组件名必须多单词
+			'no-console': process.env.NODE_ENV === 'production' ? 'warn' : 'off',
+			'no-debugger': 'error',
+		}
+	},
+
+	...pluginOxlint.buildFromOxlintConfigFile('.oxlintrc.json'),
+
+	skipFormatting,
 )

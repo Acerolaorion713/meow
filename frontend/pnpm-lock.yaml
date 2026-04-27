@@ -11,6 +11,9 @@ importers:
       '@vscode/markdown-it-katex':
         specifier: ^1.1.2
         version: 1.1.2
+      eslint-js:
+        specifier: github:eslint/js
+        version: https://codeload.github.com/eslint/js/tar.gz/cf1e1d2efd2b22d15396a65b58e3a54079b5481a
       highlight.js:
         specifier: ^11.11.1
         version: 11.11.1
@@ -1303,6 +1306,10 @@ packages:
     hasBin: true
     peerDependencies:
       eslint: '>=7.0.0'
+
+  eslint-js@https://codeload.github.com/eslint/js/tar.gz/cf1e1d2efd2b22d15396a65b58e3a54079b5481a:
+    resolution: {tarball: https://codeload.github.com/eslint/js/tar.gz/cf1e1d2efd2b22d15396a65b58e3a54079b5481a}
+    version: 0.0.0
 
   eslint-plugin-oxlint@1.57.0:
     resolution: {integrity: sha512-+c1ZqIKq6pJ/BzZkpFxkuk+40EFXSb57t8AytjEnCqeCW6WecHzeBOIukfq6nHOxIrzX+uJ0ulN70Fj8YaR50g==}
@@ -3693,6 +3700,8 @@ snapshots:
   eslint-config-prettier@10.1.8(eslint@10.2.0(jiti@2.6.1)):
     dependencies:
       eslint: 10.2.0(jiti@2.6.1)
+
+  eslint-js@https://codeload.github.com/eslint/js/tar.gz/cf1e1d2efd2b22d15396a65b58e3a54079b5481a: {}
 
   eslint-plugin-oxlint@1.57.0(oxlint@1.57.0):
     dependencies:
