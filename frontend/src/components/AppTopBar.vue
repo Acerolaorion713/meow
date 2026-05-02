@@ -45,13 +45,13 @@ function goToProfile(): void {
 
         <v-spacer />
 
-        <v-btn class="d-none d-md-flex btn-create mr-4" variant="outlined" prepend-icon="mdi-plus">
+        <v-btn class="d-none d-md-flex btn-create mr-3" variant="text" density="comfortable" prepend-icon="mdi-plus">
             Create
         </v-btn>
 
         <ThemeMenu />
 
-        <v-btn v-if="!authStore.isAuthenticated" class="ml-2" variant="outlined" color="primary"
+        <v-btn v-if="!authStore.isAuthenticated" class="ml-2 btn-signin" variant="flat" color="primary"
             @click="router.push('/auth')">
             Sign In
         </v-btn>

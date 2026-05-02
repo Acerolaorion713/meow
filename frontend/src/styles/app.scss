@@ -72,15 +72,28 @@ a {
 }
 
 .btn-create {
-    border-radius: 999px;
+    border-radius: 16px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    gap: 8px;
+    padding-inline: 12px;
+    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 6%, transparent);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
 }
 
 .btn-create:hover {
-    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 6%, transparent);
+    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 10%, transparent);
 }
 
 .btn-create:active {
-    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 10%, transparent);
+    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 12%, transparent);
+}
+
+.btn-signin {
+    border-radius: 12px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    padding-inline: 14px;
 }
 
 .home-chip-group .v-chip {
