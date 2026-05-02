@@ -29,10 +29,10 @@ const youLinks = [
 
         <v-divider class="my-3 mx-4" />
 
-        <div class="px-6 pb-6 text-[11px] text-gray-500 leading-relaxed opacity-70">
+        <div class="px-6 pb-6 text-[10px] text-gray-500 leading-snug opacity-70">
             <div>About Press Copyright Contact us Creators</div>
-            <div class="mt-2">Terms Privacy Policy & Safety</div>
-            <div class="mt-4">© 2026 Meow LLC</div>
+            <div class="mt-1">Terms Privacy Policy & Safety</div>
+            <div class="mt-3">© 2026 Meow LLC</div>
         </div>
     </v-list>
 </template>
