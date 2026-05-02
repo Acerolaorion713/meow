@@ -98,10 +98,6 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useCopyCode } from 'markdown-it-copy-code'
 import { parseDSL, TutorialCompileError } from '@/utils/compiler'
-import 'katex/dist/katex.min.css'
-import 'highlight.js/styles/atom-one-light.css'
-import 'markdown-it-copy-code/styles/base.css'
-import 'markdown-it-copy-code/styles/medium.css'
 
 interface RenderedStep {
     order: number
