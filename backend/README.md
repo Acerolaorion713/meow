@@ -256,11 +256,25 @@ Windows PowerShell：
 
 说明：默认会排除 `stress` 与 `perf` 标签。
 
+数据库说明：测试 profile 使用 [backend/src/test/resources/application-test.yaml](backend/src/test/resources/application-test.yaml) 配置的 H2 内存库，通常不需要启动外部 PostgreSQL。
+如需用 PostgreSQL 跑测试，可以通过命令行覆盖数据源配置（或另建自定义 profile）。示例：
+
+```powershell
+./mvnw.cmd test -Dspring.datasource.url=jdbc:postgresql://localhost:5432/meow \
+	-Dspring.datasource.username=postgres \
+	-Dspring.datasource.password=... \
+	-Dmeow.storage.datasource.url=jdbc:postgresql://localhost:5432/meow_storage \
+	-Dmeow.storage.datasource.username=postgres \
+	-Dmeow.storage.datasource.password=...
+```
+
 ### 5.2 压力测试
 
 ```powershell
 ./mvnw.cmd test -Pstress-tests
 ```
+
+说明：默认跳过大文件流式测试，如需执行请使用 `-Doss.largeFileGibs=...` 开关。
 
 ### 5.3 性能测试
 
@@ -268,9 +282,96 @@ Windows PowerShell：
 ./mvnw.cmd test -Pperf-tests
 ```
 
+说明：默认跳过大文件流式测试，如需执行请使用 `-Doss.largeFileGibs=...` 开关。
+
 ### 5.4 单类快速运行
 
 ```powershell
 ./mvnw.cmd test -Pstress-tests -Dtest=StorageSoakStressTest
 ./mvnw.cmd test -Pperf-tests -Dtest=StorageUploadPerformanceTest
 ```
+
+### 5.5 大文件/流式压测（stress/perf）
+
+以下测试会使用流式读取本地临时文件，避免在 JVM 内存中构造超大 byte[]。
+
+启用开关（任选其一）：
+
+- `-Doss.largeFileGibs=1` 或 `-Doss.largeFileGibs=1,5,10`
+- 环境变量 `OSS_LARGE_FILE_GIBS=1` 或 `OSS_LARGE_FILE_GIBS=1,5,10`
+
+示例：运行 1GiB 流式压力测试：
+
+```powershell
+./mvnw.cmd -Pstress-tests -Dtest=StorageLargeFileStreamingStressTest -Doss.largeFileGibs=1 test
+```
+
+示例：运行 1GiB 流式性能测试：
+
+```powershell
+./mvnw.cmd -Pperf-tests -Dtest=StorageLargeFileStreamingPerformanceTest -Doss.largeFileGibs=1 test
+```
+
+### 5.6 未来计划：接入 Testcontainers
+
+如果选择方案 B（前提是你的电脑上运行着 Docker），可以按以下步骤接入：
+
+第一步：在 pom.xml 引入依赖
+
+```xml
+<dependency>
+	<groupId>org.testcontainers</groupId>
+	<artifactId>postgresql</artifactId>
+	<scope>test</scope>
+</dependency>
+<dependency>
+	<groupId>org.testcontainers</groupId>
+	<artifactId>junit-jupiter</artifactId>
+	<scope>test</scope>
+</dependency>
+```
+
+第二步：编写集成测试基类
+
+利用 `@DynamicPropertySource` 把容器启动后随机生成的端口、账号密码动态注入给 Spring，彻底取代 .env 的作用。
+
+```kotlin
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.testcontainers.containers.PostgreSQLContainer
+import org.testcontainers.junit.jupiter.Container
+import org.testcontainers.junit.jupiter.Testcontainers
+
+@SpringBootTest
+@Testcontainers
+class BaseIntegrationTest {
+
+	companion object {
+		// Declare a shared PostgreSQL container for tests.
+		@Container
+		val postgres = PostgreSQLContainer<Nothing>("postgres:16").apply {
+			withDatabaseName("meow_test")
+			withUsername("test_user")
+			withPassword("test_pass")
+		}
+
+		// Dynamically override datasource properties.
+		@JvmStatic
+		@DynamicPropertySource
+		fun properties(registry: DynamicPropertyRegistry) {
+			// Primary database.
+			registry.add("spring.datasource.url", postgres::getJdbcUrl)
+			registry.add("spring.datasource.username", postgres::getUsername)
+			registry.add("spring.datasource.password", postgres::getPassword)
+
+			// Storage database (can point to the same test instance).
+			registry.add("meow.storage.datasource.url", postgres::getJdbcUrl)
+			registry.add("meow.storage.datasource.username", postgres::getUsername)
+			registry.add("meow.storage.datasource.password", postgres::getPassword)
+		}
+	}
+}
+```
+
+以后所有测试类只需要继承 `BaseIntegrationTest`，在 Docker 可用的机器上即可一键运行。
