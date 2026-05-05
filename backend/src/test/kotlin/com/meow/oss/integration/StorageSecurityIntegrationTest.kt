@@ -1,6 +1,7 @@
 package com.meow.oss.integration
 
 import com.meow.common.exception.ErrorCode
+import java.util.Base64
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
@@ -202,5 +203,23 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
         mockMvc.perform(get("/file/private/$key").param("sign", sign))
             .andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+    }
+
+    @Test
+    fun shouldIssueWriteTokenAsJwtWithScopedClaims() {
+        val accessToken = createAccessToken("storage_user_jwt")
+        val key = "secure/jwt-scope.txt"
+        val token = createWriteToken(accessToken, "public", key)
+
+        val parts = token.split('.')
+        org.assertj.core.api.Assertions.assertThat(parts).hasSize(3)
+
+        val payloadJson = String(Base64.getUrlDecoder().decode(parts[1]))
+        val payload = jsonTestUtil.readTree(payloadJson)
+
+        org.assertj.core.api.Assertions.assertThat(payload.path("bucket").asText()).isEqualTo("public")
+        org.assertj.core.api.Assertions.assertThat(payload.path("key").asText()).isEqualTo(key)
+        org.assertj.core.api.Assertions.assertThat(payload.path("action").asText()).isEqualTo("oss:PutObject")
+        org.assertj.core.api.Assertions.assertThat(payload.path("exp").asLong()).isGreaterThan(0L)
     }
 }
