@@ -7,6 +7,7 @@ import com.meow.oss.entity.MultipartUpload
 import com.meow.oss.entity.ObjectMetaData
 import com.meow.oss.mapper.MultipartUploadMapper
 import com.meow.oss.mapper.ObjectMetaDataMapper
+import com.meow.oss.security.OssWriteTokenJwtProvider
 import com.meow.oss.service.StorageService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -32,6 +33,7 @@ class LocalStorageServiceImpl(
     private val storageProperties: StorageProperties,
     private val objectMetaDataMapper: ObjectMetaDataMapper,
     private val multipartUploadMapper: MultipartUploadMapper,
+    private val writeTokenJwtProvider: OssWriteTokenJwtProvider,
 ) : StorageService {
 
     private val basePath: Path = Path.of(storageProperties.basePath).toAbsolutePath().normalize()
@@ -311,25 +313,14 @@ class LocalStorageServiceImpl(
             .coerceAtLeast(30)
             .coerceAtMost(7 * 24 * 3600)
         val expires = nowEpochSecond() + ttl
-        val signature = signPayload("w:$safeBucket:$safeKey:$expires")
-        return "$expires.$signature" to expires
+        val token = writeTokenJwtProvider.createToken(safeBucket, safeKey, expires)
+        return token to expires
     }
 
     override fun verifyWriteToken(bucketName: String, objectKey: String, token: String) {
         val safeBucket = normalizeBucket(bucketName)
         val safeKey = normalizeObjectKey(objectKey)
-        val parts = token.split('.')
-        if (parts.size != 2) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID, "写令牌格式非法")
-        }
-        val expires = parts[0].toLongOrNull() ?: throw BusinessException(ErrorCode.TOKEN_INVALID, "写令牌无效")
-        if (expires < nowEpochSecond()) {
-            throw BusinessException(ErrorCode.TOKEN_EXPIRED, "写令牌已过期")
-        }
-        val expected = signPayload("w:$safeBucket:$safeKey:$expires")
-        if (!constantTimeEquals(expected, parts[1])) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID, "写令牌签名无效")
-        }
+        writeTokenJwtProvider.verifyToken(safeBucket, safeKey, token)
     }
 
     override fun createReadSignature(bucketName: String, objectKey: String, expireSeconds: Long?): Pair<String, Long> {
