@@ -70,7 +70,14 @@
 
 1. 先调用 `POST /file/{bucket}/{key}?tokenWrite=1` 申请写令牌。
 2. 写请求在 header 中携带 `X-Write-Token: <token>`。
-3. 写令牌绑定 bucket + key + 过期时间，不能串用。
+3. 写令牌为 RS256 JWT，包含 `bucket`、`key`、`action=oss:PutObject`、`exp` 等字段，并通过 `kid` 指向 JWKS 公钥。
+4. OSS 使用 JWKS 公钥验签，校验 `exp` 与 `bucket/key` 权限范围。
+
+JWKS 拉取与校验流程：
+
+1. OSS 从 `meow.storage.auth.jwks-url` 拉取 JWKS，按 `kid` 选择公钥。
+2. 验签失败时会触发一次强制刷新 JWKS，再次尝试验签。
+3. JWKS 会按 `meow.storage.auth.jwks-cache-seconds` 缓存，避免频繁拉取。
 
 ### 2.4 私有读签名机制
 
@@ -120,10 +127,38 @@ JSON 接口统一返回 `ApiResponse<T>`：
 
 ```json
 {
-  "token": "<expires>.<signature>",
+  "token": "<jwt_header>.<jwt_payload>.<jwt_signature>",
   "expires": 1760000000
 }
 ```
+
+说明：`token` 为 RS256 JWT，包含 `bucket`、`key`、`action=oss:PutObject`、`exp`，并带 `kid` 以匹配 JWKS 公钥。
+
+示例（解码后的 Header/Payload）：
+
+```json
+// Header
+{
+  "alg": "RS256",
+  "typ": "JWT",
+  "kid": "meow-oss-key-1"
+}
+```
+
+```json
+// Payload
+{
+  "iss": "meow-oss",
+  "sub": "oss-write-token",
+  "action": "oss:PutObject",
+  "bucket": "public",
+  "key": "docs/demo.txt",
+  "exp": 1760000000,
+  "iat": 1759999100
+}
+```
+
+说明：实际返回的 `token` 为 Base64URL 编码后的三段式字符串 `header.payload.signature`。
 
 
 ### 4.3 申请私有读签名
@@ -294,6 +329,13 @@ meow:
       token-secret: ReplaceThisWithAtLeast32CharsStorageTokenSecret
       write-token-expire-seconds: 900
       read-sign-expire-seconds: 300
+    auth:
+      issuer: meow-oss
+      key-id: meow-oss-key-1
+      jwks-url: http://auth.example.com/.well-known/jwks.json
+      private-key-pem: ${MEOW_OSS_WRITE_TOKEN_PRIVATE_KEY_PEM}
+      jwks-cache-seconds: 300
+      clock-skew-seconds: 5
 ```
 
 ## 7. 快速自测（curl）
