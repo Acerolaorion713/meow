@@ -8,6 +8,7 @@
 2. [2026-04-24 - OSS 鲁棒性增强与测试补全](./devlog/2026-04-24-oss-hardening-and-test-expansion.md)
 3. [2026-04-25 - OSS 测试分层与压测样例落地](./devlog/2026-04-25-oss-test-layering-and-bench-samples.md)
 4. [2026-05-05 - OSS 大文件流式测试补充](./devlog/2026-05-05-oss-large-file-streaming-tests.md)
+5. [2026-05-05 - OSS 写令牌切换为 RS256 + JWKS](./devlog/2026-05-05-oss-write-token-jwks.md)
 
 ## 维护约定
 
