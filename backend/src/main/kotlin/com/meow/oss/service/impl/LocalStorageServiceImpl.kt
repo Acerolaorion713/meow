@@ -168,7 +168,7 @@ class LocalStorageServiceImpl(
         val safeKey = normalizeObjectKey(objectKey)
         val upload = findUpload(uploadId, safeBucket, safeKey)
 
-        if (partNumber <= 0) {
+        if (partNumber <= 0 || partNumber > 10000) {
             throw BusinessException(ErrorCode.STORAGE_PART_INVALID)
         }
         val uploadDir = tempPath.resolve(uploadId)
@@ -216,7 +216,13 @@ class LocalStorageServiceImpl(
             throw BusinessException(ErrorCode.STORAGE_MULTIPART_INCOMPLETE)
         }
         validateContiguousParts(partFiles)
-
+        val minPartSize = storageProperties.multipartMinPartSize
+        for (i in 0 until partFiles.size - 1) {
+            val partFile = partFiles[i]
+            if (Files.size(partFile) < minPartSize) {
+                throw BusinessException(ErrorCode.STORAGE_PART_TOO_SMALL, "分片大小未达到最小阈值(100MB): ${partFile.fileName}")
+            }
+        }
         val mergedTemp = Files.createTempFile(tempPath, "merge-", ".tmp")
         val digest = MessageDigest.getInstance("SHA-256")
         var wroteNewFile = false
