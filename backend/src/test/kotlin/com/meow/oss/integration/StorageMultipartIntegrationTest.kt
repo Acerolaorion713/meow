@@ -346,4 +346,74 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
         ).andExpect(status().isNotFound)
             .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_UPLOAD_NOT_FOUND.code))
     }
+
+    @Test
+    fun shouldRejectPartNumberExceedingMaxLimit() {
+        val accessToken = createAccessToken("storage_user_max_part")
+        val key = "video/max-part.mp4"
+        val writeToken = createWriteToken(accessToken, "public", key)
+
+        val initiateResult = mockMvc.perform(
+            post("/file/public/$key")
+                .param("uploads", "1")
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                .header("X-Write-Token", writeToken),
+        ).andExpect(status().isOk)
+            .andReturn()
+
+        val uploadId = jsonTestUtil.readTree(initiateResult.response.contentAsString).path("data").path("uploadId").asText()
+        val part = MockMultipartFile("file", "part", MediaType.APPLICATION_OCTET_STREAM_VALUE, "data".toByteArray())
+
+        // 测试 partNumber = 10001 (超过 10000 的硬性限制)
+        mockMvc.perform(
+            multipart("/file/public/$key")
+                .file(part)
+                .with { request -> request.method = "PUT"; request }
+                .param("uploadId", uploadId)
+                .param("partNumber", "10001")
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                .header("X-Write-Token", writeToken),
+        ).andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_PART_INVALID.code))
+    }
+
+    @Test
+    fun shouldRejectCompleteWhenIntermediatePartTooSmall() {
+        val accessToken = createAccessToken("storage_user_min_part")
+        val key = "video/min-part.mp4"
+        val writeToken = createWriteToken(accessToken, "public", key)
+
+        val initiateResult = mockMvc.perform(
+            post("/file/public/$key")
+                .param("uploads", "1")
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                .header("X-Write-Token", writeToken),
+        ).andExpect(status().isOk)
+            .andReturn()
+        val uploadId = jsonTestUtil.readTree(initiateResult.response.contentAsString).path("data").path("uploadId").asText()
+
+        // 模拟攻击者：故意传入一个 0 字节的中间分片。
+        // 在测试基类中 meow.storage.local.multipart-min-part-size 被覆写为 1 字节
+        // 因此，0 字节的小分片在 Complete 阶段必须被拦截。
+        val emptyPart = MockMultipartFile("file", "part1", MediaType.APPLICATION_OCTET_STREAM_VALUE, ByteArray(0))
+        val finalPart = MockMultipartFile("file", "part2", MediaType.APPLICATION_OCTET_STREAM_VALUE, "valid-end".toByteArray())
+
+        // UploadPart 阶段会接收这个小分片（符合 S3 标准）
+        arrayOf(emptyPart to "1", finalPart to "2").forEach { (file, num) ->
+            mockMvc.perform(
+                multipart("/file/public/$key").file(file).with { it.method = "PUT"; it }
+                    .param("uploadId", uploadId).param("partNumber", num)
+                    .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                    .header("X-Write-Token", writeToken),
+            ).andExpect(status().isOk)
+        }
+
+        // Complete 阶段必须识别并拒绝中间的小分片
+        mockMvc.perform(
+            post("/file/public/$key").param("uploadId", uploadId).param("complete", "1")
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                .header("X-Write-Token", writeToken),
+        ).andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_PART_TOO_SMALL.code))
+    }
 }
