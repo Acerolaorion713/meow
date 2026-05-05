@@ -19,6 +19,9 @@ enum class ErrorCode(val code: Int, val message: String) {
     STORAGE_UPLOAD_NOT_FOUND(2003, "上传任务不存在"),
     STORAGE_PART_INVALID(2004, "分片编号无效"),
     STORAGE_MULTIPART_INCOMPLETE(2005, "分片上传不完整"),
+    STORAGE_SIZE_MISMATCH(2006, "文件总大小与声明不符"),
+    STORAGE_HASH_MISMATCH(2007, "文件哈希校验失败"),
+    STORAGE_PART_TOO_SMALL(2008, "分片大小未达到最小阈值(100MB)"),
     STORAGE_IO_ERROR(2500, "存储读写异常"),
     INTERNAL_SERVER_ERROR(5000, "服务器内部异常"),
 }

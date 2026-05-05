@@ -9,4 +9,5 @@ data class StorageProperties(
     val tokenSecret: String,
     val writeTokenExpireSeconds: Long,
     val readSignExpireSeconds: Long,
+    val multipartMinPartSize: Long = 104857600L
 )
