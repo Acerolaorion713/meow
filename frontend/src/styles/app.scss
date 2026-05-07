@@ -51,7 +51,7 @@ a {
 }
 
 .app-main {
-    padding-top: calc(var(--v-layout-top) + 16px);
+    padding-top: var(--v-layout-top);
     padding-bottom: 32px;
     overflow-y: auto;
     height: calc(100vh - var(--v-layout-top));
