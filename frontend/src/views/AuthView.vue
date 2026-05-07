@@ -153,10 +153,10 @@ async function handleSubmit(): Promise<void> {
                 <v-text-field v-if="isLogin" v-model="form.account" label="Username or email"
                     prepend-inner-icon="mdi-account" variant="outlined" class="mb-3" required />
 
-                <v-text-field v-if="!isLogin" v-model="form.username" label="Username (for login)"
+                <v-text-field v-if="!isLogin" v-model="form.username" label="Username"
                     prepend-inner-icon="mdi-account" variant="outlined" class="mb-3" required />
 
-                <v-text-field v-if="!isLogin" v-model="form.nickname" label="Nickname (display name)"
+                <v-text-field v-if="!isLogin" v-model="form.nickname" label="Nickname"
                     prepend-inner-icon="mdi-account-badge" variant="outlined" class="mb-3" required />
 
                 <v-text-field v-if="!isLogin" v-model="form.email" label="Email" type="email"
