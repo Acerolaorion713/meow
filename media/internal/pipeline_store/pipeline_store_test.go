@@ -88,6 +88,9 @@ func TestUpdatePipelineStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if err := store.UpdatePipelineStatus("pipeline-status", pipeline_model.PIPELINE_STATUS_QUEUED); err != nil {
+		t.Fatal(err)
+	}
 	if err := store.UpdatePipelineStatus("pipeline-status", pipeline_model.PIPELINE_STATUS_RUNNING); err != nil {
 		t.Fatal(err)
 	}
@@ -111,6 +114,9 @@ func TestUpdateStageStatus(t *testing.T) {
 	}
 
 	stageID := plan.Stages[0].StageID
+	if err := store.UpdateStageStatus(stageID, pipeline_model.STAGE_STATUS_RUNNING); err != nil {
+		t.Fatal(err)
+	}
 	if err := store.UpdateStageStatus(stageID, pipeline_model.STAGE_STATUS_SUCCEEDED); err != nil {
 		t.Fatal(err)
 	}

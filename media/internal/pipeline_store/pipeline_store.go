@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
@@ -13,9 +14,14 @@ import (
 type PipelineStore interface {
 	SavePipeline(plan pipeline_model.PipelinePlan) (pipeline_model.Pipeline, error)
 	GetPipeline(pipelineID string) (pipeline_model.Pipeline, error)
+	ListPipelinesByStatus(status pipeline_model.PipelineStatus) ([]pipeline_model.Pipeline, error)
 	ListStages(pipelineID string) ([]pipeline_model.PipelineStage, error)
+	ListStagesByStatus(status pipeline_model.StageStatus) ([]pipeline_model.PipelineStage, error)
 	UpdatePipelineStatus(pipelineID string, status pipeline_model.PipelineStatus) error
+	UpdatePipelineStatusWithError(pipelineID string, status pipeline_model.PipelineStatus, errorMessage string) error
 	UpdateStageStatus(stageID string, status pipeline_model.StageStatus) error
+	UpdateStageStatusWithError(stageID string, status pipeline_model.StageStatus, errorMessage string) error
+	SkipBlockedStages(pipelineID string, failedOrSkippedStageID string, errorMessage string) ([]pipeline_model.PipelineStage, error)
 	AppendPipelineEvent(event pipeline_model.PipelineEvent) error
 	ListPipelineEvents(pipelineID string) ([]pipeline_model.PipelineEvent, error)
 	Close() error
@@ -33,6 +39,10 @@ func OpenPipelineStore(statePath string) (*SQLitePipelineStore, error) {
 
 	store := &SQLitePipelineStore{db: db}
 	if err := store.createTables(); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if err := store.ensureSchemaColumns(); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -90,7 +100,7 @@ func (s *SQLitePipelineStore) SavePipeline(plan pipeline_model.PipelinePlan) (pi
 		}
 
 		_, err = tx.Exec(
-			`INSERT INTO pipeline_stages (stage_id, pipeline_id, stage_type, status, depends_on, stage_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO pipeline_stages (stage_id, pipeline_id, stage_type, status, depends_on, stage_order, created_at, updated_at, attempt_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			stage.StageID,
 			plan.PipelineID,
 			stage.Type,
@@ -99,6 +109,7 @@ func (s *SQLitePipelineStore) SavePipeline(plan pipeline_model.PipelinePlan) (pi
 			index,
 			formatTime(stageCreatedAt),
 			formatTime(stageUpdatedAt),
+			stage.AttemptCount,
 		)
 		if err != nil {
 			return pipeline_model.Pipeline{}, err
@@ -114,34 +125,39 @@ func (s *SQLitePipelineStore) SavePipeline(plan pipeline_model.PipelinePlan) (pi
 
 func (s *SQLitePipelineStore) GetPipeline(pipelineID string) (pipeline_model.Pipeline, error) {
 	row := s.db.QueryRow(
-		`SELECT pipeline_id, status, created_at, updated_at FROM pipelines WHERE pipeline_id = ?`,
+		`SELECT pipeline_id, status, error_message, created_at, updated_at, started_at, finished_at FROM pipelines WHERE pipeline_id = ?`,
 		pipelineID,
 	)
+	return scanPipeline(row)
+}
 
-	var pipeline pipeline_model.Pipeline
-	var createdAt string
-	var updatedAt string
-	if err := row.Scan(&pipeline.PipelineID, &pipeline.Status, &createdAt, &updatedAt); err != nil {
-		return pipeline_model.Pipeline{}, err
-	}
-
-	parsedCreatedAt, err := parseTime(createdAt)
+func (s *SQLitePipelineStore) ListPipelinesByStatus(status pipeline_model.PipelineStatus) ([]pipeline_model.Pipeline, error) {
+	rows, err := s.db.Query(
+		`SELECT pipeline_id, status, error_message, created_at, updated_at, started_at, finished_at
+		 FROM pipelines
+		 WHERE status = ?
+		 ORDER BY created_at, pipeline_id`,
+		status,
+	)
 	if err != nil {
-		return pipeline_model.Pipeline{}, err
+		return nil, err
 	}
-	parsedUpdatedAt, err := parseTime(updatedAt)
-	if err != nil {
-		return pipeline_model.Pipeline{}, err
-	}
-	pipeline.CreatedAt = parsedCreatedAt
-	pipeline.UpdatedAt = parsedUpdatedAt
+	defer rows.Close()
 
-	return pipeline, nil
+	var pipelines []pipeline_model.Pipeline
+	for rows.Next() {
+		pipeline, err := scanPipeline(rows)
+		if err != nil {
+			return nil, err
+		}
+		pipelines = append(pipelines, pipeline)
+	}
+	return pipelines, rows.Err()
 }
 
 func (s *SQLitePipelineStore) ListStages(pipelineID string) ([]pipeline_model.PipelineStage, error) {
 	rows, err := s.db.Query(
-		`SELECT stage_id, pipeline_id, stage_type, status, depends_on, created_at, updated_at
+		`SELECT stage_id, pipeline_id, stage_type, status, depends_on, error_message, attempt_count, created_at, updated_at, started_at, finished_at
 		 FROM pipeline_stages
 		 WHERE pipeline_id = ?
 		 ORDER BY stage_order`,
@@ -151,27 +167,58 @@ func (s *SQLitePipelineStore) ListStages(pipelineID string) ([]pipeline_model.Pi
 		return nil, err
 	}
 	defer rows.Close()
+	return scanStages(rows)
+}
 
-	var stages []pipeline_model.PipelineStage
-	for rows.Next() {
-		stage, err := scanStage(rows)
-		if err != nil {
-			return nil, err
-		}
-		stages = append(stages, stage)
-	}
-	if err := rows.Err(); err != nil {
+func (s *SQLitePipelineStore) ListStagesByStatus(status pipeline_model.StageStatus) ([]pipeline_model.PipelineStage, error) {
+	rows, err := s.db.Query(
+		`SELECT stage_id, pipeline_id, stage_type, status, depends_on, error_message, attempt_count, created_at, updated_at, started_at, finished_at
+		 FROM pipeline_stages
+		 WHERE status = ?
+		 ORDER BY pipeline_id, stage_order`,
+		status,
+	)
+	if err != nil {
 		return nil, err
 	}
-
-	return stages, nil
+	defer rows.Close()
+	return scanStages(rows)
 }
 
 func (s *SQLitePipelineStore) UpdatePipelineStatus(pipelineID string, status pipeline_model.PipelineStatus) error {
+	return s.UpdatePipelineStatusWithError(pipelineID, status, "")
+}
+
+func (s *SQLitePipelineStore) UpdatePipelineStatusWithError(pipelineID string, status pipeline_model.PipelineStatus, errorMessage string) error {
+	current, err := s.GetPipeline(pipelineID)
+	if err != nil {
+		return err
+	}
+	if current.Status == status {
+		return nil
+	}
+	if !pipeline_model.CanTransitionPipelineStatus(current.Status, status) {
+		return fmt.Errorf("invalid pipeline status transition %s -> %s", current.Status, status)
+	}
+
+	now := time.Now().UTC()
+	startedAt := nullableTime(current.StartedAt)
+	finishedAt := nullableTime(current.FinishedAt)
+	if status == pipeline_model.PIPELINE_STATUS_RUNNING && current.StartedAt.IsZero() {
+		startedAt = formatTime(now)
+	}
+	if pipeline_model.IsTerminalPipelineStatus(status) && current.FinishedAt.IsZero() {
+		finishedAt = formatTime(now)
+	}
 	result, err := s.db.Exec(
-		`UPDATE pipelines SET status = ?, updated_at = ? WHERE pipeline_id = ?`,
+		`UPDATE pipelines
+		 SET status = ?, updated_at = ?, started_at = ?, finished_at = ?, error_message = ?
+		 WHERE pipeline_id = ?`,
 		status,
-		formatTime(time.Now().UTC()),
+		formatTime(now),
+		startedAt,
+		finishedAt,
+		nullableString(errorMessage),
 		pipelineID,
 	)
 	if err != nil {
@@ -181,16 +228,77 @@ func (s *SQLitePipelineStore) UpdatePipelineStatus(pipelineID string, status pip
 }
 
 func (s *SQLitePipelineStore) UpdateStageStatus(stageID string, status pipeline_model.StageStatus) error {
+	return s.UpdateStageStatusWithError(stageID, status, "")
+}
+
+func (s *SQLitePipelineStore) UpdateStageStatusWithError(stageID string, status pipeline_model.StageStatus, errorMessage string) error {
+	current, err := s.getStage(stageID)
+	if err != nil {
+		return err
+	}
+	if current.Status == status {
+		return nil
+	}
+	if !pipeline_model.CanTransitionStageStatus(current.Status, status) {
+		return fmt.Errorf("invalid stage status transition %s -> %s", current.Status, status)
+	}
+
+	now := time.Now().UTC()
+	startedAt := nullableTime(current.StartedAt)
+	finishedAt := nullableTime(current.FinishedAt)
+	attemptCount := current.AttemptCount
+	if status == pipeline_model.STAGE_STATUS_RUNNING {
+		startedAt = formatTime(now)
+		attemptCount++
+	}
+	if pipeline_model.IsTerminalStageStatus(status) && current.FinishedAt.IsZero() {
+		finishedAt = formatTime(now)
+	}
+
 	result, err := s.db.Exec(
-		`UPDATE pipeline_stages SET status = ?, updated_at = ? WHERE stage_id = ?`,
+		`UPDATE pipeline_stages
+		 SET status = ?, updated_at = ?, started_at = ?, finished_at = ?, error_message = ?, attempt_count = ?
+		 WHERE stage_id = ?`,
 		status,
-		formatTime(time.Now().UTC()),
+		formatTime(now),
+		startedAt,
+		finishedAt,
+		nullableString(errorMessage),
+		attemptCount,
 		stageID,
 	)
 	if err != nil {
 		return err
 	}
 	return requireAffectedRow(result, "stage", stageID)
+}
+
+func (s *SQLitePipelineStore) SkipBlockedStages(pipelineID string, failedOrSkippedStageID string, errorMessage string) ([]pipeline_model.PipelineStage, error) {
+	var skippedStages []pipeline_model.PipelineStage
+	for {
+		stages, err := s.ListStages(pipelineID)
+		if err != nil {
+			return nil, err
+		}
+		blockedIDs := blockedPendingStageIDs(stages, failedOrSkippedStageID)
+		if len(blockedIDs) == 0 {
+			return skippedStages, nil
+		}
+		for _, stageID := range blockedIDs {
+			message := errorMessage
+			if message == "" {
+				message = "skipped because dependency failed: " + failedOrSkippedStageID
+			}
+			if err := s.UpdateStageStatusWithError(stageID, pipeline_model.STAGE_STATUS_SKIPPED, message); err != nil {
+				return nil, err
+			}
+			stage, err := s.getStage(stageID)
+			if err != nil {
+				return nil, err
+			}
+			skippedStages = append(skippedStages, stage)
+		}
+	}
 }
 
 func (s *SQLitePipelineStore) AppendPipelineEvent(event pipeline_model.PipelineEvent) error {
@@ -272,7 +380,10 @@ func (s *SQLitePipelineStore) createTables() error {
 			pipeline_id TEXT PRIMARY KEY,
 			status TEXT NOT NULL,
 			created_at TEXT NOT NULL,
-			updated_at TEXT NOT NULL
+			updated_at TEXT NOT NULL,
+			started_at TEXT,
+			finished_at TEXT,
+			error_message TEXT
 		);
 
 		CREATE TABLE IF NOT EXISTS pipeline_stages (
@@ -284,6 +395,10 @@ func (s *SQLitePipelineStore) createTables() error {
 			stage_order INTEGER NOT NULL,
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL,
+			started_at TEXT,
+			finished_at TEXT,
+			error_message TEXT,
+			attempt_count INTEGER NOT NULL DEFAULT 0,
 			FOREIGN KEY (pipeline_id) REFERENCES pipelines(pipeline_id)
 		);
 
@@ -301,25 +416,181 @@ func (s *SQLitePipelineStore) createTables() error {
 	return err
 }
 
-func scanStage(rows *sql.Rows) (pipeline_model.PipelineStage, error) {
-	var stage pipeline_model.PipelineStage
-	var dependsOn string
+func (s *SQLitePipelineStore) ensureSchemaColumns() error {
+	pipelineColumns := map[string]string{
+		"started_at":    "TEXT",
+		"finished_at":   "TEXT",
+		"error_message": "TEXT",
+	}
+	stageColumns := map[string]string{
+		"started_at":    "TEXT",
+		"finished_at":   "TEXT",
+		"error_message": "TEXT",
+		"attempt_count": "INTEGER NOT NULL DEFAULT 0",
+	}
+
+	if err := s.ensureColumns("pipelines", pipelineColumns); err != nil {
+		return err
+	}
+	return s.ensureColumns("pipeline_stages", stageColumns)
+}
+
+func (s *SQLitePipelineStore) ensureColumns(tableName string, columns map[string]string) error {
+	existingColumns, err := s.listColumns(tableName)
+	if err != nil {
+		return err
+	}
+	for columnName, columnType := range columns {
+		if existingColumns[columnName] {
+			continue
+		}
+		query := fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", tableName, columnName, columnType)
+		if _, err := s.db.Exec(query); err != nil {
+			if strings.Contains(strings.ToLower(err.Error()), "duplicate column") {
+				continue
+			}
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *SQLitePipelineStore) listColumns(tableName string) (map[string]bool, error) {
+	rows, err := s.db.Query("PRAGMA table_info(" + tableName + ")")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	columns := map[string]bool{}
+	for rows.Next() {
+		var cid int
+		var name string
+		var columnType string
+		var notNull int
+		var defaultValue sql.NullString
+		var primaryKey int
+		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
+			return nil, err
+		}
+		columns[name] = true
+	}
+	return columns, rows.Err()
+}
+
+func (s *SQLitePipelineStore) getStage(stageID string) (pipeline_model.PipelineStage, error) {
+	row := s.db.QueryRow(
+		`SELECT stage_id, pipeline_id, stage_type, status, depends_on, error_message, attempt_count, created_at, updated_at, started_at, finished_at
+		 FROM pipeline_stages
+		 WHERE stage_id = ?`,
+		stageID,
+	)
+	return scanStage(row)
+}
+
+func scanPipelines(rows *sql.Rows) ([]pipeline_model.Pipeline, error) {
+	var pipelines []pipeline_model.Pipeline
+	for rows.Next() {
+		pipeline, err := scanPipeline(rows)
+		if err != nil {
+			return nil, err
+		}
+		pipelines = append(pipelines, pipeline)
+	}
+	return pipelines, rows.Err()
+}
+
+func scanPipeline(scanner interface {
+	Scan(dest ...any) error
+}) (pipeline_model.Pipeline, error) {
+	var pipeline pipeline_model.Pipeline
+	var errorMessage sql.NullString
 	var createdAt string
 	var updatedAt string
-	if err := rows.Scan(
+	var startedAt sql.NullString
+	var finishedAt sql.NullString
+	if err := scanner.Scan(
+		&pipeline.PipelineID,
+		&pipeline.Status,
+		&errorMessage,
+		&createdAt,
+		&updatedAt,
+		&startedAt,
+		&finishedAt,
+	); err != nil {
+		return pipeline_model.Pipeline{}, err
+	}
+	if errorMessage.Valid {
+		pipeline.ErrorMessage = errorMessage.String
+	}
+	parsedCreatedAt, err := parseTime(createdAt)
+	if err != nil {
+		return pipeline_model.Pipeline{}, err
+	}
+	parsedUpdatedAt, err := parseTime(updatedAt)
+	if err != nil {
+		return pipeline_model.Pipeline{}, err
+	}
+	pipeline.CreatedAt = parsedCreatedAt
+	pipeline.UpdatedAt = parsedUpdatedAt
+	if startedAt.Valid {
+		pipeline.StartedAt, err = parseTime(startedAt.String)
+		if err != nil {
+			return pipeline_model.Pipeline{}, err
+		}
+	}
+	if finishedAt.Valid {
+		pipeline.FinishedAt, err = parseTime(finishedAt.String)
+		if err != nil {
+			return pipeline_model.Pipeline{}, err
+		}
+	}
+	return pipeline, nil
+}
+
+func scanStages(rows *sql.Rows) ([]pipeline_model.PipelineStage, error) {
+	var stages []pipeline_model.PipelineStage
+	for rows.Next() {
+		stage, err := scanStage(rows)
+		if err != nil {
+			return nil, err
+		}
+		stages = append(stages, stage)
+	}
+	return stages, rows.Err()
+}
+
+func scanStage(scanner interface {
+	Scan(dest ...any) error
+}) (pipeline_model.PipelineStage, error) {
+	var stage pipeline_model.PipelineStage
+	var dependsOn string
+	var errorMessage sql.NullString
+	var createdAt string
+	var updatedAt string
+	var startedAt sql.NullString
+	var finishedAt sql.NullString
+	if err := scanner.Scan(
 		&stage.StageID,
 		&stage.PipelineID,
 		&stage.Type,
 		&stage.Status,
 		&dependsOn,
+		&errorMessage,
+		&stage.AttemptCount,
 		&createdAt,
 		&updatedAt,
+		&startedAt,
+		&finishedAt,
 	); err != nil {
 		return pipeline_model.PipelineStage{}, err
 	}
 
 	if err := json.Unmarshal([]byte(dependsOn), &stage.DependsOn); err != nil {
 		return pipeline_model.PipelineStage{}, err
+	}
+	if errorMessage.Valid {
+		stage.ErrorMessage = errorMessage.String
 	}
 
 	parsedCreatedAt, err := parseTime(createdAt)
@@ -332,8 +603,43 @@ func scanStage(rows *sql.Rows) (pipeline_model.PipelineStage, error) {
 	}
 	stage.CreatedAt = parsedCreatedAt
 	stage.UpdatedAt = parsedUpdatedAt
+	if startedAt.Valid {
+		stage.StartedAt, err = parseTime(startedAt.String)
+		if err != nil {
+			return pipeline_model.PipelineStage{}, err
+		}
+	}
+	if finishedAt.Valid {
+		stage.FinishedAt, err = parseTime(finishedAt.String)
+		if err != nil {
+			return pipeline_model.PipelineStage{}, err
+		}
+	}
 
 	return stage, nil
+}
+
+func blockedPendingStageIDs(stages []pipeline_model.PipelineStage, failedOrSkippedStageID string) []string {
+	blockingIDs := map[string]bool{failedOrSkippedStageID: true}
+	for _, stage := range stages {
+		if stage.Status == pipeline_model.STAGE_STATUS_FAILED || stage.Status == pipeline_model.STAGE_STATUS_SKIPPED {
+			blockingIDs[stage.StageID] = true
+		}
+	}
+
+	var blockedIDs []string
+	for _, stage := range stages {
+		if stage.Status != pipeline_model.STAGE_STATUS_PENDING {
+			continue
+		}
+		for _, dependencyID := range stage.DependsOn {
+			if blockingIDs[dependencyID] {
+				blockedIDs = append(blockedIDs, stage.StageID)
+				break
+			}
+		}
+	}
+	return blockedIDs
 }
 
 func requireAffectedRow(result sql.Result, entityName string, entityID string) error {
@@ -345,6 +651,20 @@ func requireAffectedRow(result sql.Result, entityName string, entityID string) e
 		return fmt.Errorf("%s %q not found", entityName, entityID)
 	}
 	return nil
+}
+
+func nullableTime(value time.Time) any {
+	if value.IsZero() {
+		return nil
+	}
+	return formatTime(value)
+}
+
+func nullableString(value string) any {
+	if value == "" {
+		return nil
+	}
+	return value
 }
 
 func formatTime(value time.Time) string {

@@ -44,20 +44,27 @@ type PipelinePlan struct {
 }
 
 type Pipeline struct {
-	PipelineID string
-	Status     PipelineStatus
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	PipelineID   string
+	Status       PipelineStatus
+	ErrorMessage string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	StartedAt    time.Time
+	FinishedAt   time.Time
 }
 
 type PipelineStage struct {
-	StageID    string
-	PipelineID string
-	Type       StageType
-	Status     StageStatus
-	DependsOn  []string
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	StageID      string
+	PipelineID   string
+	Type         StageType
+	Status       StageStatus
+	DependsOn    []string
+	ErrorMessage string
+	AttemptCount int
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	StartedAt    time.Time
+	FinishedAt   time.Time
 }
 
 type PipelineEvent struct {
