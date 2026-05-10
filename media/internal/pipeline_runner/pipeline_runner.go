@@ -84,6 +84,9 @@ func (r *MockPipelineRunner) ContinuePipeline(pipelineID string) (pipeline_model
 		}
 
 		if err := r.executor.RunStage(runnableStages[0]); err != nil {
+			if ensureErr := r.ensureCurrentStageFailed(pipelineID, runnableStages[0].StageID, err.Error()); ensureErr != nil {
+				return pipeline_model.Pipeline{}, ensureErr
+			}
 			failedPipeline, failErr := r.failPipelineFromStage(pipelineID, runnableStages[0].StageID, err.Error())
 			if failErr != nil {
 				return pipeline_model.Pipeline{}, failErr
@@ -91,6 +94,51 @@ func (r *MockPipelineRunner) ContinuePipeline(pipelineID string) (pipeline_model
 			return failedPipeline, err
 		}
 	}
+}
+
+func (r *MockPipelineRunner) ensureCurrentStageFailed(pipelineID string, stageID string, errorMessage string) error {
+	stage, err := r.findStage(pipelineID, stageID)
+	if err != nil {
+		return err
+	}
+
+	switch stage.Status {
+	case pipeline_model.STAGE_STATUS_FAILED:
+		return nil
+	case pipeline_model.STAGE_STATUS_RUNNING:
+		if err := r.store.UpdateStageStatusWithError(stageID, pipeline_model.STAGE_STATUS_FAILED, errorMessage); err != nil {
+			return err
+		}
+	case pipeline_model.STAGE_STATUS_PENDING:
+		if err := r.store.UpdateStageStatus(stageID, pipeline_model.STAGE_STATUS_RUNNING); err != nil {
+			return err
+		}
+		if err := r.store.UpdateStageStatusWithError(stageID, pipeline_model.STAGE_STATUS_FAILED, errorMessage); err != nil {
+			return err
+		}
+	case pipeline_model.STAGE_STATUS_SUCCEEDED, pipeline_model.STAGE_STATUS_SKIPPED:
+		return fmt.Errorf("executor returned error for terminal stage %s with status %s", stageID, stage.Status)
+	default:
+		return fmt.Errorf("executor returned error for stage %s with unknown status %s", stageID, stage.Status)
+	}
+
+	if err := r.reporter.ReportStageStatus(pipelineID, stageID, pipeline_model.STAGE_STATUS_FAILED); err != nil {
+		return err
+	}
+	return r.reporter.ReportStageMessage(pipelineID, stageID, errorMessage)
+}
+
+func (r *MockPipelineRunner) findStage(pipelineID string, stageID string) (pipeline_model.PipelineStage, error) {
+	stages, err := r.store.ListStages(pipelineID)
+	if err != nil {
+		return pipeline_model.PipelineStage{}, err
+	}
+	for _, stage := range stages {
+		if stage.StageID == stageID {
+			return stage, nil
+		}
+	}
+	return pipeline_model.PipelineStage{}, fmt.Errorf("stage %s not found in pipeline %s", stageID, pipelineID)
 }
 
 func (r *MockPipelineRunner) failPipelineFromStage(pipelineID string, failedOrSkippedStageID string, errorMessage string) (pipeline_model.Pipeline, error) {
