@@ -70,7 +70,7 @@ func (s *SQLitePipelineStore) SavePipeline(plan pipeline_model.PipelinePlan) (pi
 		return pipeline_model.Pipeline{}, err
 	}
 
-	for _, stage := range plan.Stages {
+	for index, stage := range plan.Stages {
 		dependsOn, err := json.Marshal(stage.DependsOn)
 		if err != nil {
 			return pipeline_model.Pipeline{}, err
@@ -90,12 +90,13 @@ func (s *SQLitePipelineStore) SavePipeline(plan pipeline_model.PipelinePlan) (pi
 		}
 
 		_, err = tx.Exec(
-			`INSERT INTO pipeline_stages (stage_id, pipeline_id, stage_type, status, depends_on, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO pipeline_stages (stage_id, pipeline_id, stage_type, status, depends_on, stage_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 			stage.StageID,
 			plan.PipelineID,
 			stage.Type,
 			stageStatus,
 			string(dependsOn),
+			index,
 			formatTime(stageCreatedAt),
 			formatTime(stageUpdatedAt),
 		)
@@ -143,7 +144,7 @@ func (s *SQLitePipelineStore) ListStages(pipelineID string) ([]pipeline_model.Pi
 		`SELECT stage_id, pipeline_id, stage_type, status, depends_on, created_at, updated_at
 		 FROM pipeline_stages
 		 WHERE pipeline_id = ?
-		 ORDER BY created_at, stage_id`,
+		 ORDER BY stage_order`,
 		pipelineID,
 	)
 	if err != nil {
@@ -280,6 +281,7 @@ func (s *SQLitePipelineStore) createTables() error {
 			stage_type TEXT NOT NULL,
 			status TEXT NOT NULL,
 			depends_on TEXT NOT NULL,
+			stage_order INTEGER NOT NULL,
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL,
 			FOREIGN KEY (pipeline_id) REFERENCES pipelines(pipeline_id)
