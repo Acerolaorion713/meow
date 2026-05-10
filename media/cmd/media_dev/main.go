@@ -253,6 +253,8 @@ func stageStatusWord(message string) string {
 		return "succeeded"
 	case pipeline_model.STAGE_STATUS_FAILED:
 		return "failed"
+	case pipeline_model.STAGE_STATUS_SKIPPED:
+		return "skipped"
 	default:
 		return strings.ToLower(message)
 	}
