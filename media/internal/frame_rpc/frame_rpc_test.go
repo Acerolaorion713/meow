@@ -3,11 +3,31 @@ package frame_rpc
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
+	"io"
 	"strings"
 	"testing"
 
 	"github.com/Aromatic05/Meow/media/internal/media_proto"
 )
+
+type partialWriter struct {
+	buffer bytes.Buffer
+	limit  int
+}
+
+func (w *partialWriter) Write(data []byte) (int, error) {
+	if len(data) > w.limit {
+		data = data[:w.limit]
+	}
+	return w.buffer.Write(data)
+}
+
+type shortWriter struct{}
+
+func (w shortWriter) Write(_ []byte) (int, error) {
+	return 0, nil
+}
 
 func TestWriteReadFrameRoundTrip(t *testing.T) {
 	var buffer bytes.Buffer
@@ -38,6 +58,30 @@ func TestReadFrameMaxSizeExceeded(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "exceeds max frame size") {
 		t.Fatalf("ReadFrame() error = %v, want max size error", err)
+	}
+}
+
+func TestWriteFramePartialWriter(t *testing.T) {
+	writer := &partialWriter{limit: 2}
+	want := []byte("partial frame")
+
+	if err := WriteFrame(writer, want); err != nil {
+		t.Fatalf("WriteFrame() error = %v", err)
+	}
+
+	got, err := ReadFrame(&writer.buffer)
+	if err != nil {
+		t.Fatalf("ReadFrame() error = %v", err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatalf("ReadFrame() = %q, want %q", got, want)
+	}
+}
+
+func TestWriteFrameShortWriter(t *testing.T) {
+	err := WriteFrame(shortWriter{}, []byte("payload"))
+	if !errors.Is(err, io.ErrShortWrite) {
+		t.Fatalf("WriteFrame() error = %v, want %v", err, io.ErrShortWrite)
 	}
 }
 

@@ -35,11 +35,29 @@ func WriteFrame(writer io.Writer, frame []byte) error {
 
 	var lengthBytes [4]byte
 	binary.BigEndian.PutUint32(lengthBytes[:], uint32(len(frame)))
-	if _, err := writer.Write(lengthBytes[:]); err != nil {
+	if err := writeFull(writer, lengthBytes[:]); err != nil {
 		return err
 	}
-	_, err := writer.Write(frame)
-	return err
+	return writeFull(writer, frame)
+}
+
+func writeFull(writer io.Writer, data []byte) error {
+	for len(data) > 0 {
+		n, err := writer.Write(data)
+		if n > 0 {
+			data = data[n:]
+		}
+		if err != nil {
+			if len(data) > 0 {
+				return fmt.Errorf("short frame write: %w", err)
+			}
+			return err
+		}
+		if n == 0 {
+			return io.ErrShortWrite
+		}
+	}
+	return nil
 }
 
 func ReadMessage(reader io.Reader, message proto.Message) error {
