@@ -128,7 +128,7 @@ func printResponse(response *media_proto.MediaRpcResponse) error {
 			if stageID == "" {
 				stageID = "-"
 			}
-			fmt.Printf("%s %s %s %d %s\n",
+			fmt.Printf("%s %s %s %s %d %s\n",
 				event.GetCreatedAt(),
 				event.GetPipelineId(),
 				stageID,
