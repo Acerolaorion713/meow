@@ -198,12 +198,17 @@ func (s *SQLitePipelineStore) AppendPipelineEvent(event pipeline_model.PipelineE
 		createdAt = time.Now().UTC()
 	}
 
+	var stageID any
+	if event.StageID != "" {
+		stageID = event.StageID
+	}
+
 	_, err := s.db.Exec(
 		`INSERT INTO pipeline_events (event_id, pipeline_id, stage_id, event_type, message, progress, created_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		event.EventID,
 		event.PipelineID,
-		event.StageID,
+		stageID,
 		event.EventType,
 		event.Message,
 		event.Progress,
@@ -229,16 +234,21 @@ func (s *SQLitePipelineStore) ListPipelineEvents(pipelineID string) ([]pipeline_
 	for rows.Next() {
 		var event pipeline_model.PipelineEvent
 		var createdAt string
+		var stageID sql.NullString
 		if err := rows.Scan(
 			&event.EventID,
 			&event.PipelineID,
-			&event.StageID,
+			&stageID,
 			&event.EventType,
 			&event.Message,
 			&event.Progress,
 			&createdAt,
 		); err != nil {
 			return nil, err
+		}
+
+		if stageID.Valid {
+			event.StageID = stageID.String
 		}
 
 		parsedCreatedAt, err := parseTime(createdAt)
@@ -278,7 +288,7 @@ func (s *SQLitePipelineStore) createTables() error {
 		CREATE TABLE IF NOT EXISTS pipeline_events (
 			event_id TEXT PRIMARY KEY,
 			pipeline_id TEXT NOT NULL,
-			stage_id TEXT NOT NULL,
+			stage_id TEXT,
 			event_type TEXT NOT NULL,
 			message TEXT NOT NULL,
 			progress INTEGER NOT NULL,
