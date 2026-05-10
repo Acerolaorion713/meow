@@ -1,0 +1,86 @@
+syntax = "proto3";
+
+package media_service;
+
+option go_package = "github.com/Aromatic05/Meow/media/internal/media_proto";
+
+message MediaRpcRequest {
+  string request_id = 1;
+  string operation = 2;
+  SubmitLocalHlsPipelineRequest submit_local_hls_pipeline = 3;
+  GetPipelineStatusRequest get_pipeline_status = 4;
+  ListPipelineEventsRequest list_pipeline_events = 5;
+  RecoverPipelinesRequest recover_pipelines = 6;
+}
+
+message MediaRpcResponse {
+  string request_id = 1;
+  bool ok = 2;
+  string error_message = 3;
+  SubmitLocalHlsPipelineResponse submit_local_hls_pipeline = 4;
+  GetPipelineStatusResponse get_pipeline_status = 5;
+  ListPipelineEventsResponse list_pipeline_events = 6;
+  RecoverPipelinesResponse recover_pipelines = 7;
+}
+
+message SubmitLocalHlsPipelineRequest {
+  string video_id = 1;
+  string media_version = 2;
+}
+
+message SubmitLocalHlsPipelineResponse {
+  string pipeline_id = 1;
+  string status = 2;
+}
+
+message GetPipelineStatusRequest {
+  string pipeline_id = 1;
+}
+
+message GetPipelineStatusResponse {
+  string pipeline_id = 1;
+  string status = 2;
+  string error_message = 3;
+  string created_at = 4;
+  string updated_at = 5;
+  string started_at = 6;
+  string finished_at = 7;
+  repeated PipelineStageInfo stages = 8;
+}
+
+message PipelineStageInfo {
+  string stage_id = 1;
+  string stage_type = 2;
+  string status = 3;
+  string error_message = 4;
+  int32 attempt_count = 5;
+  string created_at = 6;
+  string updated_at = 7;
+  string started_at = 8;
+  string finished_at = 9;
+}
+
+message ListPipelineEventsRequest {
+  string pipeline_id = 1;
+}
+
+message ListPipelineEventsResponse {
+  repeated PipelineEventInfo events = 1;
+}
+
+message PipelineEventInfo {
+  string event_id = 1;
+  string pipeline_id = 2;
+  string stage_id = 3;
+  string event_type = 4;
+  string message = 5;
+  int32 progress = 6;
+  string created_at = 7;
+}
+
+message RecoverPipelinesRequest {}
+
+message RecoverPipelinesResponse {
+  int32 recovered_pipelines = 1;
+  int32 recovered_stages = 2;
+}
