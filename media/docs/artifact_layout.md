@@ -1,0 +1,53 @@
+# Media Artifact Layout
+
+Media 默认使用 `media/.runtime/` 作为开发态根目录。该目录不提交到 git，由程序初始化。
+
+## Input
+
+真实本地 HLS pipeline 的输入视频路径：
+
+```text
+.runtime/inputs/videos/{video_id}/source.mp4
+```
+
+`video_id` 由调用方传入。
+
+## Workspace
+
+每次 pipeline 使用独立 workspace：
+
+```text
+.runtime/workspaces/{pipeline_id}/source.mp4
+.runtime/workspaces/{pipeline_id}/probe.json
+.runtime/workspaces/{pipeline_id}/output/hls/master.m3u8
+.runtime/workspaces/{pipeline_id}/output/hls/segment_000.ts
+```
+
+`workspace/source.mp4` 是指向输入视频的绝对软链接。`probe.json` 是 FFprobe 输出，`output/hls/` 是 FFmpeg HLS 转码结果。
+
+## Published Artifacts
+
+当前本地发布产物路径：
+
+```text
+.runtime/objects/videos/{video_id}/media/{media_version}/hls/master.m3u8
+.runtime/objects/videos/{video_id}/media/{media_version}/hls/segment_000.ts
+```
+
+发布阶段会把 workspace 中的 HLS 文件复制到 objects 目录。
+
+## media_version
+
+`media_version` 当前由调用方传入。Media 本地发布阶段使用它组织版本目录：
+
+```text
+.runtime/objects/videos/{video_id}/media/{media_version}/
+```
+
+后续 backend 接入时，可以由业务层决定 `media_version` 的生成规则。
+
+## publish_media_version
+
+当前 `publish_media_version` 是本地复制：把 workspace HLS 输出复制到本地 objects 目录。
+
+后续接入 OSS 时，应替换 publish 层的存储实现，而不是改动 `PipelineRunner` / `StageScheduler` 的主结构。
