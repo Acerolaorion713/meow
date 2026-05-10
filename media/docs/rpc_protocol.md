@@ -1,0 +1,89 @@
+# Media RPC Protocol
+
+Media RPC 使用 Unix Domain Socket 传输 Protobuf frame，不使用 HTTP、gRPC 或 TCP。
+
+## Transport
+
+默认 socket 路径：
+
+```text
+.runtime/sockets/media.sock
+```
+
+客户端连接该 UDS 后，可以在单个连接内连续发送多个 request frame，并按顺序读取 response frame。
+
+## Frame
+
+每个 frame 的格式：
+
+```text
+uint32 big-endian length
+protobuf bytes
+```
+
+最大 frame size：
+
+```text
+4 MiB
+```
+
+长度字段只描述后续 protobuf bytes 的大小。
+
+## Protobuf
+
+Protobuf 定义：
+
+```text
+media/proto/media_service.proto
+```
+
+生成后的 Go 文件：
+
+```text
+media/internal/media_proto/media_service.pb.go
+```
+
+统一 envelope：
+
+- `MediaRpcRequest`
+- `MediaRpcResponse`
+
+## Operations
+
+当前支持：
+
+- `submit_local_hls_pipeline`
+- `get_pipeline_status`
+- `list_pipeline_events`
+- `recover_pipelines`
+
+当前不支持：
+
+- `cancel_pipeline`
+- HTTP
+- gRPC
+- TCP
+
+## Error Semantics
+
+RPC 层错误使用：
+
+```text
+ok=false
+error_message=<non-empty message>
+```
+
+例如未知 operation、请求 body 缺失、pipeline 不存在、store 查询失败或 protobuf 解码失败。
+
+业务层 pipeline 失败不等同于 RPC 失败。RPC 成功处理请求但 pipeline 执行失败时：
+
+```text
+ok=true
+status=PIPELINE_STATUS_FAILED
+```
+
+失败原因保存在 pipeline 或 stage 的 `error_message` 中。
+
+## Future Backend Integration
+
+后端未来只需要实现 UDS client：按 frame 格式发送 `MediaRpcRequest`，读取 `MediaRpcResponse`。后端不应直接调用 FFmpeg，也不应直接读写 Media 的 SQLite 状态库。
