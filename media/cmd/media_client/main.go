@@ -32,7 +32,7 @@ func run(args []string) error {
 	mediaConfig := config.Load()
 	conn, err := net.Dial("unix", mediaConfig.Runner.SocketPath)
 	if err != nil {
-		return err
+		return fmt.Errorf("connect media socket %s: %w", mediaConfig.Runner.SocketPath, err)
 	}
 	defer conn.Close()
 
@@ -44,8 +44,7 @@ func run(args []string) error {
 	if err := frame_rpc.ReadMessage(conn, &response); err != nil {
 		return err
 	}
-	printResponse(&response)
-	return nil
+	return printResponse(&response)
 }
 
 func buildRequest(args []string) (*media_proto.MediaRpcRequest, error) {
@@ -92,10 +91,9 @@ func buildRequest(args []string) (*media_proto.MediaRpcRequest, error) {
 	return request, nil
 }
 
-func printResponse(response *media_proto.MediaRpcResponse) {
+func printResponse(response *media_proto.MediaRpcResponse) error {
 	if !response.GetOk() {
-		fmt.Printf("error: %s\n", response.GetErrorMessage())
-		return
+		return fmt.Errorf("error: %s", response.GetErrorMessage())
 	}
 
 	switch {
@@ -103,6 +101,9 @@ func printResponse(response *media_proto.MediaRpcResponse) {
 		submit := response.GetSubmitLocalHlsPipeline()
 		fmt.Printf("pipeline id: %s\n", submit.GetPipelineId())
 		fmt.Printf("status: %s\n", submit.GetStatus())
+		if response.GetErrorMessage() != "" {
+			fmt.Printf("error: %s\n", response.GetErrorMessage())
+		}
 	case response.GetGetPipelineStatus() != nil:
 		status := response.GetGetPipelineStatus()
 		fmt.Printf("pipeline id: %s\n", status.GetPipelineId())
@@ -129,6 +130,7 @@ func printResponse(response *media_proto.MediaRpcResponse) {
 			}
 			fmt.Printf("%s %s %s %d %s\n",
 				event.GetCreatedAt(),
+				event.GetPipelineId(),
 				stageID,
 				event.GetEventType(),
 				event.GetProgress(),
@@ -142,6 +144,7 @@ func printResponse(response *media_proto.MediaRpcResponse) {
 	default:
 		fmt.Println("ok")
 	}
+	return nil
 }
 
 func usage() error {
