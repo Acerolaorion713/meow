@@ -86,7 +86,17 @@ func (r *MockPipelineRunner) RunPipeline(plan pipeline_model.PipelinePlan) (pipe
 		}
 
 		if err := r.executor.RunStage(runnableStages[0]); err != nil {
-			return pipeline_model.Pipeline{}, err
+			if updateErr := r.store.UpdatePipelineStatus(pipeline.PipelineID, pipeline_model.PIPELINE_STATUS_FAILED); updateErr != nil {
+				return pipeline_model.Pipeline{}, updateErr
+			}
+			if reportErr := r.reporter.ReportPipelineStatus(pipeline.PipelineID, pipeline_model.PIPELINE_STATUS_FAILED); reportErr != nil {
+				return pipeline_model.Pipeline{}, reportErr
+			}
+			failedPipeline, getErr := r.store.GetPipeline(pipeline.PipelineID)
+			if getErr != nil {
+				return pipeline_model.Pipeline{}, getErr
+			}
+			return failedPipeline, err
 		}
 	}
 }
