@@ -72,8 +72,16 @@ func NewHandler(handlerConfig HandlerConfig) *Handler {
 }
 
 func (h *Handler) Handle(request *media_proto.MediaRpcRequest) *media_proto.MediaRpcResponse {
+	if request == nil {
+		return fail(&media_proto.MediaRpcResponse{}, "operation is required")
+	}
+
 	response := &media_proto.MediaRpcResponse{
 		RequestId: request.GetRequestId(),
+	}
+
+	if request.GetOperation() == "" {
+		return fail(response, "operation is required")
 	}
 
 	switch request.GetOperation() {
