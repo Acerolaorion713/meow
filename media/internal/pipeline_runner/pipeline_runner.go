@@ -54,33 +54,37 @@ func (r *MockPipelineRunner) RunPipeline(plan pipeline_model.PipelinePlan) (pipe
 		return pipeline_model.Pipeline{}, err
 	}
 
+	return r.ContinuePipeline(pipeline.PipelineID)
+}
+
+func (r *MockPipelineRunner) ContinuePipeline(pipelineID string) (pipeline_model.Pipeline, error) {
 	for {
-		stages, err := r.store.ListStages(pipeline.PipelineID)
+		stages, err := r.store.ListStages(pipelineID)
 		if err != nil {
 			return pipeline_model.Pipeline{}, err
 		}
 
 		if r.scheduler.HasFailedStage(stages) {
-			return r.failPipelineFromStage(pipeline.PipelineID, firstFailedOrSkippedStageID(stages), "pipeline failed because stage failed")
+			return r.failPipelineFromStage(pipelineID, firstFailedOrSkippedStageID(stages), "pipeline failed because stage failed")
 		}
 
 		if r.scheduler.AllStagesSucceeded(stages) {
-			if err := r.store.UpdatePipelineStatus(pipeline.PipelineID, pipeline_model.PIPELINE_STATUS_SUCCEEDED); err != nil {
+			if err := r.store.UpdatePipelineStatus(pipelineID, pipeline_model.PIPELINE_STATUS_SUCCEEDED); err != nil {
 				return pipeline_model.Pipeline{}, err
 			}
-			if err := r.reporter.ReportPipelineStatus(pipeline.PipelineID, pipeline_model.PIPELINE_STATUS_SUCCEEDED); err != nil {
+			if err := r.reporter.ReportPipelineStatus(pipelineID, pipeline_model.PIPELINE_STATUS_SUCCEEDED); err != nil {
 				return pipeline_model.Pipeline{}, err
 			}
-			return r.store.GetPipeline(pipeline.PipelineID)
+			return r.store.GetPipeline(pipelineID)
 		}
 
 		runnableStages := r.scheduler.FindRunnableStages(stages)
 		if len(runnableStages) == 0 {
-			return pipeline_model.Pipeline{}, fmt.Errorf("no runnable stages for pipeline %s", pipeline.PipelineID)
+			return pipeline_model.Pipeline{}, fmt.Errorf("no runnable stages for pipeline %s", pipelineID)
 		}
 
 		if err := r.executor.RunStage(runnableStages[0]); err != nil {
-			failedPipeline, failErr := r.failPipelineFromStage(pipeline.PipelineID, runnableStages[0].StageID, err.Error())
+			failedPipeline, failErr := r.failPipelineFromStage(pipelineID, runnableStages[0].StageID, err.Error())
 			if failErr != nil {
 				return pipeline_model.Pipeline{}, failErr
 			}
