@@ -10,6 +10,7 @@ import (
 	"github.com/Aromatic05/Meow/media/internal/ffmpeg_executor"
 	"github.com/Aromatic05/Meow/media/internal/media_storage"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
+	"github.com/Aromatic05/Meow/media/internal/pipeline_recovery"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_runner"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_store"
 	"github.com/Aromatic05/Meow/media/internal/progress_reporter"
@@ -41,6 +42,11 @@ func main() {
 			exitWithUsage()
 		}
 		if err := runLocalHlsPipeline(os.Args[2], os.Args[3]); err != nil {
+			fmt.Fprintf(os.Stderr, "%v\n", err)
+			os.Exit(1)
+		}
+	case "recover_pipelines":
+		if err := recoverPipelines(); err != nil {
 			fmt.Fprintf(os.Stderr, "%v\n", err)
 			os.Exit(1)
 		}
@@ -149,6 +155,29 @@ func runLocalHlsPipeline(videoID string, mediaVersion string) error {
 	return nil
 }
 
+func recoverPipelines() error {
+	mediaConfig := config.Load()
+	if _, err := media_storage.Initialize(mediaConfig.Storage); err != nil {
+		return err
+	}
+
+	store, err := pipeline_store.OpenPipelineStore(mediaConfig.Runner.StatePath)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+
+	reporter := progress_reporter.NewProgressReporter(store)
+	result, err := pipeline_recovery.RecoverInterrupted(store, reporter)
+	if err != nil {
+		return err
+	}
+
+	fmt.Printf("recovered pipelines: %d\n", result.PipelineCount)
+	fmt.Printf("recovered stages: %d\n", result.StageCount)
+	return nil
+}
+
 func listPipelineEvents(pipelineID string) error {
 	mediaConfig := config.Load()
 	if _, err := media_storage.Initialize(mediaConfig.Storage); err != nil {
@@ -253,5 +282,6 @@ func exitWithUsage() {
 	fmt.Fprintln(os.Stderr, "  go run ./cmd/media_dev run_mock_pipeline")
 	fmt.Fprintln(os.Stderr, "  go run ./cmd/media_dev list_pipeline_events <pipeline_id>")
 	fmt.Fprintln(os.Stderr, "  go run ./cmd/media_dev run_local_hls_pipeline <video_id> <media_version>")
+	fmt.Fprintln(os.Stderr, "  go run ./cmd/media_dev recover_pipelines")
 	os.Exit(2)
 }
