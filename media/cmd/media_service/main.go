@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"path/filepath"
 
 	"github.com/Aromatic05/Meow/media/internal/config"
 	"github.com/Aromatic05/Meow/media/internal/frame_rpc"
@@ -36,15 +37,19 @@ func run() error {
 	}
 	defer store.Close()
 
+	if err := validateSocketPath(mediaConfig.Runner.SocketPath); err != nil {
+		return err
+	}
 	if err := removeExistingSocket(mediaConfig.Runner.SocketPath); err != nil {
 		return err
 	}
 
-	listener, err := net.Listen("unix", mediaConfig.Runner.SocketPath)
+	listener, err := listenUnixSocket(mediaConfig.Runner.SocketPath)
 	if err != nil {
 		return err
 	}
 	defer listener.Close()
+	defer os.Remove(mediaConfig.Runner.SocketPath)
 
 	reporter := progress_reporter.NewProgressReporter(store)
 	handler := media_rpc.NewHandler(media_rpc.HandlerConfig{
@@ -71,7 +76,32 @@ func removeExistingSocket(socketPath string) error {
 		}
 		return err
 	}
-	return os.Remove(socketPath)
+	if err := os.Remove(socketPath); err != nil {
+		return fmt.Errorf("remove existing media socket %s: %w", socketPath, err)
+	}
+	return nil
+}
+
+func validateSocketPath(socketPath string) error {
+	if socketPath == "" {
+		return fmt.Errorf("media socket path is required")
+	}
+	socketDir := filepath.Dir(socketPath)
+	info, err := os.Stat(socketDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return fmt.Errorf("media socket directory does not exist: %s", socketDir)
+		}
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("media socket directory is not a directory: %s", socketDir)
+	}
+	return nil
+}
+
+func listenUnixSocket(socketPath string) (net.Listener, error) {
+	return net.Listen("unix", socketPath)
 }
 
 func handleConnection(conn net.Conn, handler *media_rpc.Handler) {
