@@ -18,5 +18,5 @@ func summarize(value string) string {
 	if len(value) <= 500 {
 		return value
 	}
-	return value[:500]
+	return value[len(value)-500:]
 }

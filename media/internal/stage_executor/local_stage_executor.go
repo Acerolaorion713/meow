@@ -132,7 +132,11 @@ func PrepareWorkspace(paths media_storage.MediaWorkspacePaths) error {
 	if err := os.Remove(paths.WorkspaceSourcePath); err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	return os.Symlink(paths.InputSourcePath, paths.WorkspaceSourcePath)
+	sourcePath, err := filepath.Abs(paths.InputSourcePath)
+	if err != nil {
+		return err
+	}
+	return os.Symlink(sourcePath, paths.WorkspaceSourcePath)
 }
 
 func VerifyMediaOutputs(paths media_storage.MediaWorkspacePaths) error {

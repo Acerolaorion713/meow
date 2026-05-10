@@ -33,8 +33,12 @@ func TestPrepareWorkspaceCreatesSymlink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if linkTarget != paths.InputSourcePath {
-		t.Fatalf("linkTarget = %q, want %q", linkTarget, paths.InputSourcePath)
+	wantTarget, err := filepath.Abs(paths.InputSourcePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if linkTarget != wantTarget {
+		t.Fatalf("linkTarget = %q, want %q", linkTarget, wantTarget)
 	}
 }
 
