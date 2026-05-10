@@ -86,7 +86,13 @@ func (e *LocalStageExecutor) markStageSucceeded(stage pipeline_model.PipelineSta
 }
 
 func (e *LocalStageExecutor) markStageFailed(stage pipeline_model.PipelineStage, stageErr error) error {
-	if err := e.stageStore.UpdateStageStatus(stage.StageID, pipeline_model.STAGE_STATUS_FAILED); err != nil {
+	if statusStore, ok := e.stageStore.(interface {
+		UpdateStageStatusWithError(stageID string, status pipeline_model.StageStatus, errorMessage string) error
+	}); ok {
+		if err := statusStore.UpdateStageStatusWithError(stage.StageID, pipeline_model.STAGE_STATUS_FAILED, stageErr.Error()); err != nil {
+			return err
+		}
+	} else if err := e.stageStore.UpdateStageStatus(stage.StageID, pipeline_model.STAGE_STATUS_FAILED); err != nil {
 		return err
 	}
 	if err := e.reporter.ReportStageStatus(stage.PipelineID, stage.StageID, pipeline_model.STAGE_STATUS_FAILED); err != nil {

@@ -56,13 +56,20 @@ func (e *MockStageExecutor) RunStage(stage pipeline_model.PipelineStage) error {
 	}
 
 	if e.failStageType == stage.Type {
-		if err := e.stageStore.UpdateStageStatus(stage.StageID, pipeline_model.STAGE_STATUS_FAILED); err != nil {
+		failureMessage := string(stage.Type) + " failed"
+		if statusStore, ok := e.stageStore.(interface {
+			UpdateStageStatusWithError(stageID string, status pipeline_model.StageStatus, errorMessage string) error
+		}); ok {
+			if err := statusStore.UpdateStageStatusWithError(stage.StageID, pipeline_model.STAGE_STATUS_FAILED, failureMessage); err != nil {
+				return err
+			}
+		} else if err := e.stageStore.UpdateStageStatus(stage.StageID, pipeline_model.STAGE_STATUS_FAILED); err != nil {
 			return err
 		}
 		if err := e.reporter.ReportStageStatus(stage.PipelineID, stage.StageID, pipeline_model.STAGE_STATUS_FAILED); err != nil {
 			return err
 		}
-		return e.reporter.ReportStageMessage(stage.PipelineID, stage.StageID, string(stage.Type)+" failed")
+		return e.reporter.ReportStageMessage(stage.PipelineID, stage.StageID, failureMessage)
 	}
 
 	if err := e.stageStore.UpdateStageStatus(stage.StageID, pipeline_model.STAGE_STATUS_SUCCEEDED); err != nil {

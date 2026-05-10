@@ -61,13 +61,7 @@ func (r *MockPipelineRunner) RunPipeline(plan pipeline_model.PipelinePlan) (pipe
 		}
 
 		if r.scheduler.HasFailedStage(stages) {
-			if err := r.store.UpdatePipelineStatus(pipeline.PipelineID, pipeline_model.PIPELINE_STATUS_FAILED); err != nil {
-				return pipeline_model.Pipeline{}, err
-			}
-			if err := r.reporter.ReportPipelineStatus(pipeline.PipelineID, pipeline_model.PIPELINE_STATUS_FAILED); err != nil {
-				return pipeline_model.Pipeline{}, err
-			}
-			return r.store.GetPipeline(pipeline.PipelineID)
+			return r.failPipelineFromStage(pipeline.PipelineID, firstFailedOrSkippedStageID(stages), "pipeline failed because stage failed")
 		}
 
 		if r.scheduler.AllStagesSucceeded(stages) {
@@ -86,17 +80,43 @@ func (r *MockPipelineRunner) RunPipeline(plan pipeline_model.PipelinePlan) (pipe
 		}
 
 		if err := r.executor.RunStage(runnableStages[0]); err != nil {
-			if updateErr := r.store.UpdatePipelineStatus(pipeline.PipelineID, pipeline_model.PIPELINE_STATUS_FAILED); updateErr != nil {
-				return pipeline_model.Pipeline{}, updateErr
-			}
-			if reportErr := r.reporter.ReportPipelineStatus(pipeline.PipelineID, pipeline_model.PIPELINE_STATUS_FAILED); reportErr != nil {
-				return pipeline_model.Pipeline{}, reportErr
-			}
-			failedPipeline, getErr := r.store.GetPipeline(pipeline.PipelineID)
-			if getErr != nil {
-				return pipeline_model.Pipeline{}, getErr
+			failedPipeline, failErr := r.failPipelineFromStage(pipeline.PipelineID, runnableStages[0].StageID, err.Error())
+			if failErr != nil {
+				return pipeline_model.Pipeline{}, failErr
 			}
 			return failedPipeline, err
 		}
 	}
+}
+
+func (r *MockPipelineRunner) failPipelineFromStage(pipelineID string, failedOrSkippedStageID string, errorMessage string) (pipeline_model.Pipeline, error) {
+	skippedStages, err := r.store.SkipBlockedStages(pipelineID, failedOrSkippedStageID, "")
+	if err != nil {
+		return pipeline_model.Pipeline{}, err
+	}
+	for _, stage := range skippedStages {
+		if err := r.reporter.ReportStageStatus(stage.PipelineID, stage.StageID, pipeline_model.STAGE_STATUS_SKIPPED); err != nil {
+			return pipeline_model.Pipeline{}, err
+		}
+		if err := r.reporter.ReportStageMessage(stage.PipelineID, stage.StageID, stage.ErrorMessage); err != nil {
+			return pipeline_model.Pipeline{}, err
+		}
+	}
+
+	if err := r.store.UpdatePipelineStatusWithError(pipelineID, pipeline_model.PIPELINE_STATUS_FAILED, errorMessage); err != nil {
+		return pipeline_model.Pipeline{}, err
+	}
+	if err := r.reporter.ReportPipelineStatus(pipelineID, pipeline_model.PIPELINE_STATUS_FAILED); err != nil {
+		return pipeline_model.Pipeline{}, err
+	}
+	return r.store.GetPipeline(pipelineID)
+}
+
+func firstFailedOrSkippedStageID(stages []pipeline_model.PipelineStage) string {
+	for _, stage := range stages {
+		if stage.Status == pipeline_model.STAGE_STATUS_FAILED || stage.Status == pipeline_model.STAGE_STATUS_SKIPPED {
+			return stage.StageID
+		}
+	}
+	return ""
 }

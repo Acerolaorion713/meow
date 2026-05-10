@@ -96,10 +96,10 @@ func TestPipelineRunnerDoesNotExecuteStagesAfterFailedDependency(t *testing.T) {
 	for _, stage := range stages {
 		statusByType[stage.Type] = stage.Status
 	}
-	if statusByType[pipeline_model.STAGE_TYPE_VERIFY_OUTPUTS] != pipeline_model.STAGE_STATUS_PENDING {
+	if statusByType[pipeline_model.STAGE_TYPE_VERIFY_OUTPUTS] != pipeline_model.STAGE_STATUS_SKIPPED {
 		t.Fatalf("verify_outputs status = %q", statusByType[pipeline_model.STAGE_TYPE_VERIFY_OUTPUTS])
 	}
-	if statusByType[pipeline_model.STAGE_TYPE_PUBLISH_OUTPUTS] != pipeline_model.STAGE_STATUS_PENDING {
+	if statusByType[pipeline_model.STAGE_TYPE_PUBLISH_OUTPUTS] != pipeline_model.STAGE_STATUS_SKIPPED {
 		t.Fatalf("publish_outputs status = %q", statusByType[pipeline_model.STAGE_TYPE_PUBLISH_OUTPUTS])
 	}
 }
