@@ -29,10 +29,17 @@ const (
 	STAGE_TYPE_TRANSCODE_HLS   StageType = "transcode_hls"
 	STAGE_TYPE_VERIFY_OUTPUTS  StageType = "verify_outputs"
 	STAGE_TYPE_PUBLISH_OUTPUTS StageType = "publish_outputs"
+
+	STAGE_TYPE_PREPARE_WORKSPACE     StageType = "prepare_workspace"
+	STAGE_TYPE_TRANSCODE_HLS_720P    StageType = "transcode_hls_720p"
+	STAGE_TYPE_VERIFY_MEDIA_OUTPUTS  StageType = "verify_media_outputs"
+	STAGE_TYPE_PUBLISH_MEDIA_VERSION StageType = "publish_media_version"
 )
 
 type PipelinePlan struct {
 	PipelineID string
+	VideoID    string
+	Version    string
 	Stages     []PipelineStage
 }
 
@@ -93,6 +100,50 @@ func NewMockPipelinePlan(pipelineID string) PipelinePlan {
 				Type:       STAGE_TYPE_PUBLISH_OUTPUTS,
 				Status:     STAGE_STATUS_PENDING,
 				DependsOn:  []string{pipelineID + "-verify_outputs"},
+			},
+		},
+	}
+}
+
+func NewLocalHlsPipelinePlan(pipelineID string, videoID string, mediaVersion string) PipelinePlan {
+	return PipelinePlan{
+		PipelineID: pipelineID,
+		VideoID:    videoID,
+		Version:    mediaVersion,
+		Stages: []PipelineStage{
+			{
+				StageID:    pipelineID + "-probe_source",
+				PipelineID: pipelineID,
+				Type:       STAGE_TYPE_PROBE_SOURCE,
+				Status:     STAGE_STATUS_PENDING,
+			},
+			{
+				StageID:    pipelineID + "-prepare_workspace",
+				PipelineID: pipelineID,
+				Type:       STAGE_TYPE_PREPARE_WORKSPACE,
+				Status:     STAGE_STATUS_PENDING,
+				DependsOn:  []string{pipelineID + "-probe_source"},
+			},
+			{
+				StageID:    pipelineID + "-transcode_hls_720p",
+				PipelineID: pipelineID,
+				Type:       STAGE_TYPE_TRANSCODE_HLS_720P,
+				Status:     STAGE_STATUS_PENDING,
+				DependsOn:  []string{pipelineID + "-prepare_workspace"},
+			},
+			{
+				StageID:    pipelineID + "-verify_media_outputs",
+				PipelineID: pipelineID,
+				Type:       STAGE_TYPE_VERIFY_MEDIA_OUTPUTS,
+				Status:     STAGE_STATUS_PENDING,
+				DependsOn:  []string{pipelineID + "-transcode_hls_720p"},
+			},
+			{
+				StageID:    pipelineID + "-publish_media_version",
+				PipelineID: pipelineID,
+				Type:       STAGE_TYPE_PUBLISH_MEDIA_VERSION,
+				Status:     STAGE_STATUS_PENDING,
+				DependsOn:  []string{pipelineID + "-verify_media_outputs"},
 			},
 		},
 	}
