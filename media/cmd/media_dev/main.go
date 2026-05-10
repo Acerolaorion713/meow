@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Aromatic05/Meow/media/internal/config"
+	"github.com/Aromatic05/Meow/media/internal/ffmpeg_executor"
 	"github.com/Aromatic05/Meow/media/internal/media_storage"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_runner"
@@ -32,6 +33,14 @@ func main() {
 			exitWithUsage()
 		}
 		if err := listPipelineEvents(os.Args[2]); err != nil {
+			fmt.Fprintf(os.Stderr, "%v\n", err)
+			os.Exit(1)
+		}
+	case "run_local_hls_pipeline":
+		if len(os.Args) != 4 {
+			exitWithUsage()
+		}
+		if err := runLocalHlsPipeline(os.Args[2], os.Args[3]); err != nil {
 			fmt.Fprintf(os.Stderr, "%v\n", err)
 			os.Exit(1)
 		}
@@ -87,6 +96,59 @@ func runMockPipeline() error {
 	return nil
 }
 
+func runLocalHlsPipeline(videoID string, mediaVersion string) error {
+	mediaConfig := config.Load()
+	if _, err := media_storage.Initialize(mediaConfig.Storage); err != nil {
+		return err
+	}
+
+	store, err := pipeline_store.OpenPipelineStore(mediaConfig.Runner.StatePath)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+
+	pipelineID := fmt.Sprintf("local-hls-%d", time.Now().UTC().UnixNano())
+	plan := pipeline_model.NewLocalHlsPipelinePlan(pipelineID, videoID, mediaVersion)
+	paths := media_storage.NewMediaWorkspacePaths(mediaConfig.Storage, pipelineID, videoID, mediaVersion)
+	reporter := progress_reporter.NewProgressReporter(store)
+	scheduler := stage_scheduler.NewStageScheduler()
+	executor := stage_executor.NewLocalStageExecutor(store, reporter, stage_executor.LocalStageExecutorConfig{
+		Paths:   paths,
+		Ffprobe: ffmpeg_executor.NewFfprobeExecutor("ffprobe"),
+		Ffmpeg:  ffmpeg_executor.NewFfmpegExecutor("ffmpeg"),
+	})
+	runner := pipeline_runner.NewPipelineRunner(store, scheduler, executor, reporter)
+
+	pipeline, err := runner.RunPipeline(plan)
+	if err != nil && pipeline.PipelineID == "" {
+		return err
+	}
+
+	fmt.Printf("pipeline id: %s\n", pipeline.PipelineID)
+	events, listErr := store.ListPipelineEvents(pipeline.PipelineID)
+	if listErr != nil {
+		return listErr
+	}
+	for _, event := range events {
+		line := eventLine(event)
+		if line != "" {
+			fmt.Println(line)
+		}
+	}
+
+	if pipeline.Status == pipeline_model.PIPELINE_STATUS_SUCCEEDED {
+		fmt.Println("pipeline succeeded")
+	} else {
+		fmt.Println("pipeline failed")
+	}
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func listPipelineEvents(pipelineID string) error {
 	mediaConfig := config.Load()
 	if _, err := media_storage.Initialize(mediaConfig.Storage); err != nil {
@@ -129,6 +191,9 @@ func eventLine(event pipeline_model.PipelineEvent) string {
 	case "stage_status":
 		stageName := stageNameFromID(event.StageID)
 		return fmt.Sprintf("%s %s", stageName, stageStatusWord(event.Message))
+	case "stage_progress":
+		stageName := stageNameFromID(event.StageID)
+		return fmt.Sprintf("%s progress %d", stageName, event.Progress)
 	default:
 		return ""
 	}
@@ -170,6 +235,10 @@ func stageNameFromID(stageID string) string {
 		pipeline_model.STAGE_TYPE_TRANSCODE_HLS,
 		pipeline_model.STAGE_TYPE_VERIFY_OUTPUTS,
 		pipeline_model.STAGE_TYPE_PUBLISH_OUTPUTS,
+		pipeline_model.STAGE_TYPE_PREPARE_WORKSPACE,
+		pipeline_model.STAGE_TYPE_TRANSCODE_HLS_720P,
+		pipeline_model.STAGE_TYPE_VERIFY_MEDIA_OUTPUTS,
+		pipeline_model.STAGE_TYPE_PUBLISH_MEDIA_VERSION,
 	} {
 		suffix := "-" + string(stageType)
 		if strings.HasSuffix(stageID, suffix) {
@@ -183,5 +252,6 @@ func exitWithUsage() {
 	fmt.Fprintln(os.Stderr, "usage:")
 	fmt.Fprintln(os.Stderr, "  go run ./cmd/media_dev run_mock_pipeline")
 	fmt.Fprintln(os.Stderr, "  go run ./cmd/media_dev list_pipeline_events <pipeline_id>")
+	fmt.Fprintln(os.Stderr, "  go run ./cmd/media_dev run_local_hls_pipeline <video_id> <media_version>")
 	os.Exit(2)
 }
