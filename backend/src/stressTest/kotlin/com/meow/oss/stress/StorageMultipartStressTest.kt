@@ -11,11 +11,18 @@ import org.junit.jupiter.api.Test
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockMultipartFile
+import org.springframework.test.context.TestPropertySource
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 @Tag("stress")
+@TestPropertySource(
+    properties = [
+        "meow.storage.local.multipart-part-size=65536",
+        "meow.storage.local.multipart-min-part-size=1",
+    ],
+)
 class StorageMultipartStressTest : StorageIntegrationTestSupport() {
 
     @BeforeEach
