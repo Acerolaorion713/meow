@@ -95,20 +95,20 @@ JWKS 拉取与校验流程：
 
 ## 3. API 总览（当前实现）
 
-| 分类         | Method | Path                                               | 认证要求                    | 说明                          |
-| ------------ | ------ | -------------------------------------------------- | --------------------------- | ----------------------------- |
-| 申请写令牌 | POST   | `/file/{bucket}/{key}?tokenWrite=1`               | Bearer                      | 按 bucket/key 申请写令牌       |
-| 申请读签名 | POST   | `/file/{bucket}/{key}?signRead=1`                 | Bearer                      | 按 bucket/key 申请读签名       |
-| 小文件上传   | PUT    | `/file/{bucket}/{key}`                             | Bearer + `X-Write-Token`    | 支持 multipart 或 raw bytes   |
-| 初始化分片   | POST   | `/file/{bucket}/{key}?uploads=1`                   | Bearer + `X-Write-Token`    | 返回 `uploadId`               |
-| 上传分片     | PUT    | `/file/{bucket}/{key}?uploadId=...&partNumber=...` | Bearer + `X-Write-Token`    | 上传单个分片                  |
-| 完成分片     | POST   | `/file/{bucket}/{key}?uploadId=...&complete=1`     | Bearer + `X-Write-Token`    | 写清单并校验分片（不合并）     |
-| 查询分片     | GET    | `/file/{bucket}/{key}?uploadId=...&parts=1`        | Bearer + `X-Write-Token`    | 查询已上传分片列表            |
-| 下载对象     | GET    | `/file/{bucket}/{key}`                             | public 免签；private 需签名 | 支持 `Range`                  |
-| 查询元数据   | GET    | `/file/{bucket}/{key}?meta=1`                      | 同下载规则                  | 返回 JSON 元数据              |
-| 查询元信息头 | HEAD   | `/file/{bucket}/{key}`                             | 同下载规则                  | 返回 header                   |
-| 删除对象     | DELETE | `/file/{bucket}/{key}`                             | Bearer + `X-Write-Token`    | 删除对象映射与文件            |
-| 管理 GC      | POST   | `/api/storage/admin/gc`                            | Bearer + ADMIN              | 清理过期上传与孤儿资源        |
+| 分类         | Method | Path                                               | 认证要求                    | 说明                        |
+| ------------ | ------ | -------------------------------------------------- | --------------------------- | --------------------------- |
+| 申请写令牌   | POST   | `/file/{bucket}/{key}?tokenWrite=1`                | Bearer                      | 按 bucket/key 申请写令牌    |
+| 申请读签名   | POST   | `/file/{bucket}/{key}?signRead=1`                  | Bearer                      | 按 bucket/key 申请读签名    |
+| 小文件上传   | PUT    | `/file/{bucket}/{key}`                             | Bearer + `X-Write-Token`    | 支持 multipart 或 raw bytes |
+| 初始化分片   | POST   | `/file/{bucket}/{key}?uploads=1`                   | Bearer + `X-Write-Token`    | 返回 `uploadId`             |
+| 上传分片     | PUT    | `/file/{bucket}/{key}?uploadId=...&partNumber=...` | Bearer + `X-Write-Token`    | 上传单个分片                |
+| 完成分片     | POST   | `/file/{bucket}/{key}?uploadId=...&complete=1`     | Bearer + `X-Write-Token`    | 写清单并校验分片（不合并）  |
+| 查询分片     | GET    | `/file/{bucket}/{key}?uploadId=...&parts=1`        | Bearer + `X-Write-Token`    | 查询已上传分片列表          |
+| 下载对象     | GET    | `/file/{bucket}/{key}`                             | public 免签；private 需签名 | 支持 `Range`                |
+| 查询元数据   | GET    | `/file/{bucket}/{key}?meta=1`                      | 同下载规则                  | 返回 JSON 元数据            |
+| 查询元信息头 | HEAD   | `/file/{bucket}/{key}`                             | 同下载规则                  | 返回 header                 |
+| 删除对象     | DELETE | `/file/{bucket}/{key}`                             | Bearer + `X-Write-Token`    | 删除对象映射与文件          |
+| 管理 GC      | POST   | `/api/storage/admin/gc`                            | Bearer + ADMIN              | 清理过期上传与孤儿资源      |
 
 ## 4. 接口契约
 
@@ -132,7 +132,6 @@ JSON 接口统一返回 `ApiResponse<T>`：
 ### 4.2 申请写令牌
 
 `POST /file/{bucket}/{key}?tokenWrite=1&expireSeconds=300`
-
 
 响应 `data`：
 
@@ -170,7 +169,6 @@ JSON 接口统一返回 `ApiResponse<T>`：
 ```
 
 说明：实际返回的 `token` 为 Base64URL 编码后的三段式字符串 `header.payload.signature`。
-
 
 ### 4.3 申请私有读签名
 
@@ -316,8 +314,8 @@ JSON 接口统一返回 `ApiResponse<T>`：
   "uploadedParts": 6,
   "uploadedSize": 629145600,
   "parts": [
-    {"partNumber": 1, "size": 104857600, "partHash": "<sha256>"},
-    {"partNumber": 2, "size": 104857600, "partHash": "<sha256>"}
+    { "partNumber": 1, "size": 104857600, "partHash": "<sha256>" },
+    { "partNumber": 2, "size": 104857600, "partHash": "<sha256>" }
   ]
 }
 ```
@@ -360,6 +358,7 @@ JSON 接口统一返回 `ApiResponse<T>`：
 4. `X-Object-Created-At`
 
 ### 4.11 删除对象（DeleteObject）
+
 ### 4.12 管理 GC（Admin GC）
 
 `POST /api/storage/admin/gc`
@@ -529,7 +528,8 @@ curl -X POST "http://localhost:8080/api/storage/sign/read" \
 2. 新增错误码后，必须同步更新 `ErrorCode` 与 `GlobalExceptionHandler` 映射。
 3. 任何绕过分片校验或写令牌校验的改动，必须附带安全评审说明。
 
-## 10. 未实现功能
+## 10. 未来可以增强的地方（ai建议）
+
 1. oss鉴权增强：
 
 - 支持更细粒度的 bucket/key 前缀范围与可写操作集合。
