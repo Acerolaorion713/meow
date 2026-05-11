@@ -11,7 +11,7 @@ import org.apache.ibatis.annotations.Select
 interface ObjectMetaDataMapper {
     @Select(
         """
-        SELECT id, bucket_name, object_key, physical_path, file_hash, mime_type, size, created_at
+        SELECT id, bucket_name, object_key, physical_path, file_hash, storage_type, mime_type, size, created_at
         FROM object_meta
         WHERE bucket_name = #{bucketName} AND object_key = #{objectKey}
         LIMIT 1
@@ -21,21 +21,21 @@ interface ObjectMetaDataMapper {
 
     @Select(
         """
-        SELECT physical_path
+        SELECT id, bucket_name, object_key, physical_path, file_hash, storage_type, mime_type, size, created_at
         FROM object_meta
-        WHERE file_hash = #{fileHash}
+        WHERE file_hash = #{fileHash} AND storage_type = #{storageType}
         LIMIT 1
         """,
     )
-    fun findAnyPhysicalPathByFileHash(fileHash: String): String?
+    fun findAnyByFileHashAndStorageType(fileHash: String, storageType: String): ObjectMetaData?
 
     @Select("SELECT COUNT(1) FROM object_meta WHERE file_hash = #{fileHash}")
     fun countByFileHash(fileHash: String): Long
 
     @Insert(
         """
-        INSERT INTO object_meta (bucket_name, object_key, physical_path, file_hash, mime_type, size, created_at)
-        VALUES (#{bucketName}, #{objectKey}, #{physicalPath}, #{fileHash}, #{mimeType}, #{size}, #{createdAt})
+        INSERT INTO object_meta (bucket_name, object_key, physical_path, file_hash, storage_type, mime_type, size, created_at)
+        VALUES (#{bucketName}, #{objectKey}, #{physicalPath}, #{fileHash}, #{storageType}, #{mimeType}, #{size}, #{createdAt})
         """,
     )
     @Options(useGeneratedKeys = true, keyProperty = "id")

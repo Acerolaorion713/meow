@@ -9,6 +9,7 @@ data class MultipartUpload(
     var objectKey: String = "",
     var contentType: String? = null,
     var fileHash: String? = null,
+    var totalSize: Long = 0,
     var totalParts: Int = 0,
     var uploadedParts: Int = 0,
     var createdAt: LocalDateTime = LocalDateTime.now(),
