@@ -6,7 +6,8 @@ import com.meow.oss.entity.ObjectMetaData
 import com.meow.oss.service.StorageService
 import com.meow.security.jwt.JwtTokenProvider
 import java.io.ByteArrayInputStream
-import java.nio.file.Files
+import java.io.ByteArrayOutputStream
+import java.io.OutputStream
 import java.time.LocalDateTime
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -14,6 +15,7 @@ import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.BDDMockito.given
+import org.mockito.Mockito
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
@@ -139,21 +141,25 @@ class StorageControllerTest {
     @Test
     fun shouldSupportRangeDownload() {
         val key = "docs/range.txt"
-        val file = Files.createTempFile("storage-controller-test-", ".txt")
-        Files.writeString(file, "hello-storage")
 
         given(storageService.getObjectMeta("public", key)).willReturn(
             ObjectMetaData(
                 bucketName = "public",
                 objectKey = key,
-                physicalPath = file.toString(),
+                physicalPath = "/tmp/dummy",
                 fileHash = "b".repeat(64),
                 mimeType = "text/plain",
-                size = Files.size(file),
+                size = 13,
                 createdAt = LocalDateTime.now(),
             ),
         )
-        given(storageService.getObjectPath("public", key)).willReturn(file)
+
+        Mockito.doAnswer { invocation ->
+            val out = invocation.getArgument<OutputStream>(4)
+            out.write("hello".toByteArray())
+        }.`when`(storageService).writeObjectRange(
+            anyString(), anyString(), anyLong(), anyLong(), anyOutputStream(),
+        )
 
         val result = mockMvc.perform(
             get("/file/public/$key")
@@ -164,10 +170,8 @@ class StorageControllerTest {
         mockMvc.perform(asyncDispatch(result))
             .andExpect(status().isPartialContent)
             .andExpect(header().string(HttpHeaders.ACCEPT_RANGES, "bytes"))
-            .andExpect(header().string(HttpHeaders.CONTENT_RANGE, "bytes 0-4/${Files.size(file)}"))
+            .andExpect(header().string(HttpHeaders.CONTENT_RANGE, "bytes 0-4/13"))
             .andExpect(content().string("hello"))
-
-        Files.deleteIfExists(file)
     }
 
     @Test
@@ -191,5 +195,10 @@ class StorageControllerTest {
     private fun anyInputStream(): java.io.InputStream {
         any(java.io.InputStream::class.java)
         return ByteArrayInputStream(byteArrayOf())
+    }
+
+    private fun anyOutputStream(): OutputStream {
+        any(OutputStream::class.java)
+        return ByteArrayOutputStream()
     }
 }

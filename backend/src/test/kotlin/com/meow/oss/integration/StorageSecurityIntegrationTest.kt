@@ -143,9 +143,12 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
         ).andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
 
+        val declaredContent = "part-data".toByteArray()
         val initiateResult = mockMvc.perform(
             post("/file/public/$keyA")
                 .param("uploads", "1")
+            .param("totalSize", declaredContent.size.toString())
+            .param("fileHash", sha256Hex(declaredContent))
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
                 .header("X-Write-Token", tokenForA),
         ).andExpect(status().isOk)
@@ -221,5 +224,16 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
         org.assertj.core.api.Assertions.assertThat(payload.path("key").asText()).isEqualTo(key)
         org.assertj.core.api.Assertions.assertThat(payload.path("action").asText()).isEqualTo("oss:PutObject")
         org.assertj.core.api.Assertions.assertThat(payload.path("exp").asLong()).isGreaterThan(0L)
+    }
+
+    @Test
+    fun shouldRejectGcWhenNotAdmin() {
+        val accessToken = createAccessToken("storage_user_gc")
+
+        mockMvc.perform(
+            post("/api/storage/admin/gc")
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken)),
+        ).andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(ErrorCode.FORBIDDEN.code))
     }
 }

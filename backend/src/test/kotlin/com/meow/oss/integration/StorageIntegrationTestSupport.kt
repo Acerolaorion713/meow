@@ -1,6 +1,7 @@
 package com.meow.oss.integration
 
 import com.meow.auth.fixture.AuthTestDataFactory
+import com.meow.auth.enums.UserRole
 import com.meow.common.fixture.TestUserFixture
 import com.meow.common.support.JsonTestUtil
 import com.meow.common.support.TestTokenHelper
@@ -8,6 +9,7 @@ import com.meow.common.util.TestSql
 import com.meow.oss.mapper.ObjectMetaDataMapper
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.MessageDigest
 import java.util.Comparator
 import java.util.UUID
 import org.springframework.beans.factory.annotation.Autowired
@@ -25,7 +27,10 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
-@SpringBootTest(properties = ["meow.storage.local.multipart-min-part-size=1"])
+@SpringBootTest(properties = [
+    "meow.storage.local.multipart-part-size=5",
+    "meow.storage.local.multipart-min-part-size=1",
+])
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Sql(scripts = [TestSql.SCHEMA, TestSql.CLEANUP], executionPhase = ExecutionPhase.BEFORE_TEST_METHOD)
@@ -63,7 +68,7 @@ abstract class StorageIntegrationTestSupport {
     @Value("\${meow.storage.local.temp-path}")
     protected lateinit var storageTempPath: String
 
-    protected fun createAccessToken(seed: String): String {
+    protected fun createAccessToken(seed: String, role: UserRole = UserRole.USER): String {
         val suffix = UUID.randomUUID().toString().replace("-", "").take(8)
         val user = authTestDataFactory.createUserWithPassword(
             username = "${seed}_$suffix",
@@ -71,6 +76,7 @@ abstract class StorageIntegrationTestSupport {
             email = "${seed}_$suffix@example.com",
             password = TestUserFixture.DEFAULT_PASSWORD,
         )
+        user.role = role.name
         return testTokenHelper.createAccessToken(user, 3600)
     }
 
@@ -107,6 +113,11 @@ abstract class StorageIntegrationTestSupport {
     protected fun cleanStorageDirectories() {
         cleanDirectory(Path.of(storageBasePath))
         cleanDirectory(Path.of(storageTempPath))
+    }
+
+    protected fun sha256Hex(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        return digest.digest(bytes).joinToString("") { "%02x".format(it) }
     }
 
     private fun cleanDirectory(path: Path) {
