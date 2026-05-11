@@ -40,6 +40,10 @@ meow:
       token-secret: TestStorageTokenSecretNeedsAtLeast32Chars123
       write-token-expire-seconds: 900
       read-sign-expire-seconds: 300
+      multipart-part-size: 104857600
+      multipart-min-part-size: 104857600
+      multipart-max-part-count: 10000
+      gc-enabled: false
     auth:
       issuer: meow-oss-test
       key-id: test-key-1

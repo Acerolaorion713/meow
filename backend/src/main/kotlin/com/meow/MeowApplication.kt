@@ -4,11 +4,13 @@ import org.mybatis.spring.annotation.MapperScan
 import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan
 import org.springframework.boot.runApplication
+import org.springframework.scheduling.annotation.EnableScheduling
 import io.github.cdimascio.dotenv.Dotenv
 
 @SpringBootApplication
 @ConfigurationPropertiesScan
 @MapperScan(basePackages = ["com.meow.auth.mapper"])
+@EnableScheduling
 class MeowApplication
 
 fun main(args: Array<String>) {

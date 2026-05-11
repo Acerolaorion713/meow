@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.security.authorization.AuthorizationDeniedException
 import org.springframework.validation.BindException
 import org.springframework.validation.FieldError
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
@@ -58,6 +59,12 @@ class GlobalExceptionHandler {
             .body(ApiResponse.fail(ex.code, ex.message))
     }
 
+    @ExceptionHandler(AuthorizationDeniedException::class)
+    fun handleAuthorizationDeniedException(): ResponseEntity<ApiResponse<Void>> {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+            .body(ApiResponse.fail(ErrorCode.FORBIDDEN.code, ErrorCode.FORBIDDEN.message))
+    }
+
     @ExceptionHandler(Exception::class)
     fun handleException(ex: Exception): ResponseEntity<ApiResponse<Void>> {
         logger.error("Unhandled exception", ex)
@@ -78,7 +85,10 @@ class GlobalExceptionHandler {
         ErrorCode.STORAGE_UPLOAD_NOT_FOUND.code -> HttpStatus.NOT_FOUND
 
         ErrorCode.STORAGE_PART_INVALID.code,
-        ErrorCode.STORAGE_MULTIPART_INCOMPLETE.code -> HttpStatus.BAD_REQUEST
+        ErrorCode.STORAGE_MULTIPART_INCOMPLETE.code,
+        ErrorCode.STORAGE_PART_TOO_SMALL.code,
+        ErrorCode.STORAGE_SIZE_MISMATCH.code,
+        ErrorCode.STORAGE_HASH_MISMATCH.code -> HttpStatus.BAD_REQUEST
 
         ErrorCode.STORAGE_IO_ERROR.code,
         ErrorCode.STORAGE_UPLOAD_INIT_FAILED.code -> HttpStatus.INTERNAL_SERVER_ERROR
