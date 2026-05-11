@@ -93,3 +93,6 @@ logs/
 *.log
 
 /data
+
+# Claude Code
+.claude/
