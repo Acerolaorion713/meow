@@ -10,7 +10,7 @@
 2. 同时支持小文件直传和大文件分片上传。
 3. 对象读取支持 `Range`，可直接用于音视频拖拽播放。
 4. 读写访问分离：写入使用短期写令牌，私有读取使用短期签名。
-5. 持久层记录对象元数据与分片任务，物理文件落本地磁盘。
+5. 持久层记录对象元数据与分片任务，物理文件与分片清单落本地磁盘。
 
 ### 0.2 请求主链路
 
@@ -25,8 +25,17 @@
 5. 对象下载（全量 + Range）。
 6. 对象元数据查询（GET `?meta=1` + HEAD）。
 7. 对象删除。
-8. 分片 SHA-256 校验。
-9. 按内容哈希去重存储（相同内容复用同一物理文件）。
+8. 分片 SHA-256 校验与最终对象 SHA-256 校验。
+9. 分片哈希分桶存储 + 清单（manifest）记录分片映射。
+10. 按内容哈希去重存储（相同内容复用同一物理文件或清单）。
+
+### 0.4 运行机制概览（重要）
+
+1. Init 阶段必须声明 `totalSize` 与 `fileHash`，后端据此计算 `totalParts`，并限制最大分片数量。
+2. UploadPart 阶段对每片计算 SHA-256，分片按内容哈希分桶落盘，并记录 `partNumber -> partHash` 映射。
+3. Complete 阶段遍历分片流式校验总大小与最终 SHA-256，不合并大文件，只生成清单（manifest）。
+4. 读取对象时按清单流式拼接（支持 Range），并保持对象级去重语义。
+5. 删除对象时会按引用计数清理清单与分片（若无其他对象引用）。
 
 ## 1. 路径模型与 S3 对照
 
@@ -93,11 +102,13 @@ JWKS 拉取与校验流程：
 | 小文件上传   | PUT    | `/file/{bucket}/{key}`                             | Bearer + `X-Write-Token`    | 支持 multipart 或 raw bytes   |
 | 初始化分片   | POST   | `/file/{bucket}/{key}?uploads=1`                   | Bearer + `X-Write-Token`    | 返回 `uploadId`               |
 | 上传分片     | PUT    | `/file/{bucket}/{key}?uploadId=...&partNumber=...` | Bearer + `X-Write-Token`    | 上传单个分片                  |
-| 完成分片     | POST   | `/file/{bucket}/{key}?uploadId=...&complete=1`     | Bearer + `X-Write-Token`    | 合并并校验分片                |
+| 完成分片     | POST   | `/file/{bucket}/{key}?uploadId=...&complete=1`     | Bearer + `X-Write-Token`    | 写清单并校验分片（不合并）     |
+| 查询分片     | GET    | `/file/{bucket}/{key}?uploadId=...&parts=1`        | Bearer + `X-Write-Token`    | 查询已上传分片列表            |
 | 下载对象     | GET    | `/file/{bucket}/{key}`                             | public 免签；private 需签名 | 支持 `Range`                  |
 | 查询元数据   | GET    | `/file/{bucket}/{key}?meta=1`                      | 同下载规则                  | 返回 JSON 元数据              |
 | 查询元信息头 | HEAD   | `/file/{bucket}/{key}`                             | 同下载规则                  | 返回 header                   |
 | 删除对象     | DELETE | `/file/{bucket}/{key}`                             | Bearer + `X-Write-Token`    | 删除对象映射与文件            |
+| 管理 GC      | POST   | `/api/storage/admin/gc`                            | Bearer + ADMIN              | 清理过期上传与孤儿资源        |
 
 ## 4. 接口契约
 
@@ -205,6 +216,16 @@ JSON 接口统一返回 `ApiResponse<T>`：
 
 1. `contentType`（query）
 
+必填参数：
+
+1. `totalSize`（query，总字节数）
+2. `fileHash`（query，SHA-256 hex）
+
+说明：
+
+1. `fileHash` 为最终完整对象的 SHA-256（非单片哈希）。
+2. 后端会根据 `totalSize` 与 `multipart-part-size` 计算并固化 `totalParts`。
+
 请求头：
 
 1. `X-Write-Token: <token>`
@@ -235,6 +256,13 @@ JSON 接口统一返回 `ApiResponse<T>`：
 约束：
 
 1. `partNumber > 0`
+2. `partNumber` 不能超过声明的总分片数
+3. 除最后一片外，分片大小必须 >= `multipart-min-part-size`
+
+说明：
+
+1. 分片落盘以内容哈希命名，避免覆盖或重复上传引发的安全问题。
+2. 重复上传同一 `partNumber` 会覆盖映射，但分片文件按哈希复用。
 
 ### 4.7 完成分片（CompleteMultipartUpload）
 
@@ -246,9 +274,14 @@ JSON 接口统一返回 `ApiResponse<T>`：
 
 行为：
 
-1. 按分片名顺序合并。
-2. 每个分片会校验对应 `.sha256`。
-3. 校验失败返回 `STORAGE_MULTIPART_INCOMPLETE`。
+1. 以清单（manifest）记录分片映射，不再合并成单一大文件。
+2. 遍历分片计算总大小与最终 SHA-256。
+3. 若大小或哈希与 Init 声明不一致，返回 `STORAGE_SIZE_MISMATCH` / `STORAGE_HASH_MISMATCH`。
+
+说明：
+
+1. 清单用于驱动后续的流式读取与 Range 读。
+2. 如果清单已存在且哈希相同，会复用已有清单。
 
 成功响应 `data`：
 
@@ -259,7 +292,42 @@ JSON 接口统一返回 `ApiResponse<T>`：
 }
 ```
 
-### 4.8 下载对象（GetObject）
+### 4.8 查询分片（ListMultipartParts）
+
+`GET /file/{bucket}/{key}?uploadId=<uploadId>&parts=1`
+
+可选参数：
+
+1. `detail=1`：返回 `partHash`，便于断点续传或秒传判断。
+
+请求头：
+
+1. `X-Write-Token: <token>`
+
+成功响应 `data`：
+
+```json
+{
+  "uploadId": "<uuid>",
+  "bucket": "public",
+  "key": "video/demo.mp4",
+  "totalParts": 20,
+  "totalSize": 2147483648,
+  "uploadedParts": 6,
+  "uploadedSize": 629145600,
+  "parts": [
+    {"partNumber": 1, "size": 104857600, "partHash": "<sha256>"},
+    {"partNumber": 2, "size": 104857600, "partHash": "<sha256>"}
+  ]
+}
+```
+
+状态码：
+
+1. `200` 成功
+2. `404` 上传任务不存在或已过期（`STORAGE_UPLOAD_NOT_FOUND`）
+
+### 4.9 下载对象（GetObject）
 
 `GET /file/{bucket}/{key}`
 
@@ -269,12 +337,17 @@ JSON 接口统一返回 `ApiResponse<T>`：
 2. 有 `Range` 时返回 `206` 分段内容。
 3. 始终返回 `Accept-Ranges: bytes`。
 
+说明：
+
+1. manifest 类型对象按清单分片顺序拼接输出。
+2. file 类型对象直接读取物理文件。
+
 私有对象需追加：
 
 1. `expires`
 2. `sign`
 
-### 4.9 元数据查询
+### 4.10 元数据查询
 
 1. `GET /file/{bucket}/{key}?meta=1`：返回 JSON 元数据。
 2. `HEAD /file/{bucket}/{key}`：返回对象头信息。
@@ -286,7 +359,30 @@ JSON 接口统一返回 `ApiResponse<T>`：
 3. `X-Object-Hash`
 4. `X-Object-Created-At`
 
-### 4.10 删除对象（DeleteObject）
+### 4.11 删除对象（DeleteObject）
+### 4.12 管理 GC（Admin GC）
+
+`POST /api/storage/admin/gc`
+
+请求头：
+
+1. `Authorization: Bearer <accessToken>`
+
+说明：
+
+1. 仅管理员可调用。
+2. 清理过期上传任务、孤儿分片与未被引用的清单文件。
+
+响应 `data`：
+
+```json
+{
+  "expiredUploads": 3,
+  "deletedPartFiles": 12,
+  "deletedManifestFiles": 2,
+  "deletedObjectPartRows": 4
+}
+```
 
 `DELETE /file/{bucket}/{key}`
 
@@ -297,7 +393,7 @@ JSON 接口统一返回 `ApiResponse<T>`：
 说明：
 
 1. 删除 bucket+key 元数据映射。
-2. 若该物理文件仍被其他 key 引用，不会删除物理文件。
+2. 若该物理文件或清单仍被其他 key 引用，不会删除物理文件或清单。
 
 ## 5. 错误码与 HTTP 映射
 
@@ -308,6 +404,9 @@ JSON 接口统一返回 `ApiResponse<T>`：
 | 2003 | STORAGE_UPLOAD_NOT_FOUND     | 404  | 上传任务不存在或已过期 |
 | 2004 | STORAGE_PART_INVALID         | 400  | 分片编号非法           |
 | 2005 | STORAGE_MULTIPART_INCOMPLETE | 400  | 分片缺失或校验失败     |
+| 2006 | STORAGE_SIZE_MISMATCH        | 400  | 总大小校验失败         |
+| 2007 | STORAGE_HASH_MISMATCH        | 400  | 最终哈希校验失败       |
+| 2008 | STORAGE_PART_TOO_SMALL       | 400  | 分片大小不足           |
 | 2500 | STORAGE_IO_ERROR             | 500  | 本地存储读写异常       |
 | 1007 | TOKEN_INVALID                | 401  | 写令牌或读签名无效     |
 | 1008 | TOKEN_EXPIRED                | 401  | 写令牌或读签名过期     |
@@ -329,6 +428,12 @@ meow:
       token-secret: ReplaceThisWithAtLeast32CharsStorageTokenSecret
       write-token-expire-seconds: 900
       read-sign-expire-seconds: 300
+      multipart-part-size: 104857600
+      multipart-min-part-size: 104857600
+      multipart-max-part-count: 10000
+      gc-enabled: true
+      gc-fixed-delay-seconds: 21600
+      gc-initial-delay-seconds: 600
     auth:
       issuer: meow-oss
       key-id: meow-oss-key-1
@@ -369,7 +474,7 @@ curl -X PUT "http://localhost:8080/file/public/docs/demo.txt" \
 ### 7.4 发起分片
 
 ```bash
-curl -X POST "http://localhost:8080/file/public/video/demo.mp4?uploads=1&contentType=video/mp4" \
+curl -X POST "http://localhost:8080/file/public/video/demo.mp4?uploads=1&contentType=video/mp4&totalSize=123456&fileHash=<sha256>" \
   -H "Authorization: Bearer <accessToken>" \
    -H "X-Write-Token: <writeTokenForVideoKey>"
 ```
@@ -415,7 +520,8 @@ curl -X POST "http://localhost:8080/api/storage/sign/read" \
 5. `backend/src/main/kotlin/com/meow/oss/config/StorageDataSourceConfig.kt`
 6. `backend/src/main/kotlin/com/meow/oss/mapper/ObjectMetaDataMapper.kt`
 7. `backend/src/main/kotlin/com/meow/oss/mapper/MultipartUploadMapper.kt`
-8. `backend/src/main/resources/sql/schema-storage.sql`
+8. `backend/src/main/kotlin/com/meow/oss/mapper/ObjectPartMapper.kt`
+9. `backend/src/main/resources/sql/schema-storage.sql`
 
 ## 9. 维护约定
 
@@ -424,18 +530,6 @@ curl -X POST "http://localhost:8080/api/storage/sign/read" \
 3. 任何绕过分片校验或写令牌校验的改动，必须附带安全评审说明。
 
 ## 10. 未实现功能
-1. 限制最小分片大小：
+1. oss鉴权增强：
 
-- 强制规定最小分片阈值（Minimum Part Size）：
-  S3 强制规定，除了最后一个分片外，所有的分片大小不得小于 5MB。如果前端传了一个 2MB 的中间分片，后端直接返回 HTTP 400 Bad Request 拒绝接收。(本项目规定为100MB)
-
-- 规定最大分片数量（Maximum Part Count）：
-  例如，S3 规定一个文件的最大分片数量不能超过 10,000 个。这防止了恶意用户用极小的分片塞满后端的临时目录。
-
-- 强校验总大小与最终 Hash：
-  在 Complete 阶段，后端不仅要看文件能不能拼凑起来，还要核对“拼凑后的总字节数”是否等于 Init 阶段声明的总大小，并且重新计算合并后文件的 Hash，如果不一致，直接丢弃并报错。(前端需要提供总大小参数和sha256参数)
-
-2. oss文件系统上要分片存储，分片大小规定为100MB，与前端一致。
-- 分片也采用哈希分桶命名，即不准出现part1、part2的命名，而是每个分片都按照内容哈希命名，且在数据库记录分片编号与哈希的映射关系。这样可以避免分片被恶意覆盖或重复上传导致的安全问题。
-3. oss鉴权方面，除了现有的写令牌和读签名机制，还可以考虑增加以下功能：
-- 非对称加密鉴权：引入公私钥对，写令牌由后端使用私钥签发，前端使用公钥验证。这样即使写令牌被泄露，也无法伪造新的令牌。
+- 支持更细粒度的 bucket/key 前缀范围与可写操作集合。

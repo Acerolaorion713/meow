@@ -9,6 +9,9 @@
 3. [2026-04-25 - OSS 测试分层与压测样例落地](./devlog/2026-04-25-oss-test-layering-and-bench-samples.md)
 4. [2026-05-05 - OSS 大文件流式测试补充](./devlog/2026-05-05-oss-large-file-streaming-tests.md)
 5. [2026-05-05 - OSS 写令牌切换为 RS256 + JWKS](./devlog/2026-05-05-oss-write-token-jwks.md)
+6. [2026-05-10 - OSS 清单存储与流式拼接](./devlog/2026-05-10-oss-manifest-streaming.md)
+7. [2026-05-11 - OSS 清单化收敛与文档对齐](./devlog/2026-05-11-oss-manifest-alignment.md)
+8. [2026-05-12 - OSS 断点续传与 GC](./devlog/2026-05-12-oss-resume-gc.md)
 
 ## 维护约定
 

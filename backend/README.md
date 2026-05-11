@@ -191,6 +191,18 @@
 4. `POST /file/{bucket}/{key}?uploads=1`：初始化分片
 5. `PUT /file/{bucket}/{key}?uploadId=...&partNumber=...`：上传分片
 6. `POST /file/{bucket}/{key}?uploadId=...&complete=1`：完成分片
+7. `GET /file/{bucket}/{key}?uploadId=...&parts=1`：查询已上传分片（断点续传）
+8. `POST /api/storage/admin/gc`：清理过期上传与孤儿数据（管理员）
+
+初始化分片必传参数：
+
+1. `totalSize`（总字节数）
+2. `fileHash`（SHA-256 hex）
+
+补充说明：
+
+1. 完成分片不会合并大文件，而是写入清单（manifest）并校验总大小与最终哈希。
+2. Range 读会按清单流式拼接输出，不依赖单一大文件。
 
 写令牌/读签名接口：
 
@@ -215,7 +227,10 @@
 4. `2003 STORAGE_UPLOAD_NOT_FOUND`
 5. `2004 STORAGE_PART_INVALID`
 6. `2005 STORAGE_MULTIPART_INCOMPLETE`
-7. `2500 STORAGE_IO_ERROR`
+7. `2006 STORAGE_SIZE_MISMATCH`
+8. `2007 STORAGE_HASH_MISMATCH`
+9. `2008 STORAGE_PART_TOO_SMALL`
+10. `2500 STORAGE_IO_ERROR`
 
 ## 4. 本地启动指南
 
