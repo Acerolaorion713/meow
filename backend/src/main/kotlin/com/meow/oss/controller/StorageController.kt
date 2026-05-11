@@ -3,6 +3,7 @@ package com.meow.oss.controller
 import com.meow.common.api.ApiResponse
 import com.meow.common.exception.BusinessException
 import com.meow.common.exception.ErrorCode
+import com.meow.oss.dto.response.MultipartUploadPartsResponse
 import com.meow.oss.dto.response.ObjectMetaResponse
 import com.meow.oss.dto.response.StorageUploadResponse
 import com.meow.oss.service.StorageService
@@ -12,9 +13,6 @@ import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
-import kotlin.math.min
-import org.springframework.core.io.FileSystemResource
-import org.springframework.core.io.Resource
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -86,12 +84,14 @@ class StorageController(private val storageService: StorageService) {
     fun initiateMultipartUpload(
         @PathVariable bucket: String,
         @RequestParam(value = "contentType", required = false) contentType: String?,
+        @RequestParam("totalSize") @Min(0) totalSize: Long,
+        @RequestParam("fileHash") @NotBlank fileHash: String,
         @RequestHeader(value = WRITE_TOKEN_HEADER, required = false) writeToken: String?,
         request: HttpServletRequest,
     ): ApiResponse<Map<String, String>> {
         val key = extractObjectKey(request)
         requireWriteToken(bucket, key, writeToken)
-        val uploadId = storageService.initiateMultipartUpload(bucket, key, contentType)
+        val uploadId = storageService.initiateMultipartUpload(bucket, key, contentType, totalSize, fileHash)
         return ApiResponse.success(mapOf("uploadId" to uploadId, "bucket" to bucket, "key" to key))
     }
 
@@ -126,6 +126,20 @@ class StorageController(private val storageService: StorageService) {
         return ApiResponse.success(StorageUploadResponse(key = key, url = buildObjectUrl(bucket, key)))
     }
 
+    @GetMapping(value = ["/file/{bucket}/**"], params = ["uploadId", "parts"])
+    fun listMultipartUploadParts(
+        @PathVariable bucket: String,
+        @RequestParam uploadId: String,
+        @RequestParam(value = "detail", required = false, defaultValue = "false") detail: Boolean,
+        @RequestHeader(value = WRITE_TOKEN_HEADER, required = false) writeToken: String?,
+        request: HttpServletRequest,
+    ): ApiResponse<MultipartUploadPartsResponse> {
+        val key = extractObjectKey(request)
+        requireWriteToken(bucket, key, writeToken)
+        val response = storageService.getMultipartUploadParts(bucket, key, uploadId, detail)
+        return ApiResponse.success(response)
+    }
+
     @GetMapping("/file/{bucket}/**")
     fun getObject(
         @PathVariable bucket: String,
@@ -138,12 +152,6 @@ class StorageController(private val storageService: StorageService) {
         ensureReadAccess(bucket, key, expires, sign)
 
         val meta = storageService.getObjectMeta(bucket, key)
-        val path = storageService.getObjectPath(bucket, key)
-        val resource: Resource = FileSystemResource(path)
-        if (!resource.exists()) {
-            throw BusinessException(ErrorCode.STORAGE_OBJECT_NOT_FOUND)
-        }
-
         val mediaType = parseMediaType(meta.mimeType)
         val acceptRanges = HttpHeaders().apply {
             add(HttpHeaders.ACCEPT_RANGES, "bytes")
@@ -151,7 +159,7 @@ class StorageController(private val storageService: StorageService) {
 
         if (rangeHeader.isNullOrBlank()) {
             val body = StreamingResponseBody { output ->
-                resource.inputStream.use { input -> input.copyTo(output) }
+                storageService.writeObjectRange(bucket, key, 0, meta.size - 1, output)
             }
             return ResponseEntity.ok()
                 .headers(acceptRanges)
@@ -174,19 +182,7 @@ class StorageController(private val storageService: StorageService) {
 
         val contentLength = end - start + 1
         val body = StreamingResponseBody { output ->
-            resource.inputStream.use { input ->
-                input.skipNBytes(start)
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                var remaining = contentLength
-                while (remaining > 0) {
-                    val read = input.read(buffer, 0, min(buffer.size.toLong(), remaining).toInt())
-                    if (read == -1) {
-                        break
-                    }
-                    output.write(buffer, 0, read)
-                    remaining -= read.toLong()
-                }
-            }
+            storageService.writeObjectRange(bucket, key, start, end, output)
         }
 
         return ResponseEntity.status(HttpStatus.PARTIAL_CONTENT)
