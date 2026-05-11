@@ -67,19 +67,26 @@ class StorageLargeFileStressTest : StorageIntegrationTestSupport() {
         val key = "stress/large/multipart.bin"
         val writeToken = createWriteToken(accessToken, "public", key)
 
+        val parts = 24
+        val partSize = 256 * 1024
+        val payloads = (0 until parts).map { idx ->
+            ByteArray(partSize) { i -> ((i + idx) % 251).toByte() }
+        }
+        val totalSize = payloads.sumOf { it.size }.toLong()
+        val fullHash = sha256(payloads)
+
         val initiateResult = mockMvc.perform(
             post("/file/public/$key")
                 .param("uploads", "1")
+                .param("totalSize", totalSize.toString())
+                .param("fileHash", fullHash)
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
                 .header("X-Write-Token", writeToken),
         ).andExpect(status().isOk)
             .andReturn()
         val uploadId = jsonTestUtil.readTree(initiateResult.response.contentAsString).path("data").path("uploadId").asText()
 
-        val parts = 24
-        val partSize = 256 * 1024
-        repeat(parts) { idx ->
-            val bytes = ByteArray(partSize) { i -> ((i + idx) % 251).toByte() }
+        payloads.forEachIndexed { idx, bytes ->
             val part = MockMultipartFile("file", "part-${idx + 1}", MediaType.APPLICATION_OCTET_STREAM_VALUE, bytes)
             mockMvc.perform(
                 multipart("/file/public/$key")
@@ -140,5 +147,11 @@ class StorageLargeFileStressTest : StorageIntegrationTestSupport() {
     private fun sha256(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
         return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun sha256(payloads: List<ByteArray>): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        payloads.forEach { digest.update(it) }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 }

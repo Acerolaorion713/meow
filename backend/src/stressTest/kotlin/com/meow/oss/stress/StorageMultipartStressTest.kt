@@ -34,17 +34,24 @@ class StorageMultipartStressTest : StorageIntegrationTestSupport() {
         val key = "stress/multipart/high-parts.bin"
         val writeToken = createWriteToken(accessToken, "public", key)
 
+        val payloads = (0 until 40).map { idx ->
+            ByteArray(64 * 1024) { i -> ((i + idx) % 251).toByte() }
+        }
+        val totalSize = payloads.sumOf { it.size }.toLong()
+        val fileHash = sha256(payloads)
+
         val initiateResult = mockMvc.perform(
             post("/file/public/$key")
                 .param("uploads", "1")
+                .param("totalSize", totalSize.toString())
+                .param("fileHash", fileHash)
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
                 .header("X-Write-Token", writeToken),
         ).andExpect(status().isOk)
             .andReturn()
         val uploadId = jsonTestUtil.readTree(initiateResult.response.contentAsString).path("data").path("uploadId").asText()
 
-        repeat(40) { idx ->
-            val payload = ByteArray(64 * 1024) { i -> ((i + idx) % 251).toByte() }
+        payloads.forEachIndexed { idx, payload ->
             val part = MockMultipartFile("file", "part-${idx + 1}", MediaType.APPLICATION_OCTET_STREAM_VALUE, payload)
             mockMvc.perform(
                 multipart("/file/public/$key")
@@ -71,17 +78,22 @@ class StorageMultipartStressTest : StorageIntegrationTestSupport() {
         val accessToken = createAccessToken("stress_multipart_complete")
         val key = "stress/multipart/complete-race.bin"
         val writeToken = createWriteToken(accessToken, "public", key)
+        val payloadBytes = "multipart-race".toByteArray()
+        val totalSize = payloadBytes.size.toLong()
+        val fileHash = sha256(payloadBytes)
 
         val initiateResult = mockMvc.perform(
             post("/file/public/$key")
                 .param("uploads", "1")
+                .param("totalSize", totalSize.toString())
+                .param("fileHash", fileHash)
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
                 .header("X-Write-Token", writeToken),
         ).andExpect(status().isOk)
             .andReturn()
         val uploadId = jsonTestUtil.readTree(initiateResult.response.contentAsString).path("data").path("uploadId").asText()
 
-        val payload = MockMultipartFile("file", "part-1", MediaType.APPLICATION_OCTET_STREAM_VALUE, "multipart-race".toByteArray())
+        val payload = MockMultipartFile("file", "part-1", MediaType.APPLICATION_OCTET_STREAM_VALUE, payloadBytes)
         mockMvc.perform(
             multipart("/file/public/$key")
                 .file(payload)
@@ -109,5 +121,16 @@ class StorageMultipartStressTest : StorageIntegrationTestSupport() {
         executor.awaitTermination(1, TimeUnit.MINUTES)
 
         org.assertj.core.api.Assertions.assertThat(statuses.none { it >= 500 }).isTrue()
+    }
+
+    private fun sha256(bytes: ByteArray): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        return digest.digest(bytes).joinToString("") { "%02x".format(it) }
+    }
+
+    private fun sha256(payloads: List<ByteArray>): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        payloads.forEach { digest.update(it) }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 }
