@@ -29,13 +29,128 @@
 9. 分片哈希分桶存储 + 清单（manifest）记录分片映射。
 10. 按内容哈希去重存储（相同内容复用同一物理文件或清单）。
 
-### 0.4 运行机制概览（重要）
+### 0.4 运行机制详解
 
-1. Init 阶段必须声明 `totalSize` 与 `fileHash`，后端据此计算 `totalParts`，并限制最大分片数量。
-2. UploadPart 阶段对每片计算 SHA-256，分片按内容哈希分桶落盘，并记录 `partNumber -> partHash` 映射。
-3. Complete 阶段遍历分片流式校验总大小与最终 SHA-256，不合并大文件，只生成清单（manifest）。
-4. 读取对象时按清单流式拼接（支持 Range），并保持对象级去重语义。
-5. 删除对象时会按引用计数清理清单与分片（若无其他对象引用）。
+#### 0.4.1 内容寻址存储
+
+物理文件按 SHA-256 哈希分两级目录落盘，不保留原始文件名：
+
+```
+{basePath}/{hash[0:2]}/{hash[2:4]}/{hash}            # 小文件直传
+{basePath}/manifest/{hash[0:2]}/{hash[2:4]}/{hash}.json  # 分片清单
+{basePath}/parts/{hash[0:2]}/{hash[2:4]}/{hash}      # 分片文件
+```
+
+设计目的：
+1. 相同内容自动复用同一物理文件（去重）。
+2. 避免单目录文件数过多。
+3. 路径与 bucket/key 解耦，同一物理文件可被多个对象引用。
+
+#### 0.4.2 分片上传生命周期
+
+**Initiate** —— 客户端声明 `totalSize` + `fileHash`（完整对象 SHA-256）。后端计算 `totalParts = ceil(totalSize / multipartPartSize)`，超过 `multipartMaxPartCount`（默认 10000）时拒绝。创建 `uploadId`（UUID）和临时目录 `temp/{uploadId}`。`expiresAt` 使用 `writeTokenExpireSeconds`（默认 900s）。
+
+**UploadPart** —— 客户端逐个上传分片。后端计算每片 SHA-256，按内容哈希落盘到 `parts/` 目录。非最后一片必须 >= `multipartMinPartSize`（默认 100MB）。重复上传同一 `partNumber` 会覆盖映射，若新老分片哈希不同则清理老分片文件（仅在无引用时）。
+
+**Complete** —— 校验三个阶段：
+1. 分片完整性：分片编号必须从 1 开始连续无缺漏，且数量等于 `totalParts`。
+2. 分片级校验：重读每片文件计算 SHA-256，与 UploadPart 阶段记录的哈希逐一比对。
+3. 对象级校验：流式拼接所有分片计算总 SHA-256 与 `totalSize`，与 Init 声明的值比对（哈希使用常量时间比较防时序攻击）。
+
+校验通过后生成清单（manifest JSON），记录 `fileHash`、`totalSize`、`partSize` 和排序后的 `[{partNumber, partHash, size}]` 列表。清单原子写入后，`object_meta` 记录 `storage_type = "manifest"`，`object_part` 表记录分片映射。之后删除 `multipart_upload` 和 `multipart_upload_part` 行，清理临时目录。
+
+**过期处理**：上传任务的 `expiresAt` 到期后，写操作会直接拒绝（返回 "上传任务已过期"），GC 会异步清理。
+
+**断点续传**：通过 `GET ...?uploadId=...&parts=1&detail=1` 查询已上传分片及其哈希，客户端可跳过已上传分片。
+
+#### 0.4.3 去重机制
+
+**小文件上传去重** —— 上传完成后按 SHA-256 查 `object_meta` 是否已有相同哈希的 `"file"` 类型记录。若有且物理文件存在，新上传直接复用该路径，丢弃临时文件。仅更新 `(bucket, key)` 的元数据映射。
+
+**分片去重** —— UploadPart 时若 `parts/{hash}` 已存在文件，跳过拷贝直接复用。
+
+**清单去重** —— Complete 时若同一 `fileHash` 的清单已存在且磁盘文件完好，复用已有清单文件。`object_part` 行也只写入一次（按 `fileHash` 判断）。
+
+**效果**：不同 bucket/key 上传相同内容只存储一份物理拷贝，`object_meta` 中有多条记录指向同一 `fileHash`。
+
+#### 0.4.4 引用计数与删除
+
+`DELETE /file/{bucket}/{key}` 并非直接删除物理文件，而是：
+
+1. 删除 `object_meta` 中该 `(bucket, key)` 的行。
+2. 检查 `object_meta` 中是否还有其他记录引用同一 `fileHash`：
+   - **有引用**：物理文件/清单保留，只删元数据。
+   - **无引用**：删除物理文件/清单。对于清单类型，还会删除 `object_part` 行，并逐片检查分片文件是否仍被 `multipart_upload_part` 或 `object_part` 引用，无引用则删除分片文件。
+
+覆盖上传（PutObject / CompleteMultipartUpload 覆盖已有 key）也会对旧元数据执行相同的引用计数清理。
+
+#### 0.4.5 垃圾回收（GC）
+
+GC 是一个**全局维护操作**，分三个阶段执行：
+
+| 阶段 | 操作 | 作用域 |
+|------|------|--------|
+| 1. 过期上传 | 删除 `expires_at < now` 的 `multipart_upload` 及其 parts 和临时目录 | 全局 |
+| 2. 孤儿清单 | 遍历 `manifest/` 目录，删除无 `object_meta` 引用的清单及 `object_part` 行 | 全局 |
+| 3. 孤儿分片 | 对前两阶段收集的 partHash，删除在 `multipart_upload_part` 和 `object_part` 中均无引用的物理分片文件 | 全局 |
+
+> **为什么阶段 3 不能按 bucket 执行？** 分片文件按内容哈希存储，天然跨 bucket 共享。同一个分片可能同时被 `public` 和 `private` 桶的对象引用。若按 bucket A 执行 GC 时删除分片，bucket B 中的对象将损坏。
+
+**触发方式**：
+
+| 方式 | 触发者 | 时机 |
+|------|--------|------|
+| 定时调度 | `StorageGcScheduler` | 启动后 `gcInitialDelaySeconds`（默认 600s）首次执行，之后每 `gcFixedDelaySeconds`（默认 21600s = 6h）执行一次 |
+| 手动调用 | 管理员 | `POST /api/storage/admin/gc`（需 Bearer + ADMIN 角色） |
+
+可通过 `meow.storage.local.gc-enabled: false` 关闭定时调度（手动调用不受影响）。
+
+#### 0.4.6 写令牌与读签名机制
+
+**写令牌（Write Token）**：
+- 算法：RS256 JWT
+- Header 含 `kid` 用于 JWKS 公钥匹配
+- Payload：`{iss, sub: "oss-write-token", action: "oss:PutObject", bucket, key, iat, exp}`
+- 私钥支持三种来源：直接 PEM 字符串、`file:` 路径、`classpath:` 路径
+- TTL 默认 900s，范围限制 `[30s, 7d]`
+
+**JWKS 公钥管理**：
+- 启动时从 `jwksUrl`（支持 URL/`file:`/`classpath:`）拉取 JWKS
+- 缓存 TTL 由 `jwksCacheSeconds`（默认 300s）控制，使用 `ReentrantLock` 保证线程安全
+- 验签失败时自动强制刷新 JWKS 并重试一次（处理密钥轮换）
+- 若 `kid` 缺失但仅有一把密钥，降级使用该密钥
+
+**读签名（Read Signature）**：
+- 算法：HMAC-SHA256，密钥为 `tokenSecret`
+- 签名载荷：`"r:{bucket}:{key}:{expires}"`
+- 验证时使用常量时间比较（`MessageDigest.isEqual`）防时序攻击
+- TTL 默认 300s，范围限制 `[30s, 7d]`
+
+#### 0.4.7 并发控制
+
+- **分片完成锁**：`completeMultipartUpload` 使用 `ConcurrentHashMap<uploadId, ReentrantLock>` 防止同一 `uploadId` 被并发完成。锁在 `finally` 中释放并无等待线程时从 Map 移除，防止内存泄漏。
+- **事务边界**：`putObject`、`deleteObject`、`completeMultipartUpload`、`runGarbageCollector` 标记 `@Transactional`（使用独立 `storageTransactionManager`）。DB 操作在事务内，回滚时自动撤销；文件系统操作不受事务保护，catch 块中手动清理临时文件。
+- **无乐观锁**：对同一 `(bucket, key)` 的并发写操作（如同时 PutObject 和 DeleteObject）未加锁保护，由调用方保证时序。
+
+#### 0.4.8 对象 Key 校验规则
+
+Controller 层从请求路径提取 key（`AntPathMatcher` + URL 解码），Service 层做安全校验：
+
+| 检查项 | 规则 |
+|--------|------|
+| 空白 key | 拒绝 |
+| 首尾 `/` | 自动去除 |
+| URL 编码穿越 | 拒绝 `%2e`（`.`）、`%2f`（`/`）、`%5c`（`\`）（不区分大小写） |
+| 字面反斜杠 | 拒绝 `\` |
+| 路径段 | 拒绝空白段、`.`、`..` |
+
+> 注：Spring Security 的 `StrictHttpFirewall` 在过滤器层也会拦截编码后的路径穿越，返回 400。
+
+#### 0.4.9 数据源与 Schema 自动初始化
+
+OSS 模块使用独立数据源（`storageDataSource`）和独立事务管理器（`storageTransactionManager`），与主应用数据源隔离。
+
+启动时通过 `ResourceDatabasePopulator` 自动执行 `schema-storage.sql`，无需手动 DDL 迁移。`basePath`、`tempPath`、`partsPath`、`manifestPath` 四个目录在 `LocalStorageServiceImpl` 初始化时自动创建。
 
 ## 1. 路径模型与 S3 对照
 
