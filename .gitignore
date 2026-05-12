@@ -96,3 +96,7 @@ logs/
 
 # Claude Code
 .claude/
+
+# E2E generated keys
+backend/e2e/keys/*
+!backend/e2e/keys/.gitkeep

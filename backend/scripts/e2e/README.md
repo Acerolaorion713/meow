@@ -1,69 +1,81 @@
 # OSS-only E2E
 
-目标：真实 HTTP -> 真实 Spring Boot 端口 -> 真实 PostgreSQL -> 真实文件系统。  
-不调用 `/api/auth/register`、`/api/auth/login`；但保留 Bearer + `X-Write-Token` + private `expires/sign` 鉴权路径。
+## Purpose
+- Real OSS-only end-to-end tests.
+- No calls to `/api/auth/register` or `/api/auth/login`.
+- Keep real auth path: `Authorization: Bearer <accessToken>` + `X-Write-Token` + private `expires/sign`.
 
-## 前置条件
+## Prerequisites
 - JDK 17+
-- PowerShell
+- PowerShell (PowerShell 7+ required for stress parallel workloads)
 - PostgreSQL Server
-- `psql` 在 PATH
-- 本地 `18080` 端口未占用
+- `psql` in PATH
+- Local port `18080` is free
 
-## 一键运行
+## One-command Run (functional e2e only)
 ```powershell
 cd backend
 ./scripts/e2e/run-all.ps1 -PgUser postgres -PgPassword "xxx" -SkipStress
 ```
 
-## 完整运行
+## Full Run (functional e2e + default light stress)
 ```powershell
 ./scripts/e2e/run-all.ps1 -PgUser postgres -PgPassword "xxx"
 ```
 
-## 保留环境排查
+## Keep Environment For Debug
 ```powershell
 ./scripts/e2e/run-all.ps1 -PgUser postgres -PgPassword "xxx" -KeepEnv
 ```
 
-## 手动流程
+## Manual Steps
 1. `./scripts/e2e/check-env.ps1`
-2. `./scripts/e2e/init-db.ps1`
-3. `./scripts/e2e/prepare-keys.ps1`
-4. `./scripts/e2e/start-server.ps1`
-5. `./scripts/e2e/run-oss-e2e.ps1`
-6. `./scripts/e2e/stop-server.ps1`
+2. `./scripts/e2e/clean-fs.ps1`
+3. `./scripts/e2e/init-db.ps1`
+4. `./scripts/e2e/prepare-keys.ps1`
+5. `./scripts/e2e/start-server.ps1`
+6. `./scripts/e2e/run-oss-e2e.ps1`
+7. `./scripts/e2e/stop-server.ps1`
 
-## 数据库
+## Databases
 - `meow_e2e`
 - `meow_storage_e2e`
-- 初始化执行 `schema.sql` 与 `schema-storage.sql`
-- 默认结束后 `drop-db`
+- Schema init files:
+  - `src/main/resources/sql/schema.sql`
+  - `src/main/resources/sql/schema-storage.sql`
+- Default cleanup drops e2e databases.
 
-## 文件系统
+## File System
 - `target/e2e-storage`
 - `target/e2e-temp`
 - `target/e2e-downloads`
 - `target/e2e-reports`
-- 不删除 `data/storage` / `data/temp`
+- Never deletes `data/storage` or `data/temp`.
 
-## 密钥
+## Keys
 - `e2e/keys/oss-private.pem`
 - `e2e/keys/oss-jwks.json`
-- 仅用于 e2e，严禁生产使用
+- E2E only, never for production.
 
-## Stress 参数
+## Stress Parameters
 - `Workload`
 - `Concurrency`
 - `RequestsPerWorker`
 - `FileSizeKb`
 - `MultipartFileSizeMb`
+- `PartSizeMb`
 - `DurationSeconds`
 
-## 常见问题
-- `psql` 不在 PATH：安装 PostgreSQL Client 并重启终端
-- PostgreSQL 密码错误：检查 `-PgUser/-PgPassword`
-- `18080` 被占用：停止占用进程或改 `-ServerPort`
-- `WITH (FORCE)` 不支持：脚本已 fallback 到普通 DROP
-- 私钥/JWKS kid 不匹配：检查 `e2e-key-1` 与配置一致
-- PowerShell 执行策略限制：`Set-ExecutionPolicy -Scope Process Bypass`
+## Report and Cleanup Behavior
+- `run-all` cleans `target/e2e-*` before run.
+- Default final cleanup removes:
+  - `target/e2e-storage`
+  - `target/e2e-temp`
+  - `target/e2e-downloads`
+- Default final cleanup keeps:
+  - `target/e2e-reports`
+- `-KeepEnv` keeps DB, FS, and logs.
+
+## Notes
+- Stress here is script-level load testing for local/CI regression.
+- For heavy load, enable larger params manually (for example `Concurrency=50/100`, `MultipartFileSizeMb=128/512`).

@@ -43,7 +43,8 @@ function Invoke-Req([string]$method,[string]$url,[hashtable]$headers,[byte[]]$bo
 $results = @()
 function Add-Result($name,$ok,$detail){
   $script:results += [pscustomobject]@{scenario=$name; pass=$ok; detail=$detail}
-  Write-Host ((if($ok){"PASS"}else{"FAIL"}) + " - " + $name)
+  $statusText = if ($ok) { "PASS" } else { "FAIL" }
+  Write-Host "$statusText - $name"
 }
 
 $userToken = Gen-AccessToken "USER"
@@ -109,8 +110,8 @@ try {
   $inv1=Invoke-Req "Put" "$BaseUrl/file/evil/bad.txt" @{"Authorization"="Bearer $userToken";"X-Write-Token"=$wInv} ([Text.Encoding]::UTF8.GetBytes("x"))
   $wDot=Gen-WriteToken "public" "../evil.txt"
   $inv2=Invoke-Req "Put" "$BaseUrl/file/public/%2e%2e/evil.txt" @{"Authorization"="Bearer $userToken";"X-Write-Token"=$wDot} ([Text.Encoding]::UTF8.GetBytes("x"))
-  $wEmp=Gen-WriteToken "public" " "
-  $inv3=Invoke-Req "Put" "$BaseUrl/file/public/%20" @{"Authorization"="Bearer $userToken";"X-Write-Token"=$wEmp} ([Text.Encoding]::UTF8.GetBytes("x"))
+  $dummyWriteToken = Gen-WriteToken "public" "dummy.txt"
+  $inv3=Invoke-Req "Put" "$BaseUrl/file/public/%20" @{"Authorization"="Bearer $userToken";"X-Write-Token"=$dummyWriteToken} ([Text.Encoding]::UTF8.GetBytes("x"))
   Add-Result "key-validation" ($inv1.Status -eq 400 -and $inv2.Status -eq 400 -and $inv3.Status -eq 400) "key"
 
   $da="e2e/dedupe-a.txt"; $db="e2e/dedupe-b.txt"; $dc=[Text.Encoding]::UTF8.GetBytes("same-content-e2e")
@@ -121,8 +122,15 @@ try {
   $sql="SELECT object_key,file_hash,physical_path FROM object_meta WHERE bucket_name='public' AND object_key IN ('e2e/dedupe-a.txt','e2e/dedupe-b.txt') ORDER BY object_key;"
   $rows = psql -h $PgHost -p $PgPort -U $PgUser -d meow_storage_e2e -At -F '|' -c $sql
   Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
-  $parts = $rows | ForEach-Object { $_ -split '\|' }
-  Add-Result "dedupe-basic" ($parts.Count -eq 2 -and $parts[0][1] -eq $parts[1][1] -and $parts[0][2] -eq $parts[1][2]) "dedupe"
+  $records = @($rows | ForEach-Object {
+    $cols = $_ -split '\|'
+    [pscustomobject]@{
+      key = $cols[0]
+      hash = $cols[1]
+      path = $cols[2]
+    }
+  })
+  Add-Result "dedupe-basic" ($records.Count -eq 2 -and $records[0].hash -eq $records[1].hash -and $records[0].path -eq $records[1].path) "dedupe"
 } catch {
   Add-Result "unexpected-error" $false $_.Exception.Message
 }
@@ -136,6 +144,9 @@ $summary = [pscustomobject]@{
   scenarios = $results
 }
 $summary | ConvertTo-Json -Depth 8 | Set-Content "$reportDir/e2e-report.json" -Encoding UTF8
-($results | ForEach-Object {"$($_.scenario): " + (if($_.pass){"PASS"}else{"FAIL"}) + " | $($_.detail)"}) | Set-Content "$reportDir/e2e-report.txt" -Encoding UTF8
+($results | ForEach-Object {
+  $statusText = if ($_.pass) { "PASS" } else { "FAIL" }
+  "$($_.scenario): $statusText | $($_.detail)"
+}) | Set-Content "$reportDir/e2e-report.txt" -Encoding UTF8
 if (($results | Where-Object {-not $_.pass}).Count -gt 0) { throw "E2E failed, see target/e2e-reports/e2e-report.txt" }
 Write-Host "E2E PASS"

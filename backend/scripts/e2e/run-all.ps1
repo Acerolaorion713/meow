@@ -28,7 +28,7 @@ try {
 finally {
   ./scripts/e2e/stop-server.ps1
   if (-not $KeepEnv) {
-    ./scripts/e2e/clean-fs.ps1
+    ./scripts/e2e/clean-fs.ps1 -PreserveReports
     ./scripts/e2e/drop-db.ps1 -PgHost $PgHost -PgPort $PgPort -PgUser $PgUser -PgPassword $PgPassword
   } else {
     Write-Host "KeepEnv enabled, DB/files/logs preserved."
