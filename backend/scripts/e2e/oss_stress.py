@@ -1,0 +1,411 @@
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import random
+import statistics
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Callable
+from urllib.parse import quote
+
+import requests
+
+from e2e_db import PgConfig, STORAGE_DB, exec_sql
+from e2e_token import (
+    DEFAULT_JWT_SECRET,
+    DEFAULT_STORAGE_TOKEN_SECRET,
+    generate_access_token,
+    generate_private_read_sign,
+    generate_write_token,
+)
+
+
+@dataclass
+class Metric:
+    lat: float
+    status: int
+    bytes: int = 0
+    expected_reject: bool = False
+
+
+@dataclass
+class StressResponse:
+    metric: Metric
+    text: str
+    content: bytes
+
+    def json(self) -> dict:
+        try:
+            return json.loads(self.text)
+        except json.JSONDecodeError:
+            return {}
+
+
+class OssStressRunner:
+    def __init__(
+        self,
+        *,
+        backend_dir: Path,
+        base_url: str,
+        pg: PgConfig,
+        workload: str,
+        concurrency: int,
+        requests_per_worker: int,
+        file_size_kb: int,
+        multipart_file_size_mb: int,
+        part_size_mb: int,
+        duration_seconds: int,
+    ) -> None:
+        self.backend_dir = backend_dir
+        self.base_url = base_url.rstrip("/")
+        self.pg = pg
+        self.workload = workload
+        self.concurrency = concurrency
+        self.requests_per_worker = requests_per_worker
+        self.file_size_kb = file_size_kb
+        self.multipart_file_size_mb = multipart_file_size_mb
+        self.part_size_mb = part_size_mb
+        self.duration_seconds = duration_seconds
+        self.private_key_path = backend_dir / "e2e/keys/oss-private.pem"
+        self.report_dir = backend_dir / "target/e2e-reports"
+        self.metrics: list[Metric] = []
+        self.uploaded = 0
+        self.downloaded = 0
+        self.token = generate_access_token(secret=DEFAULT_JWT_SECRET, role="USER", user_id=1, username="oss_e2e", ttl_seconds=7200)
+        self.admin_token = generate_access_token(secret=DEFAULT_JWT_SECRET, role="ADMIN", user_id=2, username="oss_admin", ttl_seconds=7200)
+
+    def run(self) -> int:
+        self.report_dir.mkdir(parents=True, exist_ok=True)
+        started = time.time()
+        started_at = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        print(f"==> Running OSS stress workload: {self.workload}")
+
+        workloads: dict[str, Callable[[], None]] = {
+            "small-object-mixed": self.run_small_object_mixed,
+            "same-key-race": self.run_same_key_race,
+            "dedupe-race": self.run_dedupe_race,
+            "multipart-heavy": lambda: self.run_multipart(concurrent_parts=False),
+            "multipart-concurrent-parts": lambda: self.run_multipart(concurrent_parts=True),
+            "range-read-heavy": self.run_range_read_heavy,
+            "private-read-sign-heavy": self.run_private_read_sign_heavy,
+            "gc-with-residue": self.run_gc_with_residue,
+        }
+        if self.workload == "all":
+            for fn in workloads.values():
+                fn()
+        elif self.workload in workloads:
+            workloads[self.workload]()
+        else:
+            raise ValueError(f"Unknown workload: {self.workload}")
+
+        finished = time.time()
+        finished_at = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        report = self.build_report(started, finished, started_at, finished_at)
+        self.write_report(report)
+        print(f"Stress done: {self.workload}")
+        return 1 if report["unexpectedFailed"] > 0 else 0
+
+    def object_url(self, bucket: str, key: str, suffix: str = "") -> str:
+        return f"{self.base_url}/file/{bucket}/{quote(key, safe='/')}{suffix}"
+
+    def write_token(self, bucket: str, key: str, ttl: int = 300) -> str:
+        return generate_write_token(private_key_path=self.private_key_path, bucket=bucket, key=key, ttl_seconds=ttl)
+
+    def write_headers(self, bucket: str, key: str, token: str | None = None) -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self.token}",
+            "X-Write-Token": token or self.write_token(bucket, key),
+        }
+
+    def admin_headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self.admin_token}"}
+
+    def request(
+        self,
+        method: str,
+        url: str,
+        *,
+        headers: dict[str, str] | None = None,
+        body: bytes | None = None,
+        timeout: int = 30,
+        expected_reject: bool = False,
+    ) -> StressResponse:
+        start = time.perf_counter()
+        try:
+            response = requests.request(method, url, headers=headers, data=body, timeout=timeout)
+            elapsed = (time.perf_counter() - start) * 1000
+            return StressResponse(Metric(elapsed, response.status_code, len(response.content), expected_reject), response.text, response.content)
+        except requests.RequestException as exc:
+            elapsed = (time.perf_counter() - start) * 1000
+            message = str(exc).encode("utf-8")
+            return StressResponse(Metric(elapsed, 0, len(message), expected_reject), str(exc), message)
+
+    def add(self, response: StressResponse) -> StressResponse:
+        self.metrics.append(response.metric)
+        return response
+
+    @staticmethod
+    def sha256_hex(data: bytes) -> str:
+        return hashlib.sha256(data).hexdigest()
+
+    @staticmethod
+    def random_bytes(size: int, seed: int) -> bytes:
+        rng = random.Random(seed)
+        return bytes(rng.randrange(0, 256) for _ in range(size))
+
+    def run_parallel_workers(self, worker_fn: Callable[[int], tuple[list[Metric], int, int]]) -> None:
+        with ThreadPoolExecutor(max_workers=self.concurrency) as executor:
+            futures = [executor.submit(worker_fn, worker) for worker in range(1, self.concurrency + 1)]
+            for future in as_completed(futures):
+                metrics, uploaded, downloaded = future.result()
+                self.metrics.extend(metrics)
+                self.uploaded += uploaded
+                self.downloaded += downloaded
+
+    def run_small_object_mixed(self) -> None:
+        def worker(worker_id: int) -> tuple[list[Metric], int, int]:
+            metrics: list[Metric] = []
+            uploaded = 0
+            downloaded = 0
+            for i in range(1, self.requests_per_worker + 1):
+                key = f"e2e/stress/small-{worker_id}-{i}.bin"
+                payload = self.random_bytes(self.file_size_kb * 1024, worker_id * 1000 + i)
+                headers = self.write_headers("public", key)
+                put = self.request("PUT", self.object_url("public", key), headers=headers, body=payload)
+                metrics.append(put.metric)
+                uploaded += len(payload)
+                for method, suffix, extra_headers in (
+                    ("GET", "?meta=1", None),
+                    ("GET", "", {"Range": "bytes=0-1023"}),
+                    ("GET", "", None),
+                    ("DELETE", "", headers),
+                ):
+                    response = self.request(method, self.object_url("public", key, suffix), headers=extra_headers)
+                    metrics.append(response.metric)
+                    if method == "GET" and suffix == "" and extra_headers is None:
+                        downloaded += len(response.content)
+            return metrics, uploaded, downloaded
+
+        self.run_parallel_workers(worker)
+
+    def run_same_key_race(self) -> None:
+        key = "e2e/stress/same-key.txt"
+
+        def worker(worker_id: int) -> tuple[list[Metric], int, int]:
+            metrics: list[Metric] = []
+            for i in range(1, self.requests_per_worker + 1):
+                headers = self.write_headers("public", key)
+                payload = f"same-key-{worker_id}-{i}".encode("utf-8")
+                metrics.append(self.request("PUT", self.object_url("public", key), headers=headers, body=payload).metric)
+            return metrics, 0, 0
+
+        self.run_parallel_workers(worker)
+        self.add(self.request("GET", self.object_url("public", key, "?meta=1")))
+
+    def run_dedupe_race(self) -> None:
+        payload = b"dedupe-race-content"
+
+        def worker(worker_id: int) -> tuple[list[Metric], int, int]:
+            metrics: list[Metric] = []
+            for i in range(1, self.requests_per_worker + 1):
+                key = f"e2e/stress/dedupe-{worker_id}-{i}.txt"
+                metrics.append(self.request("PUT", self.object_url("public", key), headers=self.write_headers("public", key), body=payload).metric)
+            return metrics, len(payload) * self.requests_per_worker, 0
+
+        self.run_parallel_workers(worker)
+
+    def run_multipart(self, *, concurrent_parts: bool) -> None:
+        size = self.multipart_file_size_mb * 1024 * 1024
+        part_size = self.part_size_mb * 1024 * 1024
+        payload = self.random_bytes(size, 42 if not concurrent_parts else 43)
+        digest = self.sha256_hex(payload)
+        key = f"e2e/stress/multipart-{uuid.uuid4().hex}.bin"
+        headers = self.write_headers("public", key, self.write_token("public", key, ttl=900))
+        init = self.add(self.request("POST", self.object_url("public", key, f"?uploads=1&totalSize={size}&fileHash={digest}"), headers=headers, timeout=60))
+        upload_id = init.json().get("data", {}).get("uploadId")
+        if not upload_id:
+            return
+
+        part_count = (size + part_size - 1) // part_size
+
+        def upload_part(part_number: int) -> tuple[Metric, int]:
+            start = (part_number - 1) * part_size
+            part = payload[start : min(size, start + part_size)]
+            response = self.request(
+                "PUT",
+                self.object_url("public", key, f"?uploadId={upload_id}&partNumber={part_number}"),
+                headers=headers,
+                body=part,
+                timeout=60,
+            )
+            return response.metric, len(part)
+
+        if concurrent_parts:
+            with ThreadPoolExecutor(max_workers=min(part_count, self.concurrency)) as executor:
+                for future in as_completed([executor.submit(upload_part, p) for p in range(1, part_count + 1)]):
+                    metric, uploaded = future.result()
+                    self.metrics.append(metric)
+                    self.uploaded += uploaded
+        else:
+            for p in range(1, part_count + 1):
+                metric, uploaded = upload_part(p)
+                self.metrics.append(metric)
+                self.uploaded += uploaded
+
+        self.add(self.request("POST", self.object_url("public", key, f"?uploadId={upload_id}&complete=1"), headers=headers, timeout=60))
+        self.add(self.request("GET", self.object_url("public", key), headers={"Range": "bytes=1024-65535"}))
+        full = self.add(self.request("GET", self.object_url("public", key), timeout=60))
+        self.downloaded += len(full.content)
+
+    def run_range_read_heavy(self) -> None:
+        size = max(self.multipart_file_size_mb, 8) * 1024 * 1024
+        key = "e2e/stress/range-heavy.bin"
+        payload = self.random_bytes(size, 11)
+        self.add(self.request("PUT", self.object_url("public", key), headers=self.write_headers("public", key), body=payload, timeout=60))
+
+        def worker(worker_id: int) -> tuple[list[Metric], int, int]:
+            metrics: list[Metric] = []
+            downloaded = 0
+            rng = random.Random(worker_id * 997)
+            for _ in range(self.requests_per_worker):
+                start = rng.randrange(0, size - 4096)
+                end = min(size - 1, start + rng.randrange(512, 65536))
+                response = self.request("GET", self.object_url("public", key), headers={"Range": f"bytes={start}-{end}"})
+                metrics.append(response.metric)
+                downloaded += len(response.content)
+            return metrics, 0, downloaded
+
+        self.run_parallel_workers(worker)
+
+    def run_private_read_sign_heavy(self) -> None:
+        key = "e2e/stress/private-heavy.txt"
+        payload = b"private-heavy-content"
+        self.add(self.request("PUT", self.object_url("private", key), headers=self.write_headers("private", key), body=payload))
+
+        def worker(worker_id: int) -> tuple[list[Metric], int, int]:
+            metrics: list[Metric] = []
+            for i in range(1, self.requests_per_worker + 1):
+                expires = int(time.time()) + 300
+                sign = generate_private_read_sign(secret=DEFAULT_STORAGE_TOKEN_SECRET, bucket="private", key=key, expires=expires)
+                expected_reject = i % 5 == 0
+                used_expires = expires + 1 if expected_reject else expires
+                suffix = f"?expires={used_expires}&sign={quote(sign, safe='')}"
+                response = self.request("GET", self.object_url("private", key, suffix), expected_reject=expected_reject)
+                metrics.append(response.metric)
+            return metrics, 0, 0
+
+        self.run_parallel_workers(worker)
+
+    def run_gc_with_residue(self) -> None:
+        key = "e2e/stress/gc-residue.bin"
+        size = 2 * 1024 * 1024
+        payload = self.random_bytes(size, 9)
+        digest = self.sha256_hex(payload)
+        headers = self.write_headers("public", key)
+        init = self.add(self.request("POST", self.object_url("public", key, f"?uploads=1&totalSize={size}&fileHash={digest}"), headers=headers))
+        upload_id = init.json().get("data", {}).get("uploadId")
+        if not upload_id:
+            return
+        self.add(self.request("PUT", self.object_url("public", key, f"?uploadId={upload_id}&partNumber=1"), headers=headers, body=payload[: 1024 * 1024]))
+        exec_sql(self.pg, STORAGE_DB, f"UPDATE multipart_upload SET expires_at = NOW() - INTERVAL '10 minutes' WHERE upload_id = '{upload_id}';")
+        self.add(self.request("POST", f"{self.base_url}/api/storage/admin/gc", headers=self.admin_headers()))
+
+    def build_report(self, started: float, finished: float, started_at: str, finished_at: str) -> dict:
+        latencies = [m.lat for m in self.metrics]
+        total = len(self.metrics)
+        success = sum(1 for m in self.metrics if 200 <= m.status < 400)
+        expected_rejects = sum(1 for m in self.metrics if m.expected_reject and m.status == 401)
+        distribution: dict[str, int] = {}
+        for metric in self.metrics:
+            distribution[str(metric.status)] = distribution.get(str(metric.status), 0) + 1
+
+        def percentile(p: float) -> float:
+            if not latencies:
+                return 0.0
+            ordered = sorted(latencies)
+            index = min(len(ordered) - 1, int((len(ordered) - 1) * p))
+            return ordered[index]
+
+        unexpected_failed = max(0, total - success - expected_rejects)
+        return {
+            "workload": self.workload,
+            "totalRequests": total,
+            "success": success,
+            "failed": total - success,
+            "expectedRejects": expected_rejects,
+            "unexpectedFailed": unexpected_failed,
+            "statusCodeDistribution": distribution,
+            "avgMs": round(statistics.fmean(latencies), 2) if latencies else 0.0,
+            "p50Ms": round(percentile(0.50), 2),
+            "p95Ms": round(percentile(0.95), 2),
+            "p99Ms": round(percentile(0.99), 2),
+            "throughputReqPerSec": round(total / max(1.0, finished - started), 2),
+            "totalBytesUploaded": self.uploaded,
+            "totalBytesDownloaded": self.downloaded,
+            "startedAt": started_at,
+            "finishedAt": finished_at,
+            "parameters": {
+                "workload": self.workload,
+                "concurrency": self.concurrency,
+                "requestsPerWorker": self.requests_per_worker,
+                "fileSizeKb": self.file_size_kb,
+                "multipartFileSizeMb": self.multipart_file_size_mb,
+                "partSizeMb": self.part_size_mb,
+                "durationSeconds": self.duration_seconds,
+            },
+            "metrics": [asdict(m) for m in self.metrics],
+        }
+
+    def write_report(self, report: dict) -> None:
+        (self.report_dir / "stress-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        lines = [
+            f"workload={report['workload']}",
+            f"totalRequests={report['totalRequests']} success={report['success']} failed={report['failed']}",
+            f"unexpectedFailed={report['unexpectedFailed']} expectedRejects={report['expectedRejects']}",
+            f"avgMs={report['avgMs']} p50Ms={report['p50Ms']} p95Ms={report['p95Ms']} p99Ms={report['p99Ms']}",
+            f"throughputReqPerSec={report['throughputReqPerSec']}",
+            "statusCodeDistribution=" + json.dumps(report["statusCodeDistribution"], separators=(",", ":")),
+            "parameters=" + json.dumps(report["parameters"], separators=(",", ":")),
+        ]
+        (self.report_dir / "stress-report.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run OSS stress e2e workloads.")
+    parser.add_argument("--backend-dir", default=".")
+    parser.add_argument("--base-url", default="http://localhost:18080")
+    parser.add_argument("--workload", default="all")
+    parser.add_argument("--concurrency", type=int, default=10)
+    parser.add_argument("--requests-per-worker", type=int, default=20)
+    parser.add_argument("--file-size-kb", type=int, default=64)
+    parser.add_argument("--multipart-file-size-mb", type=int, default=32)
+    parser.add_argument("--part-size-mb", type=int, default=1)
+    parser.add_argument("--duration-seconds", type=int, default=30)
+    parser.add_argument("--pg-host", default="localhost")
+    parser.add_argument("--pg-port", type=int, default=5432)
+    parser.add_argument("--pg-user", default="postgres")
+    parser.add_argument("--pg-password", default="")
+    args = parser.parse_args()
+
+    runner = OssStressRunner(
+        backend_dir=Path(args.backend_dir).resolve(),
+        base_url=args.base_url,
+        pg=PgConfig(args.pg_host, args.pg_port, args.pg_user, args.pg_password),
+        workload=args.workload,
+        concurrency=args.concurrency,
+        requests_per_worker=args.requests_per_worker,
+        file_size_kb=args.file_size_kb,
+        multipart_file_size_mb=args.multipart_file_size_mb,
+        part_size_mb=args.part_size_mb,
+        duration_seconds=args.duration_seconds,
+    )
+    return runner.run()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
