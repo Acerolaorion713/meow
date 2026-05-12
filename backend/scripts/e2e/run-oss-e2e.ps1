@@ -30,14 +30,37 @@ function Sha256Hex([byte[]]$b) {
 }
 function Invoke-Req([string]$method, [string]$url, [hashtable]$headers, [byte[]]$body = $null, [string]$outFile = $null) {
   $req = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::$method, $url)
-  if ($headers) { foreach ($k in $headers.Keys) { $req.Headers.TryAddWithoutValidation($k, [string]$headers[$k]) | Out-Null } }
-  if ($body -ne $null) { $req.Content = [System.Net.Http.ByteArrayContent]::new($body) }
+  $contentType = $null
+  if ($headers) {
+    foreach ($k in $headers.Keys) {
+      if ($k -ieq "Content-Type") {
+        $contentType = [string]$headers[$k]
+      } else {
+        $req.Headers.TryAddWithoutValidation($k, [string]$headers[$k]) | Out-Null
+      }
+    }
+  }
+  if ($body -ne $null) {
+    $req.Content = [System.Net.Http.ByteArrayContent]::new($body)
+    if (-not [string]::IsNullOrWhiteSpace($contentType)) {
+      $req.Content.Headers.ContentType = [System.Net.Http.Headers.MediaTypeHeaderValue]::Parse($contentType)
+    }
+  }
   $client = [System.Net.Http.HttpClient]::new()
-  $resp = $client.SendAsync($req).Result
-  $bytes = $resp.Content.ReadAsByteArrayAsync().Result
-  if ($outFile) { [IO.File]::WriteAllBytes($outFile, $bytes) }
-  $txt = [Text.Encoding]::UTF8.GetString($bytes)
-  [pscustomobject]@{Status = [int]$resp.StatusCode; Headers = $resp.Headers; Body = $txt; Bytes = $bytes }
+  try {
+    $resp = $client.SendAsync($req).Result
+    $bytes = $resp.Content.ReadAsByteArrayAsync().Result
+    if ($outFile) { [IO.File]::WriteAllBytes($outFile, $bytes) }
+    $txt = [Text.Encoding]::UTF8.GetString($bytes)
+    [pscustomobject]@{Status = [int]$resp.StatusCode; Headers = $resp.Headers; Body = $txt; Bytes = $bytes }
+  } catch {
+    $msg = $_.Exception.Message
+    $bytes = [Text.Encoding]::UTF8.GetBytes($msg)
+    [pscustomobject]@{Status = 0; Headers = $null; Body = $msg; Bytes = $bytes }
+  } finally {
+    $client.Dispose()
+    $req.Dispose()
+  }
 }
 
 $results = @()
@@ -140,12 +163,15 @@ catch {
   Add-Result "unexpected-error" $false $_.Exception.Message
 }
 
+$failedScenarios = @($results | Where-Object { $_.pass -ne $true })
+$passedScenarios = @($results | Where-Object { $_.pass -eq $true })
+
 $summary = [pscustomobject]@{
   startedAt  = (Get-Date).AddMinutes(-1).ToString("s")
   finishedAt = (Get-Date).ToString("s")
   total      = $results.Count
-  passed     = ($results | Where-Object { $_.pass }).Count
-  failed     = ($results | Where-Object { -not $_.pass }).Count
+  passed     = $passedScenarios.Count
+  failed     = $failedScenarios.Count
   scenarios  = $results
 }
 $summary | ConvertTo-Json -Depth 8 | Set-Content "$reportDir/e2e-report.json" -Encoding UTF8
@@ -153,5 +179,9 @@ $summary | ConvertTo-Json -Depth 8 | Set-Content "$reportDir/e2e-report.json" -E
   $statusText = if ($_.pass) { "PASS" } else { "FAIL" }
   "$($_.scenario): $statusText | $($_.detail)"
 }) | Set-Content "$reportDir/e2e-report.txt" -Encoding UTF8
-if (($results | Where-Object { -not $_.pass }).Count -gt 0) { throw "E2E failed, see target/e2e-reports/e2e-report.txt" }
+if ($failedScenarios.Count -gt 0) {
+  Write-Host "E2E failed, see target/e2e-reports/e2e-report.txt"
+  exit 1
+}
 Write-Host "E2E PASS"
+exit 0
