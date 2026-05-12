@@ -27,8 +27,8 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.security.DigestInputStream
+import java.time.Instant
 import java.time.LocalDateTime
-import java.time.ZoneOffset
 import java.util.Comparator
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -71,6 +71,7 @@ class LocalStorageServiceImpl(
         val safeBucket = normalizeBucket(bucketName)
         val safeKey = normalizeObjectKey(objectKey)
         val now = LocalDateTime.now()
+        objectMetaDataMapper.lockObjectKey(safeBucket, safeKey)
         val previousMeta = objectMetaDataMapper.findByBucketAndKey(safeBucket, safeKey)
         val digest = MessageDigest.getInstance("SHA-256")
         val tempFile = Files.createTempFile(tempPath, "obj-", ".tmp")
@@ -104,8 +105,7 @@ class LocalStorageServiceImpl(
             }
             finalPhysicalPath = destination
 
-            objectMetaDataMapper.deleteByBucketAndKey(safeBucket, safeKey)
-            objectMetaDataMapper.insert(
+            objectMetaDataMapper.upsert(
                 ObjectMetaData(
                     bucketName = safeBucket,
                     objectKey = safeKey,
@@ -310,6 +310,7 @@ class LocalStorageServiceImpl(
         val safeBucket = normalizeBucket(bucketName)
         val safeKey = normalizeObjectKey(objectKey)
         val upload = findUpload(uploadId, safeBucket, safeKey)
+        objectMetaDataMapper.lockObjectKey(safeBucket, safeKey)
         val previousMeta = objectMetaDataMapper.findByBucketAndKey(safeBucket, safeKey)
 
         val uploadDir = tempPath.resolve(uploadId)
@@ -398,8 +399,7 @@ class LocalStorageServiceImpl(
                 Files.move(tempManifest, destination, StandardCopyOption.REPLACE_EXISTING)
             }
 
-            objectMetaDataMapper.deleteByBucketAndKey(upload.bucketName, upload.objectKey)
-            objectMetaDataMapper.insert(
+            objectMetaDataMapper.upsert(
                 ObjectMetaData(
                     bucketName = upload.bucketName,
                     objectKey = upload.objectKey,
@@ -795,7 +795,7 @@ class LocalStorageServiceImpl(
     private fun base64Url(bytes: ByteArray): String =
         java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
 
-    private fun nowEpochSecond(): Long = LocalDateTime.now().toEpochSecond(ZoneOffset.UTC)
+    private fun nowEpochSecond(): Long = Instant.now().epochSecond
 
     private fun MessageDigest.toHexString(): String = digest().joinToString("") { "%02x".format(it) }
 
