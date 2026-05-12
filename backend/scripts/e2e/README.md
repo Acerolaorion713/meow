@@ -1,54 +1,511 @@
-# OSS E2E
+# OSS 端到端测试说明
 
-The e2e core is implemented in Python and runs the real Spring Boot server with the `e2e` profile.
-The PowerShell and shell files are thin entrypoints only.
+本目录维护 OSS 模块的真实端到端测试。测试路径是：
 
-## Windows
+```text
+Python HTTP client -> real Spring Boot process -> real PostgreSQL -> real filesystem
+```
+
+它不是 MockMvc，不使用 H2，也不绕过鉴权。测试会启动 `e2e` profile 的真实 Spring Boot 服务，连接本机 PostgreSQL，写入本地 `target/e2e-*` 目录，并通过真实 HTTP 请求验证 OSS 行为。
+
+## 1. 目录结构
+
+```text
+scripts/e2e/
+  requirements.txt   Python 依赖
+  run-all.py         总控入口，负责环境检查、DB、文件系统、服务生命周期和报告
+  run-all.ps1        Windows PowerShell 薄包装，只转发参数给 run-all.py
+  run-all.sh         Linux/macOS 薄包装，只调用 python3 run-all.py
+  e2e_db.py          PostgreSQL drop/create/schema/query 工具
+  e2e_server.py      Maven/Spring Boot 子进程启动、ready 检查、日志和停止
+  e2e_token.py       e2e 专用 access token、OSS write token、private read sign 和 RSA/JWKS
+  oss_e2e.py         功能场景
+  oss_stress.py      压力 workload
+  legacy/            已废弃的旧 PowerShell 核心脚本，仅保留对照
+```
+
+旧 PowerShell 核心脚本已经被 Python 版本替代。日常只使用 `run-all.py`、`run-all.ps1` 或 `run-all.sh`。
+
+## 2. 环境要求
+
+必须可用：
+
+1. JDK：`java`、`javac`
+2. Python 3
+3. PostgreSQL 客户端：`psql`
+4. PostgreSQL 服务：默认 `localhost:5432`
+5. Maven wrapper：
+   - Windows：`mvnw.cmd`
+   - Linux/macOS：`mvnw`，且需要执行权限
+6. Schema 文件：
+   - `src/main/resources/sql/schema.sql`
+   - `src/main/resources/sql/schema-storage.sql`
+
+Python 依赖：
+
+```text
+requests>=2.31
+PyJWT>=2.8
+cryptography>=42
+```
+
+Windows 如果 `python` 不可用，可以尝试 `py -3`。如果 `python` 打开 Microsoft Store 占位符，请安装 python.org 官方 Python，或使用 Python Launcher。
+
+Linux/macOS 如果 wrapper 没有执行权限：
+
+```sh
+chmod +x mvnw scripts/e2e/run-all.sh
+```
+
+## 3. 安装依赖
+
+Windows：
 
 ```powershell
 cd backend
-pip install -r scripts/e2e/requirements.txt
-.\scripts\e2e\run-all.ps1 -PgUser postgres -PgPassword "funare" -SkipStress -KeepEnv
+python -m pip install -r scripts/e2e/requirements.txt
 ```
 
-Use `py -3` or `python` with an official Python install. If `python` opens the Microsoft Store placeholder, install Python from python.org or use the Python launcher.
+也可以使用虚拟环境：
 
-## Linux/macOS
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r scripts/e2e/requirements.txt
+```
+
+Linux/macOS：
 
 ```sh
 cd backend
 python3 -m pip install -r scripts/e2e/requirements.txt
+```
+
+## 4. 常用命令
+
+### 4.1 Windows 功能 e2e
+
+```powershell
+cd backend
+.\scripts\e2e\run-all.ps1 -PgUser postgres -PgPassword "funare" -SkipStress -KeepEnv
+```
+
+等价 Python 命令：
+
+```powershell
+python scripts\e2e\run-all.py --pg-user postgres --pg-password funare --skip-stress --keep-env
+```
+
+### 4.2 Windows 功能 + stress
+
+```powershell
+cd backend
+.\scripts\e2e\run-all.ps1 -PgUser postgres -PgPassword "funare" -KeepEnv
+```
+
+等价 Python 命令：
+
+```powershell
+python scripts\e2e\run-all.py --pg-user postgres --pg-password funare --keep-env
+```
+
+### 4.3 Linux/macOS 功能 e2e
+
+```sh
+cd backend
 ./scripts/e2e/run-all.sh --pg-user postgres --pg-password funare --skip-stress --keep-env
 ```
 
-If the wrappers are not executable, run `chmod +x scripts/e2e/run-all.sh mvnw`.
+### 4.4 Linux/macOS 功能 + stress
 
-## What It Runs
+```sh
+cd backend
+./scripts/e2e/run-all.sh --pg-user postgres --pg-password funare --keep-env
+```
 
-- Creates `meow_e2e` and `meow_storage_e2e`.
-- Applies `src/main/resources/sql/schema.sql` and `src/main/resources/sql/schema-storage.sql`.
-- Ensures `e2e/keys/oss-private.pem` and `e2e/keys/oss-jwks.json` exist locally.
-- Starts Spring Boot with `spring-boot:run -Dspring-boot.run.profiles=e2e`.
-- Waits for `GET /v3/api-docs` to return 200.
-- Runs OSS functional scenarios, then stress scenarios unless skipped.
-- Stops Spring Boot in `finally`.
+## 5. run-all.py 参数
 
-## Reports
+| 参数 | 默认值 | 说明 |
+|------|--------|------|
+| `--pg-host` | `localhost` | PostgreSQL 地址 |
+| `--pg-port` | `5432` | PostgreSQL 端口 |
+| `--pg-user` | `postgres` | PostgreSQL 用户 |
+| `--pg-password` | 空字符串 | PostgreSQL 密码，不会打印到日志 |
+| `--server-port` | `18080` | e2e Spring Boot 服务端口 |
+| `--skip-stress` | false | 只跑功能场景，跳过 stress |
+| `--keep-env` | false | 保留 e2e DB、运行文件和报告，便于诊断 |
 
-- `target/e2e-reports/server.out.log`
-- `target/e2e-reports/server.err.log`
-- `target/e2e-reports/e2e-report.json`
-- `target/e2e-reports/e2e-report.txt`
-- `target/e2e-reports/stress-report.json`
-- `target/e2e-reports/stress-report.txt`
+PowerShell wrapper 参数名是 PowerShell 风格：
 
-Default cleanup drops e2e databases and removes `target/e2e-storage`, `target/e2e-temp`, and `target/e2e-downloads`.
-Reports are preserved. `--keep-env` / `-KeepEnv` preserves DBs, files, and logs.
+| PowerShell 参数 | Python 参数 |
+|-----------------|-------------|
+| `-PgHost` | `--pg-host` |
+| `-PgPort` | `--pg-port` |
+| `-PgUser` | `--pg-user` |
+| `-PgPassword` | `--pg-password` |
+| `-ServerPort` | `--server-port` |
+| `-SkipStress` | `--skip-stress` |
+| `-KeepEnv` | `--keep-env` |
 
-## Notes
+## 6. run-all.py 执行流程
 
-- The scripts do not call `/api/auth/register` or `/api/auth/login`.
-- Write operations use `Authorization: Bearer <accessToken>` and `X-Write-Token`.
-- Private reads use `expires` and `sign`.
-- Generated keys under `e2e/keys` are local e2e artifacts and must not be committed.
-- Legacy PowerShell scripts under `scripts/e2e/legacy/` are deprecated and kept only for reference. Use `run-all.py`, `run-all.ps1`, or `run-all.sh`.
+1. 定位 backend 目录。可以从 `backend/` 或仓库根目录启动。
+2. 检查前置命令和文件：
+   - `java`
+   - `javac`
+   - `python` 或当前 Python 解释器
+   - `psql`
+   - 当前平台对应的 Maven wrapper
+   - 主库和 storage 库 schema 文件
+3. 检查 `server-port` 是否被占用。
+4. 使用 `psql` 执行 `SELECT 1;`，提前验证 PostgreSQL 地址、用户和密码。
+5. 清理启动态文件：
+   - `target/e2e-storage`
+   - `target/e2e-temp`
+   - `target/e2e-downloads`
+   - `target/e2e-reports`
+6. 重建数据库：
+   - `meow_e2e`
+   - `meow_storage_e2e`
+7. 执行 schema：
+   - `schema.sql` -> `meow_e2e`
+   - `schema-storage.sql` -> `meow_storage_e2e`
+8. 确保本地 e2e OSS 密钥存在：
+   - `e2e/keys/oss-private.pem`
+   - `e2e/keys/oss-jwks.json`
+9. 用 Maven wrapper 启动真实 Spring Boot：
+   - Windows：`mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=e2e`
+   - Linux/macOS：`./mvnw spring-boot:run -Dspring-boot.run.profiles=e2e`
+10. 等待 `GET http://localhost:{server_port}/v3/api-docs` 返回 200。
+11. 运行 `oss_e2e.py` 功能场景。
+12. 如果没有 `--skip-stress`，运行 `oss_stress.py` stress workload。
+13. `finally` 中停止 Spring Boot 子进程及其子进程。
+14. 如果没有 `--keep-env`，删除 e2e 数据库并清理 storage/temp/downloads。报告会保留。
+
+## 7. e2e profile 与环境变量
+
+`e2e_server.py` 会设置以下环境变量，再启动 Spring Boot：
+
+| 环境变量 | 作用 |
+|----------|------|
+| `SPRING_PROFILES_ACTIVE=e2e` | 激活 e2e profile |
+| `MEOW_E2E_SERVER_PORT` | 覆盖服务端口 |
+| `MEOW_E2E_DB_URL` | 主业务库 JDBC URL |
+| `MEOW_E2E_DB_USERNAME` | 主业务库用户 |
+| `MEOW_E2E_DB_PASSWORD` | 主业务库密码 |
+| `MEOW_E2E_STORAGE_DB_URL` | OSS storage 库 JDBC URL |
+| `MEOW_E2E_STORAGE_DB_USERNAME` | OSS storage 库用户 |
+| `MEOW_E2E_STORAGE_DB_PASSWORD` | OSS storage 库密码 |
+| `MEOW_E2E_STORAGE_BASE_PATH` | OSS 物理存储目录 |
+| `MEOW_E2E_STORAGE_TEMP_PATH` | OSS 临时目录 |
+| `MEOW_E2E_JWT_ISSUER` | HS256 access token issuer |
+| `MEOW_E2E_JWT_SECRET` | HS256 access token secret |
+| `MEOW_E2E_STORAGE_TOKEN_SECRET` | private read sign HMAC secret |
+| `MEOW_E2E_OSS_WRITE_TOKEN_ISSUER` | RS256 OSS write token issuer |
+| `MEOW_E2E_OSS_WRITE_TOKEN_KID` | JWKS key id |
+| `MEOW_E2E_OSS_WRITE_TOKEN_PRIVATE_KEY_PEM` | e2e private key file URI |
+| `MEOW_E2E_OSS_WRITE_TOKEN_JWKS_URL` | e2e JWKS file URI |
+
+私钥和 JWKS 使用标准 `file:///...` URI，便于 Spring `DefaultResourceLoader` 解析。
+
+## 8. 鉴权模型
+
+e2e 不调用：
+
+1. `/api/auth/register`
+2. `/api/auth/login`
+
+所有 token 都由 `e2e_token.py` 本地生成，目的是让 OSS e2e 聚焦 OSS 鉴权与存储链路，而不是依赖用户注册登录流程。
+
+### 8.1 HS256 accessToken
+
+用于普通业务鉴权：
+
+```text
+iss=meow-server-e2e
+sub=userId
+userId
+username
+role
+type=ACCESS
+iat
+exp
+```
+
+### 8.2 RS256 OSS writeToken
+
+用于 OSS 写操作：
+
+```text
+iss=meow-oss-e2e
+sub=oss-write-token
+action=oss:PutObject
+bucket
+key
+iat
+exp
+header.kid=e2e-key-1
+```
+
+`PUT`、`POST`、`DELETE /file/**` 必须同时携带：
+
+```text
+Authorization: Bearer <accessToken>
+X-Write-Token: <writeToken>
+```
+
+### 8.3 private read sign
+
+私有桶 `GET`、`HEAD`、`GET ?meta=1` 必须携带：
+
+```text
+expires=<epoch-second>
+sign=<base64url-hmac>
+```
+
+签名载荷固定为：
+
+```text
+r:{bucket}:{key}:{expires}
+```
+
+算法是 `HMAC-SHA256`，输出是 base64url 且无 padding。
+
+## 9. 功能场景
+
+`oss_e2e.py` 当前按顺序运行 8 个场景。每个场景都会输出 `PASS` 或 `FAIL`，任何失败都会让脚本 exit code = 1。
+
+| 场景 | 覆盖内容 |
+|------|----------|
+| `public-small-file` | public 小文件上传、meta、全量 GET、Range GET、HEAD |
+| `private-sign-read` | private 上传、无签名拒绝、签名 GET/HEAD/meta、篡改 key/expires 拒绝 |
+| `write-token-scope` | write token 绑定 bucket/key，错误 key 或 bucket 返回 401 |
+| `multipart-flow` | 初始化分片、上传 3 个 part、complete、parts 查询、跨分片 Range、完整下载哈希 |
+| `delete` | 删除对象后 GET/meta 返回 404 |
+| `admin-gc` | USER 调 GC 返回 403，ADMIN 调 GC 返回 200 且业务 code=0 |
+| `key-validation` | 非法 bucket、路径穿越、空白 key 返回 400 |
+| `dedupe-basic` | 相同内容两个 key 复用同一 `file_hash` 和 `physical_path`，通过 DB 校验 |
+
+说明：
+
+1. `401`、`403`、`404` 是普通 HTTP 响应，脚本会按场景断言处理，不会因为 `requests` 异常而崩溃。
+2. e2e 不把“任意非 500”视为成功；每个错误路径都有明确期望状态码。
+3. `multipart-flow` 是真实分片上传，不会退化为普通小文件上传。
+4. `dedupe-basic` 必须查询 `meow_storage_e2e.object_meta` 验证去重结果。
+
+## 10. Stress workload
+
+`run-all.py` 默认在功能场景通过后运行 `workload=all`。当前参数：
+
+```text
+concurrency=10
+requests_per_worker=20
+file_size_kb=64
+multipart_file_size_mb=32
+part_size_mb=1
+duration_seconds=30
+```
+
+workload 列表：
+
+| workload | 覆盖内容 |
+|----------|----------|
+| `small-object-mixed` | 并发小对象 PUT、meta、Range、GET、DELETE |
+| `same-key-race` | 多 worker 并发覆盖同一个 key，验证服务不出现 500 |
+| `dedupe-race` | 多 worker 上传相同 payload 到不同 key，并验证 DB 中 distinct `file_hash` 和 `physical_path` 都为 1 |
+| `multipart-heavy` | 单对象大分片上传、complete、Range 和完整下载 |
+| `multipart-concurrent-parts` | 同一 uploadId 的多个 part 并发上传 |
+| `range-read-heavy` | 并发 Range 读取 |
+| `private-read-sign-heavy` | 并发 private signed read，包含预期 401 reject |
+| `gc-with-residue` | 构造过期 multipart upload 后调用 ADMIN GC |
+
+stress 报告中的关键字段：
+
+| 字段 | 含义 |
+|------|------|
+| `totalRequests` | 总请求数 |
+| `success` | 2xx/3xx 请求数 |
+| `failed` | 非 2xx/3xx 请求数 |
+| `expectedRejects` | 明确预期的拒绝，例如 private sign 篡改产生的 401 |
+| `unexpectedFailed` | 非预期失败数，必须为 0 才算通过 |
+| `validationFailures` | workload 级 DB/文件校验失败数 |
+| `statusCodeDistribution` | HTTP 状态码分布 |
+| `validations` | 额外校验结果，例如 `dedupe-race` |
+
+## 11. 报告与诊断
+
+报告目录：
+
+```text
+target/e2e-reports/
+```
+
+文件：
+
+| 文件 | 内容 |
+|------|------|
+| `server.out.log` | Spring Boot stdout |
+| `server.err.log` | Spring Boot stderr |
+| `server.pid` | e2e server PID |
+| `e2e-report.json` | 功能场景结构化报告 |
+| `e2e-report.txt` | 功能场景摘要 |
+| `stress-report.json` | stress 结构化报告，包含 metrics |
+| `stress-report.txt` | stress 摘要 |
+
+失败时建议先看：
+
+1. `target/e2e-reports/e2e-report.txt`
+2. `target/e2e-reports/e2e-report.json`
+3. `target/e2e-reports/stress-report.txt`
+4. `target/e2e-reports/stress-report.json`
+5. `target/e2e-reports/server.out.log`
+6. `target/e2e-reports/server.err.log`
+
+服务启动超时或失败时，`e2e_server.py` 会自动输出 `server.out.log` 和 `server.err.log` 的 tail。
+
+## 12. 清理策略
+
+每次启动前都会清理：
+
+```text
+target/e2e-storage
+target/e2e-temp
+target/e2e-downloads
+target/e2e-reports
+```
+
+如果没有 `--keep-env`：
+
+1. 结束后 drop `meow_e2e` 和 `meow_storage_e2e`
+2. 清理 `target/e2e-storage`
+3. 清理 `target/e2e-temp`
+4. 清理 `target/e2e-downloads`
+5. 保留 `target/e2e-reports`
+
+如果有 `--keep-env`：
+
+1. 保留 e2e 数据库
+2. 保留 storage/temp/downloads
+3. 保留 reports
+
+`--keep-env` 适合失败诊断。诊断后可以不带 `--keep-env` 再跑一次，或手动删除 e2e 数据库和 `target/e2e-*`。
+
+## 13. 数据库与文件路径
+
+数据库：
+
+```text
+meow_e2e
+meow_storage_e2e
+```
+
+文件路径：
+
+```text
+target/e2e-storage      OSS base path
+target/e2e-temp         OSS temp path
+target/e2e-downloads    e2e 下载校验文件
+target/e2e-reports      e2e 报告
+e2e/keys                e2e OSS RS256 key/JWKS
+```
+
+生成的密钥：
+
+```text
+e2e/keys/oss-private.pem
+e2e/keys/oss-jwks.json
+```
+
+这些是本地运行产物，不允许提交。仓库只保留：
+
+```text
+e2e/keys/.gitkeep
+```
+
+## 14. 常见问题
+
+### 14.1 缺 Python 依赖
+
+报错示例：
+
+```text
+Missing Python dependency. Run: pip install -r scripts/e2e/requirements.txt
+```
+
+处理：
+
+```powershell
+python -m pip install -r scripts/e2e/requirements.txt
+```
+
+### 14.2 PostgreSQL 密码错误
+
+`run-all.py` 会在启动前执行 `SELECT 1;`。如果密码错误，会在前置检查阶段失败，并提示检查 `--pg-host`、`--pg-port`、`--pg-user`、`--pg-password`。
+
+脚本不会打印数据库密码。
+
+### 14.3 端口 18080 被占用
+
+处理方式：
+
+1. 检查是否有上一轮残留 Java/Maven/Spring Boot 进程。
+2. 清理残留进程。
+3. 或换端口：
+
+```powershell
+python scripts\e2e\run-all.py --pg-user postgres --pg-password funare --server-port 18081 --skip-stress --keep-env
+```
+
+### 14.4 Windows Maven wrapper 启动失败
+
+当前 `mvnw.cmd` 已修复普通 `.m2` 目录下 `.Target` 为 `$null` 的情况。若仍失败，优先查看：
+
+```text
+target/e2e-reports/server.err.log
+```
+
+### 14.5 Linux/macOS wrapper 无执行权限
+
+```sh
+chmod +x mvnw scripts/e2e/run-all.sh
+```
+
+### 14.6 private read 签名 401
+
+检查：
+
+1. `expires` 是否是 epoch seconds。
+2. 签名载荷是否是 `r:{bucket}:{key}:{expires}`。
+3. HMAC secret 是否与 `MEOW_E2E_STORAGE_TOKEN_SECRET` 一致。
+4. URL 编码是否没有破坏 `sign`。
+
+### 14.7 write token 401
+
+检查：
+
+1. `iss=meow-oss-e2e`
+2. `kid=e2e-key-1`
+3. `action=oss:PutObject`
+4. `bucket` 和 `key` 是否与请求路径完全一致。
+5. `application-e2e.yaml` 与 `e2e_server.py` 注入的环境变量是否一致。
+
+## 15. 与普通测试的关系
+
+普通集成测试：
+
+```powershell
+.\mvnw.cmd test
+```
+
+使用 H2 test profile，速度快，适合作为默认回归。
+
+OSS e2e：
+
+```powershell
+python scripts\e2e\run-all.py --pg-user postgres --pg-password funare --keep-env
+```
+
+使用真实 PostgreSQL、真实 Spring Boot 进程和真实文件系统，覆盖普通测试不容易覆盖的进程启动、配置装配、跨平台脚本、token 文件资源、HTTP 状态码、并发压力和诊断报告。
+
+两者都需要通过。e2e/stress 通过不等于 H2/MockMvc 测试必然通过；涉及 SQL 方言时必须同时跑 `.\mvnw.cmd test` 验证。

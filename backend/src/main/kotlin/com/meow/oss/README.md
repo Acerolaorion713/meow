@@ -96,6 +96,8 @@ GC 是一个**全局维护操作**，分三个阶段执行：
 
 > **为什么阶段 3 不能按 bucket 执行？** 分片文件按内容哈希存储，天然跨 bucket 共享。同一个分片可能同时被 `public` 和 `private` 桶的对象引用。若按 bucket A 执行 GC 时删除分片，bucket B 中的对象将损坏。
 
+普通小文件的内容哈希文件不通过 GC 主动全盘扫描删除；其无引用清理由对象删除、覆盖写和同 key 写入串行化共同保证。对同一 `(bucket, key)` 的 PutObject / CompleteMultipartUpload 会在 PostgreSQL 事务内获取对象级 advisory lock，避免并发覆盖时先后写入不同 hash 后留下无引用普通文件。
+
 **触发方式**：
 
 | 方式 | 触发者 | 时机 |
@@ -129,8 +131,10 @@ GC 是一个**全局维护操作**，分三个阶段执行：
 #### 0.4.7 并发控制
 
 - **分片完成锁**：`completeMultipartUpload` 使用 `ConcurrentHashMap<uploadId, ReentrantLock>` 防止同一 `uploadId` 被并发完成。锁在 `finally` 中释放并无等待线程时从 Map 移除，防止内存泄漏。
+- **对象级事务锁**：`putObject` 和 `completeMultipartUpload` 会在 PostgreSQL 事务内执行 `pg_advisory_xact_lock(hashtext(bucket), hashtext(key))`，串行化同一 `(bucket, key)` 的覆盖写。这样可以避免同 key 并发 PUT 触发唯一键竞争，也避免不同内容并发覆盖后留下无引用普通物理文件。
+- **原子 upsert**：`object_meta` 覆盖写使用数据库 upsert。PostgreSQL 运行时使用 `INSERT ... ON CONFLICT (bucket_name, object_key) DO UPDATE`；H2 test profile 使用 `MERGE ... KEY(bucket_name, object_key)`，由 MyBatis `databaseId` 自动选择。
 - **事务边界**：`putObject`、`deleteObject`、`completeMultipartUpload`、`runGarbageCollector` 标记 `@Transactional`（使用独立 `storageTransactionManager`）。DB 操作在事务内，回滚时自动撤销；文件系统操作不受事务保护，catch 块中手动清理临时文件。
-- **无乐观锁**：对同一 `(bucket, key)` 的并发写操作（如同时 PutObject 和 DeleteObject）未加锁保护，由调用方保证时序。
+- **删除并发约束**：对象级 advisory lock 当前覆盖 PutObject / CompleteMultipartUpload 的写入竞争；DeleteObject 仍按现有事务和引用计数逻辑执行。需要强一致删除/覆盖竞态语义时，应进一步把 DeleteObject 纳入同一对象级锁。
 
 #### 0.4.8 对象 Key 校验规则
 
@@ -151,6 +155,43 @@ Controller 层从请求路径提取 key（`AntPathMatcher` + URL 解码），Ser
 OSS 模块使用独立数据源（`storageDataSource`）和独立事务管理器（`storageTransactionManager`），与主应用数据源隔离。
 
 启动时通过 `ResourceDatabasePopulator` 自动执行 `schema-storage.sql`，无需手动 DDL 迁移。`basePath`、`tempPath`、`partsPath`、`manifestPath` 四个目录在 `LocalStorageServiceImpl` 初始化时自动创建。
+
+Storage MyBatis `SqlSessionFactory` 配置了 `VendorDatabaseIdProvider`：
+
+| 数据库产品名 | databaseId | 用途 |
+|--------------|------------|------|
+| `PostgreSQL` | `postgresql` | 生产/e2e 使用 PostgreSQL 方言，例如 `ON CONFLICT` 和 `pg_advisory_xact_lock` |
+| `H2` | `h2` | test profile 使用 H2 兼容 SQL，例如 `MERGE ... KEY(...)` 和 no-op lock |
+
+这样可以保持真实 PostgreSQL 路径的并发语义，同时让默认 `.\mvnw.cmd test` 的 MockMvc/H2 集成测试继续作为快速回归。
+
+#### 0.4.10 端到端测试
+
+OSS 端到端测试位于 [scripts/e2e/README.md](../../../../../../scripts/e2e/README.md)。它会启动真实 Spring Boot 进程、连接真实 PostgreSQL，并通过真实 HTTP client 验证：
+
+1. public/private 对象读写。
+2. RS256 OSS write token。
+3. HS256 access token。
+4. private read HMAC 签名。
+5. multipart 流程和跨分片 Range。
+6. admin GC 权限。
+7. key 校验。
+8. dedupe 数据库校验。
+9. same-key 并发覆盖、dedupe race、range-heavy、private sign-heavy 等 stress workload。
+
+端到端测试不调用 `/api/auth/register` 或 `/api/auth/login`，也不使用 MockMvc/H2/fake storage。它的验收链路是：
+
+```text
+Python HTTP client -> real Spring Boot process -> real PostgreSQL -> real filesystem
+```
+
+本地快速运行：
+
+```powershell
+cd backend
+python scripts\e2e\run-all.py --pg-user postgres --pg-password funare --skip-stress --keep-env
+python scripts\e2e\run-all.py --pg-user postgres --pg-password funare --keep-env
+```
 
 ## 1. 路径模型与 S3 对照
 
@@ -499,6 +540,7 @@ JSON 接口统一返回 `ApiResponse<T>`：
 
 1. 仅管理员可调用。
 2. 清理过期上传任务、孤儿分片与未被引用的清单文件。
+3. 普通小文件 hash 文件不做 GC 全盘扫描；其无引用清理由删除/覆盖路径的引用计数和同 key 写入事务锁保证。
 
 > **设计说明：为什么 GC 接口不使用 `/file/{bucket}/{key}` 风格？**
 >
@@ -507,6 +549,8 @@ JSON 接口统一返回 `ApiResponse<T>`：
 > 尤其关键的是，分片文件按内容哈希去重存储（`parts/{hash[0:2]}/{hash[2:4]}/{hash}`），天然跨 bucket 共享——`public` 桶和 `private` 桶的对象可能引用同一个分片文件。若将 GC 做成 bucket 级别（如 `POST /file/public/**?gc=1`），清理 bucket A 时可能误删仍被 bucket B 引用的分片，造成数据损坏。
 >
 > 因此 GC 保持独立的 `/api/storage/admin/gc` 路径 + ADMIN 角色鉴权，形式上与对象操作风格不一致，但这种不一致是**刻意设计**，目的是在概念层面明确区分"对象操作"与"系统维护"两类不同的职责边界。
+
+> 普通对象文件的 orphan 防护不依赖 GC 扫描，而依赖写入路径的对象级事务锁和覆盖后的引用计数清理。这样可以避免 GC 与正在上传但尚未提交 `object_meta` 的事务竞争。
 
 响应 `data`：
 

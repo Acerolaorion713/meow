@@ -21,7 +21,8 @@
 已存在的模块文档：
 
 1. [OSS 模块说明](src/main/kotlin/com/meow/oss/README.md)
-2. [OSS Devlog 索引](src/main/kotlin/com/meow/oss/docs/devlog.md)
+2. [OSS 端到端测试说明](scripts/e2e/README.md)
+3. [OSS Devlog 索引](src/main/kotlin/com/meow/oss/docs/devlog.md)
 
 当前尚未独立文档化的模块（建议后续补齐）：
 
@@ -260,8 +261,9 @@ Windows PowerShell：
 当前测试分为三层：
 
 1. CI 集成测试（默认）
-2. 压力测试（stress）
-3. 性能测试（perf）
+2. OSS 真实端到端测试（Python e2e）
+3. 压力测试（stress）
+4. 性能测试（perf）
 
 ### 5.1 默认测试（CI）
 
@@ -271,7 +273,8 @@ Windows PowerShell：
 
 说明：默认会排除 `stress` 与 `perf` 标签。
 
-数据库说明：测试 profile 使用 [backend/src/test/resources/application-test.yaml](backend/src/test/resources/application-test.yaml) 配置的 H2 内存库，通常不需要启动外部 PostgreSQL。
+数据库说明：测试 profile 使用 [src/test/resources/application-test.yaml](src/test/resources/application-test.yaml) 配置的 H2 内存库，通常不需要启动外部 PostgreSQL。
+OSS storage MyBatis 会按数据库厂商选择 SQL：PostgreSQL 路径使用 `ON CONFLICT` 和 advisory lock，H2 test profile 使用兼容的 `MERGE ... KEY(...)` 和 no-op lock。因此涉及 OSS SQL 方言或并发写入的修改，必须同时跑默认测试和 OSS e2e。
 如需用 PostgreSQL 跑测试，可以通过命令行覆盖数据源配置（或另建自定义 profile）。示例：
 
 ```powershell
@@ -283,7 +286,34 @@ Windows PowerShell：
 	-Dmeow.storage.datasource.password=...
 ```
 
-### 5.2 压力测试
+### 5.2 OSS 真实端到端测试
+
+详细说明见 [OSS 端到端测试说明](scripts/e2e/README.md)。
+
+功能 e2e：
+
+```powershell
+cd backend
+python -m pip install -r scripts/e2e/requirements.txt
+python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --skip-stress --keep-env
+```
+
+功能 + stress：
+
+```powershell
+cd backend
+python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --keep-env
+```
+
+说明：
+
+1. e2e 会启动真实 Spring Boot 进程，使用 `application-e2e.yaml`。
+2. e2e 使用真实 PostgreSQL 数据库 `meow_e2e` 和 `meow_storage_e2e`。
+3. e2e 使用真实文件系统目录 `target/e2e-storage`、`target/e2e-temp`、`target/e2e-downloads`。
+4. e2e 不调用 `/api/auth/register` 或 `/api/auth/login`，而是用脚本生成 HS256 access token、RS256 OSS write token 和 private read HMAC sign。
+5. 报告写入 `target/e2e-reports`。
+
+### 5.3 压力测试
 
 ```powershell
 ./mvnw.cmd test -Pstress-tests
@@ -291,7 +321,7 @@ Windows PowerShell：
 
 说明：默认跳过大文件流式测试，如需执行请使用 `-Doss.largeFileGibs=...` 开关。
 
-### 5.3 性能测试
+### 5.4 性能测试
 
 ```powershell
 ./mvnw.cmd test -Pperf-tests
@@ -299,14 +329,14 @@ Windows PowerShell：
 
 说明：默认跳过大文件流式测试，如需执行请使用 `-Doss.largeFileGibs=...` 开关。
 
-### 5.4 单类快速运行
+### 5.5 单类快速运行
 
 ```powershell
 ./mvnw.cmd test -Pstress-tests -Dtest=StorageSoakStressTest
 ./mvnw.cmd test -Pperf-tests -Dtest=StorageUploadPerformanceTest
 ```
 
-### 5.5 大文件/流式压测（stress/perf）
+### 5.6 大文件/流式压测（stress/perf）
 
 以下测试会使用流式读取本地临时文件，避免在 JVM 内存中构造超大 byte[]。
 
@@ -327,7 +357,7 @@ Windows PowerShell：
 ./mvnw.cmd -Pperf-tests -Dtest=StorageLargeFileStreamingPerformanceTest -Doss.largeFileGibs=1 test
 ```
 
-### 5.6 未来计划：接入 Testcontainers
+### 5.7 未来计划：接入 Testcontainers
 
 如果选择方案 B（前提是你的电脑上运行着 Docker），可以按以下步骤接入：
 
