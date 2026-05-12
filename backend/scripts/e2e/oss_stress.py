@@ -201,34 +201,6 @@ class OssStressRunner:
             return metrics, uploaded, downloaded
 
         self.run_parallel_workers(worker)
-        rows = query(
-            self.pg,
-            STORAGE_DB,
-            """
-            SELECT COUNT(DISTINCT file_hash), COUNT(DISTINCT physical_path)
-            FROM object_meta
-            WHERE bucket_name='public'
-              AND object_key LIKE 'e2e/stress/dedupe-%';
-            """,
-        )
-        distinct_hash = 0
-        distinct_path = 0
-        if rows:
-            cols = rows[0].split("|")
-            distinct_hash = int(cols[0])
-            distinct_path = int(cols[1])
-        passed = distinct_hash == 1 and distinct_path == 1
-        self.validations.append(
-            ValidationResult(
-                name="dedupe-race",
-                passed=passed,
-                detail=f"distinct_file_hash={distinct_hash} distinct_physical_path={distinct_path}",
-                data={
-                    "distinctFileHash": distinct_hash,
-                    "distinctPhysicalPath": distinct_path,
-                },
-            )
-        )
 
     def run_same_key_race(self) -> None:
         key = "e2e/stress/same-key.txt"
@@ -255,6 +227,39 @@ class OssStressRunner:
             return metrics, len(payload) * self.requests_per_worker, 0
 
         self.run_parallel_workers(worker)
+        self.validate_dedupe_race()
+
+    def validate_dedupe_race(self) -> None:
+        rows = query(
+            self.pg,
+            STORAGE_DB,
+            """
+            SELECT COUNT(DISTINCT file_hash), COUNT(DISTINCT physical_path)
+            FROM object_meta
+            WHERE bucket_name='public'
+              AND object_key LIKE 'e2e/stress/dedupe-%';
+            """,
+        )
+        distinct_hash = 0
+        distinct_path = 0
+        if rows:
+            cols = rows[0].split("|")
+            distinct_hash = int(cols[0])
+            distinct_path = int(cols[1])
+        passed = distinct_hash == 1 and distinct_path == 1
+        detail = f"distinct_file_hash={distinct_hash} distinct_physical_path={distinct_path}"
+        print(f"{'PASS' if passed else 'FAIL'} - dedupe-race validation: {detail}")
+        self.validations.append(
+            ValidationResult(
+                name="dedupe-race",
+                passed=passed,
+                detail=detail,
+                data={
+                    "distinctFileHash": distinct_hash,
+                    "distinctPhysicalPath": distinct_path,
+                },
+            )
+        )
 
     def run_multipart(self, *, concurrent_parts: bool) -> None:
         size = self.multipart_file_size_mb * 1024 * 1024

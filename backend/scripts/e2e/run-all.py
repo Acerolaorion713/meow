@@ -37,7 +37,7 @@ def command_exists(command: str) -> bool:
     return shutil.which(command) is not None
 
 
-def check_env(backend_dir: Path, server_port: int) -> None:
+def check_env(backend_dir: Path, server_port: int, pg: PgConfig) -> None:
     print("==> Checking e2e prerequisites")
     missing: list[str] = []
     for command in ("java", "javac", "psql"):
@@ -72,6 +72,15 @@ def check_env(backend_dir: Path, server_port: int) -> None:
 
     if is_port_in_use("localhost", server_port):
         raise RuntimeError(f"Server port {server_port} is already in use")
+
+    try:
+        exec_sql(pg, "postgres", "SELECT 1;")
+    except RuntimeError as exc:
+        raise RuntimeError(
+            "PostgreSQL connection failed. Check --pg-host, --pg-port, --pg-user, and --pg-password. "
+            f"psql error: {exc}"
+        ) from exc
+    print("==> PostgreSQL connection OK")
 
 
 def is_port_in_use(host: str, port: int) -> bool:
@@ -120,10 +129,8 @@ def main() -> int:
     exit_code = 1
 
     print(f"==> Backend directory: {backend_dir}")
-    check_env(backend_dir, args.server_port)
+    check_env(backend_dir, args.server_port, pg)
     start_server, ensure_oss_keys, OssE2eRunner, OssStressRunner = load_runner_modules()
-    exec_sql(pg, "postgres", "SELECT 1;")
-    print("==> PostgreSQL connection OK")
     clean_start(backend_dir)
 
     try:
