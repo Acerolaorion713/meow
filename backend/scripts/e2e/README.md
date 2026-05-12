@@ -11,6 +11,8 @@ pip install -r scripts/e2e/requirements.txt
 .\scripts\e2e\run-all.ps1 -PgUser postgres -PgPassword "funare" -SkipStress -KeepEnv
 ```
 
+Use `py -3` or `python` with an official Python install. If `python` opens the Microsoft Store placeholder, install Python from python.org or use the Python launcher.
+
 ## Linux/macOS
 
 ```sh
@@ -18,6 +20,8 @@ cd backend
 python3 -m pip install -r scripts/e2e/requirements.txt
 ./scripts/e2e/run-all.sh --pg-user postgres --pg-password funare --skip-stress --keep-env
 ```
+
+If the wrappers are not executable, run `chmod +x scripts/e2e/run-all.sh mvnw`.
 
 ## What It Runs
 

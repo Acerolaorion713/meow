@@ -7,11 +7,20 @@ import socket
 import sys
 from pathlib import Path
 
-from e2e_db import PgConfig, drop_e2e_databases, initialize_schemas, recreate_e2e_databases
-from e2e_server import start_server
-from e2e_token import ensure_oss_keys
-from oss_e2e import OssE2eRunner
-from oss_stress import OssStressRunner
+from e2e_db import PgConfig, drop_e2e_databases, exec_sql, initialize_schemas, recreate_e2e_databases
+
+
+def load_runner_modules():
+    try:
+        from e2e_server import start_server
+        from e2e_token import ensure_oss_keys
+        from oss_e2e import OssE2eRunner
+        from oss_stress import OssStressRunner
+    except ModuleNotFoundError as exc:
+        print("Missing Python dependency. Run: pip install -r scripts/e2e/requirements.txt", file=sys.stderr)
+        print(f"Missing module: {exc.name}", file=sys.stderr)
+        raise SystemExit(2) from exc
+    return start_server, ensure_oss_keys, OssE2eRunner, OssStressRunner
 
 
 def locate_backend() -> Path:
@@ -44,10 +53,11 @@ def check_env(backend_dir: Path, server_port: int) -> None:
         if not (backend_dir / "mvnw.cmd").exists():
             missing.append("mvnw.cmd")
     else:
-        if not (backend_dir / "mvnw").exists():
+        mvnw = backend_dir / "mvnw"
+        if not mvnw.exists():
             missing.append("mvnw")
-        if not (backend_dir / "mvnw.cmd").exists():
-            missing.append("mvnw.cmd")
+        elif not os.access(mvnw, os.X_OK):
+            missing.append("mvnw executable permission; run: chmod +x mvnw scripts/e2e/run-all.sh")
 
     required_files = [
         backend_dir / "src/main/resources/sql/schema.sql",
@@ -111,6 +121,9 @@ def main() -> int:
 
     print(f"==> Backend directory: {backend_dir}")
     check_env(backend_dir, args.server_port)
+    start_server, ensure_oss_keys, OssE2eRunner, OssStressRunner = load_runner_modules()
+    exec_sql(pg, "postgres", "SELECT 1;")
+    print("==> PostgreSQL connection OK")
     clean_start(backend_dir)
 
     try:

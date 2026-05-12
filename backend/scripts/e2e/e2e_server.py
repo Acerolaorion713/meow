@@ -70,7 +70,7 @@ def _tail(path: Path, lines: int = 120) -> str:
 
 
 def _file_uri(path: Path) -> str:
-    return "file:" + path.resolve().as_posix()
+    return path.resolve().as_uri()
 
 
 def start_server(

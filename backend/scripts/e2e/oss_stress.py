@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 import requests
 
-from e2e_db import PgConfig, STORAGE_DB, exec_sql
+from e2e_db import PgConfig, STORAGE_DB, exec_sql, query
 from e2e_token import (
     DEFAULT_JWT_SECRET,
     DEFAULT_STORAGE_TOKEN_SECRET,
@@ -31,6 +31,14 @@ class Metric:
     status: int
     bytes: int = 0
     expected_reject: bool = False
+
+
+@dataclass
+class ValidationResult:
+    name: str
+    passed: bool
+    detail: str
+    data: dict[str, int | str]
 
 
 @dataclass
@@ -74,6 +82,7 @@ class OssStressRunner:
         self.private_key_path = backend_dir / "e2e/keys/oss-private.pem"
         self.report_dir = backend_dir / "target/e2e-reports"
         self.metrics: list[Metric] = []
+        self.validations: list[ValidationResult] = []
         self.uploaded = 0
         self.downloaded = 0
         self.token = generate_access_token(secret=DEFAULT_JWT_SECRET, role="USER", user_id=1, username="oss_e2e", ttl_seconds=7200)
@@ -192,6 +201,34 @@ class OssStressRunner:
             return metrics, uploaded, downloaded
 
         self.run_parallel_workers(worker)
+        rows = query(
+            self.pg,
+            STORAGE_DB,
+            """
+            SELECT COUNT(DISTINCT file_hash), COUNT(DISTINCT physical_path)
+            FROM object_meta
+            WHERE bucket_name='public'
+              AND object_key LIKE 'e2e/stress/dedupe-%';
+            """,
+        )
+        distinct_hash = 0
+        distinct_path = 0
+        if rows:
+            cols = rows[0].split("|")
+            distinct_hash = int(cols[0])
+            distinct_path = int(cols[1])
+        passed = distinct_hash == 1 and distinct_path == 1
+        self.validations.append(
+            ValidationResult(
+                name="dedupe-race",
+                passed=passed,
+                detail=f"distinct_file_hash={distinct_hash} distinct_physical_path={distinct_path}",
+                data={
+                    "distinctFileHash": distinct_hash,
+                    "distinctPhysicalPath": distinct_path,
+                },
+            )
+        )
 
     def run_same_key_race(self) -> None:
         key = "e2e/stress/same-key.txt"
@@ -331,13 +368,15 @@ class OssStressRunner:
             index = min(len(ordered) - 1, int((len(ordered) - 1) * p))
             return ordered[index]
 
-        unexpected_failed = max(0, total - success - expected_rejects)
+        validation_failures = sum(1 for validation in self.validations if not validation.passed)
+        unexpected_failed = max(0, total - success - expected_rejects) + validation_failures
         return {
             "workload": self.workload,
             "totalRequests": total,
             "success": success,
             "failed": total - success,
             "expectedRejects": expected_rejects,
+            "validationFailures": validation_failures,
             "unexpectedFailed": unexpected_failed,
             "statusCodeDistribution": distribution,
             "avgMs": round(statistics.fmean(latencies), 2) if latencies else 0.0,
@@ -358,6 +397,7 @@ class OssStressRunner:
                 "partSizeMb": self.part_size_mb,
                 "durationSeconds": self.duration_seconds,
             },
+            "validations": [asdict(validation) for validation in self.validations],
             "metrics": [asdict(m) for m in self.metrics],
         }
 
@@ -366,10 +406,11 @@ class OssStressRunner:
         lines = [
             f"workload={report['workload']}",
             f"totalRequests={report['totalRequests']} success={report['success']} failed={report['failed']}",
-            f"unexpectedFailed={report['unexpectedFailed']} expectedRejects={report['expectedRejects']}",
+            f"unexpectedFailed={report['unexpectedFailed']} expectedRejects={report['expectedRejects']} validationFailures={report['validationFailures']}",
             f"avgMs={report['avgMs']} p50Ms={report['p50Ms']} p95Ms={report['p95Ms']} p99Ms={report['p99Ms']}",
             f"throughputReqPerSec={report['throughputReqPerSec']}",
             "statusCodeDistribution=" + json.dumps(report["statusCodeDistribution"], separators=(",", ":")),
+            "validations=" + json.dumps(report["validations"], separators=(",", ":")),
             "parameters=" + json.dumps(report["parameters"], separators=(",", ":")),
         ]
         (self.report_dir / "stress-report.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
