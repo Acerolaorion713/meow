@@ -110,6 +110,8 @@ JWKS 拉取与校验流程：
 | 删除对象     | DELETE | `/file/{bucket}/{key}`                             | Bearer + `X-Write-Token`    | 删除对象映射与文件          |
 | 管理 GC      | POST   | `/api/storage/admin/gc`                            | Bearer + ADMIN              | 清理过期上传与孤儿资源      |
 
+> 注：GC 接口使用独立的 `/api/storage/admin/gc` 路径而非 `/file/{bucket}/{key}` 风格，是刻意设计。GC 是全局维护操作，不作用于单一 bucket/key；且分片文件跨 bucket 共享，若做成 bucket 级别 GC 存在误删风险。详见 [4.12 节](#412-管理-gcadmin-gc)。
+
 ## 4. 接口契约
 
 ### 4.1 通用响应
@@ -359,6 +361,17 @@ JSON 接口统一返回 `ApiResponse<T>`：
 
 ### 4.11 删除对象（DeleteObject）
 
+`DELETE /file/{bucket}/{key}`
+
+请求头：
+
+1. `X-Write-Token: <token>`
+
+说明：
+
+1. 删除 bucket+key 元数据映射。
+2. 若该物理文件或清单仍被其他 key 引用，不会删除物理文件或清单。
+
 ### 4.12 管理 GC（Admin GC）
 
 `POST /api/storage/admin/gc`
@@ -372,6 +385,14 @@ JSON 接口统一返回 `ApiResponse<T>`：
 1. 仅管理员可调用。
 2. 清理过期上传任务、孤儿分片与未被引用的清单文件。
 
+> **设计说明：为什么 GC 接口不使用 `/file/{bucket}/{key}` 风格？**
+>
+> GC 是一个**全局维护操作**，而非对象级别的 CRUD 操作。它扫描所有 bucket 下的过期分片上传、孤儿清单和孤儿分片文件，与单个 bucket/key 无关。
+>
+> 尤其关键的是，分片文件按内容哈希去重存储（`parts/{hash[0:2]}/{hash[2:4]}/{hash}`），天然跨 bucket 共享——`public` 桶和 `private` 桶的对象可能引用同一个分片文件。若将 GC 做成 bucket 级别（如 `POST /file/public/**?gc=1`），清理 bucket A 时可能误删仍被 bucket B 引用的分片，造成数据损坏。
+>
+> 因此 GC 保持独立的 `/api/storage/admin/gc` 路径 + ADMIN 角色鉴权，形式上与对象操作风格不一致，但这种不一致是**刻意设计**，目的是在概念层面明确区分"对象操作"与"系统维护"两类不同的职责边界。
+
 响应 `data`：
 
 ```json
@@ -382,17 +403,6 @@ JSON 接口统一返回 `ApiResponse<T>`：
   "deletedObjectPartRows": 4
 }
 ```
-
-`DELETE /file/{bucket}/{key}`
-
-请求头：
-
-1. `X-Write-Token: <token>`
-
-说明：
-
-1. 删除 bucket+key 元数据映射。
-2. 若该物理文件或清单仍被其他 key 引用，不会删除物理文件或清单。
 
 ## 5. 错误码与 HTTP 映射
 
