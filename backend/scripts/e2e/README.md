@@ -509,3 +509,46 @@ python scripts\e2e\run-all.py --pg-user postgres --pg-password funare --keep-env
 使用真实 PostgreSQL、真实 Spring Boot 进程和真实文件系统，覆盖普通测试不容易覆盖的进程启动、配置装配、跨平台脚本、token 文件资源、HTTP 状态码、并发压力和诊断报告。
 
 两者都需要通过。e2e/stress 通过不等于 H2/MockMvc 测试必然通过；涉及 SQL 方言时必须同时跑 `.\mvnw.cmd test` 验证。
+
+## 16. 未来计划
+1. 增加 soak 测试
+
+新增参数：
+
+--duration-seconds 300
+--workload small-object-mixed
+
+目标：
+
+持续 5-10 分钟混合读写删
+观察 unexpectedFailed
+观察 target/e2e-storage orphan
+观察 DB 行数
+2. 增加 orphan validation 到 stress report
+
+你已经手动做了 orphan 核查。建议自动化：
+
+ordinary object hash files count
+distinct object_meta file_hash count
+orphan_object_files count
+
+写入 stress-report.json。
+
+3. 增加大文件等级参数
+
+例如：
+
+multipart_file_size_mb = 128 / 512 / 1024
+
+默认不跑，手动启用。
+
+4. 增加 DB 指标采样
+
+压测前后记录：
+
+SELECT COUNT(*) FROM object_meta;
+SELECT COUNT(*) FROM multipart_upload;
+SELECT COUNT(*) FROM multipart_upload_part;
+SELECT COUNT(*) FROM object_part;
+
+用于确认是否有残留。
