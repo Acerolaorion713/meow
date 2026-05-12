@@ -51,4 +51,4 @@ Reports are preserved. `--keep-env` / `-KeepEnv` preserves DBs, files, and logs.
 - Write operations use `Authorization: Bearer <accessToken>` and `X-Write-Token`.
 - Private reads use `expires` and `sign`.
 - Generated keys under `e2e/keys` are local e2e artifacts and must not be committed.
-- Legacy PowerShell helper scripts are kept for reference, but the default path is the Python runner.
+- Legacy PowerShell scripts under `scripts/e2e/legacy/` are deprecated and kept only for reference. Use `run-all.py`, `run-all.ps1`, or `run-all.sh`.
