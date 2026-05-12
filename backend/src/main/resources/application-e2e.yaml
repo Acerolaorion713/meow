@@ -1,0 +1,66 @@
+﻿server:
+  port: ${MEOW_E2E_SERVER_PORT:18080}
+
+spring:
+  application:
+    name: meow-server-e2e
+  servlet:
+    multipart:
+      max-file-size: 200MB
+      max-request-size: 200MB
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  datasource:
+    url: ${MEOW_E2E_DB_URL:jdbc:postgresql://localhost:5432/meow_e2e}
+    username: ${MEOW_E2E_DB_USERNAME:postgres}
+    password: ${MEOW_E2E_DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+  sql:
+    init:
+      mode: never
+  jackson:
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+
+jwt:
+  issuer: ${MEOW_E2E_JWT_ISSUER:meow-server-e2e}
+  secret: ${MEOW_E2E_JWT_SECRET:TestSecretKeyForJwtNeedsAtLeast32Chars123456}
+  access-token-expire-seconds: 1800
+  refresh-token-expire-seconds: 604800
+
+logging:
+  level:
+    com.meow: info
+
+meow:
+  storage:
+    datasource:
+      url: ${MEOW_E2E_STORAGE_DB_URL:jdbc:postgresql://localhost:5432/meow_storage_e2e}
+      username: ${MEOW_E2E_STORAGE_DB_USERNAME:${MEOW_E2E_DB_USERNAME:postgres}}
+      password: ${MEOW_E2E_STORAGE_DB_PASSWORD:${MEOW_E2E_DB_PASSWORD:}}
+      driver-class-name: org.postgresql.Driver
+    local:
+      base-path: ${MEOW_E2E_STORAGE_BASE_PATH:./target/e2e-storage}
+      temp-path: ${MEOW_E2E_STORAGE_TEMP_PATH:./target/e2e-temp}
+      token-secret: ${MEOW_E2E_STORAGE_TOKEN_SECRET:TestStorageTokenSecretNeedsAtLeast32Chars123}
+      write-token-expire-seconds: 900
+      read-sign-expire-seconds: 300
+      multipart-part-size: ${MEOW_E2E_MULTIPART_PART_SIZE:1048576}
+      multipart-min-part-size: ${MEOW_E2E_MULTIPART_MIN_PART_SIZE:1048576}
+      multipart-max-part-count: 10000
+      gc-enabled: false
+      gc-fixed-delay-seconds: 21600
+      gc-initial-delay-seconds: 600
+    auth:
+      issuer: ${MEOW_E2E_OSS_WRITE_TOKEN_ISSUER:meow-oss-e2e}
+      key-id: ${MEOW_E2E_OSS_WRITE_TOKEN_KID:e2e-key-1}
+      jwks-url: ${MEOW_E2E_OSS_WRITE_TOKEN_JWKS_URL:file:./e2e/keys/oss-jwks.json}
+      private-key-pem: ${MEOW_E2E_OSS_WRITE_TOKEN_PRIVATE_KEY_PEM:file:./e2e/keys/oss-private.pem}
+      jwks-cache-seconds: 1
+      clock-skew-seconds: 5
