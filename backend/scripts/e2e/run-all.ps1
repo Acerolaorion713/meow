@@ -22,7 +22,7 @@ try {
   ./scripts/e2e/start-server.ps1 -PgHost $PgHost -PgPort $PgPort -PgUser $PgUser -PgPassword $PgPassword -ServerPort $ServerPort
   ./scripts/e2e/run-oss-e2e.ps1 -BaseUrl "http://localhost:$ServerPort" -PgHost $PgHost -PgPort $PgPort -PgUser $PgUser -PgPassword $PgPassword
   if (-not $SkipStress) {
-    ./scripts/e2e/run-oss-stress.ps1 -BaseUrl "http://localhost:$ServerPort"
+    ./scripts/e2e/run-oss-stress.ps1 -BaseUrl "http://localhost:$ServerPort" -PgHost $PgHost -PgPort $PgPort -PgUser $PgUser -PgPassword $PgPassword
   }
 }
 finally {

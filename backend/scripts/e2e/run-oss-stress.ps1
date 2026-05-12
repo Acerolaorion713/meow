@@ -237,7 +237,8 @@ function Run-RangeReadHeavy {
       $end = [Math]::Min($sizeLocal - 1, $start + $rnd.Next(512, 65536))
       $t = Get-Date
       try { $r = Invoke-WebRequest -Uri "$baseUrl/file/public/$keyLocal" -Method Get -Headers @{ "Range" = "bytes=$start-$end" } -UseBasicParsing -TimeoutSec 30 -ErrorAction Stop; $s = [int]$r.StatusCode; $len = [int64]$r.RawContentLength } catch { $s = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode.value__ } else { 0 }; $len = 0 }
-      $metrics += [pscustomobject]@{ lat = (New-TimeSpan $t (Get-Date)).TotalMilliseconds; status = $s; bytes = $len }
+      $isExpectedReject = ($i % 5 -eq 0)
+      $metrics += [pscustomobject]@{ lat = (New-TimeSpan $t (Get-Date)).TotalMilliseconds; status = $s; bytes = $len; expectedReject = $isExpectedReject }
       $downloaded += $len
     }
     [pscustomobject]@{ metrics = $metrics; uploaded = 0L; downloaded = $downloaded }
@@ -327,12 +328,16 @@ $script:items | ForEach-Object {
 }
 $finished = Get-Date
 $avg = if ($total -gt 0) { ($lat | Measure-Object -Average).Average } else { 0.0 }
+$expectedRejects = @($script:items | Where-Object { $_.expectedReject -eq $true -and $_.status -eq 401 }).Count
+$unexpectedFailed = [Math]::Max(0, ($total - $success - $expectedRejects))
 
 $report = [pscustomobject]@{
   workload = $Workload
   totalRequests = $total
   success = $success
   failed = ($total - $success)
+  expectedRejects = $expectedRejects
+  unexpectedFailed = $unexpectedFailed
   statusCodeDistribution = $dist
   avgMs = [math]::Round($avg, 2)
   p50Ms = [math]::Round((Percentile $lat 0.5), 2)
