@@ -100,3 +100,13 @@ logs/
 # E2E generated keys
 backend/e2e/keys/*
 !backend/e2e/keys/.gitkeep
+
+# Python virtual environments
+.venv/
+backend/.venv/
+venv/
+backend/venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
