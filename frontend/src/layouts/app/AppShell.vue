@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useDisplay } from 'vuetify'
-import AppTopBar from '@/components/AppTopBar.vue'
-import AppSidebar from '@/components/AppSidebar.vue'
+import AppTopBar from '@/layouts/app/AppTopBar.vue'
+import AppSidebar from '@/layouts/app/AppSidebar.vue'
 
 const { mdAndDown } = useDisplay()
 const drawer = ref(!mdAndDown.value)

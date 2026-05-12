@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import AppShell from '@/layouts/AppShell.vue'
-import AuthShell from '@/layouts/AuthShell.vue'
+import AppShell from '@/layouts/app/AppShell.vue'
+import AuthShell from '@/layouts/auth/AuthShell.vue'
 import HomeView from '@/views/HomeView.vue'
 import AuthView from '@/views/AuthView.vue'
 import WatchView from '@/views/WatchView.vue'
