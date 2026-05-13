@@ -15,10 +15,7 @@ const client = axios.create({
     },
 })
 
-export async function request<T>(
-    path: string,
-    config: AxiosRequestConfig = {},
-): Promise<T> {
+export async function request<T>(path: string, config: AxiosRequestConfig = {}): Promise<T> {
     try {
         const response = await client.request<ApiResponse<T>>({
             url: path,

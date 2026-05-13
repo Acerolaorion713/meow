@@ -140,7 +140,7 @@ const highlight: (str: string, lang: string) => string = (str, lang) => {
         try {
             const highlighted = hljs.highlight(str, { language: lang }).value
             return `<pre class="hljs"><code class="language-${lang}">${highlighted}</code></pre>`
-        } catch (__) { }
+        } catch (__) {}
     }
     // 兜底方案：如果没有指定语言或解析失败，使用默认转义
     return `<pre class="hljs"><code>${md.utils.escapeHtml(str)}</code></pre>`
