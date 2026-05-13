@@ -30,11 +30,9 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.multipart.MultipartFile
-import org.springframework.web.servlet.HandlerMapping
 import org.springframework.web.util.UriUtils
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder
-import org.springframework.util.AntPathMatcher
 
 @Validated
 @RestController
@@ -209,6 +207,7 @@ class StorageController(private val storageService: StorageService) {
             .header("X-Object-Bucket", bucket)
             .header("X-Object-Hash", meta.fileHash)
             .header("X-Object-Created-At", meta.createdAt.toString())
+            .header(HttpHeaders.ACCEPT_RANGES, "bytes")
             .contentType(parseMediaType(meta.mimeType))
             .contentLength(meta.size)
             .build()
@@ -278,11 +277,17 @@ class StorageController(private val storageService: StorageService) {
     }
 
     private fun extractObjectKey(request: HttpServletRequest): String {
-        val pathWithinMapping = request.getAttribute(HandlerMapping.PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE) as? String
-            ?: throw BusinessException(ErrorCode.BAD_REQUEST, "无法解析对象路径")
-        val bestMatchPattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) as? String
-            ?: throw BusinessException(ErrorCode.BAD_REQUEST, "无法解析对象路径")
-        val key = AntPathMatcher().extractPathWithinPattern(bestMatchPattern, pathWithinMapping)
+        val requestUri = request.requestURI
+        val prefix = "${request.contextPath.orEmpty()}/file/"
+        val fileIndex = requestUri.indexOf(prefix)
+        if (fileIndex < 0) {
+            throw BusinessException(ErrorCode.BAD_REQUEST, "无法解析对象路径")
+        }
+        val bucketEnd = requestUri.indexOf('/', fileIndex + prefix.length)
+        if (bucketEnd < 0 || bucketEnd + 1 >= requestUri.length) {
+            throw BusinessException(ErrorCode.BAD_REQUEST, "无法解析对象路径")
+        }
+        val key = requestUri.substring(bucketEnd + 1)
         val decodedKey = try {
             UriUtils.decode(key, StandardCharsets.UTF_8)
         } catch (_: IllegalArgumentException) {

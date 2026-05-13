@@ -14,6 +14,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
+import org.springframework.security.web.firewall.StrictHttpFirewall
 
 @Configuration
 @EnableMethodSecurity
@@ -56,4 +57,10 @@ class SecurityConfig(
 
     @Bean
     fun passwordEncoder(): PasswordEncoder = BCryptPasswordEncoder()
+
+    @Bean
+    fun httpFirewall(): StrictHttpFirewall =
+        StrictHttpFirewall().apply {
+            setAllowUrlEncodedPercent(true)
+        }
 }
