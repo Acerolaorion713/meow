@@ -552,3 +552,62 @@ SELECT COUNT(*) FROM multipart_upload_part;
 SELECT COUNT(*) FROM object_part;
 
 用于确认是否有残留。
+
+## 17. 新增持久化与完整性验收命令（2026-05-13）
+
+以下命令均在 `backend` 目录执行，仍然使用真实 Spring Boot、真实 PostgreSQL 和真实文件系统。
+
+### 17.1 功能 e2e
+
+```powershell
+python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --skip-stress --keep-env
+```
+
+### 17.2 功能 + integrity
+
+```powershell
+python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --skip-stress --include-integrity --keep-env
+```
+
+### 17.3 功能 + 持久化
+
+```powershell
+python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --skip-stress --include-persistence --keep-env
+```
+
+### 17.4 功能 + 持久化 + integrity + stress
+
+```powershell
+python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --include-persistence --include-integrity --keep-env
+```
+
+### 17.5 PostgreSQL 服务重启测试
+
+Windows 示例：
+
+```powershell
+python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --skip-stress --include-persistence --keep-env --pg-stop-command "net stop postgresql-x64-16" --pg-start-command "net start postgresql-x64-16"
+```
+
+Linux 示例：
+
+```sh
+python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --skip-stress --include-persistence --keep-env --pg-stop-command "sudo systemctl stop postgresql" --pg-start-command "sudo systemctl start postgresql"
+```
+
+注意事项：
+
+1. `--pg-stop-command` 和 `--pg-start-command` 不会默认执行，只有显式同时传入时才会执行。
+2. 只有明确知道本机 PostgreSQL 服务名时才使用数据库重启测试。
+3. 不要在共享数据库或生产数据库上运行 e2e。
+4. `--persistence-only` 会先 clean/recreate/schema/keys/start server，再只运行持久化 seed 和重启验证，不跑普通功能 e2e/stress。
+
+### 17.6 新报告
+
+新增报告仍写入 `target/e2e-reports/`：
+
+| 文件 | 内容 |
+|------|------|
+| `integrity-report-*.json` / `integrity-report-*.txt` | DB 与物理文件一致性、hash/size、路径逃逸、orphan 文件检查 |
+| `persistence-manifest.json` | 持久化 seed 阶段记录的对象指纹、DB 元数据和物理路径 |
+| `persistence-report-*.json` / `persistence-report-*.txt` | Spring Boot / PostgreSQL 重启后的对象可访问性、Range、HEAD、private sign 与 DB/FS 指纹验证 |

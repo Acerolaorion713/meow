@@ -12,6 +12,7 @@
 6. [2026-05-10 - OSS 清单存储与流式拼接](./devlog/2026-05-10-oss-manifest-streaming.md)
 7. [2026-05-11 - OSS 清单化收敛与文档对齐](./devlog/2026-05-11-oss-manifest-alignment.md)
 8. [2026-05-12 - OSS 断点续传、GC、Python e2e 与并发写修复](./devlog/2026-05-12-oss-resume-gc.md)
+9. [2026-05-13 - OSS e2e 持久化、完整性与负向场景增强](./devlog/2026-05-13-oss-e2e-integrity-persistence.md)
 
 ## 维护约定
 
