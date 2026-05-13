@@ -38,7 +38,8 @@ const videos = [
     {
         id: 'v2',
         title: 'Mastering UI/UX Design in Figma: Complete Guide',
-        summary: 'A complete guide to building a consistent design system in Figma with components, tokens, and handoff tips.',
+        summary:
+            'A complete guide to building a consistent design system in Figma with components, tokens, and handoff tips.',
         thumbnail: 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?w=1200&q=80',
         duration: '32:15',
         channel: 'DesignPro',
@@ -52,7 +53,8 @@ const videos = [
     {
         id: 'v3',
         title: 'How to Bake the Perfect Chocolate Cake',
-        summary: 'From ingredients to frosting, bake a moist chocolate cake with pro tips for texture and flavor.',
+        summary:
+            'From ingredients to frosting, bake a moist chocolate cake with pro tips for texture and flavor.',
         thumbnail: 'https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?w=1200&q=80',
         duration: '18:40',
         channel: 'Sweet Kitchen',
@@ -66,7 +68,8 @@ const videos = [
     {
         id: 'v4',
         title: 'Advanced Video Editing in Premiere Pro',
-        summary: 'Advanced editing techniques covering color grading, motion graphics, and efficient timeline workflows.',
+        summary:
+            'Advanced editing techniques covering color grading, motion graphics, and efficient timeline workflows.',
         thumbnail: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=1200&q=80',
         duration: '25:10',
         channel: 'CineTools',
@@ -80,7 +83,8 @@ const videos = [
     {
         id: 'v5',
         title: 'DIY Woodworking: Build a Coffee Table',
-        summary: 'Measure, cut, and finish a modern coffee table with beginner-friendly tools and joinery tips.',
+        summary:
+            'Measure, cut, and finish a modern coffee table with beginner-friendly tools and joinery tips.',
         thumbnail: 'https://images.unsplash.com/photo-1505852679233-d9fd70aff56d?w=1200&q=80',
         duration: '40:12',
         channel: 'WoodWorks',
@@ -94,7 +98,8 @@ const videos = [
     {
         id: 'v6',
         title: 'Music Theory for Beginners',
-        summary: 'Understand scales, chords, and rhythm with practical examples you can apply immediately.',
+        summary:
+            'Understand scales, chords, and rhythm with practical examples you can apply immediately.',
         thumbnail: 'https://images.unsplash.com/photo-1464375117522-1311d6a5b81f?w=1200&q=80',
         duration: '22:30',
         channel: 'Harmony Lab',
@@ -151,40 +156,66 @@ function isSummaryOpen(id: string): boolean {
                             <div class="text-h6 meow-heading">Your Feed</div>
                         </div>
                         <v-btn-toggle v-model="viewMode" mandatory class="view-toggle">
-                            <v-btn value="card" size="x-small" prepend-icon="mdi-view-grid-outline">Card</v-btn>
-                            <v-btn value="compact" size="x-small"
-                                prepend-icon="mdi-format-list-bulleted">Compact</v-btn>
+                            <v-btn value="card" size="x-small" prepend-icon="mdi-view-grid-outline"
+                                >Card</v-btn
+                            >
+                            <v-btn
+                                value="compact"
+                                size="x-small"
+                                prepend-icon="mdi-format-list-bulleted"
+                                >Compact</v-btn
+                            >
                         </v-btn-toggle>
                     </div>
 
                     <v-chip-group v-model="activeCategory" class="home-chip-group" mandatory>
-                        <v-chip v-for="tag in tags" :key="tag" :value="tag"
+                        <v-chip
+                            v-for="tag in tags"
+                            :key="tag"
+                            :value="tag"
                             :color="activeCategory === tag ? 'primary' : 'primary'"
                             :variant="activeCategory === tag ? 'flat' : 'outlined'"
-                            class="mr-2 px-4 shadow-sm chip-interactive" :class="{
+                            class="mr-2 px-4 shadow-sm chip-interactive"
+                            :class="{
                                 'text-white elevation-2': activeCategory === tag,
                                 'text-on-surface': activeCategory !== tag,
-                            }">
+                            }"
+                        >
                             {{ tag }}
                         </v-chip>
                     </v-chip-group>
                 </div>
 
                 <div v-if="viewMode === 'card'" class="card-list">
-                    <v-card v-for="video in filteredVideos" :key="video.id" class="feed-post" variant="flat"
-                        :to="`/watch/${video.id}`" link>
+                    <v-card
+                        v-for="video in filteredVideos"
+                        :key="video.id"
+                        class="feed-post"
+                        variant="flat"
+                        :to="`/watch/${video.id}`"
+                        link
+                    >
                         <div class="post-header">
                             <div class="post-author">
                                 <v-avatar size="32">
                                     <v-img :src="video.channelAvatar" />
                                 </v-avatar>
                                 <div>
-                                    <div class="text-body-2 font-weight-semibold">{{ video.channel }}</div>
-                                    <div class="text-caption meow-muted">{{ video.publishedAt }}</div>
+                                    <div class="text-body-2 font-weight-semibold">
+                                        {{ video.channel }}
+                                    </div>
+                                    <div class="text-caption meow-muted">
+                                        {{ video.publishedAt }}
+                                    </div>
                                 </div>
                             </div>
-                            <v-btn icon="mdi-dots-horizontal" variant="text" size="small" class="post-menu"
-                                @click.stop.prevent />
+                            <v-btn
+                                icon="mdi-dots-horizontal"
+                                variant="text"
+                                size="small"
+                                class="post-menu"
+                                @click.stop.prevent
+                            />
                         </div>
                         <div class="text-h6 meow-heading post-title">
                             {{ video.title }}
@@ -192,7 +223,13 @@ function isSummaryOpen(id: string): boolean {
                         <div class="text-body-2 meow-muted post-summary">
                             {{ video.summary }}
                         </div>
-                        <v-img v-if="video.thumbnail" :src="video.thumbnail" height="260" class="post-cover" cover>
+                        <v-img
+                            v-if="video.thumbnail"
+                            :src="video.thumbnail"
+                            height="260"
+                            class="post-cover"
+                            cover
+                        >
                             <div class="d-flex justify-end pa-3">
                                 <v-chip size="x-small" color="black" variant="flat">
                                     {{ video.duration }}
@@ -202,15 +239,30 @@ function isSummaryOpen(id: string): boolean {
                         <div class="post-footer">
                             <div class="text-caption meow-muted">{{ video.views }}</div>
                             <div class="post-actions">
-                                <v-btn size="small" variant="text" class="action-btn" @click.stop.prevent>
+                                <v-btn
+                                    size="small"
+                                    variant="text"
+                                    class="action-btn"
+                                    @click.stop.prevent
+                                >
                                     <v-icon start icon="mdi-thumb-up-outline" />
                                     {{ video.likes }}
                                 </v-btn>
-                                <v-btn size="small" variant="text" class="action-btn" @click.stop.prevent>
+                                <v-btn
+                                    size="small"
+                                    variant="text"
+                                    class="action-btn"
+                                    @click.stop.prevent
+                                >
                                     <v-icon start icon="mdi-comment-outline" />
                                     {{ video.comments }}
                                 </v-btn>
-                                <v-btn size="small" variant="text" class="action-btn" @click.stop.prevent>
+                                <v-btn
+                                    size="small"
+                                    variant="text"
+                                    class="action-btn"
+                                    @click.stop.prevent
+                                >
                                     <v-icon start icon="mdi-share-variant" />
                                     Share
                                 </v-btn>
@@ -220,12 +272,26 @@ function isSummaryOpen(id: string): boolean {
                 </div>
 
                 <div v-else class="compact-list">
-                    <v-card v-for="video in filteredVideos" :key="video.id" class="compact-item" variant="flat"
-                        :to="`/watch/${video.id}`" link>
+                    <v-card
+                        v-for="video in filteredVideos"
+                        :key="video.id"
+                        class="compact-item"
+                        variant="flat"
+                        :to="`/watch/${video.id}`"
+                        link
+                    >
                         <div class="compact-media">
-                            <v-img :src="video.thumbnail" height="96" width="160" cover class="rounded-lg">
+                            <v-img
+                                :src="video.thumbnail"
+                                height="96"
+                                width="160"
+                                cover
+                                class="rounded-lg"
+                            >
                                 <div class="d-flex justify-end pa-2">
-                                    <v-chip size="x-small" color="black" variant="flat">{{ video.duration }}</v-chip>
+                                    <v-chip size="x-small" color="black" variant="flat">{{
+                                        video.duration
+                                    }}</v-chip>
                                 </div>
                             </v-img>
                         </div>
@@ -233,30 +299,60 @@ function isSummaryOpen(id: string): boolean {
                             <div class="text-body-1 font-weight-semibold compact-title">
                                 {{ video.title }}
                             </div>
-                            <div class="text-caption meow-muted">{{ video.channel }} • {{ video.publishedAt }}</div>
+                            <div class="text-caption meow-muted">
+                                {{ video.channel }} • {{ video.publishedAt }}
+                            </div>
                             <div class="text-caption meow-muted">{{ video.views }}</div>
                             <div class="compact-actions">
-                                <v-btn size="x-small" variant="text" class="compact-action" @click.stop.prevent>
+                                <v-btn
+                                    size="x-small"
+                                    variant="text"
+                                    class="compact-action"
+                                    @click.stop.prevent
+                                >
                                     <v-icon start icon="mdi-thumb-up-outline" />
                                     {{ video.likes }}
                                 </v-btn>
-                                <v-btn size="x-small" variant="text" class="compact-action" @click.stop.prevent>
+                                <v-btn
+                                    size="x-small"
+                                    variant="text"
+                                    class="compact-action"
+                                    @click.stop.prevent
+                                >
                                     <v-icon start icon="mdi-comment-outline" />
                                     {{ video.comments }}
                                 </v-btn>
-                                <v-btn size="x-small" variant="text" class="compact-action" @click.stop.prevent>
+                                <v-btn
+                                    size="x-small"
+                                    variant="text"
+                                    class="compact-action"
+                                    @click.stop.prevent
+                                >
                                     <v-icon start icon="mdi-share-variant" />
                                     Share
                                 </v-btn>
-                                <v-btn size="x-small" variant="text" class="compact-action"
-                                    @click.stop.prevent="toggleSummary(video.id)">
-                                    <v-icon start
-                                        :icon="isSummaryOpen(video.id) ? 'mdi-chevron-up' : 'mdi-chevron-down'" />
+                                <v-btn
+                                    size="x-small"
+                                    variant="text"
+                                    class="compact-action"
+                                    @click.stop.prevent="toggleSummary(video.id)"
+                                >
+                                    <v-icon
+                                        start
+                                        :icon="
+                                            isSummaryOpen(video.id)
+                                                ? 'mdi-chevron-up'
+                                                : 'mdi-chevron-down'
+                                        "
+                                    />
                                     {{ isSummaryOpen(video.id) ? 'Collapse' : 'Expand' }}
                                 </v-btn>
                             </div>
                             <v-expand-transition>
-                                <div v-show="isSummaryOpen(video.id)" class="compact-summary text-body-2 meow-muted">
+                                <div
+                                    v-show="isSummaryOpen(video.id)"
+                                    class="compact-summary text-body-2 meow-muted"
+                                >
                                     {{ video.summary }}
                                 </div>
                             </v-expand-transition>
@@ -266,35 +362,55 @@ function isSummaryOpen(id: string): boolean {
             </section>
 
             <aside class="side-column">
-                <v-card v-if="continueWatchingVideo" class="pa-3 continue-card video-card mb-4 side-card"
-                    :to="`/watch/${continueWatchingVideo.id}`" link
-                    variant="flat">
+                <v-card
+                    v-if="continueWatchingVideo"
+                    class="pa-3 continue-card video-card mb-4 side-card"
+                    :to="`/watch/${continueWatchingVideo.id}`"
+                    link
+                    variant="flat"
+                >
                     <div class="d-flex align-center mb-4">
                         <v-icon icon="mdi-play-circle" class="mr-2" />
                         <div class="text-subtitle-1 font-weight-semibold">Continue Watching</div>
                     </div>
                     <div class="continue-media">
-                        <v-img src="https://images.unsplash.com/photo-1515879218367-8466d910aaa4?w=1200&q=80"
-                            height="120" cover class="rounded-lg" />
+                        <v-img
+                            src="https://images.unsplash.com/photo-1515879218367-8466d910aaa4?w=1200&q=80"
+                            height="120"
+                            cover
+                            class="rounded-lg"
+                        />
                     </div>
                     <div class="mt-4">
                         <div class="text-body-2 font-weight-semibold continue-title">
                             Mastering UI/UX Design in Figma: Complete Guide
                         </div>
                         <div class="text-caption meow-muted mt-1">12:45 of 32:15</div>
-                        <v-progress-linear class="mt-3" :model-value="42" height="6" rounded color="primary" />
+                        <v-progress-linear
+                            class="mt-3"
+                            :model-value="42"
+                            height="6"
+                            rounded
+                            color="primary"
+                        />
                     </div>
                 </v-card>
 
                 <v-card class="pa-3 mb-4 side-card" variant="flat">
                     <div class="text-overline text-uppercase mb-3">Followed Communities</div>
                     <div class="community-list">
-                        <div v-for="community in followedCommunities" :key="community.id" class="community-row">
+                        <div
+                            v-for="community in followedCommunities"
+                            :key="community.id"
+                            class="community-row"
+                        >
                             <v-avatar size="32" :color="community.tone" class="text-white">
                                 {{ community.name.slice(2, 3).toUpperCase() }}
                             </v-avatar>
                             <div>
-                                <div class="text-body-2 font-weight-semibold">{{ community.name }}</div>
+                                <div class="text-body-2 font-weight-semibold">
+                                    {{ community.name }}
+                                </div>
                                 <div class="text-caption meow-muted">{{ community.members }}</div>
                             </div>
                         </div>
@@ -305,12 +421,18 @@ function isSummaryOpen(id: string): boolean {
                 <v-card class="pa-3 side-card" variant="flat">
                     <div class="text-overline text-uppercase mb-3">Trending Communities</div>
                     <div class="community-list">
-                        <div v-for="community in trendingCommunities" :key="community.id" class="community-row">
+                        <div
+                            v-for="community in trendingCommunities"
+                            :key="community.id"
+                            class="community-row"
+                        >
                             <v-avatar size="32" :color="community.tone" class="text-white">
                                 {{ community.name.slice(2, 3).toUpperCase() }}
                             </v-avatar>
                             <div>
-                                <div class="text-body-2 font-weight-semibold">{{ community.name }}</div>
+                                <div class="text-body-2 font-weight-semibold">
+                                    {{ community.name }}
+                                </div>
                                 <div class="text-caption meow-muted">{{ community.growth }}</div>
                             </div>
                             <v-btn size="x-small" variant="tonal" class="ml-auto">Join</v-btn>
@@ -480,7 +602,9 @@ function isSummaryOpen(id: string): boolean {
     text-transform: none;
     font-weight: 600;
     border-radius: 12px;
-    transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    transition:
+        background-color 0.2s ease,
+        box-shadow 0.2s ease;
 }
 
 .action-btn:hover {
@@ -548,7 +672,9 @@ function isSummaryOpen(id: string): boolean {
     font-weight: 600;
     padding-inline: 6px;
     border-radius: 10px;
-    transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    transition:
+        background-color 0.2s ease,
+        box-shadow 0.2s ease;
 }
 
 .compact-action:hover {
@@ -598,7 +724,6 @@ function isSummaryOpen(id: string): boolean {
     .side-column {
         position: static;
     }
-
 }
 
 @media (max-width: 900px) {
