@@ -84,6 +84,12 @@ class OssE2eRunner:
             self.admin_gc,
             self.key_validation,
             self.dedupe_basic,
+            self.object_key_encoding,
+            self.metadata_and_headers,
+            self.negative_auth_and_token,
+            self.range_invalid,
+            self.multipart_negative,
+            self.delete_physical_cleanup,
         ):
             try:
                 scenario()
@@ -343,6 +349,244 @@ class OssE2eRunner:
         )
         self.add_result(name, ok, f"put_a={put_a.status} put_b={put_b.status} rows={len(records)}")
 
+    @staticmethod
+    def header(headers: dict[str, str], name: str) -> str | None:
+        lower = name.lower()
+        for key, value in headers.items():
+            if key.lower() == lower:
+                return value
+        return None
+
+    @staticmethod
+    def sql(value: str) -> str:
+        return value.replace("'", "''")
+
+    def db_meta(self, bucket: str, key: str) -> dict[str, str] | None:
+        rows = query(
+            self.pg,
+            STORAGE_DB,
+            f"""
+            SELECT file_hash, physical_path, storage_type, size, mime_type
+            FROM object_meta
+            WHERE bucket_name='{self.sql(bucket)}' AND object_key='{self.sql(key)}';
+            """,
+            separator="\t",
+        )
+        if not rows:
+            return None
+        cols = rows[0].split("\t")
+        if len(cols) != 5:
+            return None
+        return {"fileHash": cols[0], "physicalPath": cols[1], "storageType": cols[2], "size": cols[3], "mimeType": cols[4]}
+
+    def object_key_encoding(self) -> None:
+        name = "object-key-encoding"
+        keys = [
+            "e2e/names/hello world.txt",
+            "e2e/names/中文文件.txt",
+            "e2e/names/a+b.txt",
+            "e2e/names/(demo).txt",
+            "e2e/names/hash#tag.txt",
+            "e2e/names/percent%.txt",
+        ]
+        failures: list[str] = []
+        for key in keys:
+            content = f"encoded-key::{key}".encode("utf-8")
+            digest = self.sha256_hex(content)
+            put = self.request("PUT", self.object_url("public", key), headers=self.write_headers("public", key), body=content)
+            data = self.request("GET", self.object_url("public", key))
+            meta = self.request("GET", self.object_url("public", key, "?meta=1"))
+            meta_key = meta.json().get("data", {}).get("key")
+            if put.status != 200 or data.status != 200 or self.sha256_hex(data.content) != digest or meta.status != 200 or meta_key != key:
+                failures.append(f"{key}: put={put.status} get={data.status} meta={meta.status} metaKey={meta_key}")
+        self.add_result(name, not failures, "; ".join(failures) if failures else f"keys={len(keys)}")
+
+    def metadata_and_headers(self) -> None:
+        name = "metadata-and-headers"
+        key = "e2e/headers/image.png"
+        content = b"\x89PNG\r\n\x1a\nmetadata-e2e"
+        digest = self.sha256_hex(content)
+        headers = self.write_headers("public", key)
+        headers["Content-Type"] = "image/png"
+        put = self.request("PUT", self.object_url("public", key), headers=headers, body=content)
+        meta = self.request("GET", self.object_url("public", key, "?meta=1"))
+        data = self.request("GET", self.object_url("public", key))
+        head = self.request("HEAD", self.object_url("public", key))
+        meta_data = meta.json().get("data", {})
+        ok = (
+            put.status == 200
+            and meta.status == 200
+            and meta_data.get("mimeType") == "image/png"
+            and data.status == 200
+            and (self.header(data.headers, "Content-Type") or "").startswith("image/png")
+            and head.status == 200
+            and self.header(head.headers, "Content-Length") == str(len(content))
+            and self.header(head.headers, "X-Object-Hash") == digest
+            and self.header(head.headers, "X-Object-Bucket") == "public"
+            and self.header(head.headers, "X-Object-Key") == key
+            and self.header(head.headers, "Accept-Ranges") == "bytes"
+        )
+        self.add_result(
+            name,
+            ok,
+            " ".join(
+                [
+                    f"put={put.status}",
+                    f"metaMime={meta_data.get('mimeType')}",
+                    f"getContentType={self.header(data.headers, 'Content-Type')}",
+                    f"head={head.status}",
+                    f"headLength={self.header(head.headers, 'Content-Length')}",
+                    f"headHash={self.header(head.headers, 'X-Object-Hash')}",
+                    f"headBucket={self.header(head.headers, 'X-Object-Bucket')}",
+                    f"headKey={self.header(head.headers, 'X-Object-Key')}",
+                    f"headAcceptRanges={self.header(head.headers, 'Accept-Ranges')}",
+                ]
+            ),
+        )
+
+    def negative_auth_and_token(self) -> None:
+        name = "negative-auth-and-token"
+        key = "e2e/negative/auth.txt"
+        no_auth = self.request("PUT", self.object_url("public", key), headers={"X-Write-Token": self.write_token("public", key)}, body=b"x")
+        no_write = self.request("PUT", self.object_url("public", key), headers=self.auth_headers(), body=b"x")
+        expired_write = self.request("PUT", self.object_url("public", key), headers=self.write_headers("public", key, self.write_token("public", key, ttl=-60)), body=b"x")
+        wrong_token = self.write_token("public", "e2e/negative/other.txt")
+        wrong_scope = self.request("PUT", self.object_url("public", key), headers=self.write_headers("public", key, wrong_token), body=b"x")
+        private_key = "e2e/negative/private.txt"
+        upload_private = self.request("PUT", self.object_url("private", private_key), headers=self.write_headers("private", private_key), body=b"secret")
+        expired = int(time.time()) - 10
+        expired_sign = self.private_sign("private", private_key, expired)
+        expired_read = self.request("GET", self.object_url("private", private_key, f"?expires={expired}&sign={quote(expired_sign, safe='')}"))
+        bad_expires = int(time.time()) + 300
+        bad_sign = generate_private_read_sign(secret="WrongSecretForE2eNegativeSign123456", bucket="private", key=private_key, expires=bad_expires)
+        wrong_secret = self.request("GET", self.object_url("private", private_key, f"?expires={bad_expires}&sign={quote(bad_sign, safe='')}"))
+        ok = (
+            no_auth.status == 401
+            and no_write.status == 401
+            and expired_write.status == 401
+            and wrong_scope.status == 401
+            and upload_private.status == 200
+            and expired_read.status == 401
+            and wrong_secret.status == 401
+        )
+        self.add_result(name, ok, f"noAuth={no_auth.status} noWrite={no_write.status} expiredWrite={expired_write.status} wrongScope={wrong_scope.status} expiredRead={expired_read.status} wrongSecret={wrong_secret.status}")
+
+    def range_invalid(self) -> None:
+        name = "range-invalid"
+        key = "e2e/range-invalid.txt"
+        content = b"0123456789"
+        put = self.request("PUT", self.object_url("public", key), headers=self.write_headers("public", key), body=content)
+        too_far = self.request("GET", self.object_url("public", key), headers={"Range": "bytes=999999-1000000"})
+        reversed_range = self.request("GET", self.object_url("public", key), headers={"Range": "bytes=10-1"})
+        malformed = self.request("GET", self.object_url("public", key), headers={"Range": "bytes=abc"})
+        ok = put.status == 200 and too_far.status == 416 and reversed_range.status in (400, 416) and malformed.status == 416
+        self.add_result(name, ok, f"put={put.status} tooFar={too_far.status} reversed={reversed_range.status} malformed={malformed.status}")
+
+    def multipart_negative(self) -> None:
+        name = "multipart-negative"
+        failures: list[str] = []
+
+        def expect_status(label: str, actual: int, expected: tuple[int, ...]) -> None:
+            if actual not in expected:
+                failures.append(f"{label}: expected={expected} actual={actual}")
+
+        part_size = 1024 * 1024
+        payload = bytes(random.Random(31).randrange(0, 256) for _ in range(3 * part_size))
+        digest = self.sha256_hex(payload)
+
+        key_missing = "e2e/multipart-negative/missing.bin"
+        headers_missing = self.write_headers("public", key_missing, self.write_token("public", key_missing, ttl=900))
+        init_missing = self.request("POST", self.object_url("public", key_missing, f"?uploads=1&totalSize={len(payload)}&fileHash={digest}"), headers=headers_missing)
+        upload_id = init_missing.json().get("data", {}).get("uploadId")
+        if upload_id:
+            self.request("PUT", self.object_url("public", key_missing, f"?uploadId={upload_id}&partNumber=1"), headers=headers_missing, body=payload[:part_size])
+            self.request("PUT", self.object_url("public", key_missing, f"?uploadId={upload_id}&partNumber=3"), headers=headers_missing, body=payload[2 * part_size:])
+            complete = self.request("POST", self.object_url("public", key_missing, f"?uploadId={upload_id}&complete=1"), headers=headers_missing)
+            expect_status("missing-part-complete", complete.status, (400,))
+        else:
+            failures.append(f"missing init failed: {init_missing.status}")
+
+        key_size = "e2e/multipart-negative/size.bin"
+        headers_size = self.write_headers("public", key_size, self.write_token("public", key_size, ttl=900))
+        init_size = self.request("POST", self.object_url("public", key_size, f"?uploads=1&totalSize={len(payload) - 1}&fileHash={digest}"), headers=headers_size)
+        upload_id = init_size.json().get("data", {}).get("uploadId")
+        if upload_id:
+            for part_number in range(1, 4):
+                start = (part_number - 1) * part_size
+                self.request("PUT", self.object_url("public", key_size, f"?uploadId={upload_id}&partNumber={part_number}"), headers=headers_size, body=payload[start:start + part_size])
+            complete = self.request("POST", self.object_url("public", key_size, f"?uploadId={upload_id}&complete=1"), headers=headers_size)
+            expect_status("total-size-complete", complete.status, (400,))
+        else:
+            failures.append(f"size init failed: {init_size.status}")
+
+        key_hash = "e2e/multipart-negative/hash.bin"
+        bad_digest = "0" * 64 if digest != "0" * 64 else "1" * 64
+        headers_hash = self.write_headers("public", key_hash, self.write_token("public", key_hash, ttl=900))
+        init_hash = self.request("POST", self.object_url("public", key_hash, f"?uploads=1&totalSize={len(payload)}&fileHash={bad_digest}"), headers=headers_hash)
+        upload_id = init_hash.json().get("data", {}).get("uploadId")
+        if upload_id:
+            for part_number in range(1, 4):
+                start = (part_number - 1) * part_size
+                self.request("PUT", self.object_url("public", key_hash, f"?uploadId={upload_id}&partNumber={part_number}"), headers=headers_hash, body=payload[start:start + part_size])
+            complete = self.request("POST", self.object_url("public", key_hash, f"?uploadId={upload_id}&complete=1"), headers=headers_hash)
+            expect_status("file-hash-complete", complete.status, (400,))
+        else:
+            failures.append(f"hash init failed: {init_hash.status}")
+
+        key_small = "e2e/multipart-negative/small-part.bin"
+        small_payload = b"tiny"
+        small_full_hash = self.sha256_hex(small_payload + payload[:part_size])
+        headers_small = self.write_headers("public", key_small, self.write_token("public", key_small, ttl=900))
+        init_small = self.request("POST", self.object_url("public", key_small, f"?uploads=1&totalSize={len(small_payload) + part_size}&fileHash={small_full_hash}"), headers=headers_small)
+        upload_id = init_small.json().get("data", {}).get("uploadId")
+        if upload_id:
+            small_part = self.request("PUT", self.object_url("public", key_small, f"?uploadId={upload_id}&partNumber=1"), headers=headers_small, body=small_payload)
+            expect_status("non-last-small-part", small_part.status, (400,))
+        else:
+            failures.append(f"small init failed: {init_small.status}")
+
+        self.add_result(name, not failures, "; ".join(failures) if failures else "negative multipart assertions passed")
+
+    def delete_physical_cleanup(self) -> None:
+        name = "delete-physical-cleanup"
+        failures: list[str] = []
+        key_a = "e2e/delete-cleanup/a.txt"
+        key_b = "e2e/delete-cleanup/b.txt"
+        content_a = b"delete-cleanup-unique-a-20260513"
+        content_b = b"delete-cleanup-unique-b-20260513"
+        self.request("PUT", self.object_url("public", key_a), headers=self.write_headers("public", key_a), body=content_a)
+        self.request("PUT", self.object_url("public", key_b), headers=self.write_headers("public", key_b), body=content_b)
+        meta_a = self.db_meta("public", key_a)
+        meta_b = self.db_meta("public", key_b)
+        if not meta_a or not meta_b:
+            failures.append("missing DB metadata for A/B")
+        else:
+            path_a = Path(meta_a["physicalPath"])
+            path_b = Path(meta_b["physicalPath"])
+            delete_a = self.request("DELETE", self.object_url("public", key_a), headers=self.write_headers("public", key_a))
+            if delete_a.status != 200 or path_a.exists() or not path_b.exists() or self.db_meta("public", key_a) is not None:
+                failures.append(f"unique delete failed: deleteA={delete_a.status} pathAExists={path_a.exists()} pathBExists={path_b.exists()}")
+
+        key_c = "e2e/delete-cleanup/c.txt"
+        key_d = "e2e/delete-cleanup/d.txt"
+        shared = b"delete-cleanup-shared-20260513"
+        self.request("PUT", self.object_url("public", key_c), headers=self.write_headers("public", key_c), body=shared)
+        self.request("PUT", self.object_url("public", key_d), headers=self.write_headers("public", key_d), body=shared)
+        meta_c = self.db_meta("public", key_c)
+        meta_d = self.db_meta("public", key_d)
+        if not meta_c or not meta_d:
+            failures.append("missing DB metadata for C/D")
+        elif meta_c["physicalPath"] != meta_d["physicalPath"]:
+            failures.append("shared C/D did not dedupe to same physicalPath")
+        else:
+            shared_path = Path(meta_c["physicalPath"])
+            delete_c = self.request("DELETE", self.object_url("public", key_c), headers=self.write_headers("public", key_c))
+            if delete_c.status != 200 or not shared_path.exists():
+                failures.append(f"shared delete C failed: deleteC={delete_c.status} sharedPathExists={shared_path.exists()}")
+            delete_d = self.request("DELETE", self.object_url("public", key_d), headers=self.write_headers("public", key_d))
+            if delete_d.status != 200 or shared_path.exists():
+                failures.append(f"shared delete D failed: deleteD={delete_d.status} sharedPathExists={shared_path.exists()}")
+        self.add_result(name, not failures, "; ".join(failures) if failures else "physical cleanup verified")
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run OSS functional e2e scenarios.")

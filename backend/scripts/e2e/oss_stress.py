@@ -81,6 +81,7 @@ class OssStressRunner:
         self.duration_seconds = duration_seconds
         self.private_key_path = backend_dir / "e2e/keys/oss-private.pem"
         self.report_dir = backend_dir / "target/e2e-reports"
+        self.storage_base = (backend_dir / "target/e2e-storage").resolve()
         self.metrics: list[Metric] = []
         self.validations: list[ValidationResult] = []
         self.uploaded = 0
@@ -176,11 +177,67 @@ class OssStressRunner:
                 self.uploaded += uploaded
                 self.downloaded += downloaded
 
+    def add_validation(self, name: str, passed: bool, detail: str, data: dict[str, int | str] | None = None) -> None:
+        print(f"{'PASS' if passed else 'FAIL'} - {name} validation: {detail}")
+        self.validations.append(ValidationResult(name=name, passed=passed, detail=detail, data=data or {}))
+
+    @staticmethod
+    def sql(value: str) -> str:
+        return value.replace("'", "''")
+
+    def db_scalar_int(self, sql: str) -> int:
+        rows = query(self.pg, STORAGE_DB, sql)
+        return int(rows[0]) if rows else 0
+
+    def db_meta(self, bucket: str, key: str) -> dict[str, str] | None:
+        rows = query(
+            self.pg,
+            STORAGE_DB,
+            f"""
+            SELECT file_hash, physical_path, storage_type, size
+            FROM object_meta
+            WHERE bucket_name='{self.sql(bucket)}' AND object_key='{self.sql(key)}';
+            """,
+            separator="\t",
+        )
+        if not rows:
+            return None
+        cols = rows[0].split("\t")
+        if len(cols) != 4:
+            return None
+        return {"fileHash": cols[0], "physicalPath": cols[1], "storageType": cols[2], "size": cols[3]}
+
+    def ordinary_orphan_count(self) -> int:
+        referenced = set(query(self.pg, STORAGE_DB, "SELECT DISTINCT file_hash FROM object_meta WHERE storage_type='file';"))
+        parts = (self.storage_base / "parts").resolve()
+        manifest = (self.storage_base / "manifest").resolve()
+        count = 0
+        if not self.storage_base.exists():
+            return 0
+        for path in self.storage_base.rglob("*"):
+            if not path.is_file():
+                continue
+            resolved = path.resolve()
+            try:
+                resolved.relative_to(parts)
+                continue
+            except ValueError:
+                pass
+            try:
+                resolved.relative_to(manifest)
+                continue
+            except ValueError:
+                pass
+            if len(path.name) == 64 and all(c in "0123456789abcdef" for c in path.name) and path.name not in referenced:
+                count += 1
+        return count
     def run_small_object_mixed(self) -> None:
         def worker(worker_id: int) -> tuple[list[Metric], int, int]:
             metrics: list[Metric] = []
             uploaded = 0
             downloaded = 0
+            validation_failures = 0
+            sampled = 0
             for i in range(1, self.requests_per_worker + 1):
                 key = f"e2e/stress/small-{worker_id}-{i}.bin"
                 payload = self.random_bytes(self.file_size_kb * 1024, worker_id * 1000 + i)
@@ -188,22 +245,34 @@ class OssStressRunner:
                 put = self.request("PUT", self.object_url("public", key), headers=headers, body=payload)
                 metrics.append(put.metric)
                 uploaded += len(payload)
-                for method, suffix, extra_headers in (
-                    ("GET", "?meta=1", None),
-                    ("GET", "", {"Range": "bytes=0-1023"}),
-                    ("GET", "", None),
-                    ("DELETE", "", headers),
-                ):
-                    response = self.request(method, self.object_url("public", key, suffix), headers=extra_headers)
-                    metrics.append(response.metric)
-                    if method == "GET" and suffix == "" and extra_headers is None:
-                        downloaded += len(response.content)
+                meta = self.request("GET", self.object_url("public", key, "?meta=1"))
+                range_get = self.request("GET", self.object_url("public", key), headers={"Range": "bytes=0-1023"})
+                full = self.request("GET", self.object_url("public", key))
+                delete = self.request("DELETE", self.object_url("public", key), headers=headers)
+                metrics.extend([meta.metric, range_get.metric, full.metric, delete.metric])
+                downloaded += len(full.content)
+                missing = self.request("GET", self.object_url("public", key))
+                if i <= 2:
+                    sampled += 1
+                    if put.metric.status != 200 or full.metric.status != 200 or self.sha256_hex(full.content) != self.sha256_hex(payload):
+                        validation_failures += 1
+                    if range_get.metric.status != 206 or range_get.content != payload[:1024]:
+                        validation_failures += 1
+                    if delete.metric.status != 200 or missing.metric.status != 404:
+                        validation_failures += 1
+            self.add_validation(
+                f"small-object-mixed-worker-{worker_id}",
+                validation_failures == 0,
+                f"sampled={sampled} failures={validation_failures}",
+                {"sampled": sampled, "failures": validation_failures},
+            )
             return metrics, uploaded, downloaded
 
         self.run_parallel_workers(worker)
 
     def run_same_key_race(self) -> None:
         key = "e2e/stress/same-key.txt"
+        legal_payloads = {f"same-key-{worker_id}-{i}".encode("utf-8") for worker_id in range(1, self.concurrency + 1) for i in range(1, self.requests_per_worker + 1)}
 
         def worker(worker_id: int) -> tuple[list[Metric], int, int]:
             metrics: list[Metric] = []
@@ -214,7 +283,18 @@ class OssStressRunner:
             return metrics, 0, 0
 
         self.run_parallel_workers(worker)
-        self.add(self.request("GET", self.object_url("public", key, "?meta=1")))
+        meta_response = self.add(self.request("GET", self.object_url("public", key, "?meta=1")))
+        final = self.add(self.request("GET", self.object_url("public", key)))
+        row_count = self.db_scalar_int("SELECT COUNT(1) FROM object_meta WHERE bucket_name='public' AND object_key='e2e/stress/same-key.txt';")
+        meta_size = meta_response.json().get("data", {}).get("size")
+        orphan_count = self.ordinary_orphan_count()
+        passed = final.metric.status == 200 and final.content in legal_payloads and meta_size == len(final.content) and row_count == 1 and orphan_count == 0
+        self.add_validation(
+            "same-key-race",
+            passed,
+            f"finalStatus={final.metric.status} legal={final.content in legal_payloads} metaSize={meta_size} finalSize={len(final.content)} rows={row_count} orphanObjectFiles={orphan_count}",
+            {"finalStatus": final.metric.status, "finalSize": len(final.content), "rowCount": row_count, "orphanObjectFiles": orphan_count},
+        )
 
     def run_dedupe_race(self) -> None:
         payload = b"dedupe-race-content"
@@ -248,18 +328,7 @@ class OssStressRunner:
             distinct_path = int(cols[1])
         passed = distinct_hash == 1 and distinct_path == 1
         detail = f"distinct_file_hash={distinct_hash} distinct_physical_path={distinct_path}"
-        print(f"{'PASS' if passed else 'FAIL'} - dedupe-race validation: {detail}")
-        self.validations.append(
-            ValidationResult(
-                name="dedupe-race",
-                passed=passed,
-                detail=detail,
-                data={
-                    "distinctFileHash": distinct_hash,
-                    "distinctPhysicalPath": distinct_path,
-                },
-            )
-        )
+        self.add_validation("dedupe-race", passed, detail, {"distinctFileHash": distinct_hash, "distinctPhysicalPath": distinct_path})
 
     def run_multipart(self, *, concurrent_parts: bool) -> None:
         size = self.multipart_file_size_mb * 1024 * 1024
@@ -270,7 +339,9 @@ class OssStressRunner:
         headers = self.write_headers("public", key, self.write_token("public", key, ttl=900))
         init = self.add(self.request("POST", self.object_url("public", key, f"?uploads=1&totalSize={size}&fileHash={digest}"), headers=headers, timeout=60))
         upload_id = init.json().get("data", {}).get("uploadId")
+        workload_name = "multipart-concurrent-parts" if concurrent_parts else "multipart-heavy"
         if not upload_id:
+            self.add_validation(workload_name, False, f"init failed status={init.metric.status}", {"initStatus": init.metric.status})
             return
 
         part_count = (size + part_size - 1) // part_size
@@ -299,10 +370,20 @@ class OssStressRunner:
                 self.metrics.append(metric)
                 self.uploaded += uploaded
 
-        self.add(self.request("POST", self.object_url("public", key, f"?uploadId={upload_id}&complete=1"), headers=headers, timeout=60))
-        self.add(self.request("GET", self.object_url("public", key), headers={"Range": "bytes=1024-65535"}))
+        complete = self.add(self.request("POST", self.object_url("public", key, f"?uploadId={upload_id}&complete=1"), headers=headers, timeout=60))
+        range_start = 1024
+        range_end = 65535
+        range_read = self.add(self.request("GET", self.object_url("public", key), headers={"Range": f"bytes={range_start}-{range_end}"}))
         full = self.add(self.request("GET", self.object_url("public", key), timeout=60))
         self.downloaded += len(full.content)
+        full_digest = self.sha256_hex(full.content) if full.content else ""
+        passed = complete.metric.status == 200 and range_read.metric.status == 206 and range_read.content == payload[range_start : range_end + 1] and full.metric.status == 200 and full_digest == digest
+        self.add_validation(
+            workload_name,
+            passed,
+            f"complete={complete.metric.status} range={range_read.metric.status} full={full.metric.status} fullSha={full_digest}",
+            {"completeStatus": complete.metric.status, "rangeStatus": range_read.metric.status, "fullStatus": full.metric.status, "downloadedBytes": len(full.content)},
+        )
 
     def run_range_read_heavy(self) -> None:
         size = max(self.multipart_file_size_mb, 8) * 1024 * 1024
@@ -314,12 +395,24 @@ class OssStressRunner:
             metrics: list[Metric] = []
             downloaded = 0
             rng = random.Random(worker_id * 997)
-            for _ in range(self.requests_per_worker):
+            validation_failures = 0
+            sampled = 0
+            for i in range(self.requests_per_worker):
                 start = rng.randrange(0, size - 4096)
                 end = min(size - 1, start + rng.randrange(512, 65536))
                 response = self.request("GET", self.object_url("public", key), headers={"Range": f"bytes={start}-{end}"})
                 metrics.append(response.metric)
                 downloaded += len(response.content)
+                if i < 3:
+                    sampled += 1
+                    if response.metric.status != 206 or response.content != payload[start : end + 1]:
+                        validation_failures += 1
+            self.add_validation(
+                f"range-read-heavy-worker-{worker_id}",
+                validation_failures == 0,
+                f"sampled={sampled} failures={validation_failures}",
+                {"sampled": sampled, "failures": validation_failures},
+            )
             return metrics, 0, downloaded
 
         self.run_parallel_workers(worker)
@@ -331,6 +424,7 @@ class OssStressRunner:
 
         def worker(worker_id: int) -> tuple[list[Metric], int, int]:
             metrics: list[Metric] = []
+            validation_failures = 0
             for i in range(1, self.requests_per_worker + 1):
                 expires = int(time.time()) + 300
                 sign = generate_private_read_sign(secret=DEFAULT_STORAGE_TOKEN_SECRET, bucket="private", key=key, expires=expires)
@@ -339,6 +433,17 @@ class OssStressRunner:
                 suffix = f"?expires={used_expires}&sign={quote(sign, safe='')}"
                 response = self.request("GET", self.object_url("private", key, suffix), expected_reject=expected_reject)
                 metrics.append(response.metric)
+                if expected_reject:
+                    if response.metric.status != 401:
+                        validation_failures += 1
+                elif response.metric.status != 200 or response.content != payload:
+                    validation_failures += 1
+            self.add_validation(
+                f"private-read-sign-heavy-worker-{worker_id}",
+                validation_failures == 0,
+                f"requests={self.requests_per_worker} failures={validation_failures}",
+                {"requests": self.requests_per_worker, "failures": validation_failures},
+            )
             return metrics, 0, 0
 
         self.run_parallel_workers(worker)
@@ -352,11 +457,27 @@ class OssStressRunner:
         init = self.add(self.request("POST", self.object_url("public", key, f"?uploads=1&totalSize={size}&fileHash={digest}"), headers=headers))
         upload_id = init.json().get("data", {}).get("uploadId")
         if not upload_id:
+            self.add_validation("gc-with-residue", False, f"init failed status={init.metric.status}", {"initStatus": init.metric.status})
             return
         self.add(self.request("PUT", self.object_url("public", key, f"?uploadId={upload_id}&partNumber=1"), headers=headers, body=payload[: 1024 * 1024]))
-        exec_sql(self.pg, STORAGE_DB, f"UPDATE multipart_upload SET expires_at = NOW() - INTERVAL '10 minutes' WHERE upload_id = '{upload_id}';")
-        self.add(self.request("POST", f"{self.base_url}/api/storage/admin/gc", headers=self.admin_headers()))
-
+        part_hash_rows = query(self.pg, STORAGE_DB, f"SELECT part_hash FROM multipart_upload_part WHERE upload_id = '{self.sql(upload_id)}';")
+        part_hash = part_hash_rows[0] if part_hash_rows else ""
+        exec_sql(self.pg, STORAGE_DB, f"UPDATE multipart_upload SET expires_at = NOW() - INTERVAL '10 minutes' WHERE upload_id = '{self.sql(upload_id)}';")
+        gc = self.add(self.request("POST", f"{self.base_url}/api/storage/admin/gc", headers=self.admin_headers()))
+        upload_rows = self.db_scalar_int(f"SELECT COUNT(1) FROM multipart_upload WHERE upload_id = '{self.sql(upload_id)}';")
+        part_rows = self.db_scalar_int(f"SELECT COUNT(1) FROM multipart_upload_part WHERE upload_id = '{self.sql(upload_id)}';")
+        unreferenced_part_still_exists = False
+        if part_hash:
+            part_path = self.storage_base / "parts" / part_hash[:2] / part_hash[2:4] / part_hash
+            still_referenced = self.db_scalar_int(f"SELECT COUNT(1) FROM multipart_upload_part WHERE part_hash = '{self.sql(part_hash)}';") + self.db_scalar_int(f"SELECT COUNT(1) FROM object_part WHERE part_hash = '{self.sql(part_hash)}';")
+            unreferenced_part_still_exists = part_path.exists() and still_referenced == 0
+        passed = gc.metric.status == 200 and upload_rows == 0 and part_rows == 0 and not unreferenced_part_still_exists
+        self.add_validation(
+            "gc-with-residue",
+            passed,
+            f"gc={gc.metric.status} uploadRows={upload_rows} partRows={part_rows} unreferencedPartStillExists={unreferenced_part_still_exists}",
+            {"gcStatus": gc.metric.status, "uploadRows": upload_rows, "partRows": part_rows, "unreferencedPartStillExists": int(unreferenced_part_still_exists)},
+        )
     def build_report(self, started: float, finished: float, started_at: str, finished_at: str) -> dict:
         latencies = [m.lat for m in self.metrics]
         total = len(self.metrics)

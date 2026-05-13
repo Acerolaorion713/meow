@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -45,8 +46,9 @@ def _psql_base_args(config: PgConfig, database: str) -> list[str]:
 def run_psql(config: PgConfig, database: str, extra_args: list[str]) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
     env["PGPASSWORD"] = config.password
+    env["PGCLIENTENCODING"] = "UTF8"
     args = _psql_base_args(config, database) + extra_args
-    result = subprocess.run(args, text=True, capture_output=True, env=env)
+    result = subprocess.run(args, text=True, capture_output=True, env=env, encoding="utf-8", errors="replace")
     if result.returncode != 0:
         message = result.stderr.strip() or result.stdout.strip() or f"psql exited with {result.returncode}"
         raise RuntimeError(message)
@@ -54,7 +56,7 @@ def run_psql(config: PgConfig, database: str, extra_args: list[str]) -> subproce
 
 
 def exec_sql(config: PgConfig, database: str, sql: str) -> str:
-    return run_psql(config, database, ["-c", sql]).stdout
+    return run_sql_text(config, database, sql).stdout
 
 
 def exec_file(config: PgConfig, database: str, sql_file: Path) -> str:
@@ -62,8 +64,27 @@ def exec_file(config: PgConfig, database: str, sql_file: Path) -> str:
 
 
 def query(config: PgConfig, database: str, sql: str, separator: str = "|") -> list[str]:
-    output = run_psql(config, database, ["-At", "-F", separator, "-c", sql]).stdout
+    output = run_sql_text(config, database, sql, ["-At", "-F", separator]).stdout
     return [line for line in output.splitlines() if line.strip()]
+
+
+def run_sql_text(
+    config: PgConfig,
+    database: str,
+    sql: str,
+    extra_args: list[str] | None = None,
+) -> subprocess.CompletedProcess[str]:
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".sql", delete=False) as handle:
+        handle.write(sql)
+        handle.write("\n")
+        sql_path = Path(handle.name)
+    try:
+        return run_psql(config, database, (extra_args or []) + ["-f", str(sql_path)])
+    finally:
+        try:
+            sql_path.unlink()
+        except OSError:
+            pass
 
 
 def drop_database(config: PgConfig, database: str) -> None:

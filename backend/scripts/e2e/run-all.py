@@ -4,6 +4,7 @@ import argparse
 import os
 import shutil
 import socket
+import subprocess
 import sys
 from pathlib import Path
 
@@ -15,12 +16,14 @@ def load_runner_modules():
         from e2e_server import start_server
         from e2e_token import ensure_oss_keys
         from oss_e2e import OssE2eRunner
+        from oss_integrity import OssIntegrityRunner
+        from oss_persistence import OssPersistenceRunner
         from oss_stress import OssStressRunner
     except ModuleNotFoundError as exc:
         print("Missing Python dependency. Run: pip install -r scripts/e2e/requirements.txt", file=sys.stderr)
         print(f"Missing module: {exc.name}", file=sys.stderr)
         raise SystemExit(2) from exc
-    return start_server, ensure_oss_keys, OssE2eRunner, OssStressRunner
+    return start_server, ensure_oss_keys, OssE2eRunner, OssStressRunner, OssIntegrityRunner, OssPersistenceRunner
 
 
 def locate_backend() -> Path:
@@ -116,7 +119,26 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--server-port", type=int, default=18080)
     parser.add_argument("--skip-stress", action="store_true")
     parser.add_argument("--keep-env", action="store_true")
+    parser.add_argument("--include-integrity", action="store_true", help="Run DB/filesystem integrity checks after functional e2e and after stress.")
+    parser.add_argument("--include-persistence", action="store_true", help="Run upload -> app restart -> verify persistence checks.")
+    parser.add_argument("--pg-stop-command", default=None, help="Explicit PostgreSQL stop command for persistence restart testing.")
+    parser.add_argument("--pg-start-command", default=None, help="Explicit PostgreSQL start command for persistence restart testing.")
+    parser.add_argument("--persistence-only", action="store_true", help="Only run persistence seed/verify after resetting the environment.")
     return parser.parse_args()
+
+
+def mask_command(command: str, pg: PgConfig) -> str:
+    masked = command
+    if pg.password:
+        masked = masked.replace(pg.password, "******")
+    return masked
+
+
+def run_user_shell_command(command: str, pg: PgConfig) -> None:
+    print(f"==> Running user-provided command: {mask_command(command, pg)}")
+    result = subprocess.run(command, shell=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"User-provided command failed with exit code {result.returncode}: {mask_command(command, pg)}")
 
 
 def main() -> int:
@@ -130,8 +152,25 @@ def main() -> int:
 
     print(f"==> Backend directory: {backend_dir}")
     check_env(backend_dir, args.server_port, pg)
-    start_server, ensure_oss_keys, OssE2eRunner, OssStressRunner = load_runner_modules()
+    start_server, ensure_oss_keys, OssE2eRunner, OssStressRunner, OssIntegrityRunner, OssPersistenceRunner = load_runner_modules()
     clean_start(backend_dir)
+
+    base_url = f"http://localhost:{args.server_port}"
+
+    def start_e2e_server():
+        return start_server(backend_dir=backend_dir, pg=pg, server_port=args.server_port, reports_dir=reports_dir)
+
+    def run_integrity(stage: str) -> int:
+        print(f"==> Running OSS integrity check ({stage})")
+        return OssIntegrityRunner(backend_dir=backend_dir, pg=pg, stage=stage).run()
+
+    def run_persistence_seed() -> int:
+        print("==> Running OSS persistence seed")
+        return OssPersistenceRunner(backend_dir=backend_dir, base_url=base_url, pg=pg).seed()
+
+    def run_persistence_verify(stage: str) -> int:
+        print(f"==> Running OSS persistence verify ({stage})")
+        return OssPersistenceRunner(backend_dir=backend_dir, base_url=base_url, pg=pg).verify(stage)
 
     try:
         recreate_e2e_databases(pg)
@@ -140,23 +179,63 @@ def main() -> int:
         print("==> Ensuring OSS e2e keys exist")
         ensure_oss_keys(backend_dir / "e2e/keys/oss-private.pem", backend_dir / "e2e/keys/oss-jwks.json")
 
-        server = start_server(backend_dir=backend_dir, pg=pg, server_port=args.server_port, reports_dir=reports_dir)
+        server = start_e2e_server()
 
-        print("==> Running OSS functional e2e scenarios")
-        e2e_code = OssE2eRunner(
-            backend_dir=backend_dir,
-            base_url=f"http://localhost:{args.server_port}",
-            pg=pg,
-        ).run()
-        if e2e_code != 0:
-            exit_code = e2e_code
+        if not args.persistence_only:
+            print("==> Running OSS functional e2e scenarios")
+            e2e_code = OssE2eRunner(backend_dir=backend_dir, base_url=base_url, pg=pg).run()
+            if e2e_code != 0:
+                exit_code = e2e_code
+                return exit_code
+
+            if args.include_integrity:
+                integrity_code = run_integrity("after-functional")
+                if integrity_code != 0:
+                    exit_code = integrity_code
+                    return exit_code
+        else:
+            print("==> PersistenceOnly enabled; skipping functional e2e and stress")
+
+        if args.include_persistence or args.persistence_only:
+            seed_code = run_persistence_seed()
+            if seed_code != 0:
+                exit_code = seed_code
+                return exit_code
+
+            print("==> Restarting Spring Boot for persistence verification")
+            if server is not None:
+                server.stop()
+                server = None
+            server = start_e2e_server()
+            verify_code = run_persistence_verify("after-app-restart")
+            if verify_code != 0:
+                exit_code = verify_code
+                return exit_code
+
+            if args.pg_stop_command and args.pg_start_command:
+                print("==> Restarting PostgreSQL by explicit user-provided commands")
+                if server is not None:
+                    server.stop()
+                    server = None
+                run_user_shell_command(args.pg_stop_command, pg)
+                run_user_shell_command(args.pg_start_command, pg)
+                server = start_e2e_server()
+                pg_verify_code = run_persistence_verify("after-postgres-restart")
+                if pg_verify_code != 0:
+                    exit_code = pg_verify_code
+                    return exit_code
+            elif args.pg_stop_command or args.pg_start_command:
+                raise RuntimeError("Both --pg-stop-command and --pg-start-command must be provided to run PostgreSQL restart verification.")
+
+        if args.persistence_only:
+            exit_code = 0
         elif args.skip_stress:
             print("==> Skipping OSS stress scenarios")
             exit_code = 0
         else:
             stress_code = OssStressRunner(
                 backend_dir=backend_dir,
-                base_url=f"http://localhost:{args.server_port}",
+                base_url=base_url,
                 pg=pg,
                 workload="all",
                 concurrency=10,
@@ -166,7 +245,15 @@ def main() -> int:
                 part_size_mb=1,
                 duration_seconds=30,
             ).run()
-            exit_code = stress_code
+            if stress_code != 0:
+                exit_code = stress_code
+                return exit_code
+            if args.include_integrity:
+                integrity_code = run_integrity("after-stress")
+                if integrity_code != 0:
+                    exit_code = integrity_code
+                    return exit_code
+            exit_code = 0
     finally:
         active_exception = sys.exc_info()[0] is not None
         if server is not None:
