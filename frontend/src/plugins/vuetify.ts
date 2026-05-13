@@ -80,10 +80,10 @@ function buildTheme(mode: ThemeMode, accent: ThemeAccent): ThemeDefinition {
 
 const themes: Record<string, ThemeDefinition> = {}
 
-    ; (Object.keys(accentPresets) as ThemeAccent[]).forEach((accent) => {
-        themes[`light-${accent}`] = buildTheme('light', accent)
-        themes[`dark-${accent}`] = buildTheme('dark', accent)
-    })
+;(Object.keys(accentPresets) as ThemeAccent[]).forEach((accent) => {
+    themes[`light-${accent}`] = buildTheme('light', accent)
+    themes[`dark-${accent}`] = buildTheme('dark', accent)
+})
 
 export const vuetify = createVuetify({
     icons: {
@@ -118,7 +118,7 @@ export const vuetify = createVuetify({
             rounded: 'lg',
             variant: 'outlined',
             // 关键：通过变量控制边框极其轻微
-            style: '--v-border-opacity: 0.12; font-weight: 500;'
+            style: '--v-border-opacity: 0.12; font-weight: 500;',
         },
         VListItem: {
             rounded: 'lg',

@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import AppShell from '@/layouts/app/AppShell.vue'
+import WatchShell from '@/layouts/watch/WatchShell.vue'
 import AuthShell from '@/layouts/auth/AuthShell.vue'
 import HomeView from '@/views/HomeView.vue'
 import AuthView from '@/views/AuthView.vue'
@@ -17,8 +18,14 @@ const router = createRouter({
                     name: 'home',
                     component: HomeView,
                 },
+            ],
+        },
+        {
+            path: '/watch/:id?',
+            component: WatchShell,
+            children: [
                 {
-                    path: 'watch/:id?',
+                    path: '',
                     name: 'watch',
                     component: WatchView,
                 },

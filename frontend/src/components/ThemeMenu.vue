@@ -50,10 +50,7 @@ const accentColors: Record<string, string> = {
                     :key="accent"
                     icon
                     :value="accent"
-                    :class="[
-                        'theme-color-swatch',
-                        { 'is-active': themeStore.accent === accent },
-                    ]"
+                    :class="['theme-color-swatch', { 'is-active': themeStore.accent === accent }]"
                     :style="{ backgroundColor: accentColors[accent] }"
                     @click="themeStore.setAccent(accent)"
                 />

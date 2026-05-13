@@ -18,14 +18,28 @@ const youLinks = [
 <template>
     <!-- 添加 no-scrollbar 类名 -->
     <v-list nav density="comfortable" class="pt-4 no-scrollbar bg-transparent sidebar-list">
-        <v-list-item v-for="item in mainLinks" :key="item.title" :title="item.title" :prepend-icon="item.icon"
-            :to="item.to" class="sidebar-item" />
+        <v-list-item
+            v-for="item in mainLinks"
+            :key="item.title"
+            :title="item.title"
+            :prepend-icon="item.icon"
+            :to="item.to"
+            class="sidebar-item"
+        />
 
         <v-divider class="my-3 mx-4" />
 
-        <v-list-subheader class="text-uppercase text-xs font-weight-bold px-6">You</v-list-subheader>
-        <v-list-item v-for="item in youLinks" :key="item.title" :title="item.title" :prepend-icon="item.icon"
-            :to="item.to" class="sidebar-item" />
+        <v-list-subheader class="text-uppercase text-xs font-weight-bold px-6"
+            >You</v-list-subheader
+        >
+        <v-list-item
+            v-for="item in youLinks"
+            :key="item.title"
+            :title="item.title"
+            :prepend-icon="item.icon"
+            :to="item.to"
+            class="sidebar-item"
+        />
 
         <v-divider class="my-3 mx-4" />
 
