@@ -3,7 +3,12 @@
 @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
 
 :root {
-    font-family: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-family:
+        'Manrope',
+        system-ui,
+        -apple-system,
+        'Segoe UI',
+        sans-serif;
     color-scheme: light dark;
 }
 
@@ -38,7 +43,8 @@ a {
 }
 
 .app-shell {
-    background: radial-gradient(circle at top, rgba(var(--v-theme-primary), 0.08), transparent 55%),
+    background:
+        radial-gradient(circle at top, rgba(var(--v-theme-primary), 0.08), transparent 55%),
         rgb(var(--v-theme-background));
 }
 
@@ -67,7 +73,11 @@ a {
 }
 
 .home-hero {
-    background: linear-gradient(135deg, rgba(var(--v-theme-primary), 0.16), rgba(var(--v-theme-accent), 0.08));
+    background: linear-gradient(
+        135deg,
+        rgba(var(--v-theme-primary), 0.16),
+        rgba(var(--v-theme-accent), 0.08)
+    );
     border: 1px solid rgba(var(--v-theme-primary), 0.16);
 }
 
@@ -110,7 +120,9 @@ a {
 
 .continue-card {
     border: 1px solid transparent;
-    transition: background-color 0.2s ease, transform 0.2s ease;
+    transition:
+        background-color 0.2s ease,
+        transform 0.2s ease;
 }
 
 .continue-card:hover {
@@ -131,7 +143,8 @@ a {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: radial-gradient(circle at top left, rgba(var(--v-theme-primary), 0.25), transparent 45%),
+    background:
+        radial-gradient(circle at top left, rgba(var(--v-theme-primary), 0.25), transparent 45%),
         rgb(var(--v-theme-background));
 }
 
@@ -219,13 +232,12 @@ a {
         background-color: color-mix(in srgb, var(--v-theme-primary), transparent 88%) !important;
 
         // 激活时的图标和文字颜色
-        .v-list-item__prepend>.v-icon,
+        .v-list-item__prepend > .v-icon,
         .v-list-item-title {
             color: rgb(var(--v-theme-primary)) !important;
             font-weight: 600;
         }
     }
-
 }
 
 .sidebar-list .v-list-item-title {
@@ -234,4 +246,17 @@ a {
 
 .sidebar-list .v-icon {
     font-size: 20px;
+}
+
+/* --- Resize defense: prevent pointer event theft & text selection --- */
+body.is-resizing-widget {
+    user-select: none !important;
+}
+
+body.is-resizing-widget .floating-widget-card {
+    pointer-events: none !important;
+}
+
+body.is-resizing-widget .virtual-resizer {
+    pointer-events: auto !important;
 }

@@ -37,7 +37,7 @@
     font-style: italic;
 }
 
-.markdown-body>*+* {
+.markdown-body > * + * {
     margin-top: 0.9rem;
 }
 
@@ -98,8 +98,8 @@
     margin: 0.85rem 0;
     padding: 0.95rem 1rem;
     border-radius: 10px;
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.14);
-    background: rgba(var(--v-theme-on-surface), 0.04);
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
+    background: rgba(var(--v-theme-on-surface), 0.025);
     overflow-x: auto;
 }
 
@@ -107,7 +107,7 @@
     font-family: 'Cascadia Mono', 'Fira Code', 'Consolas', monospace;
     font-size: 0.88em;
     padding: 0.1em 0.35em;
-    background-color: rgba(var(--v-theme-on-surface), 0.08);
+    background-color: rgba(var(--v-theme-on-surface), 0.05);
     border-radius: 0.25rem;
 }
 
