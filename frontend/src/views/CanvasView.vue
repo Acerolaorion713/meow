@@ -14,8 +14,19 @@ import CanvasComments from '@/components/canvas/CanvasComments.vue'
 import CanvasNotes from '@/components/canvas/CanvasNotes.vue'
 
 const route = useRoute()
-const videoId = computed(() => (route.params.id as string) || 'v1')
-const video = computed(() => videos.find((v) => v.id === videoId.value) ?? videos[0]!)
+const videoId = computed(() => (route.params.id as string | undefined) ?? 'v1')
+const fallbackVideo = videos[0] ?? {
+  id: '',
+  title: '',
+  thumbnail: '',
+  channel: { name: '', avatar: '' },
+  views: '',
+  publishedAt: '',
+  duration: '',
+  description: '',
+  steps: [],
+}
+const video = computed(() => videos.find((v) => v.id === videoId.value) ?? fallbackVideo)
 
 const layoutStore = useWidgetLayoutStore()
 const widgets = layoutStore.widgets
@@ -215,16 +226,31 @@ const ghostStyle = computed(() => {
   const H = rect.height
 
   const map: Record<string, { left: string; top: string; width: string; height: string }> = {
-    'left': { left: '0', top: '0', width: `${W / 2}px`, height: `${H}px` },
-    'right': { left: `${W / 2}px`, top: '0', width: `${W / 2}px`, height: `${H}px` },
-    'top': { left: '0', top: '0', width: `${W}px`, height: `${H}px` },
-    'left-top': { left: '0', top: '0', width: `${W / 2}px`, height: `${H / 2}px` },
-    'left-bottom': { left: '0', top: `${H / 2}px`, width: `${W / 2}px`, height: `${H / 2}px` },
-    'right-top': { left: `${W / 2}px`, top: '0', width: `${W / 2}px`, height: `${H / 2}px` },
-    'right-bottom': { left: `${W / 2}px`, top: `${H / 2}px`, width: `${W / 2}px`, height: `${H / 2}px` },
+    left: { left: '0', top: '0', width: `${String(W / 2)}px`, height: `${String(H)}px` },
+    right: { left: `${String(W / 2)}px`, top: '0', width: `${String(W / 2)}px`, height: `${String(H)}px` },
+    top: { left: '0', top: '0', width: `${String(W)}px`, height: `${String(H)}px` },
+    'left-top': { left: '0', top: '0', width: `${String(W / 2)}px`, height: `${String(H / 2)}px` },
+    'left-bottom': {
+      left: '0',
+      top: `${String(H / 2)}px`,
+      width: `${String(W / 2)}px`,
+      height: `${String(H / 2)}px`,
+    },
+    'right-top': {
+      left: `${String(W / 2)}px`,
+      top: '0',
+      width: `${String(W / 2)}px`,
+      height: `${String(H / 2)}px`,
+    },
+    'right-bottom': {
+      left: `${String(W / 2)}px`,
+      top: `${String(H / 2)}px`,
+      width: `${String(W / 2)}px`,
+      height: `${String(H / 2)}px`,
+    },
   }
 
-  return map[ghostZone.value] || null
+  return map[ghostZone.value] ?? null
 })
 </script>
 
@@ -256,16 +282,17 @@ const ghostStyle = computed(() => {
     </div>
 
     <!-- ====== Layer 2: Floating Layer (higher z-index, absolute positioning) ====== -->
-    <FloatingWidget v-for="key in WIDGET_KEYS" :key="key" v-show="isFloating(key)" :position="widgets[key].pos"
+    <FloatingWidget v-for="key in WIDGET_KEYS" v-show="isFloating(key)" :key="key" :position="widgets[key].pos"
       :size="widgets[key].size" :z-index="widgets[key].z" :title="WIDGET_TITLES[key]" :icon="WIDGET_ICONS[key]"
-      :dark-header="key === 'player'" :min-width="{ player: 360, tutorial: 320, info: 340, comments: 320, notes: 320 }[key]"
-      :min-height="{ player: 240, tutorial: 300, info: 200, comments: 280, notes: 260 }[key]" :container-el="workspaceRef"
-      :widget-key="key" :tear-off-drag-key="tearOffDragKey" :tear-off-drag-seq="tearOffDragSeq"
-      :tear-off-drag-pos="tearOffDragClientPos" @update:position="widgets[key].pos = $event"
-      @update:size="widgets[key].size = $event" @focus="focusWidget(key)" @close="toggleWidget(key)"
-      @ghost-zone="ghostZone = $event" @snap-to-tiling="handleSnapToTiling(key, $event)">
-      <CanvasVideoPlayer v-if="key === 'player'" :current-time="currentTime" :is-playing="isPlaying" :duration="duration"
-        @update:current-time="currentTime = $event" @update:is-playing="isPlaying = $event"
+      :dark-header="key === 'player'"
+      :min-width="{ player: 360, tutorial: 320, info: 340, comments: 320, notes: 320 }[key]"
+      :min-height="{ player: 240, tutorial: 300, info: 200, comments: 280, notes: 260 }[key]"
+      :container-el="workspaceRef" :widget-key="key" :tear-off-drag-key="tearOffDragKey"
+      :tear-off-drag-seq="tearOffDragSeq" :tear-off-drag-pos="tearOffDragClientPos"
+      @update:position="widgets[key].pos = $event" @update:size="widgets[key].size = $event" @focus="focusWidget(key)"
+      @close="toggleWidget(key)" @ghost-zone="ghostZone = $event" @snap-to-tiling="handleSnapToTiling(key, $event)">
+      <CanvasVideoPlayer v-if="key === 'player'" :current-time="currentTime" :is-playing="isPlaying"
+        :duration="duration" @update:current-time="currentTime = $event" @update:is-playing="isPlaying = $event"
         @update:duration="duration = $event" />
       <CanvasTutorial v-else-if="key === 'tutorial'" :source="tutorialSource" :current-time="currentTime"
         :is-playing="isPlaying" :active-page="activePage" :tldr-mode="tldrMode"

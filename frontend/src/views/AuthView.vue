@@ -20,7 +20,7 @@ const formError = ref<string | null>(null)
 const showPassword = ref(false)
 const showConfirmPassword = ref(false)
 
-const displayError = computed(() => formError.value || authStore.errorMessage)
+const displayError = computed(() => formError.value ?? authStore.errorMessage)
 
 const isSubmitting = computed(() => authStore.isLoading)
 
@@ -106,7 +106,7 @@ async function handleSubmit(): Promise<void> {
                 account: form.account.trim(),
                 password: form.password,
             })
-            router.push('/')
+            await router.push('/')
             return
         }
 
@@ -148,70 +148,26 @@ async function handleSubmit(): Promise<void> {
             </v-alert>
 
             <v-form @submit.prevent="handleSubmit">
-                <v-text-field
-                    v-if="isLogin"
-                    v-model="form.account"
-                    label="Username or email"
-                    prepend-inner-icon="mdi-account"
-                    variant="outlined"
-                    class="mb-3"
-                    required
-                />
+                <v-text-field v-if="isLogin" v-model="form.account" label="Username or email"
+                    prepend-inner-icon="mdi-account" variant="outlined" class="mb-3" required />
 
-                <v-text-field
-                    v-if="!isLogin"
-                    v-model="form.username"
-                    label="Username"
-                    prepend-inner-icon="mdi-account"
-                    variant="outlined"
-                    class="mb-3"
-                    required
-                />
+                <v-text-field v-if="!isLogin" v-model="form.username" label="Username" prepend-inner-icon="mdi-account"
+                    variant="outlined" class="mb-3" required />
 
-                <v-text-field
-                    v-if="!isLogin"
-                    v-model="form.nickname"
-                    label="Nickname"
-                    prepend-inner-icon="mdi-account-badge"
-                    variant="outlined"
-                    class="mb-3"
-                    required
-                />
+                <v-text-field v-if="!isLogin" v-model="form.nickname" label="Nickname"
+                    prepend-inner-icon="mdi-account-badge" variant="outlined" class="mb-3" required />
 
-                <v-text-field
-                    v-if="!isLogin"
-                    v-model="form.email"
-                    label="Email"
-                    type="email"
-                    prepend-inner-icon="mdi-email-outline"
-                    variant="outlined"
-                    class="mb-3"
-                    required
-                />
+                <v-text-field v-if="!isLogin" v-model="form.email" label="Email" type="email"
+                    prepend-inner-icon="mdi-email-outline" variant="outlined" class="mb-3" required />
 
-                <v-text-field
-                    v-model="form.password"
-                    label="Password"
-                    :type="showPassword ? 'text' : 'password'"
-                    prepend-inner-icon="mdi-lock-outline"
-                    :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
-                    variant="outlined"
-                    required
-                    @click:append-inner="showPassword = !showPassword"
-                />
+                <v-text-field v-model="form.password" label="Password" :type="showPassword ? 'text' : 'password'"
+                    prepend-inner-icon="mdi-lock-outline" :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
+                    variant="outlined" required @click:append-inner="showPassword = !showPassword" />
 
-                <v-text-field
-                    v-if="!isLogin"
-                    v-model="form.confirmPassword"
-                    label="Confirm password"
-                    :type="showConfirmPassword ? 'text' : 'password'"
-                    prepend-inner-icon="mdi-lock-check-outline"
-                    :append-inner-icon="showConfirmPassword ? 'mdi-eye-off' : 'mdi-eye'"
-                    variant="outlined"
-                    class="mt-3"
-                    required
-                    @click:append-inner="showConfirmPassword = !showConfirmPassword"
-                />
+                <v-text-field v-if="!isLogin" v-model="form.confirmPassword" label="Confirm password"
+                    :type="showConfirmPassword ? 'text' : 'password'" prepend-inner-icon="mdi-lock-check-outline"
+                    :append-inner-icon="showConfirmPassword ? 'mdi-eye-off' : 'mdi-eye'" variant="outlined" class="mt-3"
+                    required @click:append-inner="showConfirmPassword = !showConfirmPassword" />
 
                 <v-btn color="primary" block class="mt-3" :loading="isSubmitting" type="submit">
                     {{ isLogin ? 'Sign in' : 'Create account' }}
