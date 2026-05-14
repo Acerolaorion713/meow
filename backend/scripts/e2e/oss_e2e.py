@@ -12,7 +12,7 @@ from urllib.parse import quote
 
 import requests
 
-from e2e_db import PgConfig, STORAGE_DB, query
+from e2e_db import PgConfig, STORAGE_DB, exec_sql, query
 from e2e_token import (
     DEFAULT_JWT_SECRET,
     DEFAULT_OSS_ISSUER,
@@ -67,6 +67,8 @@ class OssE2eRunner:
         self.private_key_path = backend_dir / "e2e/keys/oss-private.pem"
         self.download_dir = backend_dir / "target/e2e-downloads"
         self.report_dir = backend_dir / "target/e2e-reports"
+        self.storage_base = (backend_dir / "target/e2e-storage").resolve()
+        self.temp_base = (backend_dir / "target/e2e-temp").resolve()
         self.results: list[ScenarioResult] = []
         self.user_token = generate_access_token(secret=jwt_secret, role="USER", user_id=1, username="oss_e2e", ttl_seconds=7200)
         self.admin_token = generate_access_token(secret=jwt_secret, role="ADMIN", user_id=2, username="oss_admin", ttl_seconds=7200)
@@ -81,7 +83,10 @@ class OssE2eRunner:
             self.write_token_scope,
             self.multipart_flow,
             self.delete,
-            self.admin_gc,
+            self.admin_gc_auth,
+            self.gc_expired_multipart_cleanup,
+            self.gc_orphan_manifest_cleanup,
+            self.gc_preserve_live_object_parts,
             self.key_validation,
             self.dedupe_basic,
             self.object_key_encoding,
@@ -293,12 +298,15 @@ class OssE2eRunner:
         ok = deleted.status == 200 and get_missing.status == 404 and meta_missing.status == 404
         self.add_result(name, ok, f"delete={deleted.status} get={get_missing.status} meta={meta_missing.status}")
 
-    def admin_gc(self) -> None:
-        name = "admin-gc"
+    def admin_gc_auth(self) -> None:
+        name = "admin-gc-auth"
         user = self.request("POST", f"{self.base_url}/api/storage/admin/gc", headers=self.auth_headers(self.user_token))
         admin = self.request("POST", f"{self.base_url}/api/storage/admin/gc", headers=self.auth_headers(self.admin_token))
         ok = user.status == 403 and admin.status == 200 and admin.json().get("code") == 0
         self.add_result(name, ok, f"user={user.status} admin={admin.status}")
+
+    def admin_gc(self) -> HttpResult:
+        return self.request("POST", f"{self.base_url}/api/storage/admin/gc", headers=self.auth_headers(self.admin_token), timeout=60)
 
     def key_validation(self) -> None:
         name = "key-validation"
@@ -360,6 +368,251 @@ class OssE2eRunner:
     @staticmethod
     def sql(value: str) -> str:
         return value.replace("'", "''")
+
+    def db_scalar_int(self, sql: str) -> int:
+        rows = query(self.pg, STORAGE_DB, sql)
+        return int(rows[0]) if rows else 0
+
+    def part_path(self, part_hash: str) -> Path:
+        return self.storage_base / "parts" / part_hash[:2] / part_hash[2:4] / part_hash
+
+    def upload_temp_dir(self, upload_id: str) -> Path:
+        return self.temp_base / upload_id
+
+    def multipart_part_hashes(self, upload_id: str) -> list[str]:
+        return query(
+            self.pg,
+            STORAGE_DB,
+            f"SELECT part_hash FROM multipart_upload_part WHERE upload_id = '{self.sql(upload_id)}' ORDER BY part_number;",
+        )
+
+    def object_part_hashes(self, file_hash: str) -> list[str]:
+        return query(
+            self.pg,
+            STORAGE_DB,
+            f"SELECT part_hash FROM object_part WHERE file_hash = '{self.sql(file_hash)}' ORDER BY part_number;",
+        )
+
+    def part_reference_count(self, part_hash: str) -> int:
+        safe = self.sql(part_hash)
+        return (
+            self.db_scalar_int(f"SELECT COUNT(1) FROM multipart_upload_part WHERE part_hash = '{safe}';")
+            + self.db_scalar_int(f"SELECT COUNT(1) FROM object_part WHERE part_hash = '{safe}';")
+        )
+
+    def multipart_upload_exists(self, upload_id: str) -> bool:
+        return self.db_scalar_int(f"SELECT COUNT(1) FROM multipart_upload WHERE upload_id = '{self.sql(upload_id)}';") > 0
+
+    def multipart_part_count(self, upload_id: str) -> int:
+        return self.db_scalar_int(f"SELECT COUNT(1) FROM multipart_upload_part WHERE upload_id = '{self.sql(upload_id)}';")
+
+    def complete_multipart_object(self, key: str, payload: bytes, seed_detail: str) -> dict[str, Any]:
+        part_size = 1024 * 1024
+        digest = self.sha256_hex(payload)
+        headers = self.write_headers("public", key, self.write_token("public", key, ttl=900))
+        init = self.request("POST", self.object_url("public", key, f"?uploads=1&totalSize={len(payload)}&fileHash={digest}"), headers=headers, timeout=60)
+        upload_id = init.json().get("data", {}).get("uploadId")
+        part_statuses: list[int] = []
+        if upload_id:
+            for index, start in enumerate(range(0, len(payload), part_size), start=1):
+                part = payload[start : start + part_size]
+                part_result = self.request(
+                    "PUT",
+                    self.object_url("public", key, f"?uploadId={upload_id}&partNumber={index}"),
+                    headers=headers,
+                    body=part,
+                    timeout=60,
+                )
+                part_statuses.append(part_result.status)
+        complete = self.request("POST", self.object_url("public", key, f"?uploadId={upload_id}&complete=1"), headers=headers, timeout=60) if upload_id else HttpResult(0, {}, "", b"")
+        meta = self.db_meta("public", key)
+        part_hashes = self.object_part_hashes(digest)
+        if init.status != 200 or not upload_id or any(status != 200 for status in part_statuses) or complete.status != 200 or not meta or not part_hashes:
+            raise RuntimeError(
+                f"{seed_detail} multipart seed failed: init={init.status} uploadId={upload_id} parts={part_statuses} complete={complete.status} meta={bool(meta)} objectParts={len(part_hashes)}"
+            )
+        return {"uploadId": upload_id, "digest": digest, "meta": meta, "partHashes": part_hashes}
+
+    def gc_expired_multipart_cleanup(self) -> None:
+        name = "gc-expired-multipart-cleanup"
+        failures: list[str] = []
+        key = "e2e/gc/expired-multipart.bin"
+        size = 2 * 1024 * 1024
+        payload = bytes(random.Random(91).randrange(0, 256) for _ in range(size))
+        digest = self.sha256_hex(payload)
+        headers = self.write_headers("public", key, self.write_token("public", key, ttl=900))
+        init = self.request("POST", self.object_url("public", key, f"?uploads=1&totalSize={size}&fileHash={digest}"), headers=headers, timeout=60)
+        upload_id = init.json().get("data", {}).get("uploadId")
+        part_status = 0
+        part_hash = ""
+        part_file = Path("")
+        temp_dir = Path("")
+        gc = HttpResult(0, {}, "", b"")
+        if not upload_id:
+            failures.append(f"init failed: status={init.status}")
+        else:
+            part = self.request("PUT", self.object_url("public", key, f"?uploadId={upload_id}&partNumber=1"), headers=headers, body=payload[: 1024 * 1024], timeout=60)
+            part_status = part.status
+            part_hashes = self.multipart_part_hashes(upload_id)
+            part_hash = part_hashes[0] if part_hashes else ""
+            part_file = self.part_path(part_hash) if part_hash else Path("")
+            temp_dir = self.upload_temp_dir(upload_id)
+            temp_dir_existed_before = temp_dir.exists()
+            if part_status != 200:
+                failures.append(f"part upload failed: status={part_status}")
+            if not self.multipart_upload_exists(upload_id):
+                failures.append("multipart_upload row missing before GC")
+            if self.multipart_part_count(upload_id) == 0:
+                failures.append("multipart_upload_part row missing before GC")
+            if not part_hash or not part_file.exists():
+                failures.append(f"part file missing before GC: partHash={part_hash}")
+            if not temp_dir_existed_before:
+                failures.append(f"temp dir missing before GC: {temp_dir}")
+            exec_sql(self.pg, STORAGE_DB, f"UPDATE multipart_upload SET expires_at = NOW() - INTERVAL '10 minutes' WHERE upload_id = '{self.sql(upload_id)}';")
+            gc = self.admin_gc()
+            data = gc.json().get("data", {})
+            if gc.status != 200 or gc.json().get("code") != 0:
+                failures.append(f"gc response failed: status={gc.status} code={gc.json().get('code')}")
+            if data.get("expiredUploads", 0) < 1:
+                failures.append(f"expiredUploads < 1: {data.get('expiredUploads')}")
+            if data.get("deletedPartFiles", 0) < 1:
+                failures.append(f"deletedPartFiles < 1: {data.get('deletedPartFiles')}")
+            if self.multipart_upload_exists(upload_id):
+                failures.append("multipart_upload row still exists after GC")
+            if self.multipart_part_count(upload_id) != 0:
+                failures.append("multipart_upload_part row still exists after GC")
+            if part_hash and part_file.exists():
+                failures.append(f"part file still exists after GC: {part_file}")
+            if temp_dir.exists():
+                failures.append(f"temp dir still exists after GC: {temp_dir}")
+        data = gc.json().get("data", {})
+        self.add_result(
+            name,
+            not failures,
+            "; ".join(failures)
+            if failures
+            else f"uploadId={upload_id} partHash={part_hash} expiredUploads={data.get('expiredUploads')} deletedPartFiles={data.get('deletedPartFiles')}",
+        )
+
+    def gc_orphan_manifest_cleanup(self) -> None:
+        name = "gc-orphan-manifest-cleanup"
+        failures: list[str] = []
+        key = "e2e/gc/orphan-manifest.bin"
+        payload = bytes(random.Random(92).randrange(0, 256) for _ in range(2 * 1024 * 1024))
+        try:
+            seed = self.complete_multipart_object(key, payload, name)
+            file_hash = seed["digest"]
+            meta = seed["meta"]
+            manifest_path = Path(meta["physicalPath"])
+            part_hashes = seed["partHashes"]
+            part_paths = [self.part_path(part_hash) for part_hash in part_hashes]
+            if not manifest_path.exists():
+                failures.append(f"manifest missing before GC: {manifest_path}")
+            if not part_hashes:
+                failures.append("object_part rows missing before GC")
+            missing_parts = [str(path) for path in part_paths if not path.exists()]
+            if missing_parts:
+                failures.append(f"part files missing before GC: {missing_parts}")
+            exec_sql(self.pg, STORAGE_DB, f"DELETE FROM object_meta WHERE bucket_name='public' AND object_key='{self.sql(key)}';")
+            gc = self.admin_gc()
+            data = gc.json().get("data", {})
+            if gc.status != 200 or gc.json().get("code") != 0:
+                failures.append(f"gc response failed: status={gc.status} code={gc.json().get('code')}")
+            if data.get("deletedManifestFiles", 0) < 1:
+                failures.append(f"deletedManifestFiles < 1: {data.get('deletedManifestFiles')}")
+            if data.get("deletedObjectPartRows", 0) < 1:
+                failures.append(f"deletedObjectPartRows < 1: {data.get('deletedObjectPartRows')}")
+            if manifest_path.exists():
+                failures.append(f"manifest still exists after GC: {manifest_path}")
+            object_part_rows = self.db_scalar_int(f"SELECT COUNT(1) FROM object_part WHERE file_hash = '{self.sql(file_hash)}';")
+            if object_part_rows != 0:
+                failures.append(f"object_part rows still exist after GC: {object_part_rows}")
+            for part_hash, part_path in zip(part_hashes, part_paths):
+                if self.part_reference_count(part_hash) == 0 and part_path.exists():
+                    failures.append(f"unreferenced part file still exists after GC: {part_path}")
+            self.add_result(
+                name,
+                not failures,
+                "; ".join(failures)
+                if failures
+                else f"fileHash={file_hash} deletedManifestFiles={data.get('deletedManifestFiles')} deletedObjectPartRows={data.get('deletedObjectPartRows')}",
+            )
+        except Exception as exc:
+            self.add_result(name, False, f"unexpected error: {exc}")
+
+    def gc_preserve_live_object_parts(self) -> None:
+        name = "gc-preserve-live-object-parts"
+        failures: list[str] = []
+        live_key = "e2e/gc/live-multipart.bin"
+        live_payload = bytes(random.Random(93).randrange(0, 256) for _ in range(2 * 1024 * 1024))
+        residue_key = "e2e/gc/live-preserve-residue.bin"
+        residue_payload = bytes(random.Random(94).randrange(0, 256) for _ in range(2 * 1024 * 1024))
+        try:
+            live = self.complete_multipart_object(live_key, live_payload, name)
+            live_digest = live["digest"]
+            manifest_path = Path(live["meta"]["physicalPath"])
+            live_part_hashes = live["partHashes"]
+            live_part_paths = [self.part_path(part_hash) for part_hash in live_part_hashes]
+
+            residue_digest = self.sha256_hex(residue_payload)
+            residue_headers = self.write_headers("public", residue_key, self.write_token("public", residue_key, ttl=900))
+            init = self.request("POST", self.object_url("public", residue_key, f"?uploads=1&totalSize={len(residue_payload)}&fileHash={residue_digest}"), headers=residue_headers, timeout=60)
+            residue_upload_id = init.json().get("data", {}).get("uploadId")
+            residue_part_hash = ""
+            residue_part_path = Path("")
+            if not residue_upload_id:
+                failures.append(f"residue init failed: status={init.status}")
+            else:
+                residue_part = self.request(
+                    "PUT",
+                    self.object_url("public", residue_key, f"?uploadId={residue_upload_id}&partNumber=1"),
+                    headers=residue_headers,
+                    body=residue_payload[: 1024 * 1024],
+                    timeout=60,
+                )
+                residue_hashes = self.multipart_part_hashes(residue_upload_id)
+                residue_part_hash = residue_hashes[0] if residue_hashes else ""
+                residue_part_path = self.part_path(residue_part_hash) if residue_part_hash else Path("")
+                if residue_part.status != 200 or not residue_part_hash or not residue_part_path.exists():
+                    failures.append(f"residue part seed failed: status={residue_part.status} partHash={residue_part_hash} exists={residue_part_path.exists()}")
+                exec_sql(self.pg, STORAGE_DB, f"UPDATE multipart_upload SET expires_at = NOW() - INTERVAL '10 minutes' WHERE upload_id = '{self.sql(residue_upload_id)}';")
+
+            gc = self.admin_gc()
+            data = gc.json().get("data", {})
+            downloaded = self.request("GET", self.object_url("public", live_key), timeout=60)
+            if gc.status != 200 or gc.json().get("code") != 0:
+                failures.append(f"gc response failed: status={gc.status} code={gc.json().get('code')}")
+            if downloaded.status != 200:
+                failures.append(f"live GET failed after GC: status={downloaded.status}")
+            if self.sha256_hex(downloaded.content) != live_digest:
+                failures.append("live payload hash mismatch after GC")
+            if not manifest_path.exists():
+                failures.append(f"live manifest missing after GC: {manifest_path}")
+            live_object_part_rows = self.db_scalar_int(f"SELECT COUNT(1) FROM object_part WHERE file_hash = '{self.sql(live_digest)}';")
+            if live_object_part_rows != len(live_part_hashes):
+                failures.append(f"live object_part row count mismatch: expected={len(live_part_hashes)} actual={live_object_part_rows}")
+            missing_live_parts = [str(path) for path in live_part_paths if not path.exists()]
+            if missing_live_parts:
+                failures.append(f"live part files missing after GC: {missing_live_parts}")
+            if residue_upload_id and self.multipart_upload_exists(residue_upload_id):
+                failures.append("expired residue multipart_upload row still exists after GC")
+            if residue_upload_id and self.multipart_part_count(residue_upload_id) != 0:
+                failures.append("expired residue multipart_upload_part row still exists after GC")
+            if residue_part_hash and residue_part_path.exists() and self.part_reference_count(residue_part_hash) == 0:
+                failures.append(f"expired residue part file still exists after GC: {residue_part_path}")
+            if data.get("expiredUploads", 0) < 1:
+                failures.append(f"expiredUploads < 1: {data.get('expiredUploads')}")
+            if data.get("deletedPartFiles", 0) < 1:
+                failures.append(f"deletedPartFiles < 1: {data.get('deletedPartFiles')}")
+            self.add_result(
+                name,
+                not failures,
+                "; ".join(failures)
+                if failures
+                else f"liveHash={live_digest} residueUploadId={residue_upload_id} expiredUploads={data.get('expiredUploads')} deletedPartFiles={data.get('deletedPartFiles')}",
+            )
+        except Exception as exc:
+            self.add_result(name, False, f"unexpected error: {exc}")
 
     def db_meta(self, bucket: str, key: str) -> dict[str, str] | None:
         rows = query(
