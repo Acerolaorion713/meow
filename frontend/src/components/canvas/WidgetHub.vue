@@ -42,15 +42,15 @@ function getButtonStyle(index: number) {
       transform: `translate(12px, 12px) scale(0.4)`,
       opacity: 0,
       pointerEvents: 'none' as const,
-      transitionDelay: `${(buttons.length - 1 - index) * 0.02}s`,
+      transitionDelay: `${String((buttons.length - 1 - index) * 0.02)}s`,
     }
   }
 
   return {
-    transform: `translate(${tx + 12}px, ${ty + 12}px) scale(1)`,
+    transform: `translate(${String(tx + 12)}px, ${String(ty + 12)}px) scale(1)`,
     opacity: 1,
     pointerEvents: 'auto' as const,
-    transitionDelay: `${index * 0.04}s`,
+    transitionDelay: `${String(index * 0.04)}s`,
   }
 }
 
@@ -105,8 +105,8 @@ function onCenterClick(): void {
 <template>
   <div class="widget-hub" :class="{ 'widget-hub--dragging': isDragging && hasMoved }" :style="{
     position: 'absolute',
-    left: `calc(50% - 32px + ${props.hubPos.x}px)`,
-    top: `calc(100% - 100px + ${props.hubPos.y}px)`,
+    left: `calc(50% - 32px + ${String(props.hubPos.x)}px)`,
+    top: `calc(100% - 100px + ${String(props.hubPos.y)}px)`,
     zIndex: 10000,
     cursor: isDragging && hasMoved ? 'grabbing' : 'grab',
   }">
@@ -121,13 +121,13 @@ function onCenterClick(): void {
       <div class="hub-btn-group">
         <button class="hub-radial-btn"
           :class="{ 'hub-radial-btn--active': btn.action !== 'reset' && widgets[btn.key]?.isOpen }" :style="btn.action !== 'reset' && widgets[btn.key]?.isOpen
-              ? {
-                background: `linear-gradient(135deg, ${btn.colorStart}, ${btn.colorEnd})`,
-                color: '#fff',
-                borderColor: 'rgba(255,255,255,0.4)',
-              }
-              : {}
-            " @pointerdown.stop @click="btn.action === 'reset' ? emit('reset-widgets') : emit('toggle-widget', btn.key)">
+            ? {
+              background: `linear-gradient(135deg, ${btn.colorStart}, ${btn.colorEnd})`,
+              color: '#fff',
+              borderColor: 'rgba(255,255,255,0.4)',
+            }
+            : {}" @pointerdown.stop
+          @click="btn.action === 'reset' ? emit('reset-widgets') : emit('toggle-widget', btn.key)">
           <v-icon :icon="btn.icon" size="18" />
         </button>
         <span class="hub-tooltip">{{ btn.label }}</span>

@@ -21,8 +21,6 @@ const comments = [
         text: 'Love the UI — very clean and accessible. Great work!',
     },
 ]
-
-const commentInput = ''
 </script>
 
 <template>

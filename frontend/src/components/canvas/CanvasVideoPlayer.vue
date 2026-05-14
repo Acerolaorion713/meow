@@ -48,8 +48,12 @@ onMounted(() => {
         }
     })
 
-    player.on('play', () => emit('update:isPlaying', true))
-    player.on('pause', () => emit('update:isPlaying', false))
+    player.on('play', () => {
+        emit('update:isPlaying', true)
+    })
+    player.on('pause', () => {
+        emit('update:isPlaying', false)
+    })
 
     player.on('ready', () => {
         if (!player) return
@@ -70,7 +74,9 @@ watch(
     (playing) => {
         if (!player) return
         if (playing && player.paused) {
-            player.play().catch(() => {})
+            player.play().catch((error: unknown) => {
+                console.warn('Plyr play failed', error)
+            })
         } else if (!playing && !player.paused) {
             player.pause()
         }
@@ -92,10 +98,8 @@ watch(
 <template>
     <div ref="containerRef" class="plyr-wrapper">
         <video ref="videoRef" crossorigin playsinline>
-            <source
-                src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
-                type="video/mp4"
-            />
+            <source src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
+                type="video/mp4" />
         </video>
     </div>
 </template>

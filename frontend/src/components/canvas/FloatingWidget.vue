@@ -151,7 +151,7 @@ watch(
 
 function startDragFromTearOff(): void {
   if (isDragging.value) return
-  const pos = props.tearOffDragPos ?? { x: 0, y: 0 }
+  const pos = props.tearOffDragPos
   emit('focus')
   isDragging.value = true
   dragStart.value = { x: pos.x, y: pos.y }
@@ -234,26 +234,18 @@ const cursor = computed(() => {
 </script>
 
 <template>
-  <div
-    class="floating-widget"
-    :style="{
-      position: 'absolute',
-      top: position.y + 'px',
-      left: position.x + 'px',
-      width: size.width + 'px',
-      height: size.height + 'px',
-      zIndex: zIndex,
-      cursor: cursor,
-    }"
-    @pointerdown="emit('focus')"
-  >
+  <div class="floating-widget" :style="{
+    position: 'absolute',
+    top: position.y + 'px',
+    left: position.x + 'px',
+    width: size.width + 'px',
+    height: size.height + 'px',
+    zIndex: zIndex,
+    cursor: cursor,
+  }" @pointerdown="emit('focus')">
     <div class="floating-widget-card">
       <!-- Title bar -->
-      <div
-        class="widget-title-bar"
-        :class="{ 'widget-title-bar--dark': darkHeader }"
-        @pointerdown="onTitlePointerDown"
-      >
+      <div class="widget-title-bar" :class="{ 'widget-title-bar--dark': darkHeader }" @pointerdown="onTitlePointerDown">
         <div class="widget-title-bar__left">
           <v-icon :icon="icon" size="16" class="mr-2" :color="darkHeader ? '#60a5fa' : undefined" />
           <span>{{ title }}</span>
@@ -269,13 +261,8 @@ const cursor = computed(() => {
       </div>
 
       <!-- Resize handles -->
-      <div
-        v-for="dir in resizeHandles"
-        :key="dir"
-        class="resize-handle"
-        :class="`resize-handle--${dir}`"
-        @pointerdown="onResizePointerDown($event, dir)"
-      />
+      <div v-for="dir in resizeHandles" :key="dir" class="resize-handle" :class="`resize-handle--${dir}`"
+        @pointerdown="onResizePointerDown($event, dir)" />
     </div>
   </div>
 </template>
@@ -314,7 +301,9 @@ const cursor = computed(() => {
   touch-action: none;
 }
 
-.widget-title-bar:active { cursor: grabbing; }
+.widget-title-bar:active {
+  cursor: grabbing;
+}
 
 .widget-title-bar--dark {
   background: #0a0a0a;
@@ -360,7 +349,10 @@ const cursor = computed(() => {
   color: rgb(var(--v-theme-error));
 }
 
-.widget-title-bar--dark .widget-close-btn { color: rgba(255, 255, 255, 0.4); }
+.widget-title-bar--dark .widget-close-btn {
+  color: rgba(255, 255, 255, 0.4);
+}
+
 .widget-title-bar--dark .widget-close-btn:hover {
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
@@ -374,26 +366,72 @@ const cursor = computed(() => {
 }
 
 /* Resize handles */
-.resize-handle { position: absolute; z-index: 10; }
-
-.resize-handle--n, .resize-handle--s {
-  left: 8px; right: 8px; height: 6px; cursor: ns-resize;
+.resize-handle {
+  position: absolute;
+  z-index: 10;
 }
-.resize-handle--n { top: -3px; }
-.resize-handle--s { bottom: -3px; }
 
-.resize-handle--e, .resize-handle--w {
-  top: 8px; bottom: 8px; width: 6px; cursor: ew-resize;
+.resize-handle--n,
+.resize-handle--s {
+  left: 8px;
+  right: 8px;
+  height: 6px;
+  cursor: ns-resize;
 }
-.resize-handle--e { right: -3px; }
-.resize-handle--w { left: -3px; }
 
-.resize-handle--ne, .resize-handle--nw,
-.resize-handle--se, .resize-handle--sw {
-  width: 10px; height: 10px;
+.resize-handle--n {
+  top: -3px;
 }
-.resize-handle--ne { top: -3px; right: -3px; cursor: nesw-resize; }
-.resize-handle--nw { top: -3px; left: -3px; cursor: nwse-resize; }
-.resize-handle--se { bottom: -3px; right: -3px; cursor: nwse-resize; }
-.resize-handle--sw { bottom: -3px; left: -3px; cursor: nesw-resize; }
+
+.resize-handle--s {
+  bottom: -3px;
+}
+
+.resize-handle--e,
+.resize-handle--w {
+  top: 8px;
+  bottom: 8px;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.resize-handle--e {
+  right: -3px;
+}
+
+.resize-handle--w {
+  left: -3px;
+}
+
+.resize-handle--ne,
+.resize-handle--nw,
+.resize-handle--se,
+.resize-handle--sw {
+  width: 10px;
+  height: 10px;
+}
+
+.resize-handle--ne {
+  top: -3px;
+  right: -3px;
+  cursor: nesw-resize;
+}
+
+.resize-handle--nw {
+  top: -3px;
+  left: -3px;
+  cursor: nwse-resize;
+}
+
+.resize-handle--se {
+  bottom: -3px;
+  right: -3px;
+  cursor: nwse-resize;
+}
+
+.resize-handle--sw {
+  bottom: -3px;
+  left: -3px;
+  cursor: nesw-resize;
+}
 </style>

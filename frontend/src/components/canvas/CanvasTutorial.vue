@@ -62,12 +62,12 @@ function goToNextPage(): void {
 function parseTimeFromMetaRaw(metaRaw: string): {
     timeStartMs: number
     timeEndMs: number
-    paraTimeRanges: Array<{ startMs: number; endMs: number }>
+    paraTimeRanges: { startMs: number; endMs: number }[]
 } {
     const lines = metaRaw.split(/\r?\n/)
     let timeStartMs = 0
     let timeEndMs = 0
-    const paraTimeRanges: Array<{ startMs: number; endMs: number }> = []
+    const paraTimeRanges: { startMs: number; endMs: number }[] = []
 
     for (const line of lines) {
         const trimmed = line.trim()
@@ -76,8 +76,11 @@ function parseTimeFromMetaRaw(metaRaw: string): {
             trimmed,
         )
         if (rangeMatch) {
-            timeStartMs = timestampToMilliseconds(rangeMatch[1]!)
-            timeEndMs = timestampToMilliseconds(rangeMatch[2]!)
+            const start = rangeMatch[1]
+            const end = rangeMatch[2]
+            if (!start || !end) continue
+            timeStartMs = timestampToMilliseconds(start)
+            timeEndMs = timestampToMilliseconds(end)
             continue
         }
         // Paragraph time range: [[00:00:03.000 - 00:00:06.000]]
@@ -86,9 +89,12 @@ function parseTimeFromMetaRaw(metaRaw: string): {
                 trimmed,
             )
         if (bracketMatch) {
+            const start = bracketMatch[1]
+            const end = bracketMatch[2]
+            if (!start || !end) continue
             paraTimeRanges.push({
-                startMs: timestampToMilliseconds(bracketMatch[1]!),
-                endMs: timestampToMilliseconds(bracketMatch[2]!),
+                startMs: timestampToMilliseconds(start),
+                endMs: timestampToMilliseconds(end),
             })
         }
     }
@@ -98,7 +104,7 @@ function parseTimeFromMetaRaw(metaRaw: string): {
 
 const currentStepData = computed<RenderedStep | null>(() => {
     if (renderedSteps.value.length === 0) return null
-    return renderedSteps.value.find((s) => s.order === props.activePage) || renderedSteps.value[0]
+    return renderedSteps.value.find((s) => s.order === props.activePage) ?? renderedSteps.value[0]
 })
 
 const currentStepParaRanges = computed(() => {
@@ -145,12 +151,12 @@ function applyHighlight(scrollToPara?: number): void {
         return
     }
 
-    const target = container.querySelector<HTMLElement>(`[data-para="${activePara.value}"]`)
+    const target = container.querySelector<HTMLElement>(`[data-para="${String(activePara.value)}"]`)
     if (target) {
         target.classList.add('tutorial-para--active')
         // Scroll target paragraph into view
         const scrollPara = scrollToPara ?? activePara.value
-        const scrollEl = container.querySelector<HTMLElement>(`[data-para="${scrollPara}"]`)
+        const scrollEl = container.querySelector<HTMLElement>(`[data-para="${String(scrollPara)}"]`)
         if (scrollEl) {
             scrollEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
         }
@@ -164,7 +170,7 @@ watch(
         try {
             const nodes = parseDSL(source)
             renderedSteps.value = nodes.map((node, index) => {
-                const { timeStartMs, timeEndMs, paraTimeRanges } = parseTimeFromMetaRaw(
+                const { timeStartMs, timeEndMs } = parseTimeFromMetaRaw(
                     node.metaRaw,
                 )
                 return {
@@ -219,7 +225,9 @@ watch(
             const para = findActiveParagraph(timeMs)
             if (para !== activePara.value) {
                 activePara.value = para
-                void nextTick(() => applyHighlight())
+                void nextTick(() => {
+                    applyHighlight()
+                })
             }
         }
     },
@@ -228,7 +236,9 @@ watch(
 // When step content DOM changes (cross-page nav), apply pending highlight
 watch(currentStepData, () => {
     if (manualHighlight.value && activePara.value !== null) {
-        void nextTick(() => applyHighlight(pendingScrollPara.value))
+        void nextTick(() => {
+            applyHighlight(pendingScrollPara.value)
+        })
         pendingScrollPara.value = undefined
     }
 })
@@ -270,7 +280,9 @@ function onDelegatedClick(event: MouseEvent): void {
             }
             if (samePage) {
                 // Already on correct page — apply immediately
-                void nextTick(() => applyHighlight(Number.isNaN(paraNumber) ? undefined : paraNumber))
+                void nextTick(() => {
+                    applyHighlight(Number.isNaN(paraNumber) ? undefined : paraNumber)
+                })
             } else {
                 // Cross-page — the currentStepData watcher will apply after DOM updates
                 pendingScrollPara.value = Number.isNaN(paraNumber) ? undefined : paraNumber
@@ -287,7 +299,9 @@ function onDelegatedClick(event: MouseEvent): void {
             setManualHighlight()
             activePara.value = paraNumber
             if (samePage) {
-                void nextTick(() => applyHighlight(paraNumber))
+                void nextTick(() => {
+                    applyHighlight(paraNumber)
+                })
             } else {
                 pendingScrollPara.value = paraNumber
                 emit('update:activePage', stepNumber)
@@ -319,7 +333,7 @@ onMounted(() => {
         <template v-else>
             <!-- Header -->
             <div class="tutorial-header">
-                <h3 class="tutorial-title">{{ currentStepData?.title || '' }}</h3>
+                <h3 class="tutorial-title">{{ currentStepData?.title ?? '' }}</h3>
                 <button v-if="currentStepData?.briefHtmlContent" class="tutorial-tldr-btn"
                     :class="{ 'tutorial-tldr-btn--active': tldrMode }" @click="emit('update:tldrMode', !tldrMode)">
                     TL;DR
@@ -329,9 +343,9 @@ onMounted(() => {
             <!-- Body -->
             <div class="tutorial-body markdown-body no-border">
                 <!-- eslint-disable vue/no-v-html -->
-                <div v-if="tldrMode && currentStepData?.briefHtmlContent" :key="`${activePage}-brief`"
+                <div v-if="tldrMode && currentStepData?.briefHtmlContent" :key="`${String(activePage)}-brief`"
                     class="tutorial-html-content" v-html="currentStepData.briefHtmlContent" />
-                <div v-else-if="currentStepData" :key="`${activePage}-full`" class="tutorial-html-content"
+                <div v-else-if="currentStepData" :key="`${String(activePage)}-full`" class="tutorial-html-content"
                     v-html="currentStepData.htmlContent" />
                 <!-- eslint-enable vue/no-v-html -->
             </div>
