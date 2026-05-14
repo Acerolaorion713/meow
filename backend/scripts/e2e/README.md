@@ -88,65 +88,65 @@ python3 -m pip install -r scripts/e2e/requirements.txt
 
 ```powershell
 cd backend
-.\scripts\e2e\run-all.ps1 -PgUser postgres -PgPassword "funare" -SkipStress -KeepEnv
+.\scripts\e2e\run-all.ps1 -PgUser postgres -PgPassword "你的数据库密码" -SkipStress -KeepEnv
 ```
 
 等价 Python 命令：
 
 ```powershell
-python scripts\e2e\run-all.py --pg-user postgres --pg-password funare --skip-stress --keep-env
+python scripts\e2e\run-all.py --pg-user postgres --pg-password 你的数据库密码 --skip-stress --keep-env
 ```
 
 ### 4.2 Windows 功能 + stress
 
 ```powershell
 cd backend
-.\scripts\e2e\run-all.ps1 -PgUser postgres -PgPassword "funare" -KeepEnv
+.\scripts\e2e\run-all.ps1 -PgUser postgres -PgPassword "你的数据库密码" -KeepEnv
 ```
 
 等价 Python 命令：
 
 ```powershell
-python scripts\e2e\run-all.py --pg-user postgres --pg-password funare --keep-env
+python scripts\e2e\run-all.py --pg-user postgres --pg-password 你的数据库密码 --keep-env
 ```
 
 ### 4.3 Linux/macOS 功能 e2e
 
 ```sh
 cd backend
-./scripts/e2e/run-all.sh --pg-user postgres --pg-password funare --skip-stress --keep-env
+./scripts/e2e/run-all.sh --pg-user postgres --pg-password 你的数据库密码 --skip-stress --keep-env
 ```
 
 ### 4.4 Linux/macOS 功能 + stress
 
 ```sh
 cd backend
-./scripts/e2e/run-all.sh --pg-user postgres --pg-password funare --keep-env
+./scripts/e2e/run-all.sh --pg-user postgres --pg-password 你的数据库密码 --keep-env
 ```
 
 ## 5. run-all.py 参数
 
-| 参数 | 默认值 | 说明 |
-|------|--------|------|
-| `--pg-host` | `localhost` | PostgreSQL 地址 |
-| `--pg-port` | `5432` | PostgreSQL 端口 |
-| `--pg-user` | `postgres` | PostgreSQL 用户 |
-| `--pg-password` | 空字符串 | PostgreSQL 密码，不会打印到日志 |
-| `--server-port` | `18080` | e2e Spring Boot 服务端口 |
-| `--skip-stress` | false | 只跑功能场景，跳过 stress |
-| `--keep-env` | false | 保留 e2e DB、运行文件和报告，便于诊断 |
+| 参数            | 默认值      | 说明                                  |
+| --------------- | ----------- | ------------------------------------- |
+| `--pg-host`     | `localhost` | PostgreSQL 地址                       |
+| `--pg-port`     | `5432`      | PostgreSQL 端口                       |
+| `--pg-user`     | `postgres`  | PostgreSQL 用户                       |
+| `--pg-password` | 空字符串    | PostgreSQL 密码，不会打印到日志       |
+| `--server-port` | `18080`     | e2e Spring Boot 服务端口              |
+| `--skip-stress` | false       | 只跑功能场景，跳过 stress             |
+| `--keep-env`    | false       | 保留 e2e DB、运行文件和报告，便于诊断 |
 
 PowerShell wrapper 参数名是 PowerShell 风格：
 
-| PowerShell 参数 | Python 参数 |
-|-----------------|-------------|
-| `-PgHost` | `--pg-host` |
-| `-PgPort` | `--pg-port` |
-| `-PgUser` | `--pg-user` |
-| `-PgPassword` | `--pg-password` |
-| `-ServerPort` | `--server-port` |
-| `-SkipStress` | `--skip-stress` |
-| `-KeepEnv` | `--keep-env` |
+| PowerShell 参数 | Python 参数     |
+| --------------- | --------------- |
+| `-PgHost`       | `--pg-host`     |
+| `-PgPort`       | `--pg-port`     |
+| `-PgUser`       | `--pg-user`     |
+| `-PgPassword`   | `--pg-password` |
+| `-ServerPort`   | `--server-port` |
+| `-SkipStress`   | `--skip-stress` |
+| `-KeepEnv`      | `--keep-env`    |
 
 ## 6. run-all.py 执行流程
 
@@ -187,25 +187,25 @@ PowerShell wrapper 参数名是 PowerShell 风格：
 
 `e2e_server.py` 会设置以下环境变量，再启动 Spring Boot：
 
-| 环境变量 | 作用 |
-|----------|------|
-| `SPRING_PROFILES_ACTIVE=e2e` | 激活 e2e profile |
-| `MEOW_E2E_SERVER_PORT` | 覆盖服务端口 |
-| `MEOW_E2E_DB_URL` | 主业务库 JDBC URL |
-| `MEOW_E2E_DB_USERNAME` | 主业务库用户 |
-| `MEOW_E2E_DB_PASSWORD` | 主业务库密码 |
-| `MEOW_E2E_STORAGE_DB_URL` | OSS storage 库 JDBC URL |
-| `MEOW_E2E_STORAGE_DB_USERNAME` | OSS storage 库用户 |
-| `MEOW_E2E_STORAGE_DB_PASSWORD` | OSS storage 库密码 |
-| `MEOW_E2E_STORAGE_BASE_PATH` | OSS 物理存储目录 |
-| `MEOW_E2E_STORAGE_TEMP_PATH` | OSS 临时目录 |
-| `MEOW_E2E_JWT_ISSUER` | HS256 access token issuer |
-| `MEOW_E2E_JWT_SECRET` | HS256 access token secret |
-| `MEOW_E2E_STORAGE_TOKEN_SECRET` | private read sign HMAC secret |
-| `MEOW_E2E_OSS_WRITE_TOKEN_ISSUER` | RS256 OSS write token issuer |
-| `MEOW_E2E_OSS_WRITE_TOKEN_KID` | JWKS key id |
-| `MEOW_E2E_OSS_WRITE_TOKEN_PRIVATE_KEY_PEM` | e2e private key file URI |
-| `MEOW_E2E_OSS_WRITE_TOKEN_JWKS_URL` | e2e JWKS file URI |
+| 环境变量                                   | 作用                          |
+| ------------------------------------------ | ----------------------------- |
+| `SPRING_PROFILES_ACTIVE=e2e`               | 激活 e2e profile              |
+| `MEOW_E2E_SERVER_PORT`                     | 覆盖服务端口                  |
+| `MEOW_E2E_DB_URL`                          | 主业务库 JDBC URL             |
+| `MEOW_E2E_DB_USERNAME`                     | 主业务库用户                  |
+| `MEOW_E2E_DB_PASSWORD`                     | 主业务库密码                  |
+| `MEOW_E2E_STORAGE_DB_URL`                  | OSS storage 库 JDBC URL       |
+| `MEOW_E2E_STORAGE_DB_USERNAME`             | OSS storage 库用户            |
+| `MEOW_E2E_STORAGE_DB_PASSWORD`             | OSS storage 库密码            |
+| `MEOW_E2E_STORAGE_BASE_PATH`               | OSS 物理存储目录              |
+| `MEOW_E2E_STORAGE_TEMP_PATH`               | OSS 临时目录                  |
+| `MEOW_E2E_JWT_ISSUER`                      | HS256 access token issuer     |
+| `MEOW_E2E_JWT_SECRET`                      | HS256 access token secret     |
+| `MEOW_E2E_STORAGE_TOKEN_SECRET`            | private read sign HMAC secret |
+| `MEOW_E2E_OSS_WRITE_TOKEN_ISSUER`          | RS256 OSS write token issuer  |
+| `MEOW_E2E_OSS_WRITE_TOKEN_KID`             | JWKS key id                   |
+| `MEOW_E2E_OSS_WRITE_TOKEN_PRIVATE_KEY_PEM` | e2e private key file URI      |
+| `MEOW_E2E_OSS_WRITE_TOKEN_JWKS_URL`        | e2e JWKS file URI             |
 
 私钥和 JWKS 使用标准 `file:///...` URI，便于 Spring `DefaultResourceLoader` 解析。
 
@@ -276,16 +276,16 @@ r:{bucket}:{key}:{expires}
 
 `oss_e2e.py` 当前按顺序运行 8 个场景。每个场景都会输出 `PASS` 或 `FAIL`，任何失败都会让脚本 exit code = 1。
 
-| 场景 | 覆盖内容 |
-|------|----------|
-| `public-small-file` | public 小文件上传、meta、全量 GET、Range GET、HEAD |
-| `private-sign-read` | private 上传、无签名拒绝、签名 GET/HEAD/meta、篡改 key/expires 拒绝 |
-| `write-token-scope` | write token 绑定 bucket/key，错误 key 或 bucket 返回 401 |
-| `multipart-flow` | 初始化分片、上传 3 个 part、complete、parts 查询、跨分片 Range、完整下载哈希 |
-| `delete` | 删除对象后 GET/meta 返回 404 |
-| `admin-gc` | USER 调 GC 返回 403，ADMIN 调 GC 返回 200 且业务 code=0 |
-| `key-validation` | 非法 bucket、路径穿越、空白 key 返回 400 |
-| `dedupe-basic` | 相同内容两个 key 复用同一 `file_hash` 和 `physical_path`，通过 DB 校验 |
+| 场景                | 覆盖内容                                                                     |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `public-small-file` | public 小文件上传、meta、全量 GET、Range GET、HEAD                           |
+| `private-sign-read` | private 上传、无签名拒绝、签名 GET/HEAD/meta、篡改 key/expires 拒绝          |
+| `write-token-scope` | write token 绑定 bucket/key，错误 key 或 bucket 返回 401                     |
+| `multipart-flow`    | 初始化分片、上传 3 个 part、complete、parts 查询、跨分片 Range、完整下载哈希 |
+| `delete`            | 删除对象后 GET/meta 返回 404                                                 |
+| `admin-gc`          | USER 调 GC 返回 403，ADMIN 调 GC 返回 200 且业务 code=0                      |
+| `key-validation`    | 非法 bucket、路径穿越、空白 key 返回 400                                     |
+| `dedupe-basic`      | 相同内容两个 key 复用同一 `file_hash` 和 `physical_path`，通过 DB 校验       |
 
 说明：
 
@@ -309,29 +309,29 @@ duration_seconds=30
 
 workload 列表：
 
-| workload | 覆盖内容 |
-|----------|----------|
-| `small-object-mixed` | 并发小对象 PUT、meta、Range、GET、DELETE |
-| `same-key-race` | 多 worker 并发覆盖同一个 key，验证服务不出现 500 |
-| `dedupe-race` | 多 worker 上传相同 payload 到不同 key，并验证 DB 中 distinct `file_hash` 和 `physical_path` 都为 1 |
-| `multipart-heavy` | 单对象大分片上传、complete、Range 和完整下载 |
-| `multipart-concurrent-parts` | 同一 uploadId 的多个 part 并发上传 |
-| `range-read-heavy` | 并发 Range 读取 |
-| `private-read-sign-heavy` | 并发 private signed read，包含预期 401 reject |
-| `gc-with-residue` | 构造过期 multipart upload 后调用 ADMIN GC |
+| workload                     | 覆盖内容                                                                                           |
+| ---------------------------- | -------------------------------------------------------------------------------------------------- |
+| `small-object-mixed`         | 并发小对象 PUT、meta、Range、GET、DELETE                                                           |
+| `same-key-race`              | 多 worker 并发覆盖同一个 key，验证服务不出现 500                                                   |
+| `dedupe-race`                | 多 worker 上传相同 payload 到不同 key，并验证 DB 中 distinct `file_hash` 和 `physical_path` 都为 1 |
+| `multipart-heavy`            | 单对象大分片上传、complete、Range 和完整下载                                                       |
+| `multipart-concurrent-parts` | 同一 uploadId 的多个 part 并发上传                                                                 |
+| `range-read-heavy`           | 并发 Range 读取                                                                                    |
+| `private-read-sign-heavy`    | 并发 private signed read，包含预期 401 reject                                                      |
+| `gc-with-residue`            | 构造过期 multipart upload 后调用 ADMIN GC                                                          |
 
 stress 报告中的关键字段：
 
-| 字段 | 含义 |
-|------|------|
-| `totalRequests` | 总请求数 |
-| `success` | 2xx/3xx 请求数 |
-| `failed` | 非 2xx/3xx 请求数 |
-| `expectedRejects` | 明确预期的拒绝，例如 private sign 篡改产生的 401 |
-| `unexpectedFailed` | 非预期失败数，必须为 0 才算通过 |
-| `validationFailures` | workload 级 DB/文件校验失败数 |
-| `statusCodeDistribution` | HTTP 状态码分布 |
-| `validations` | 额外校验结果，例如 `dedupe-race` |
+| 字段                     | 含义                                             |
+| ------------------------ | ------------------------------------------------ |
+| `totalRequests`          | 总请求数                                         |
+| `success`                | 2xx/3xx 请求数                                   |
+| `failed`                 | 非 2xx/3xx 请求数                                |
+| `expectedRejects`        | 明确预期的拒绝，例如 private sign 篡改产生的 401 |
+| `unexpectedFailed`       | 非预期失败数，必须为 0 才算通过                  |
+| `validationFailures`     | workload 级 DB/文件校验失败数                    |
+| `statusCodeDistribution` | HTTP 状态码分布                                  |
+| `validations`            | 额外校验结果，例如 `dedupe-race`                 |
 
 ## 11. 报告与诊断
 
@@ -343,15 +343,15 @@ target/e2e-reports/
 
 文件：
 
-| 文件 | 内容 |
-|------|------|
-| `server.out.log` | Spring Boot stdout |
-| `server.err.log` | Spring Boot stderr |
-| `server.pid` | e2e server PID |
-| `e2e-report.json` | 功能场景结构化报告 |
-| `e2e-report.txt` | 功能场景摘要 |
+| 文件                 | 内容                            |
+| -------------------- | ------------------------------- |
+| `server.out.log`     | Spring Boot stdout              |
+| `server.err.log`     | Spring Boot stderr              |
+| `server.pid`         | e2e server PID                  |
+| `e2e-report.json`    | 功能场景结构化报告              |
+| `e2e-report.txt`     | 功能场景摘要                    |
 | `stress-report.json` | stress 结构化报告，包含 metrics |
-| `stress-report.txt` | stress 摘要 |
+| `stress-report.txt`  | stress 摘要                     |
 
 失败时建议先看：
 
@@ -454,7 +454,7 @@ python -m pip install -r scripts/e2e/requirements.txt
 3. 或换端口：
 
 ```powershell
-python scripts\e2e\run-all.py --pg-user postgres --pg-password funare --server-port 18081 --skip-stress --keep-env
+python scripts\e2e\run-all.py --pg-user postgres --pg-password 你的数据库密码 --server-port 18081 --skip-stress --keep-env
 ```
 
 ### 14.4 Windows Maven wrapper 启动失败
@@ -503,7 +503,7 @@ chmod +x mvnw scripts/e2e/run-all.sh
 OSS e2e：
 
 ```powershell
-python scripts\e2e\run-all.py --pg-user postgres --pg-password funare --keep-env
+python scripts\e2e\run-all.py --pg-user postgres --pg-password 你的数据库密码 --keep-env
 ```
 
 使用真实 PostgreSQL、真实 Spring Boot 进程和真实文件系统，覆盖普通测试不容易覆盖的进程启动、配置装配、跨平台脚本、token 文件资源、HTTP 状态码、并发压力和诊断报告。
@@ -511,6 +511,7 @@ python scripts\e2e\run-all.py --pg-user postgres --pg-password funare --keep-env
 两者都需要通过。e2e/stress 通过不等于 H2/MockMvc 测试必然通过；涉及 SQL 方言时必须同时跑 `.\mvnw.cmd test` 验证。
 
 ## 16. 未来计划
+
 1. 增加 soak 测试
 
 新增参数：
@@ -523,8 +524,7 @@ python scripts\e2e\run-all.py --pg-user postgres --pg-password funare --keep-env
 持续 5-10 分钟混合读写删
 观察 unexpectedFailed
 观察 target/e2e-storage orphan
-观察 DB 行数
-2. 增加 orphan validation 到 stress report
+观察 DB 行数 2. 增加 orphan validation 到 stress report
 
 你已经手动做了 orphan 核查。建议自动化：
 
@@ -546,10 +546,10 @@ multipart_file_size_mb = 128 / 512 / 1024
 
 压测前后记录：
 
-SELECT COUNT(*) FROM object_meta;
-SELECT COUNT(*) FROM multipart_upload;
-SELECT COUNT(*) FROM multipart_upload_part;
-SELECT COUNT(*) FROM object_part;
+SELECT COUNT(_) FROM object_meta;
+SELECT COUNT(_) FROM multipart_upload;
+SELECT COUNT(_) FROM multipart_upload_part;
+SELECT COUNT(_) FROM object_part;
 
 用于确认是否有残留。
 
@@ -560,25 +560,25 @@ SELECT COUNT(*) FROM object_part;
 ### 17.1 功能 e2e
 
 ```powershell
-python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --skip-stress --keep-env
+python scripts/e2e/run-all.py --pg-user postgres --pg-password 你的数据库密码 --skip-stress --keep-env
 ```
 
 ### 17.2 功能 + integrity
 
 ```powershell
-python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --skip-stress --include-integrity --keep-env
+python scripts/e2e/run-all.py --pg-user postgres --pg-password 你的数据库密码 --skip-stress --include-integrity --keep-env
 ```
 
 ### 17.3 功能 + 持久化
 
 ```powershell
-python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --skip-stress --include-persistence --keep-env
+python scripts/e2e/run-all.py --pg-user postgres --pg-password 你的数据库密码 --skip-stress --include-persistence --keep-env
 ```
 
 ### 17.4 功能 + 持久化 + integrity + stress
 
 ```powershell
-python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --include-persistence --include-integrity --keep-env
+python scripts/e2e/run-all.py --pg-user postgres --pg-password 你的数据库密码 --include-persistence --include-integrity --keep-env
 ```
 
 ### 17.5 PostgreSQL 服务重启测试
@@ -586,13 +586,13 @@ python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --include-
 Windows 示例：
 
 ```powershell
-python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --skip-stress --include-persistence --keep-env --pg-stop-command "net stop postgresql-x64-16" --pg-start-command "net start postgresql-x64-16"
+python scripts/e2e/run-all.py --pg-user postgres --pg-password 你的数据库密码 --skip-stress --include-persistence --keep-env --pg-stop-command "net stop postgresql-x64-16" --pg-start-command "net start postgresql-x64-16"
 ```
 
 Linux 示例：
 
 ```sh
-python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --skip-stress --include-persistence --keep-env --pg-stop-command "sudo systemctl stop postgresql" --pg-start-command "sudo systemctl start postgresql"
+python scripts/e2e/run-all.py --pg-user postgres --pg-password 你的数据库密码 --skip-stress --include-persistence --keep-env --pg-stop-command "sudo systemctl stop postgresql" --pg-start-command "sudo systemctl start postgresql"
 ```
 
 注意事项：
@@ -606,8 +606,8 @@ python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --skip-str
 
 新增报告仍写入 `target/e2e-reports/`：
 
-| 文件 | 内容 |
-|------|------|
-| `integrity-report-*.json` / `integrity-report-*.txt` | DB 与物理文件一致性、hash/size、路径逃逸、orphan 文件检查 |
-| `persistence-manifest.json` | 持久化 seed 阶段记录的对象指纹、DB 元数据和物理路径 |
+| 文件                                                     | 内容                                                                                       |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `integrity-report-*.json` / `integrity-report-*.txt`     | DB 与物理文件一致性、hash/size、路径逃逸、orphan 文件检查                                  |
+| `persistence-manifest.json`                              | 持久化 seed 阶段记录的对象指纹、DB 元数据和物理路径                                        |
 | `persistence-report-*.json` / `persistence-report-*.txt` | Spring Boot / PostgreSQL 重启后的对象可访问性、Range、HEAD、private sign 与 DB/FS 指纹验证 |

@@ -40,9 +40,9 @@
 
 ```json
 {
-	"code": 0,
-	"message": "success",
-	"data": {}
+  "code": 0,
+  "message": "success",
+  "data": {}
 }
 ```
 
@@ -67,10 +67,10 @@
 
 ```json
 {
-	"username": "demo_user",
-	"nickname": "Demo",
-	"email": "demo@example.com",
-	"password": "123456"
+  "username": "demo_user",
+  "nickname": "Demo",
+  "email": "demo@example.com",
+  "password": "123456"
 }
 ```
 
@@ -91,8 +91,8 @@
 
 ```json
 {
-	"account": "demo_user",
-	"password": "123456"
+  "account": "demo_user",
+  "password": "123456"
 }
 ```
 
@@ -100,21 +100,21 @@
 
 ```json
 {
-	"accessToken": "...",
-	"refreshToken": "...",
-	"tokenType": "Bearer",
-	"expiresIn": 1800,
-	"user": {
-		"id": 1,
-		"username": "demo_user",
-		"nickname": "Demo",
-		"email": "demo@example.com",
-		"avatarUrl": null,
-		"role": "USER",
-		"status": "ACTIVE",
-		"level": 1,
-		"createdAt": "2026-04-25T15:00:00"
-	}
+  "accessToken": "...",
+  "refreshToken": "...",
+  "tokenType": "Bearer",
+  "expiresIn": 1800,
+  "user": {
+    "id": 1,
+    "username": "demo_user",
+    "nickname": "Demo",
+    "email": "demo@example.com",
+    "avatarUrl": null,
+    "role": "USER",
+    "status": "ACTIVE",
+    "level": 1,
+    "createdAt": "2026-04-25T15:00:00"
+  }
 }
 ```
 
@@ -126,7 +126,7 @@
 
 ```json
 {
-	"refreshToken": "..."
+  "refreshToken": "..."
 }
 ```
 
@@ -134,9 +134,9 @@
 
 ```json
 {
-	"accessToken": "...",
-	"tokenType": "Bearer",
-	"expiresIn": 1800
+  "accessToken": "...",
+  "tokenType": "Bearer",
+  "expiresIn": 1800
 }
 ```
 
@@ -148,7 +148,7 @@
 
 ```json
 {
-	"refreshToken": "..."
+  "refreshToken": "..."
 }
 ```
 
@@ -168,15 +168,15 @@
 
 ```json
 {
-	"id": 1,
-	"username": "demo_user",
-	"nickname": "Demo",
-	"email": "demo@example.com",
-	"avatarUrl": null,
-	"role": "USER",
-	"status": "ACTIVE",
-	"level": 1,
-	"createdAt": "2026-04-25T15:00:00"
+  "id": 1,
+  "username": "demo_user",
+  "nickname": "Demo",
+  "email": "demo@example.com",
+  "avatarUrl": null,
+  "role": "USER",
+  "status": "ACTIVE",
+  "level": 1,
+  "createdAt": "2026-04-25T15:00:00"
 }
 ```
 
@@ -239,8 +239,8 @@
 
 1. JDK 17+（当前运行环境常用 JDK 21 也可）
 2. PostgreSQL（至少准备两个库）：
-	 1. `meow`
-	 2. `meow_storage`
+   1. `meow`
+   2. `meow_storage`
 3. 在后端目录准备 `.env`（可从 `.env.example` 复制）
 
 ### 4.2 启动命令
@@ -295,14 +295,14 @@ OSS storage MyBatis 会按数据库厂商选择 SQL：PostgreSQL 路径使用 `O
 ```powershell
 cd backend
 python -m pip install -r scripts/e2e/requirements.txt
-python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --skip-stress --keep-env
+python scripts/e2e/run-all.py --pg-user postgres --pg-password 你的数据库密码 --skip-stress --keep-env
 ```
 
 功能 + stress：
 
 ```powershell
 cd backend
-python scripts/e2e/run-all.py --pg-user postgres --pg-password funare --keep-env
+python scripts/e2e/run-all.py --pg-user postgres --pg-password 你的数据库密码 --keep-env
 ```
 
 说明：

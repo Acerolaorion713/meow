@@ -27,13 +27,13 @@
 
 本次已执行两轮真实 e2e/stress 验证：
 
-1. `.\.venv\Scripts\python.exe scripts\e2e\run-all.py --pg-user postgres --pg-password funare --skip-stress --include-integrity --include-persistence --keep-env`
+1. `.\.venv\Scripts\python.exe scripts\e2e\run-all.py --pg-user postgres --pg-password 你的数据库密码 --skip-stress --include-integrity --include-persistence --keep-env`
    - 结果：PASS
    - 功能 e2e：14/14 PASS
    - `integrity-report-after-functional`: `passed=True`
    - `persistence-report-seed`: `passed=True`
    - `persistence-report-after-app-restart`: `passed=True`
-2. `.\.venv\Scripts\python.exe scripts\e2e\run-all.py --pg-user postgres --pg-password funare --include-integrity --include-persistence --keep-env`
+2. `.\.venv\Scripts\python.exe scripts\e2e\run-all.py --pg-user postgres --pg-password 你的数据库密码 --include-integrity --include-persistence --keep-env`
    - 结果：PASS
    - 功能 e2e：14/14 PASS
    - `integrity-report-after-functional`: `passed=True`

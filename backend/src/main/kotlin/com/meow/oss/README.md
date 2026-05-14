@@ -42,6 +42,7 @@
 ```
 
 设计目的：
+
 1. 相同内容自动复用同一物理文件（去重）。
 2. 避免单目录文件数过多。
 3. 路径与 bucket/key 解耦，同一物理文件可被多个对象引用。
@@ -53,6 +54,7 @@
 **UploadPart** —— 客户端逐个上传分片。后端计算每片 SHA-256，按内容哈希落盘到 `parts/` 目录。非最后一片必须 >= `multipartMinPartSize`（默认 100MB）。重复上传同一 `partNumber` 会覆盖映射，若新老分片哈希不同则清理老分片文件（仅在无引用时）。
 
 **Complete** —— 校验三个阶段：
+
 1. 分片完整性：分片编号必须从 1 开始连续无缺漏，且数量等于 `totalParts`。
 2. 分片级校验：重读每片文件计算 SHA-256，与 UploadPart 阶段记录的哈希逐一比对。
 3. 对象级校验：流式拼接所有分片计算总 SHA-256 与 `totalSize`，与 Init 声明的值比对（哈希使用常量时间比较防时序攻击）。
@@ -88,11 +90,11 @@
 
 GC 是一个**全局维护操作**，分三个阶段执行：
 
-| 阶段 | 操作 | 作用域 |
-|------|------|--------|
-| 1. 过期上传 | 删除 `expires_at < now` 的 `multipart_upload` 及其 parts 和临时目录 | 全局 |
-| 2. 孤儿清单 | 遍历 `manifest/` 目录，删除无 `object_meta` 引用的清单及 `object_part` 行 | 全局 |
-| 3. 孤儿分片 | 对前两阶段收集的 partHash，删除在 `multipart_upload_part` 和 `object_part` 中均无引用的物理分片文件 | 全局 |
+| 阶段        | 操作                                                                                                | 作用域 |
+| ----------- | --------------------------------------------------------------------------------------------------- | ------ |
+| 1. 过期上传 | 删除 `expires_at < now` 的 `multipart_upload` 及其 parts 和临时目录                                 | 全局   |
+| 2. 孤儿清单 | 遍历 `manifest/` 目录，删除无 `object_meta` 引用的清单及 `object_part` 行                           | 全局   |
+| 3. 孤儿分片 | 对前两阶段收集的 partHash，删除在 `multipart_upload_part` 和 `object_part` 中均无引用的物理分片文件 | 全局   |
 
 > **为什么阶段 3 不能按 bucket 执行？** 分片文件按内容哈希存储，天然跨 bucket 共享。同一个分片可能同时被 `public` 和 `private` 桶的对象引用。若按 bucket A 执行 GC 时删除分片，bucket B 中的对象将损坏。
 
@@ -100,16 +102,17 @@ GC 是一个**全局维护操作**，分三个阶段执行：
 
 **触发方式**：
 
-| 方式 | 触发者 | 时机 |
-|------|--------|------|
+| 方式     | 触发者               | 时机                                                                                                          |
+| -------- | -------------------- | ------------------------------------------------------------------------------------------------------------- |
 | 定时调度 | `StorageGcScheduler` | 启动后 `gcInitialDelaySeconds`（默认 600s）首次执行，之后每 `gcFixedDelaySeconds`（默认 21600s = 6h）执行一次 |
-| 手动调用 | 管理员 | `POST /api/storage/admin/gc`（需 Bearer + ADMIN 角色） |
+| 手动调用 | 管理员               | `POST /api/storage/admin/gc`（需 Bearer + ADMIN 角色）                                                        |
 
 可通过 `meow.storage.local.gc-enabled: false` 关闭定时调度（手动调用不受影响）。
 
 #### 0.4.6 写令牌与读签名机制
 
 **写令牌（Write Token）**：
+
 - 算法：RS256 JWT
 - Header 含 `kid` 用于 JWKS 公钥匹配
 - Payload：`{iss, sub: "oss-write-token", action: "oss:PutObject", bucket, key, iat, exp}`
@@ -117,12 +120,14 @@ GC 是一个**全局维护操作**，分三个阶段执行：
 - TTL 默认 900s，范围限制 `[30s, 7d]`
 
 **JWKS 公钥管理**：
+
 - 启动时从 `jwksUrl`（支持 URL/`file:`/`classpath:`）拉取 JWKS
 - 缓存 TTL 由 `jwksCacheSeconds`（默认 300s）控制，使用 `ReentrantLock` 保证线程安全
 - 验签失败时自动强制刷新 JWKS 并重试一次（处理密钥轮换）
 - 若 `kid` 缺失但仅有一把密钥，降级使用该密钥
 
 **读签名（Read Signature）**：
+
 - 算法：HMAC-SHA256，密钥为 `tokenSecret`
 - 签名载荷：`"r:{bucket}:{key}:{expires}"`
 - 验证时使用常量时间比较（`MessageDigest.isEqual`）防时序攻击
@@ -140,13 +145,13 @@ GC 是一个**全局维护操作**，分三个阶段执行：
 
 Controller 层从请求路径提取 key（`AntPathMatcher` + URL 解码），Service 层做安全校验：
 
-| 检查项 | 规则 |
-|--------|------|
-| 空白 key | 拒绝 |
-| 首尾 `/` | 自动去除 |
+| 检查项       | 规则                                                          |
+| ------------ | ------------------------------------------------------------- |
+| 空白 key     | 拒绝                                                          |
+| 首尾 `/`     | 自动去除                                                      |
 | URL 编码穿越 | 拒绝 `%2e`（`.`）、`%2f`（`/`）、`%5c`（`\`）（不区分大小写） |
-| 字面反斜杠 | 拒绝 `\` |
-| 路径段 | 拒绝空白段、`.`、`..` |
+| 字面反斜杠   | 拒绝 `\`                                                      |
+| 路径段       | 拒绝空白段、`.`、`..`                                         |
 
 > 注：Spring Security 的 `StrictHttpFirewall` 在过滤器层也会拦截编码后的路径穿越，返回 400。
 
@@ -158,10 +163,10 @@ OSS 模块使用独立数据源（`storageDataSource`）和独立事务管理器
 
 Storage MyBatis `SqlSessionFactory` 配置了 `VendorDatabaseIdProvider`：
 
-| 数据库产品名 | databaseId | 用途 |
-|--------------|------------|------|
+| 数据库产品名 | databaseId   | 用途                                                                         |
+| ------------ | ------------ | ---------------------------------------------------------------------------- |
 | `PostgreSQL` | `postgresql` | 生产/e2e 使用 PostgreSQL 方言，例如 `ON CONFLICT` 和 `pg_advisory_xact_lock` |
-| `H2` | `h2` | test profile 使用 H2 兼容 SQL，例如 `MERGE ... KEY(...)` 和 no-op lock |
+| `H2`         | `h2`         | test profile 使用 H2 兼容 SQL，例如 `MERGE ... KEY(...)` 和 no-op lock       |
 
 这样可以保持真实 PostgreSQL 路径的并发语义，同时让默认 `.\mvnw.cmd test` 的 MockMvc/H2 集成测试继续作为快速回归。
 
@@ -189,8 +194,8 @@ Python HTTP client -> real Spring Boot process -> real PostgreSQL -> real filesy
 
 ```powershell
 cd backend
-python scripts\e2e\run-all.py --pg-user postgres --pg-password funare --skip-stress --keep-env
-python scripts\e2e\run-all.py --pg-user postgres --pg-password funare --keep-env
+python scripts\e2e\run-all.py --pg-user postgres --pg-password 你的数据库密码 --skip-stress --keep-env
+python scripts\e2e\run-all.py --pg-user postgres --pg-password 你的数据库密码 --keep-env
 ```
 
 ## 1. 路径模型与 S3 对照
