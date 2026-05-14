@@ -274,7 +274,7 @@ r:{bucket}:{key}:{expires}
 
 ## 9. 功能场景
 
-`oss_e2e.py` 当前按顺序运行 8 个场景。每个场景都会输出 `PASS` 或 `FAIL`，任何失败都会让脚本 exit code = 1。
+`oss_e2e.py` 当前按顺序运行功能场景。每个场景都会输出 `PASS` 或 `FAIL`，任何失败都会让脚本 exit code = 1。
 
 | 场景                | 覆盖内容                                                                     |
 | ------------------- | ---------------------------------------------------------------------------- |
@@ -283,8 +283,11 @@ r:{bucket}:{key}:{expires}
 | `write-token-scope` | write token 绑定 bucket/key，错误 key 或 bucket 返回 401                     |
 | `multipart-flow`    | 初始化分片、上传 3 个 part、complete、parts 查询、跨分片 Range、完整下载哈希 |
 | `delete`            | 删除对象后 GET/meta 返回 404                                                 |
-| `admin-gc`          | USER 调 GC 返回 403，ADMIN 调 GC 返回 200 且业务 code=0                      |
-| `key-validation`    | 非法 bucket、路径穿越、空白 key 返回 400                                     |
+| `admin-gc-auth`     | USER 调 GC 返回 403，ADMIN 调 GC 返回 200 且业务 code=0                      |
+| `gc-expired-multipart-cleanup` | 构造过期 multipart upload，验证 upload/part 行、临时目录和 part 文件被 GC 清理 |
+| `gc-orphan-manifest-cleanup` | 制造 orphan manifest，验证 manifest 文件、`object_part` 行和无引用 part 文件被 GC 清理 |
+| `gc-preserve-live-object-parts` | GC 清理过期 residue 时验证 live multipart object 仍可 GET，manifest/part 保留 |
+| `key-validation`    | 非法 bucket、路径穿越、空白 key、危险 raw encoded key 返回 400，且 DB 不写危险 key |
 | `dedupe-basic`      | 相同内容两个 key 复用同一 `file_hash` 和 `physical_path`，通过 DB 校验       |
 
 说明：
@@ -313,6 +316,7 @@ workload 列表：
 | ---------------------------- | -------------------------------------------------------------------------------------------------- |
 | `small-object-mixed`         | 并发小对象 PUT、meta、Range、GET、DELETE                                                           |
 | `same-key-race`              | 多 worker 并发覆盖同一个 key，验证服务不出现 500                                                   |
+| `same-key-put-delete-race`   | 多 worker 并发 PUT/DELETE 同一个 key，验证无 500，最终存在或不存在状态均自洽，且无普通 hash orphan |
 | `dedupe-race`                | 多 worker 上传相同 payload 到不同 key，并验证 DB 中 distinct `file_hash` 和 `physical_path` 都为 1 |
 | `multipart-heavy`            | 单对象大分片上传、complete、Range 和完整下载                                                       |
 | `multipart-concurrent-parts` | 同一 uploadId 的多个 part 并发上传                                                                 |
@@ -327,7 +331,7 @@ stress 报告中的关键字段：
 | `totalRequests`          | 总请求数                                         |
 | `success`                | 2xx/3xx 请求数                                   |
 | `failed`                 | 非 2xx/3xx 请求数                                |
-| `expectedRejects`        | 明确预期的拒绝，例如 private sign 篡改产生的 401 |
+| `expectedRejects`        | 明确预期的拒绝，例如 private sign 篡改产生的 401，或 PUT/DELETE 竞争中对象不存在产生的 404 |
 | `unexpectedFailed`       | 非预期失败数，必须为 0 才算通过                  |
 | `validationFailures`     | workload 级 DB/文件校验失败数                    |
 | `statusCodeDistribution` | HTTP 状态码分布                                  |

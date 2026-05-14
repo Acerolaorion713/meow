@@ -13,6 +13,7 @@
 7. [2026-05-11 - OSS 清单化收敛与文档对齐](./devlog/2026-05-11-oss-manifest-alignment.md)
 8. [2026-05-12 - OSS 断点续传、GC、Python e2e 与并发写修复](./devlog/2026-05-12-oss-resume-gc.md)
 9. [2026-05-13 - OSS e2e 持久化、完整性与负向场景增强](./devlog/2026-05-13-oss-e2e-integrity-persistence.md)
+10. [2026-05-14 - OSS JWKS 轮换、删除锁、manifest 发布与安全回归](./devlog/2026-05-14-oss-jwks-delete-lock-manifest-security.md)
 
 ## 维护约定
 

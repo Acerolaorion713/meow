@@ -59,7 +59,7 @@
 2. 分片级校验：重读每片文件计算 SHA-256，与 UploadPart 阶段记录的哈希逐一比对。
 3. 对象级校验：流式拼接所有分片计算总 SHA-256 与 `totalSize`，与 Init 声明的值比对（哈希使用常量时间比较防时序攻击）。
 
-校验通过后生成清单（manifest JSON），记录 `fileHash`、`totalSize`、`partSize` 和排序后的 `[{partNumber, partHash, size}]` 列表。清单原子写入后，`object_meta` 记录 `storage_type = "manifest"`，`object_part` 表记录分片映射。之后删除 `multipart_upload` 和 `multipart_upload_part` 行，清理临时目录。
+校验通过后生成清单（manifest JSON），记录 `fileHash`、`totalSize`、`partSize` 和排序后的 `[{partNumber, partHash, size}]` 列表。清单先写入临时文件，再优先通过 `ATOMIC_MOVE` 发布；如果底层文件系统不支持原子移动，则 fallback 为 replace move，并依赖 manifest/hash/integrity 校验发现异常。发布后，`object_meta` 记录 `storage_type = "manifest"`，`object_part` 表记录分片映射。之后删除 `multipart_upload` 和 `multipart_upload_part` 行，清理临时目录。
 
 **过期处理**：上传任务的 `expiresAt` 到期后，写操作会直接拒绝（返回 "上传任务已过期"），GC 会异步清理。
 
@@ -98,7 +98,7 @@ GC 是一个**全局维护操作**，分三个阶段执行：
 
 > **为什么阶段 3 不能按 bucket 执行？** 分片文件按内容哈希存储，天然跨 bucket 共享。同一个分片可能同时被 `public` 和 `private` 桶的对象引用。若按 bucket A 执行 GC 时删除分片，bucket B 中的对象将损坏。
 
-普通小文件的内容哈希文件不通过 GC 主动全盘扫描删除；其无引用清理由对象删除、覆盖写和同 key 写入串行化共同保证。对同一 `(bucket, key)` 的 PutObject / CompleteMultipartUpload 会在 PostgreSQL 事务内获取对象级 advisory lock，避免并发覆盖时先后写入不同 hash 后留下无引用普通文件。
+普通小文件的内容哈希文件不通过 GC 主动全盘扫描删除；其无引用清理由对象删除、覆盖写和同 key 写入串行化共同保证。对同一 `(bucket, key)` 的 PutObject / CompleteMultipartUpload / DeleteObject 会在 PostgreSQL 事务内获取对象级 advisory lock，避免并发覆盖或删除竞态留下不一致状态。
 
 **触发方式**：
 
@@ -123,7 +123,7 @@ GC 是一个**全局维护操作**，分三个阶段执行：
 
 - 启动时从 `jwksUrl`（支持 URL/`file:`/`classpath:`）拉取 JWKS
 - 缓存 TTL 由 `jwksCacheSeconds`（默认 300s）控制，使用 `ReentrantLock` 保证线程安全
-- 验签失败时自动强制刷新 JWKS 并重试一次（处理密钥轮换）
+- 验签失败时自动强制刷新 JWKS 并重试一次；即使缓存 TTL 未过期，也会绕过缓存重新拉取（处理运行中密钥轮换）
 - 若 `kid` 缺失但仅有一把密钥，降级使用该密钥
 
 **读签名（Read Signature）**：
@@ -136,22 +136,22 @@ GC 是一个**全局维护操作**，分三个阶段执行：
 #### 0.4.7 并发控制
 
 - **分片完成锁**：`completeMultipartUpload` 使用 `ConcurrentHashMap<uploadId, ReentrantLock>` 防止同一 `uploadId` 被并发完成。锁在 `finally` 中释放并无等待线程时从 Map 移除，防止内存泄漏。
-- **对象级事务锁**：`putObject` 和 `completeMultipartUpload` 会在 PostgreSQL 事务内执行 `pg_advisory_xact_lock(hashtext(bucket), hashtext(key))`，串行化同一 `(bucket, key)` 的覆盖写。这样可以避免同 key 并发 PUT 触发唯一键竞争，也避免不同内容并发覆盖后留下无引用普通物理文件。
+- **对象级事务锁**：`putObject`、`completeMultipartUpload` 和 `deleteObject` 会在 PostgreSQL 事务内执行 `pg_advisory_xact_lock(hashtext(bucket), hashtext(key))`，串行化同一 `(bucket, key)` 的 PUT、multipart complete、DELETE。这样可以避免同 key 并发 PUT/DELETE 触发竞态，也避免不同内容并发覆盖后留下无引用普通物理文件。
 - **原子 upsert**：`object_meta` 覆盖写使用数据库 upsert。PostgreSQL 运行时使用 `INSERT ... ON CONFLICT (bucket_name, object_key) DO UPDATE`；H2 test profile 使用 `MERGE ... KEY(bucket_name, object_key)`，由 MyBatis `databaseId` 自动选择。
 - **事务边界**：`putObject`、`deleteObject`、`completeMultipartUpload`、`runGarbageCollector` 标记 `@Transactional`（使用独立 `storageTransactionManager`）。DB 操作在事务内，回滚时自动撤销；文件系统操作不受事务保护，catch 块中手动清理临时文件。
-- **删除并发约束**：对象级 advisory lock 当前覆盖 PutObject / CompleteMultipartUpload 的写入竞争；DeleteObject 仍按现有事务和引用计数逻辑执行。需要强一致删除/覆盖竞态语义时，应进一步把 DeleteObject 纳入同一对象级锁。
+- **UploadPart 限制**：`uploadPart` 是“文件先行 + DB 映射更新 + GC/integrity 补偿”的路径，不声称文件系统与 DB 被单个 Spring 事务严格原子覆盖。当前依赖 `partHash` 内容寻址、complete 阶段逐片 hash 校验、GC 和 e2e integrity 检查保证最终一致性。Future 工作是增强失败补偿、事务边界和 orphan part 自动清理。
 
 #### 0.4.8 对象 Key 校验规则
 
-Controller 层从请求路径提取 key（`AntPathMatcher` + URL 解码），Service 层做安全校验：
+Controller 层从请求路径提取 key，并先检查 raw encoded key 中的危险编码；Service 层再校验 decode 后的路径段：
 
 | 检查项       | 规则                                                          |
 | ------------ | ------------------------------------------------------------- |
 | 空白 key     | 拒绝                                                          |
 | 首尾 `/`     | 自动去除                                                      |
-| URL 编码穿越 | 拒绝 `%2e`（`.`）、`%2f`（`/`）、`%5c`（`\`）（不区分大小写） |
+| raw URL 编码穿越 | Controller 拒绝 `%2e`（`.`）、`%2f`（`/`）、`%5c`（`\`）（不区分大小写） |
 | 字面反斜杠   | 拒绝 `\`                                                      |
-| 路径段       | 拒绝空白段、`.`、`..`                                         |
+| decoded 路径段 | Service 拒绝空白段、`.`、`..`，并继续拒绝 decoded 后残留的危险编码与反斜杠 |
 
 > 注：Spring Security 的 `StrictHttpFirewall` 在过滤器层也会拦截编码后的路径穿越，返回 400。
 
@@ -180,9 +180,9 @@ OSS 端到端测试位于 [scripts/e2e/README.md](../../../../../../scripts/e2e/
 4. private read HMAC 签名。
 5. multipart 流程和跨分片 Range。
 6. admin GC 权限。
-7. key 校验。
+7. key 校验（含 raw encoded key 拦截）。
 8. dedupe 数据库校验。
-9. same-key 并发覆盖、dedupe race、range-heavy、private sign-heavy 等 stress workload。
+9. same-key 并发覆盖、same-key PUT/DELETE 竞争、dedupe race、range-heavy、private sign-heavy、GC residue 等 stress workload。
 
 端到端测试不调用 `/api/auth/register` 或 `/api/auth/login`，也不使用 MockMvc/H2/fake storage。它的验收链路是：
 
@@ -544,8 +544,9 @@ JSON 接口统一返回 `ApiResponse<T>`：
 说明：
 
 1. 仅管理员可调用。
-2. 清理过期上传任务、孤儿分片与未被引用的清单文件。
+2. 清理过期 multipart upload、`multipart_upload_part` 行、临时 upload 目录、无引用 part 文件、无引用 manifest、`object_part` 行。
 3. 普通小文件 hash 文件不做 GC 全盘扫描；其无引用清理由删除/覆盖路径的引用计数和同 key 写入事务锁保证。
+4. 当前 functional e2e 覆盖 ADMIN/USER 权限、过期 multipart 清理、孤儿 manifest 清理、保留 live multipart parts；stress 覆盖 `gc-with-residue-cleanup`；integrity runner 在 after-gc/after-stress 阶段严格检查 orphan manifest/part 文件为 0。
 
 > **设计说明：为什么 GC 接口不使用 `/file/{bucket}/{key}` 风格？**
 >

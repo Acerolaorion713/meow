@@ -202,8 +202,13 @@
 
 补充说明：
 
-1. 完成分片不会合并大文件，而是写入清单（manifest）并校验总大小与最终哈希。
+1. 完成分片不会合并大文件，而是写入清单（manifest）并校验总大小与最终哈希；manifest 先写临时文件，再优先 `ATOMIC_MOVE` 发布，不支持时 fallback 为 replace move。
 2. Range 读会按清单流式拼接输出，不依赖单一大文件。
+3. 写令牌使用 RS256 + JWKS；验签失败时会 force refresh JWKS 并重试一次，即使缓存 TTL 未过期也会重新拉取。
+4. PUT、multipart complete、DELETE 对同一 bucket/key 使用对象级事务锁串行化。
+5. `uploadPart` 不声称文件系统与 DB 在单个事务中严格原子；当前依赖 partHash、complete 校验、GC 和 integrity e2e 做最终一致性补偿。
+6. Controller 拦截 raw encoded key 中的危险编码，Service 校验 decoded path 段，拒绝空段、`.`、`..`、反斜杠等危险路径。
+7. GC 会清理过期 multipart upload、`multipart_upload_part` 行、临时 upload 目录、无引用 part 文件、无引用 manifest 和 `object_part` 行。
 
 写令牌/读签名接口：
 
