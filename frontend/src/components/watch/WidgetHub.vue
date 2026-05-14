@@ -10,6 +10,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'toggle-widget': [key: string]
+  'reset-widgets': []
   'update:hubPos': [pos: { x: number; y: number }]
 }>()
 
@@ -25,10 +26,11 @@ const buttons = [
   { key: 'info', label: 'Info', icon: 'mdi-information', colorStart: '#10b981', colorEnd: '#059669' },
   { key: 'comments', label: 'Chat', icon: 'mdi-message-text', colorStart: '#f59e0b', colorEnd: '#d97706' },
   { key: 'notes', label: 'Notes', icon: 'mdi-notebook-edit', colorStart: '#f43f5e', colorEnd: '#e11d48' },
+  { key: 'reset', label: 'Reset', icon: 'mdi-crosshairs-gps', colorStart: '#0ea5e9', colorEnd: '#0284c7', action: 'reset' },
 ]
 
 const RADIUS = 88
-const ANGLES = [-150, -120, -90, -60, -30]
+const ANGLES = [-165, -135, -105, -75, -45, -15]
 
 function getButtonStyle(index: number) {
   const rad = ((ANGLES[index] ?? 0) * Math.PI) / 180
@@ -101,46 +103,31 @@ function onCenterClick(): void {
 </script>
 
 <template>
-  <div
-    class="widget-hub"
-    :class="{ 'widget-hub--dragging': isDragging && hasMoved }"
-    :style="{
-      position: 'absolute',
-      left: `calc(50% - 32px + ${props.hubPos.x}px)`,
-      top: `calc(100% - 100px + ${props.hubPos.y}px)`,
-      zIndex: 10000,
-      cursor: isDragging && hasMoved ? 'grabbing' : 'grab',
-    }"
-  >
+  <div class="widget-hub" :class="{ 'widget-hub--dragging': isDragging && hasMoved }" :style="{
+    position: 'absolute',
+    left: `calc(50% - 32px + ${props.hubPos.x}px)`,
+    top: `calc(100% - 100px + ${props.hubPos.y}px)`,
+    zIndex: 10000,
+    cursor: isDragging && hasMoved ? 'grabbing' : 'grab',
+  }">
     <!-- Radial buttons -->
-    <div
-      v-for="(btn, i) in buttons"
-      :key="btn.key"
-      class="hub-radial-btn-wrap"
-      :style="{
-        position: 'absolute',
-        left: 0,
-        top: 0,
-        transition: 'transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease',
-        ...getButtonStyle(i),
-      }"
-    >
+    <div v-for="(btn, i) in buttons" :key="btn.key" class="hub-radial-btn-wrap" :style="{
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      transition: 'transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease',
+      ...getButtonStyle(i),
+    }">
       <div class="hub-btn-group">
-        <button
-          class="hub-radial-btn"
-          :class="{ 'hub-radial-btn--active': widgets[btn.key]?.isOpen }"
-          :style="
-            widgets[btn.key]?.isOpen
+        <button class="hub-radial-btn"
+          :class="{ 'hub-radial-btn--active': btn.action !== 'reset' && widgets[btn.key]?.isOpen }" :style="btn.action !== 'reset' && widgets[btn.key]?.isOpen
               ? {
-                  background: `linear-gradient(135deg, ${btn.colorStart}, ${btn.colorEnd})`,
-                  color: '#fff',
-                  borderColor: 'rgba(255,255,255,0.4)',
-                }
+                background: `linear-gradient(135deg, ${btn.colorStart}, ${btn.colorEnd})`,
+                color: '#fff',
+                borderColor: 'rgba(255,255,255,0.4)',
+              }
               : {}
-          "
-          @pointerdown.stop
-          @click="emit('toggle-widget', btn.key)"
-        >
+            " @pointerdown.stop @click="btn.action === 'reset' ? emit('reset-widgets') : emit('toggle-widget', btn.key)">
           <v-icon :icon="btn.icon" size="18" />
         </button>
         <span class="hub-tooltip">{{ btn.label }}</span>
@@ -148,17 +135,8 @@ function onCenterClick(): void {
     </div>
 
     <!-- Center trigger button (draggable, click toggles menu) -->
-    <button
-      class="hub-center-btn"
-      @pointerdown="onHubPointerDown"
-      @click="onCenterClick"
-    >
-      <v-icon
-        icon="mdi-menu"
-        size="24"
-        class="hub-menu-icon"
-        :class="{ 'hub-menu-icon--open': isOpen }"
-      />
+    <button class="hub-center-btn" @pointerdown="onHubPointerDown" @click="onCenterClick">
+      <v-icon icon="mdi-menu" size="24" class="hub-menu-icon" :class="{ 'hub-menu-icon--open': isOpen }" />
     </button>
   </div>
 </template>

@@ -96,6 +96,72 @@ function handleTearOff(widgetName: string, clientX: number, clientY: number): vo
   tearOffDragSeq.value += 1
 }
 
+function clampToWorkspace(x: number, y: number, size: { width: number; height: number }): { x: number; y: number } {
+  const rect = workspaceRef.value?.getBoundingClientRect()
+  if (!rect) return { x: Math.max(0, x), y: Math.max(0, y) }
+  return {
+    x: Math.max(0, Math.min(x, rect.width - size.width)),
+    y: Math.max(0, Math.min(y, rect.height - size.height)),
+  }
+}
+
+function resetWidgetsToCenter(): void {
+  const rect = workspaceRef.value?.getBoundingClientRect()
+  const W = rect?.width ?? window.innerWidth
+  const H = rect?.height ?? window.innerHeight - 64
+
+  const pad = 16
+  const gap = 16
+  const stackGap = 12
+  const innerW = Math.max(0, W - pad * 2)
+  const innerH = Math.max(0, H - pad * 2)
+
+  const rightW = Math.min(420, Math.max(320, Math.floor(innerW * 0.32)))
+  const leftW = Math.max(360, innerW - rightW - gap)
+
+  const playerW = Math.max(520, Math.min(leftW, Math.floor(leftW)))
+  let playerH = Math.round(playerW * 9 / 16) + 44
+  const playerMaxH = Math.floor(innerH * 0.62)
+  if (playerH > playerMaxH) {
+    playerH = Math.max(240, Math.min(playerMaxH, playerH))
+  }
+
+  const infoH = Math.max(200, Math.min(240, innerH - playerH - gap))
+
+  const tutorialH = Math.max(300, Math.min(Math.floor(innerH * 0.55), innerH - gap - 280))
+  const bottomH = Math.max(280, innerH - tutorialH - gap)
+  const commentsH = Math.max(280, Math.min(Math.floor((bottomH - stackGap) * 0.5), 360))
+  const notesH = Math.max(260, bottomH - stackGap - commentsH)
+
+  const leftX = pad
+  const rightX = leftX + leftW + gap
+  const topY = pad
+  const infoY = topY + playerH + gap
+  const commentsY = topY + tutorialH + gap
+  const notesY = commentsY + commentsH + stackGap
+
+  layoutStore.tilingTree.root = null
+
+  const layout = {
+    player: { x: leftX, y: topY, width: playerW, height: playerH },
+    tutorial: { x: rightX, y: topY, width: rightW, height: tutorialH },
+    info: { x: leftX, y: infoY, width: leftW, height: infoH },
+    comments: { x: rightX, y: commentsY, width: rightW, height: commentsH },
+    notes: { x: rightX, y: notesY, width: rightW, height: notesH },
+  } satisfies Record<WidgetKey, { x: number; y: number; width: number; height: number }>
+
+  for (const key of WIDGET_KEYS) {
+    const size = { width: layout[key].width, height: layout[key].height }
+    const pos = clampToWorkspace(layout[key].x, layout[key].y, size)
+
+    widgets[key].isOpen = true
+    widgets[key].size = size
+    widgets[key].pos = pos
+    topZ.value += 1
+    widgets[key].z = topZ.value
+  }
+}
+
 // ---- Computed defaults ----
 
 function calcDefaultWidgets() {
@@ -149,13 +215,13 @@ const ghostStyle = computed(() => {
   const H = rect.height
 
   const map: Record<string, { left: string; top: string; width: string; height: string }> = {
-    'left':        { left: '0', top: '0', width: `${W / 2}px`, height: `${H}px` },
-    'right':       { left: `${W / 2}px`, top: '0', width: `${W / 2}px`, height: `${H}px` },
-    'top':         { left: '0', top: '0', width: `${W}px`, height: `${H}px` },
-    'left-top':    { left: '0', top: '0', width: `${W / 2}px`, height: `${H / 2}px` },
+    'left': { left: '0', top: '0', width: `${W / 2}px`, height: `${H}px` },
+    'right': { left: `${W / 2}px`, top: '0', width: `${W / 2}px`, height: `${H}px` },
+    'top': { left: '0', top: '0', width: `${W}px`, height: `${H}px` },
+    'left-top': { left: '0', top: '0', width: `${W / 2}px`, height: `${H / 2}px` },
     'left-bottom': { left: '0', top: `${H / 2}px`, width: `${W / 2}px`, height: `${H / 2}px` },
-    'right-top':   { left: `${W / 2}px`, top: '0', width: `${W / 2}px`, height: `${H / 2}px` },
-    'right-bottom':{ left: `${W / 2}px`, top: `${H / 2}px`, width: `${W / 2}px`, height: `${H / 2}px` },
+    'right-top': { left: `${W / 2}px`, top: '0', width: `${W / 2}px`, height: `${H / 2}px` },
+    'right-bottom': { left: `${W / 2}px`, top: `${H / 2}px`, width: `${W / 2}px`, height: `${H / 2}px` },
   }
 
   return map[ghostZone.value] || null
@@ -166,26 +232,16 @@ const ghostStyle = computed(() => {
   <div ref="workspaceRef" class="watch-workspace">
     <!-- ====== Layer 1: Tiling Layer (lower z-index, splitpanes grid) ====== -->
     <div v-if="layoutStore.tilingTree.root" class="tiling-layer">
-      <TilingNode
-        :node="layoutStore.tilingTree.root"
-        @tear-off="handleTearOff"
-      >
+      <TilingNode :node="layoutStore.tilingTree.root" @tear-off="handleTearOff">
         <template #player>
-          <WatchVideoPlayer
-            :current-time="currentTime" :is-playing="isPlaying" :duration="duration"
-            @update:current-time="currentTime = $event"
-            @update:is-playing="isPlaying = $event"
-            @update:duration="duration = $event"
-          />
+          <WatchVideoPlayer :current-time="currentTime" :is-playing="isPlaying" :duration="duration"
+            @update:current-time="currentTime = $event" @update:is-playing="isPlaying = $event"
+            @update:duration="duration = $event" />
         </template>
         <template #tutorial>
-          <WatchTutorial
-            :source="tutorialSource" :current-time="currentTime" :is-playing="isPlaying"
-            :active-page="activePage" :tldr-mode="tldrMode"
-            @update:active-page="activePage = $event"
-            @update:tldr-mode="tldrMode = $event"
-            @seek="seekTo" @play="startPlaying"
-          />
+          <WatchTutorial :source="tutorialSource" :current-time="currentTime" :is-playing="isPlaying"
+            :active-page="activePage" :tldr-mode="tldrMode" @update:active-page="activePage = $event"
+            @update:tldr-mode="tldrMode = $event" @seek="seekTo" @play="startPlaying" />
         </template>
         <template #info>
           <WatchInfo :video="video" />
@@ -200,70 +256,38 @@ const ghostStyle = computed(() => {
     </div>
 
     <!-- ====== Layer 2: Floating Layer (higher z-index, absolute positioning) ====== -->
-    <FloatingWidget
-      v-for="key in WIDGET_KEYS"
-      :key="key"
-      v-show="isFloating(key)"
-      :position="widgets[key].pos"
-      :size="widgets[key].size"
-      :z-index="widgets[key].z"
-      :title="WIDGET_TITLES[key]"
-      :icon="WIDGET_ICONS[key]"
-      :dark-header="key === 'player'"
-      :min-width="{ player:360, tutorial:320, info:340, comments:320, notes:320 }[key]"
-      :min-height="{ player:240, tutorial:300, info:200, comments:280, notes:260 }[key]"
-      :container-el="workspaceRef"
-      :widget-key="key"
-      :tear-off-drag-key="tearOffDragKey"
-      :tear-off-drag-seq="tearOffDragSeq"
-      :tear-off-drag-pos="tearOffDragClientPos"
-      @update:position="widgets[key].pos = $event"
-      @update:size="widgets[key].size = $event"
-      @focus="focusWidget(key)"
-      @close="toggleWidget(key)"
-      @ghost-zone="ghostZone = $event"
-      @snap-to-tiling="handleSnapToTiling(key, $event)"
-    >
-      <WatchVideoPlayer
-        v-if="key === 'player'"
-        :current-time="currentTime" :is-playing="isPlaying" :duration="duration"
-        @update:current-time="currentTime = $event"
-        @update:is-playing="isPlaying = $event"
-        @update:duration="duration = $event"
-      />
-      <WatchTutorial
-        v-else-if="key === 'tutorial'"
-        :source="tutorialSource" :current-time="currentTime" :is-playing="isPlaying"
-        :active-page="activePage" :tldr-mode="tldrMode"
-        @update:active-page="activePage = $event"
-        @update:tldr-mode="tldrMode = $event"
-        @seek="seekTo" @play="startPlaying"
-      />
+    <FloatingWidget v-for="key in WIDGET_KEYS" :key="key" v-show="isFloating(key)" :position="widgets[key].pos"
+      :size="widgets[key].size" :z-index="widgets[key].z" :title="WIDGET_TITLES[key]" :icon="WIDGET_ICONS[key]"
+      :dark-header="key === 'player'" :min-width="{ player: 360, tutorial: 320, info: 340, comments: 320, notes: 320 }[key]"
+      :min-height="{ player: 240, tutorial: 300, info: 200, comments: 280, notes: 260 }[key]" :container-el="workspaceRef"
+      :widget-key="key" :tear-off-drag-key="tearOffDragKey" :tear-off-drag-seq="tearOffDragSeq"
+      :tear-off-drag-pos="tearOffDragClientPos" @update:position="widgets[key].pos = $event"
+      @update:size="widgets[key].size = $event" @focus="focusWidget(key)" @close="toggleWidget(key)"
+      @ghost-zone="ghostZone = $event" @snap-to-tiling="handleSnapToTiling(key, $event)">
+      <WatchVideoPlayer v-if="key === 'player'" :current-time="currentTime" :is-playing="isPlaying" :duration="duration"
+        @update:current-time="currentTime = $event" @update:is-playing="isPlaying = $event"
+        @update:duration="duration = $event" />
+      <WatchTutorial v-else-if="key === 'tutorial'" :source="tutorialSource" :current-time="currentTime"
+        :is-playing="isPlaying" :active-page="activePage" :tldr-mode="tldrMode"
+        @update:active-page="activePage = $event" @update:tldr-mode="tldrMode = $event" @seek="seekTo"
+        @play="startPlaying" />
       <WatchInfo v-else-if="key === 'info'" :video="video" />
       <WatchComments v-else-if="key === 'comments'" />
       <WatchNotes v-else-if="key === 'notes'" />
     </FloatingWidget>
 
     <!-- Ghost zone preview overlay -->
-    <div
-      v-if="ghostStyle"
-      class="ghost-zone-overlay"
-      :style="{
-        left: ghostStyle.left,
-        top: ghostStyle.top,
-        width: ghostStyle.width,
-        height: ghostStyle.height,
-      }"
-    />
+    <div v-if="ghostStyle" class="ghost-zone-overlay" :style="{
+      left: ghostStyle.left,
+      top: ghostStyle.top,
+      width: ghostStyle.width,
+      height: ghostStyle.height,
+    }" />
 
     <!-- Widget Hub -->
-    <WidgetHub
-      :widgets="widgets"
-      :container-el="workspaceRef"
-      :hub-pos="layoutStore.widgets.hubPos"
-      @toggle-widget="toggleWidget($event as WidgetKey)"
-      @update:hub-pos="layoutStore.widgets.hubPos = $event"
-    />
+    <WidgetHub :widgets="widgets" :container-el="workspaceRef" :hub-pos="layoutStore.widgets.hubPos"
+      @toggle-widget="toggleWidget($event as WidgetKey)" @reset-widgets="resetWidgetsToCenter"
+      @update:hub-pos="layoutStore.widgets.hubPos = $event" />
   </div>
 </template>
 
@@ -297,8 +321,13 @@ const ghostStyle = computed(() => {
 }
 
 @keyframes ghost-zone-pulse {
-  from { opacity: 0.6; }
-  to { opacity: 1; }
+  from {
+    opacity: 0.6;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 /* ---- Splitpanes theme overrides ---- */
