@@ -1,0 +1,239 @@
+package com.meow.oss.integration
+
+import com.meow.common.exception.ErrorCode
+import java.util.Base64
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Test
+import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
+import org.springframework.mock.web.MockMultipartFile
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.request
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+
+@Tag("ci")
+class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
+
+    @BeforeEach
+    fun beforeEach() {
+        cleanStorageDirectories()
+    }
+
+    @AfterEach
+    fun afterEach() {
+        cleanStorageDirectories()
+    }
+
+    @Test
+    fun shouldSupportPrivateReadBySignature() {
+        val accessToken = createAccessToken("storage_user_private")
+        val key = "secret/hello.txt"
+        val writeToken = createWriteToken(accessToken, "private", key)
+
+        val uploadFile = MockMultipartFile("file", "hello.txt", MediaType.TEXT_PLAIN_VALUE, "private-data".toByteArray())
+
+        mockMvc.perform(
+            multipart("/file/private/$key")
+                .file(uploadFile)
+                .with { request -> request.method = "PUT"; request }
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                .header("X-Write-Token", writeToken),
+        ).andExpect(status().isOk)
+
+        mockMvc.perform(get("/file/private/$key"))
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+
+        val signResult = mockMvc.perform(
+            post("/file/private/$key")
+                .param("signRead", "1")
+                .param("expireSeconds", "300")
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+        ).andExpect(status().isOk)
+            .andReturn()
+
+        val signJson = jsonTestUtil.readTree(signResult.response.contentAsString)
+        val expires = signJson.path("data").path("expires").asLong()
+        val sign = signJson.path("data").path("sign").asText()
+
+        val privateDownloadResult = mockMvc.perform(
+            get("/file/private/$key")
+                .param("expires", expires.toString())
+                .param("sign", sign),
+        ).andExpect(request().asyncStarted())
+            .andReturn()
+
+        mockMvc.perform(asyncDispatch(privateDownloadResult))
+            .andExpect(status().isOk)
+            .andExpect(content().string("private-data"))
+    }
+
+    @Test
+    fun shouldRejectInvalidWriteTokenAndExpiredPrivateSignature() {
+        val accessToken = createAccessToken("storage_user_invalid_token")
+        val key = "secure/check.txt"
+        val validWriteToken = createWriteToken(accessToken, "private", key)
+
+        val uploadFile = MockMultipartFile("file", "check.txt", MediaType.TEXT_PLAIN_VALUE, "security-data".toByteArray())
+
+        mockMvc.perform(
+            multipart("/file/private/$key")
+                .file(uploadFile)
+                .with { request -> request.method = "PUT"; request }
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                .header("X-Write-Token", "bad.token"),
+        ).andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+
+        mockMvc.perform(
+            multipart("/file/private/$key")
+                .file(uploadFile)
+                .with { request -> request.method = "PUT"; request }
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                .header("X-Write-Token", validWriteToken),
+        ).andExpect(status().isOk)
+
+        val signResult = mockMvc.perform(
+            post("/file/private/$key")
+                .param("signRead", "1")
+                .param("expireSeconds", "30")
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+        ).andExpect(status().isOk)
+            .andReturn()
+
+        val sign = jsonTestUtil.readTree(signResult.response.contentAsString).path("data").path("sign").asText()
+
+        mockMvc.perform(get("/file/private/$key").param("expires", "1").param("sign", sign))
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_EXPIRED.code))
+    }
+
+    @Test
+    fun shouldRejectWriteTokenWhenBucketOrKeyDoesNotMatch() {
+        val accessToken = createAccessToken("storage_user_token_scope")
+
+        val keyA = "token/a.txt"
+        val keyB = "token/b.txt"
+        val tokenForA = createWriteToken(accessToken, "public", keyA)
+        val tokenForB = createWriteToken(accessToken, "public", keyB)
+        val uploadFile = MockMultipartFile("file", "a.txt", MediaType.TEXT_PLAIN_VALUE, "token-check".toByteArray())
+
+        mockMvc.perform(
+            multipart("/file/public/$keyB")
+                .file(uploadFile)
+                .with { request -> request.method = "PUT"; request }
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                .header("X-Write-Token", tokenForA),
+        ).andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+
+        mockMvc.perform(
+            multipart("/file/private/$keyA")
+                .file(uploadFile)
+                .with { request -> request.method = "PUT"; request }
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                .header("X-Write-Token", tokenForA),
+        ).andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+
+        val declaredContent = "part-data".toByteArray()
+        val initiateResult = mockMvc.perform(
+            post("/file/public/$keyA")
+                .param("uploads", "1")
+            .param("totalSize", declaredContent.size.toString())
+            .param("fileHash", sha256Hex(declaredContent))
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                .header("X-Write-Token", tokenForA),
+        ).andExpect(status().isOk)
+            .andReturn()
+        val uploadId = jsonTestUtil.readTree(initiateResult.response.contentAsString).path("data").path("uploadId").asText()
+
+        val partFile = MockMultipartFile("file", "part", MediaType.APPLICATION_OCTET_STREAM_VALUE, "part-data".toByteArray())
+        mockMvc.perform(
+            multipart("/file/public/$keyB")
+                .file(partFile)
+                .with { request -> request.method = "PUT"; request }
+                .param("uploadId", uploadId)
+                .param("partNumber", "1")
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                .header("X-Write-Token", tokenForB),
+        ).andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_UPLOAD_NOT_FOUND.code))
+    }
+
+    @Test
+    fun shouldRejectReadSignatureWhenKeyOrExpiresTampered() {
+        val accessToken = createAccessToken("storage_user_sign_tamper")
+        val key = "signed/tamper.txt"
+        val writeToken = createWriteToken(accessToken, "private", key)
+
+        val uploadFile = MockMultipartFile("file", "tamper.txt", MediaType.TEXT_PLAIN_VALUE, "tamper-test".toByteArray())
+        mockMvc.perform(
+            multipart("/file/private/$key")
+                .file(uploadFile)
+                .with { request -> request.method = "PUT"; request }
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                .header("X-Write-Token", writeToken),
+        ).andExpect(status().isOk)
+
+        val (expires, sign) = createReadSignature(accessToken, "private", key)
+
+        mockMvc.perform(
+            get("/file/private/signed/tamper-other.txt")
+                .param("expires", expires.toString())
+                .param("sign", sign),
+        ).andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+
+        mockMvc.perform(
+            get("/file/private/$key")
+                .param("expires", (expires + 60).toString())
+                .param("sign", sign),
+        ).andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+
+        mockMvc.perform(get("/file/private/$key").param("expires", expires.toString()))
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+
+        mockMvc.perform(get("/file/private/$key").param("sign", sign))
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+    }
+
+    @Test
+    fun shouldIssueWriteTokenAsJwtWithScopedClaims() {
+        val accessToken = createAccessToken("storage_user_jwt")
+        val key = "secure/jwt-scope.txt"
+        val token = createWriteToken(accessToken, "public", key)
+
+        val parts = token.split('.')
+        org.assertj.core.api.Assertions.assertThat(parts).hasSize(3)
+
+        val payloadJson = String(Base64.getUrlDecoder().decode(parts[1]))
+        val payload = jsonTestUtil.readTree(payloadJson)
+
+        org.assertj.core.api.Assertions.assertThat(payload.path("bucket").asText()).isEqualTo("public")
+        org.assertj.core.api.Assertions.assertThat(payload.path("key").asText()).isEqualTo(key)
+        org.assertj.core.api.Assertions.assertThat(payload.path("action").asText()).isEqualTo("oss:PutObject")
+        org.assertj.core.api.Assertions.assertThat(payload.path("exp").asLong()).isGreaterThan(0L)
+    }
+
+    @Test
+    fun shouldRejectGcWhenNotAdmin() {
+        val accessToken = createAccessToken("storage_user_gc")
+
+        mockMvc.perform(
+            post("/api/storage/admin/gc")
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken)),
+        ).andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(ErrorCode.FORBIDDEN.code))
+    }
+}

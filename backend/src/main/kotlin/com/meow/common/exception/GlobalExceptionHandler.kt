@@ -6,8 +6,10 @@ import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.security.authorization.AuthorizationDeniedException
 import org.springframework.validation.BindException
 import org.springframework.validation.FieldError
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
@@ -44,10 +46,23 @@ class GlobalExceptionHandler {
             .body(ApiResponse.fail(ErrorCode.BAD_REQUEST.code, "请求体格式错误"))
     }
 
+    @ExceptionHandler(MethodArgumentTypeMismatchException::class)
+    fun handleMethodArgumentTypeMismatchException(ex: MethodArgumentTypeMismatchException): ResponseEntity<ApiResponse<Void>> {
+        val message = "参数 ${ex.name} 类型错误"
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(ApiResponse.fail(ErrorCode.BAD_REQUEST.code, message))
+    }
+
     @ExceptionHandler(BusinessException::class)
     fun handleBusinessException(ex: BusinessException): ResponseEntity<ApiResponse<Void>> {
         return ResponseEntity.status(resolveHttpStatus(ex.code))
             .body(ApiResponse.fail(ex.code, ex.message))
+    }
+
+    @ExceptionHandler(AuthorizationDeniedException::class)
+    fun handleAuthorizationDeniedException(): ResponseEntity<ApiResponse<Void>> {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+            .body(ApiResponse.fail(ErrorCode.FORBIDDEN.code, ErrorCode.FORBIDDEN.message))
     }
 
     @ExceptionHandler(Exception::class)
@@ -70,7 +85,10 @@ class GlobalExceptionHandler {
         ErrorCode.STORAGE_UPLOAD_NOT_FOUND.code -> HttpStatus.NOT_FOUND
 
         ErrorCode.STORAGE_PART_INVALID.code,
-        ErrorCode.STORAGE_MULTIPART_INCOMPLETE.code -> HttpStatus.BAD_REQUEST
+        ErrorCode.STORAGE_MULTIPART_INCOMPLETE.code,
+        ErrorCode.STORAGE_PART_TOO_SMALL.code,
+        ErrorCode.STORAGE_SIZE_MISMATCH.code,
+        ErrorCode.STORAGE_HASH_MISMATCH.code -> HttpStatus.BAD_REQUEST
 
         ErrorCode.STORAGE_IO_ERROR.code,
         ErrorCode.STORAGE_UPLOAD_INIT_FAILED.code -> HttpStatus.INTERNAL_SERVER_ERROR

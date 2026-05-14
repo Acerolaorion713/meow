@@ -51,3 +51,16 @@ meow:
       token-secret: ${MEOW_STORAGE_TOKEN_SECRET:ReplaceThisWithAtLeast32CharsStorageTokenSecret}
       write-token-expire-seconds: ${MEOW_STORAGE_WRITE_TOKEN_EXPIRE_SECONDS:900}
       read-sign-expire-seconds: ${MEOW_STORAGE_READ_SIGN_EXPIRE_SECONDS:300}
+      multipart-part-size: ${MEOW_STORAGE_MULTIPART_PART_SIZE:104857600}
+      multipart-min-part-size: ${MEOW_STORAGE_MULTIPART_MIN_PART_SIZE:104857600}
+      multipart-max-part-count: ${MEOW_STORAGE_MULTIPART_MAX_PART_COUNT:10000}
+      gc-enabled: ${MEOW_STORAGE_GC_ENABLED:true}
+      gc-fixed-delay-seconds: ${MEOW_STORAGE_GC_FIXED_DELAY_SECONDS:21600}
+      gc-initial-delay-seconds: ${MEOW_STORAGE_GC_INITIAL_DELAY_SECONDS:600}
+    auth:
+      issuer: ${MEOW_OSS_WRITE_TOKEN_ISSUER:meow-oss}
+      key-id: ${MEOW_OSS_WRITE_TOKEN_KID:meow-oss-key-1}
+      jwks-url: ${MEOW_OSS_WRITE_TOKEN_JWKS_URL:}
+      private-key-pem: ${MEOW_OSS_WRITE_TOKEN_PRIVATE_KEY_PEM:}
+      jwks-cache-seconds: ${MEOW_OSS_WRITE_TOKEN_JWKS_CACHE_SECONDS:300}
+      clock-skew-seconds: ${MEOW_OSS_WRITE_TOKEN_CLOCK_SKEW_SECONDS:5}

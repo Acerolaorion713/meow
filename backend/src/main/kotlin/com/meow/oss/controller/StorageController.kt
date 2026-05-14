@@ -3,6 +3,7 @@ package com.meow.oss.controller
 import com.meow.common.api.ApiResponse
 import com.meow.common.exception.BusinessException
 import com.meow.common.exception.ErrorCode
+import com.meow.oss.dto.response.MultipartUploadPartsResponse
 import com.meow.oss.dto.response.ObjectMetaResponse
 import com.meow.oss.dto.response.StorageUploadResponse
 import com.meow.oss.service.StorageService
@@ -11,9 +12,7 @@ import jakarta.validation.Valid
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import java.io.InputStream
-import kotlin.math.min
-import org.springframework.core.io.FileSystemResource
-import org.springframework.core.io.Resource
+import java.nio.charset.StandardCharsets
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -24,7 +23,6 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
-import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestMethod
@@ -32,30 +30,34 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.multipart.MultipartFile
-import org.springframework.web.servlet.HandlerMapping
+import org.springframework.web.util.UriUtils
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder
-import org.springframework.util.AntPathMatcher
 
 @Validated
 @RestController
 class StorageController(private val storageService: StorageService) {
 
-    @PostMapping("/api/storage/token/write")
-    fun createWriteToken(@Valid @RequestBody request: WriteTokenRequest): ApiResponse<WriteTokenResponse> {
-        val (token, expires) = storageService.createWriteToken(request.bucket, request.key, request.expireSeconds)
+    @PostMapping(value = ["/file/{bucket}/**"], params = ["tokenWrite"])
+    fun createWriteTokenByObject(
+        @PathVariable bucket: String,
+        @RequestParam(value = "expireSeconds", required = false) expireSeconds: Long?,
+        request: HttpServletRequest,
+    ): ApiResponse<WriteTokenResponse> {
+        val key = extractObjectKey(request)
+        val (token, expires) = storageService.createWriteToken(bucket, key, expireSeconds)
         return ApiResponse.success(WriteTokenResponse(token = token, expires = expires))
     }
 
-    @PostMapping("/api/storage/sign/read")
-    fun createReadSign(@Valid @RequestBody request: ReadSignRequest): ApiResponse<ReadSignResponse> {
-        val (sign, expires) = storageService.createReadSignature(request.bucket, request.key, request.expireSeconds)
-        val url = ServletUriComponentsBuilder.fromCurrentContextPath()
-            .path("/file/{bucket}/{key}")
-            .queryParam("expires", expires)
-            .queryParam("sign", sign)
-            .buildAndExpand(request.bucket, request.key)
-            .toUriString()
+    @PostMapping(value = ["/file/{bucket}/**"], params = ["signRead"])
+    fun createReadSignByObject(
+        @PathVariable bucket: String,
+        @RequestParam(value = "expireSeconds", required = false) expireSeconds: Long?,
+        request: HttpServletRequest,
+    ): ApiResponse<ReadSignResponse> {
+        val key = extractObjectKey(request)
+        val (sign, expires) = storageService.createReadSignature(bucket, key, expireSeconds)
+        val url = buildSignedReadUrl(bucket, key, expires, sign)
         return ApiResponse.success(ReadSignResponse(sign = sign, expires = expires, url = url))
     }
 
@@ -80,12 +82,14 @@ class StorageController(private val storageService: StorageService) {
     fun initiateMultipartUpload(
         @PathVariable bucket: String,
         @RequestParam(value = "contentType", required = false) contentType: String?,
+        @RequestParam("totalSize") @Min(0) totalSize: Long,
+        @RequestParam("fileHash") @NotBlank fileHash: String,
         @RequestHeader(value = WRITE_TOKEN_HEADER, required = false) writeToken: String?,
         request: HttpServletRequest,
     ): ApiResponse<Map<String, String>> {
         val key = extractObjectKey(request)
         requireWriteToken(bucket, key, writeToken)
-        val uploadId = storageService.initiateMultipartUpload(bucket, key, contentType)
+        val uploadId = storageService.initiateMultipartUpload(bucket, key, contentType, totalSize, fileHash)
         return ApiResponse.success(mapOf("uploadId" to uploadId, "bucket" to bucket, "key" to key))
     }
 
@@ -120,6 +124,20 @@ class StorageController(private val storageService: StorageService) {
         return ApiResponse.success(StorageUploadResponse(key = key, url = buildObjectUrl(bucket, key)))
     }
 
+    @GetMapping(value = ["/file/{bucket}/**"], params = ["uploadId", "parts"])
+    fun listMultipartUploadParts(
+        @PathVariable bucket: String,
+        @RequestParam uploadId: String,
+        @RequestParam(value = "detail", required = false, defaultValue = "false") detail: Boolean,
+        @RequestHeader(value = WRITE_TOKEN_HEADER, required = false) writeToken: String?,
+        request: HttpServletRequest,
+    ): ApiResponse<MultipartUploadPartsResponse> {
+        val key = extractObjectKey(request)
+        requireWriteToken(bucket, key, writeToken)
+        val response = storageService.getMultipartUploadParts(bucket, key, uploadId, detail)
+        return ApiResponse.success(response)
+    }
+
     @GetMapping("/file/{bucket}/**")
     fun getObject(
         @PathVariable bucket: String,
@@ -132,12 +150,6 @@ class StorageController(private val storageService: StorageService) {
         ensureReadAccess(bucket, key, expires, sign)
 
         val meta = storageService.getObjectMeta(bucket, key)
-        val path = storageService.getObjectPath(bucket, key)
-        val resource: Resource = FileSystemResource(path)
-        if (!resource.exists()) {
-            throw BusinessException(ErrorCode.STORAGE_OBJECT_NOT_FOUND)
-        }
-
         val mediaType = parseMediaType(meta.mimeType)
         val acceptRanges = HttpHeaders().apply {
             add(HttpHeaders.ACCEPT_RANGES, "bytes")
@@ -145,7 +157,7 @@ class StorageController(private val storageService: StorageService) {
 
         if (rangeHeader.isNullOrBlank()) {
             val body = StreamingResponseBody { output ->
-                resource.inputStream.use { input -> input.copyTo(output) }
+                storageService.writeObjectRange(bucket, key, 0, meta.size - 1, output)
             }
             return ResponseEntity.ok()
                 .headers(acceptRanges)
@@ -168,19 +180,7 @@ class StorageController(private val storageService: StorageService) {
 
         val contentLength = end - start + 1
         val body = StreamingResponseBody { output ->
-            resource.inputStream.use { input ->
-                input.skipNBytes(start)
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                var remaining = contentLength
-                while (remaining > 0) {
-                    val read = input.read(buffer, 0, min(buffer.size.toLong(), remaining).toInt())
-                    if (read == -1) {
-                        break
-                    }
-                    output.write(buffer, 0, read)
-                    remaining -= read.toLong()
-                }
-            }
+            storageService.writeObjectRange(bucket, key, start, end, output)
         }
 
         return ResponseEntity.status(HttpStatus.PARTIAL_CONTENT)
@@ -207,6 +207,7 @@ class StorageController(private val storageService: StorageService) {
             .header("X-Object-Bucket", bucket)
             .header("X-Object-Hash", meta.fileHash)
             .header("X-Object-Created-At", meta.createdAt.toString())
+            .header(HttpHeaders.ACCEPT_RANGES, "bytes")
             .contentType(parseMediaType(meta.mimeType))
             .contentLength(meta.size)
             .build()
@@ -276,20 +277,43 @@ class StorageController(private val storageService: StorageService) {
     }
 
     private fun extractObjectKey(request: HttpServletRequest): String {
-        val pathWithinMapping = request.getAttribute(HandlerMapping.PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE) as? String
-            ?: throw BusinessException(ErrorCode.BAD_REQUEST, "无法解析对象路径")
-        val bestMatchPattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE) as? String
-            ?: throw BusinessException(ErrorCode.BAD_REQUEST, "无法解析对象路径")
-        val key = AntPathMatcher().extractPathWithinPattern(bestMatchPattern, pathWithinMapping)
-        if (key.isBlank()) {
+        val requestUri = request.requestURI
+        val prefix = "${request.contextPath.orEmpty()}/file/"
+        val fileIndex = requestUri.indexOf(prefix)
+        if (fileIndex < 0) {
+            throw BusinessException(ErrorCode.BAD_REQUEST, "无法解析对象路径")
+        }
+        val bucketEnd = requestUri.indexOf('/', fileIndex + prefix.length)
+        if (bucketEnd < 0 || bucketEnd + 1 >= requestUri.length) {
+            throw BusinessException(ErrorCode.BAD_REQUEST, "无法解析对象路径")
+        }
+        val key = requestUri.substring(bucketEnd + 1)
+        if (RAW_DANGEROUS_KEY_ENCODING.containsMatchIn(key)) {
+            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 含有危险编码")
+        }
+        val decodedKey = try {
+            UriUtils.decode(key, StandardCharsets.UTF_8)
+        } catch (_: IllegalArgumentException) {
+            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 编码非法")
+        }
+        if (decodedKey.isBlank()) {
             throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 不能为空")
         }
-        return key
+        return decodedKey
     }
 
     private fun buildObjectUrl(bucket: String, key: String): String {
         return ServletUriComponentsBuilder.fromCurrentContextPath()
             .path("/file/{bucket}/{key}")
+            .buildAndExpand(bucket, key)
+            .toUriString()
+    }
+
+    private fun buildSignedReadUrl(bucket: String, key: String, expires: Long, sign: String): String {
+        return ServletUriComponentsBuilder.fromCurrentContextPath()
+            .path("/file/{bucket}/{key}")
+            .queryParam("expires", expires)
+            .queryParam("sign", sign)
             .buildAndExpand(bucket, key)
             .toUriString()
     }
@@ -311,27 +335,9 @@ class StorageController(private val storageService: StorageService) {
         val size: Long,
     )
 
-    data class WriteTokenRequest(
-        @field:NotBlank(message = "bucket 不能为空")
-        val bucket: String,
-        @field:NotBlank(message = "key 不能为空")
-        val key: String,
-        @field:Min(value = 30, message = "expireSeconds 不能小于 30 秒")
-        val expireSeconds: Long? = null,
-    )
-
     data class WriteTokenResponse(
         val token: String,
         val expires: Long,
-    )
-
-    data class ReadSignRequest(
-        @field:NotBlank(message = "bucket 不能为空")
-        val bucket: String,
-        @field:NotBlank(message = "key 不能为空")
-        val key: String,
-        @field:Min(value = 30, message = "expireSeconds 不能小于 30 秒")
-        val expireSeconds: Long? = null,
     )
 
     data class ReadSignResponse(
@@ -342,5 +348,6 @@ class StorageController(private val storageService: StorageService) {
 
     companion object {
         private const val WRITE_TOKEN_HEADER = "X-Write-Token"
+        private val RAW_DANGEROUS_KEY_ENCODING = Regex("(?i)%2e|%2f|%5c")
     }
 }
