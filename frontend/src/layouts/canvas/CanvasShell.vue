@@ -33,7 +33,7 @@ function toggleDrawer(): void {
                 <AppSidebar />
             </v-navigation-drawer>
 
-            <v-main class="watch-main">
+            <v-main class="canvas-main">
                 <router-view />
             </v-main>
         </v-layout>

@@ -14,7 +14,7 @@ defineProps<{ video: VideoMeta }>()
 </script>
 
 <template>
-    <v-card class="video-card" variant="text" :border="false" :to="`/watch/${video.id}`" link>
+    <v-card class="video-card" variant="text" :border="false" :to="`/canvas/${video.id}`" link>
         <v-img :src="video.thumbnail" height="180" class="rounded-xl" cover>
             <div class="d-flex justify-end pa-2">
                 <v-chip size="x-small" color="black" variant="flat">{{ video.duration }}</v-chip>

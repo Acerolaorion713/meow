@@ -192,7 +192,7 @@ function isSummaryOpen(id: string): boolean {
                         :key="video.id"
                         class="feed-post"
                         variant="flat"
-                        :to="`/watch/${video.id}`"
+                        :to="`/canvas/${video.id}`"
                         link
                     >
                         <div class="post-header">
@@ -277,7 +277,7 @@ function isSummaryOpen(id: string): boolean {
                         :key="video.id"
                         class="compact-item"
                         variant="flat"
-                        :to="`/watch/${video.id}`"
+                        :to="`/canvas/${video.id}`"
                         link
                     >
                         <div class="compact-media">
@@ -365,7 +365,7 @@ function isSummaryOpen(id: string): boolean {
                 <v-card
                     v-if="continueWatchingVideo"
                     class="pa-3 continue-card video-card mb-4 side-card"
-                    :to="`/watch/${continueWatchingVideo.id}`"
+                    :to="`/canvas/${continueWatchingVideo.id}`"
                     link
                     variant="flat"
                 >

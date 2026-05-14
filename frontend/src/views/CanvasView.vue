@@ -4,14 +4,14 @@ import { useRoute } from 'vue-router'
 import { videos } from '@/data/videos'
 import { useWidgetLayoutStore, type GhostZone, type WidgetKey } from '@/stores/widgetLayout'
 import tutorialSource from '@/assets/testMd.md?raw'
-import FloatingWidget from '@/components/watch/FloatingWidget.vue'
-import TilingNode from '@/components/watch/TilingNode.vue'
-import WidgetHub from '@/components/watch/WidgetHub.vue'
-import WatchVideoPlayer from '@/components/watch/WatchVideoPlayer.vue'
-import WatchTutorial from '@/components/watch/WatchTutorial.vue'
-import WatchInfo from '@/components/watch/WatchInfo.vue'
-import WatchComments from '@/components/watch/WatchComments.vue'
-import WatchNotes from '@/components/watch/WatchNotes.vue'
+import FloatingWidget from '@/components/canvas/FloatingWidget.vue'
+import TilingNode from '@/components/canvas/TilingNode.vue'
+import WidgetHub from '@/components/canvas/WidgetHub.vue'
+import CanvasVideoPlayer from '@/components/canvas/CanvasVideoPlayer.vue'
+import CanvasTutorial from '@/components/canvas/CanvasTutorial.vue'
+import CanvasInfo from '@/components/canvas/CanvasInfo.vue'
+import CanvasComments from '@/components/canvas/CanvasComments.vue'
+import CanvasNotes from '@/components/canvas/CanvasNotes.vue'
 
 const route = useRoute()
 const videoId = computed(() => (route.params.id as string) || 'v1')
@@ -229,28 +229,28 @@ const ghostStyle = computed(() => {
 </script>
 
 <template>
-  <div ref="workspaceRef" class="watch-workspace">
+  <div ref="workspaceRef" class="canvas-workspace">
     <!-- ====== Layer 1: Tiling Layer (lower z-index, splitpanes grid) ====== -->
     <div v-if="layoutStore.tilingTree.root" class="tiling-layer">
       <TilingNode :node="layoutStore.tilingTree.root" @tear-off="handleTearOff">
         <template #player>
-          <WatchVideoPlayer :current-time="currentTime" :is-playing="isPlaying" :duration="duration"
+          <CanvasVideoPlayer :current-time="currentTime" :is-playing="isPlaying" :duration="duration"
             @update:current-time="currentTime = $event" @update:is-playing="isPlaying = $event"
             @update:duration="duration = $event" />
         </template>
         <template #tutorial>
-          <WatchTutorial :source="tutorialSource" :current-time="currentTime" :is-playing="isPlaying"
+          <CanvasTutorial :source="tutorialSource" :current-time="currentTime" :is-playing="isPlaying"
             :active-page="activePage" :tldr-mode="tldrMode" @update:active-page="activePage = $event"
             @update:tldr-mode="tldrMode = $event" @seek="seekTo" @play="startPlaying" />
         </template>
         <template #info>
-          <WatchInfo :video="video" />
+          <CanvasInfo :video="video" />
         </template>
         <template #comments>
-          <WatchComments />
+          <CanvasComments />
         </template>
         <template #notes>
-          <WatchNotes />
+          <CanvasNotes />
         </template>
       </TilingNode>
     </div>
@@ -264,16 +264,16 @@ const ghostStyle = computed(() => {
       :tear-off-drag-pos="tearOffDragClientPos" @update:position="widgets[key].pos = $event"
       @update:size="widgets[key].size = $event" @focus="focusWidget(key)" @close="toggleWidget(key)"
       @ghost-zone="ghostZone = $event" @snap-to-tiling="handleSnapToTiling(key, $event)">
-      <WatchVideoPlayer v-if="key === 'player'" :current-time="currentTime" :is-playing="isPlaying" :duration="duration"
+      <CanvasVideoPlayer v-if="key === 'player'" :current-time="currentTime" :is-playing="isPlaying" :duration="duration"
         @update:current-time="currentTime = $event" @update:is-playing="isPlaying = $event"
         @update:duration="duration = $event" />
-      <WatchTutorial v-else-if="key === 'tutorial'" :source="tutorialSource" :current-time="currentTime"
+      <CanvasTutorial v-else-if="key === 'tutorial'" :source="tutorialSource" :current-time="currentTime"
         :is-playing="isPlaying" :active-page="activePage" :tldr-mode="tldrMode"
         @update:active-page="activePage = $event" @update:tldr-mode="tldrMode = $event" @seek="seekTo"
         @play="startPlaying" />
-      <WatchInfo v-else-if="key === 'info'" :video="video" />
-      <WatchComments v-else-if="key === 'comments'" />
-      <WatchNotes v-else-if="key === 'notes'" />
+      <CanvasInfo v-else-if="key === 'info'" :video="video" />
+      <CanvasComments v-else-if="key === 'comments'" />
+      <CanvasNotes v-else-if="key === 'notes'" />
     </FloatingWidget>
 
     <!-- Ghost zone preview overlay -->
@@ -292,7 +292,7 @@ const ghostStyle = computed(() => {
 </template>
 
 <style scoped>
-.watch-workspace {
+.canvas-workspace {
   position: relative;
   width: 100%;
   height: 100%;
