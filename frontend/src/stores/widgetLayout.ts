@@ -18,7 +18,7 @@ interface WidgetState {
   size: Size
 }
 
-export type LayoutNode = {
+export interface LayoutNode {
   id: string
   type: 'row' | 'column' | 'widget'
   size?: number
@@ -67,7 +67,7 @@ function saveLayout(layout: WidgetLayout): void {
 
 let _nodeIdCounter = 0
 export function genNodeId(): string {
-  return `node-${Date.now()}-${++_nodeIdCounter}`
+  return `node-${String(Date.now())}-${String(++_nodeIdCounter)}`
 }
 
 export function findNodeInTree(
@@ -135,16 +135,18 @@ function tryInsertIntoColumn(
 ): LayoutNode | null {
   if (colChild.type !== 'column') return null
 
-  const children = [...(colChild.children || [])]
+  const children = [...(colChild.children ?? [])]
 
   if (zone === 'right-top' || zone === 'left-top') {
-    if (isEmptyNode(children[0]!)) {
+    const firstChild = children[0]
+    if (firstChild && isEmptyNode(firstChild)) {
       children[0] = newNode
     } else {
       children.unshift(newNode)
     }
   } else if (zone === 'right-bottom' || zone === 'left-bottom') {
-    if (isEmptyNode(children[children.length - 1]!)) {
+    const lastChild = children[children.length - 1]
+    if (lastChild && isEmptyNode(lastChild)) {
       children[children.length - 1] = newNode
     } else {
       children.push(newNode)
@@ -164,16 +166,18 @@ function tryInsertIntoRow(
 ): LayoutNode | null {
   if (rowChild.type !== 'row') return null
 
-  const children = [...(rowChild.children || [])]
+  const children = [...(rowChild.children ?? [])]
 
   if (zone === 'left-top' || zone === 'left-bottom') {
-    if (isEmptyNode(children[0]!)) {
+    const firstChild = children[0]
+    if (firstChild && isEmptyNode(firstChild)) {
       children[0] = newNode
     } else {
       children.unshift(newNode)
     }
   } else if (zone === 'right-top' || zone === 'right-bottom') {
-    if (isEmptyNode(children[children.length - 1]!)) {
+    const lastChild = children[children.length - 1]
+    if (lastChild && isEmptyNode(lastChild)) {
       children[children.length - 1] = newNode
     } else {
       children.push(newNode)
@@ -271,7 +275,7 @@ export function insertIntoTree(
   }
 
   if (tree.type === 'row') {
-    const children = [...(tree.children || [])]
+    const children = [...(tree.children ?? [])]
 
     // Replace empty placeholders when available — preserve size so proportions stick
     const first = children[0]
@@ -289,8 +293,8 @@ export function insertIntoTree(
       children.unshift({ ...newNode, size: 50 })
     } else if (zone === 'left-top') {
       const leftmost = children.shift()
-      if (leftmost && leftmost.type === 'column') {
-        const colChildren = [...(leftmost.children || [])]
+      if (leftmost?.type === 'column') {
+        const colChildren = [...(leftmost.children ?? [])]
         const colFirst = colChildren[0]
         if (colFirst && isEmptyNode(colFirst)) {
           colChildren[0] = { ...newNode, size: colFirst.size ?? 50 }
@@ -308,8 +312,8 @@ export function insertIntoTree(
       }
     } else if (zone === 'left-bottom') {
       const leftmost = children.shift()
-      if (leftmost && leftmost.type === 'column') {
-        const colChildren = [...(leftmost.children || [])]
+      if (leftmost?.type === 'column') {
+        const colChildren = [...(leftmost.children ?? [])]
         const colLast = colChildren[colChildren.length - 1]
         if (colLast && isEmptyNode(colLast)) {
           colChildren[colChildren.length - 1] = { ...newNode, size: colLast.size ?? 50 }
@@ -329,8 +333,8 @@ export function insertIntoTree(
       children.push({ ...newNode, size: 50 })
     } else if (zone === 'right-top') {
       const rightmost = children.pop()
-      if (rightmost && rightmost.type === 'column') {
-        const colChildren = [...(rightmost.children || [])]
+      if (rightmost?.type === 'column') {
+        const colChildren = [...(rightmost.children ?? [])]
         const colFirst = colChildren[0]
         if (colFirst && isEmptyNode(colFirst)) {
           colChildren[0] = { ...newNode, size: colFirst.size ?? 50 }
@@ -348,8 +352,8 @@ export function insertIntoTree(
       }
     } else if (zone === 'right-bottom') {
       const rightmost = children.pop()
-      if (rightmost && rightmost.type === 'column') {
-        const colChildren = [...(rightmost.children || [])]
+      if (rightmost?.type === 'column') {
+        const colChildren = [...(rightmost.children ?? [])]
         const colLast = colChildren[colChildren.length - 1]
         if (colLast && isEmptyNode(colLast)) {
           colChildren[colChildren.length - 1] = { ...newNode, size: colLast.size ?? 50 }
@@ -372,8 +376,9 @@ export function insertIntoTree(
     return { ...tree, children }
   }
 
-  if (tree.type === 'column') {
-    const children = [...(tree.children || [])]
+  // tree.type is column here.
+  {
+    const children = [...(tree.children ?? [])]
 
     // Replace empty placeholders — preserve size
     const first = children[0]
@@ -391,8 +396,8 @@ export function insertIntoTree(
       children.unshift({ ...newNode, size: 50 })
     } else if (zone === 'left-top') {
       const topmost = children.shift()
-      if (topmost && topmost.type === 'row') {
-        const rowChildren = [...(topmost.children || [])]
+      if (topmost?.type === 'row') {
+        const rowChildren = [...(topmost.children ?? [])]
         rowChildren.unshift({ ...newNode, size: 50 })
         children.unshift({ ...topmost, children: rowChildren })
       } else if (topmost) {
@@ -405,8 +410,8 @@ export function insertIntoTree(
       }
     } else if (zone === 'right-top') {
       const topmost = children.shift()
-      if (topmost && topmost.type === 'row') {
-        const rowChildren = [...(topmost.children || [])]
+      if (topmost?.type === 'row') {
+        const rowChildren = [...(topmost.children ?? [])]
         rowChildren.push({ ...newNode, size: 50 })
         children.unshift({ ...topmost, children: rowChildren })
       } else if (topmost) {
@@ -419,8 +424,8 @@ export function insertIntoTree(
       }
     } else if (zone === 'left-bottom') {
       const bottommost = children.pop()
-      if (bottommost && bottommost.type === 'row') {
-        const rowChildren = [...(bottommost.children || [])]
+      if (bottommost?.type === 'row') {
+        const rowChildren = [...(bottommost.children ?? [])]
         rowChildren.unshift({ ...newNode, size: 50 })
         children.push({ ...bottommost, children: rowChildren })
       } else if (bottommost) {
@@ -433,8 +438,8 @@ export function insertIntoTree(
       }
     } else if (zone === 'right-bottom') {
       const bottommost = children.pop()
-      if (bottommost && bottommost.type === 'row') {
-        const rowChildren = [...(bottommost.children || [])]
+      if (bottommost?.type === 'row') {
+        const rowChildren = [...(bottommost.children ?? [])]
         rowChildren.push({ ...newNode, size: 50 })
         children.push({ ...bottommost, children: rowChildren })
       } else if (bottommost) {
@@ -460,7 +465,7 @@ export const useWidgetLayoutStore = defineStore('widgetLayout', () => {
   const stored = loadLayout()
 
   const widgets = reactive<WidgetLayout>(
-    stored || {
+    stored ?? {
       player: { isOpen: true, z: 10, pos: { x: 0, y: 0 }, size: { width: 640, height: 404 } },
       tutorial: { isOpen: true, z: 11, pos: { x: 0, y: 0 }, size: { width: 360, height: 600 } },
       info: { isOpen: false, z: 10, pos: { x: 0, y: 0 }, size: { width: 640, height: 300 } },
@@ -492,7 +497,9 @@ export const useWidgetLayoutStore = defineStore('widgetLayout', () => {
       notes: { ...widgets.notes },
       hubPos: { ...widgets.hubPos },
     }),
-    () => scheduleSave(),
+    () => {
+      scheduleSave()
+    },
     { deep: true },
   )
 

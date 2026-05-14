@@ -91,7 +91,7 @@ export const useAuthStore = defineStore('auth', () => {
         isLoading.value = true
         errorMessage.value = null
         try {
-            await request<void>('/api/auth/register', {
+            await request<null>('/api/auth/register', {
                 method: 'POST',
                 data: payload,
             })
@@ -112,7 +112,7 @@ export const useAuthStore = defineStore('auth', () => {
         }
 
         try {
-            await request<void>('/api/auth/logout', {
+            await request<null>('/api/auth/logout', {
                 method: 'POST',
                 data: { refreshToken: refreshToken.value },
             })

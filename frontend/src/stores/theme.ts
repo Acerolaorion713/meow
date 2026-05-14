@@ -16,9 +16,16 @@ function loadThemeState(): ThemeState {
     }
 
     try {
-        const parsed = JSON.parse(raw) as ThemeState
-        if (parsed.mode && parsed.accent) {
-            return parsed
+        const parsed: unknown = JSON.parse(raw)
+        if (
+            typeof parsed === 'object' &&
+            parsed !== null &&
+            'mode' in parsed &&
+            'accent' in parsed &&
+            typeof (parsed as ThemeState).mode === 'string' &&
+            typeof (parsed as ThemeState).accent === 'string'
+        ) {
+            return parsed as ThemeState
         }
     } catch {
         return { mode: 'light', accent: 'blue' }
