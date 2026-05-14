@@ -2,7 +2,8 @@
 import { onBeforeUnmount, ref } from 'vue'
 
 const props = defineProps<{
-  widgets: Record<string, { isOpen: boolean; z: number }>
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  widgets: Record<string, any>
   containerEl?: HTMLElement | null
   hubPos: { x: number; y: number }
 }>()
@@ -30,7 +31,7 @@ const RADIUS = 88
 const ANGLES = [-150, -120, -90, -60, -30]
 
 function getButtonStyle(index: number) {
-  const rad = (ANGLES[index] * Math.PI) / 180
+  const rad = ((ANGLES[index] ?? 0) * Math.PI) / 180
   const tx = RADIUS * Math.cos(rad)
   const ty = RADIUS * Math.sin(rad)
 
