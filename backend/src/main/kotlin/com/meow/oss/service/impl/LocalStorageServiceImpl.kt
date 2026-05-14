@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.io.InputStream
 import java.io.OutputStream
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -160,7 +161,9 @@ class LocalStorageServiceImpl(
     override fun deleteObject(bucketName: String, objectKey: String) {
         val safeBucket = normalizeBucket(bucketName)
         val safeKey = normalizeObjectKey(objectKey)
-        val metadata = getObjectMeta(safeBucket, safeKey)
+        objectMetaDataMapper.lockObjectKey(safeBucket, safeKey)
+        val metadata = objectMetaDataMapper.findByBucketAndKey(safeBucket, safeKey)
+            ?: throw BusinessException(ErrorCode.STORAGE_OBJECT_NOT_FOUND)
         try {
             objectMetaDataMapper.deleteByBucketAndKey(safeBucket, safeKey)
             if (objectMetaDataMapper.countByFileHash(metadata.fileHash) == 0L) {
@@ -396,7 +399,7 @@ class LocalStorageServiceImpl(
                 val tempManifest = Files.createTempFile(tempPath, "manifest-", ".json")
                 objectMapper.writeValue(tempManifest.toFile(), manifest)
                 Files.createDirectories(destination.parent)
-                Files.move(tempManifest, destination, StandardCopyOption.REPLACE_EXISTING)
+                moveAtomicallyOrReplace(tempManifest, destination)
             }
 
             objectMetaDataMapper.upsert(
@@ -815,5 +818,18 @@ class LocalStorageServiceImpl(
     private companion object {
         private const val STORAGE_TYPE_FILE = "file"
         private const val STORAGE_TYPE_MANIFEST = "manifest"
+    }
+}
+
+internal fun moveAtomicallyOrReplace(source: Path, target: Path) {
+    try {
+        Files.move(
+            source,
+            target,
+            StandardCopyOption.ATOMIC_MOVE,
+            StandardCopyOption.REPLACE_EXISTING,
+        )
+    } catch (_: AtomicMoveNotSupportedException) {
+        Files.move(source, target, StandardCopyOption.REPLACE_EXISTING)
     }
 }
