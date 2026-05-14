@@ -31,7 +31,7 @@ class JwksKeyProvider(
     fun getKey(kid: String?, forceRefresh: Boolean = false): RSAPublicKey {
         val current = cached
         if (forceRefresh || current == null || current.isExpired()) {
-            refresh()
+            refresh(force = forceRefresh)
         }
         val keys = cached?.keys.orEmpty()
         if (keys.isEmpty()) {
@@ -46,10 +46,10 @@ class JwksKeyProvider(
         return keys[kid] ?: throw BusinessException(ErrorCode.TOKEN_INVALID, "kid=$kid 的公钥不存在")
     }
 
-    private fun refresh() {
+    private fun refresh(force: Boolean = false) {
         lock.withLock {
             val current = cached
-            if (current != null && !current.isExpired()) {
+            if (!force && current != null && !current.isExpired()) {
                 return
             }
             cached = CachedJwks(loadJwks(), Instant.now(), authProperties.jwksCacheSeconds)
