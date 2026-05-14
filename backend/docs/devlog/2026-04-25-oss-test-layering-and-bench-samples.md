@@ -66,7 +66,7 @@
 ### 5. API 风格纯净度提升（废弃历史接口）
 
 1. 移除了旧版的 `POST /api/storage/token/write` 和 `POST /api/storage/sign/read` 接口。
-2. 令牌与签名申请全面切换至基于对象路径和 Query 参数重载的 S3 风格：`POST /file/{bucket}/{key}?tokenWrite=1`。
+2. 令牌与签名申请全面切换至基于对象路径和 Query 参数重载的 S3 风格：`POST /file/{bucket}/{key}?tokenWrite=1`、`POST /file/{bucket}/{key}?signRead=1`。
 3. 移除了繁琐的 JSON Request Body，实现生命周期与资源路径的高度统一。
 4. 同步更新了项目 README 与 OSS 模块 README 的接口契约，并完成了全部集成测试套件的接口平移。
 

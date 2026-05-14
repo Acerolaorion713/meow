@@ -678,10 +678,8 @@ curl -H "Range: bytes=0-1023" "http://localhost:8080/file/public/video/demo.mp4"
 ### 7.8 私有对象读签名
 
 ```bash
-curl -X POST "http://localhost:8080/api/storage/sign/read" \
-   -H "Authorization: Bearer <accessToken>" \
-   -H "Content-Type: application/json" \
-   -d '{"bucket":"private","key":"video/secret.mp4","expireSeconds":300}'
+curl -X POST "http://localhost:8080/file/private/video/secret.mp4?signRead=1&expireSeconds=300" \
+   -H "Authorization: Bearer <accessToken>"
 ```
 
 ## 8. 实现文件索引
