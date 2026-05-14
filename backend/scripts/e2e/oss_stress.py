@@ -457,26 +457,47 @@ class OssStressRunner:
         init = self.add(self.request("POST", self.object_url("public", key, f"?uploads=1&totalSize={size}&fileHash={digest}"), headers=headers))
         upload_id = init.json().get("data", {}).get("uploadId")
         if not upload_id:
-            self.add_validation("gc-with-residue", False, f"init failed status={init.metric.status}", {"initStatus": init.metric.status})
+            self.add_validation("gc-with-residue-cleanup", False, f"init failed status={init.metric.status}", {"initStatus": init.metric.status})
             return
         self.add(self.request("PUT", self.object_url("public", key, f"?uploadId={upload_id}&partNumber=1"), headers=headers, body=payload[: 1024 * 1024]))
         part_hash_rows = query(self.pg, STORAGE_DB, f"SELECT part_hash FROM multipart_upload_part WHERE upload_id = '{self.sql(upload_id)}';")
         part_hash = part_hash_rows[0] if part_hash_rows else ""
+        part_path = self.storage_base / "parts" / part_hash[:2] / part_hash[2:4] / part_hash if part_hash else Path("")
+        part_file_exists_before = part_path.exists() if part_hash else False
         exec_sql(self.pg, STORAGE_DB, f"UPDATE multipart_upload SET expires_at = NOW() - INTERVAL '10 minutes' WHERE upload_id = '{self.sql(upload_id)}';")
         gc = self.add(self.request("POST", f"{self.base_url}/api/storage/admin/gc", headers=self.admin_headers()))
+        gc_data = gc.json().get("data", {})
+        expired_uploads = int(gc_data.get("expiredUploads", 0) or 0)
+        deleted_part_files = int(gc_data.get("deletedPartFiles", 0) or 0)
         upload_rows = self.db_scalar_int(f"SELECT COUNT(1) FROM multipart_upload WHERE upload_id = '{self.sql(upload_id)}';")
         part_rows = self.db_scalar_int(f"SELECT COUNT(1) FROM multipart_upload_part WHERE upload_id = '{self.sql(upload_id)}';")
-        unreferenced_part_still_exists = False
-        if part_hash:
-            part_path = self.storage_base / "parts" / part_hash[:2] / part_hash[2:4] / part_hash
-            still_referenced = self.db_scalar_int(f"SELECT COUNT(1) FROM multipart_upload_part WHERE part_hash = '{self.sql(part_hash)}';") + self.db_scalar_int(f"SELECT COUNT(1) FROM object_part WHERE part_hash = '{self.sql(part_hash)}';")
-            unreferenced_part_still_exists = part_path.exists() and still_referenced == 0
-        passed = gc.metric.status == 200 and upload_rows == 0 and part_rows == 0 and not unreferenced_part_still_exists
+        part_file_exists_after = part_path.exists() if part_hash else False
+        passed = (
+            bool(part_hash)
+            and part_file_exists_before
+            and gc.metric.status == 200
+            and gc.json().get("code") == 0
+            and expired_uploads >= 1
+            and deleted_part_files >= 1
+            and upload_rows == 0
+            and part_rows == 0
+            and not part_file_exists_after
+        )
         self.add_validation(
-            "gc-with-residue",
+            "gc-with-residue-cleanup",
             passed,
-            f"gc={gc.metric.status} uploadRows={upload_rows} partRows={part_rows} unreferencedPartStillExists={unreferenced_part_still_exists}",
-            {"gcStatus": gc.metric.status, "uploadRows": upload_rows, "partRows": part_rows, "unreferencedPartStillExists": int(unreferenced_part_still_exists)},
+            f"expiredUploads={expired_uploads}, deletedPartFiles={deleted_part_files}, uploadRowsAfter={upload_rows}, partRowsAfter={part_rows}, partFileExistsAfter={part_file_exists_after}",
+            {
+                "gcStatus": gc.metric.status,
+                "expiredUploads": expired_uploads,
+                "deletedPartFiles": deleted_part_files,
+                "uploadRowsAfter": upload_rows,
+                "partRowsAfter": part_rows,
+                "partFileExistsAfter": int(part_file_exists_after),
+                "partFileExistsBefore": int(part_file_exists_before),
+                "uploadId": upload_id,
+                "partHash": part_hash,
+            },
         )
     def build_report(self, started: float, finished: float, started_at: str, finished_at: str) -> dict:
         latencies = [m.lat for m in self.metrics]
