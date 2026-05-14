@@ -288,6 +288,9 @@ class StorageController(private val storageService: StorageService) {
             throw BusinessException(ErrorCode.BAD_REQUEST, "无法解析对象路径")
         }
         val key = requestUri.substring(bucketEnd + 1)
+        if (RAW_DANGEROUS_KEY_ENCODING.containsMatchIn(key)) {
+            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 含有危险编码")
+        }
         val decodedKey = try {
             UriUtils.decode(key, StandardCharsets.UTF_8)
         } catch (_: IllegalArgumentException) {
@@ -345,5 +348,6 @@ class StorageController(private val storageService: StorageService) {
 
     companion object {
         private const val WRITE_TOKEN_HEADER = "X-Write-Token"
+        private val RAW_DANGEROUS_KEY_ENCODING = Regex("(?i)%2e|%2f|%5c")
     }
 }

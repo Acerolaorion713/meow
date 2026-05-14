@@ -98,6 +98,7 @@ class OssStressRunner:
         workloads: dict[str, Callable[[], None]] = {
             "small-object-mixed": self.run_small_object_mixed,
             "same-key-race": self.run_same_key_race,
+            "same-key-put-delete-race": self.run_same_key_put_delete_race,
             "dedupe-race": self.run_dedupe_race,
             "multipart-heavy": lambda: self.run_multipart(concurrent_parts=False),
             "multipart-concurrent-parts": lambda: self.run_multipart(concurrent_parts=True),
@@ -294,6 +295,61 @@ class OssStressRunner:
             passed,
             f"finalStatus={final.metric.status} legal={final.content in legal_payloads} metaSize={meta_size} finalSize={len(final.content)} rows={row_count} orphanObjectFiles={orphan_count}",
             {"finalStatus": final.metric.status, "finalSize": len(final.content), "rowCount": row_count, "orphanObjectFiles": orphan_count},
+        )
+
+    def run_same_key_put_delete_race(self) -> None:
+        key = "e2e/stress/same-key-put-delete.txt"
+        legal_payloads = {
+            f"same-key-put-delete-{worker_id}-{i}".encode("utf-8")
+            for worker_id in range(1, self.concurrency + 1)
+            for i in range(1, self.requests_per_worker + 1)
+        }
+        legal_hashes = {self.sha256_hex(payload) for payload in legal_payloads}
+
+        def worker(worker_id: int) -> tuple[list[Metric], int, int]:
+            metrics: list[Metric] = []
+            rng = random.Random(worker_id * 7919)
+            headers = self.write_headers("public", key)
+            for i in range(1, self.requests_per_worker + 1):
+                if rng.random() < 0.55:
+                    payload = f"same-key-put-delete-{worker_id}-{i}".encode("utf-8")
+                    response = self.request("PUT", self.object_url("public", key), headers=headers, body=payload)
+                    metrics.append(response.metric)
+                else:
+                    response = self.request("DELETE", self.object_url("public", key), headers=headers, expected_reject=True)
+                    metrics.append(response.metric)
+            return metrics, 0, 0
+
+        self.run_parallel_workers(worker)
+        meta = self.request("GET", self.object_url("public", key, "?meta=1"), expected_reject=True)
+        final = self.request("GET", self.object_url("public", key), expected_reject=True)
+        self.metrics.extend([meta.metric, final.metric])
+        row_count = self.db_scalar_int("SELECT COUNT(1) FROM object_meta WHERE bucket_name='public' AND object_key='e2e/stress/same-key-put-delete.txt';")
+        orphan_count = self.ordinary_orphan_count()
+        server_errors = sum(1 for metric in self.metrics if metric.status == 0 or metric.status >= 500)
+        meta_data = meta.json().get("data", {})
+        final_hash = self.sha256_hex(final.content) if final.metric.status == 200 else ""
+        exists_state_ok = (
+            final.metric.status == 200
+            and meta.metric.status == 200
+            and row_count == 1
+            and final.content in legal_payloads
+            and meta_data.get("fileHash") in legal_hashes
+            and meta_data.get("fileHash") == final_hash
+        )
+        missing_state_ok = final.metric.status == 404 and meta.metric.status == 404 and row_count == 0
+        passed = server_errors == 0 and orphan_count == 0 and (exists_state_ok or missing_state_ok)
+        self.add_validation(
+            "same-key-put-delete-race",
+            passed,
+            f"finalStatus={final.metric.status} metaStatus={meta.metric.status} rows={row_count} finalHash={final_hash} serverErrors={server_errors} orphanObjectFiles={orphan_count}",
+            {
+                "finalStatus": final.metric.status,
+                "metaStatus": meta.metric.status,
+                "rowCount": row_count,
+                "serverErrors": server_errors,
+                "orphanObjectFiles": orphan_count,
+            },
         )
 
     def run_dedupe_race(self) -> None:
@@ -503,7 +559,7 @@ class OssStressRunner:
         latencies = [m.lat for m in self.metrics]
         total = len(self.metrics)
         success = sum(1 for m in self.metrics if 200 <= m.status < 400)
-        expected_rejects = sum(1 for m in self.metrics if m.expected_reject and m.status == 401)
+        expected_rejects = sum(1 for m in self.metrics if m.expected_reject and 400 <= m.status < 500)
         distribution: dict[str, int] = {}
         for metric in self.metrics:
             distribution[str(metric.status)] = distribution.get(str(metric.status), 0) + 1

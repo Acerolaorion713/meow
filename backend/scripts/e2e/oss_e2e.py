@@ -331,8 +331,35 @@ class OssE2eRunner:
             headers=self.write_headers("public", "dummy.txt", dummy_token),
             body=b"x",
         )
-        ok = invalid_bucket.status == 400 and dot_key.status == 400 and blank_key.status == 400
-        self.add_result(name, ok, f"bucket={invalid_bucket.status} dot={dot_key.status} blank={blank_key.status}")
+        dangerous_paths = [
+            ("/file/public/a%2fb.txt", "a/b.txt"),
+            ("/file/public/a%5cb.txt", "a\\b.txt"),
+            ("/file/public/%2e%2e/evil.txt", "../evil.txt"),
+            ("/file/public/%252e%252e/evil.txt", "%2e%2e/evil.txt"),
+            ("/file/public/a/%2e/b.txt", "a/./b.txt"),
+            ("/file/public/a/%2E%2E/b.txt", "a/../b.txt"),
+            ("/file/public/a%2F..%2Fevil.txt", "a/../evil.txt"),
+        ]
+        encoded_failures: list[str] = []
+        for raw_path, decoded_key in dangerous_paths:
+            result = self.request(
+                "PUT",
+                f"{self.base_url}{raw_path}",
+                headers=self.write_headers("public", decoded_key, dummy_token),
+                body=b"x",
+            )
+            row_count = self.db_scalar_int(
+                f"SELECT COUNT(1) FROM object_meta WHERE bucket_name='public' AND object_key='{self.sql(decoded_key)}';"
+            )
+            if result.status == 200 or row_count != 0:
+                encoded_failures.append(f"{raw_path}: status={result.status} rows={row_count}")
+        ok = invalid_bucket.status == 400 and dot_key.status == 400 and blank_key.status == 400 and not encoded_failures
+        self.add_result(
+            name,
+            ok,
+            f"bucket={invalid_bucket.status} dot={dot_key.status} blank={blank_key.status}"
+            + (f" encodedFailures={encoded_failures}" if encoded_failures else ""),
+        )
 
     def dedupe_basic(self) -> None:
         name = "dedupe-basic"
