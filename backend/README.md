@@ -1,5 +1,24 @@
 # Meow Backend
 
+## Credential / OSS 凭据迁移
+
+Credential 模块说明：[src/main/kotlin/com/meow/credential/README.md](src/main/kotlin/com/meow/credential/README.md)
+
+Credential 设计说明：[docs/credential.md](docs/credential.md)
+
+迁移开发日志：[docs/devlog/2026-05-15-credential-resource-signing.md](docs/devlog/2026-05-15-credential-resource-signing.md)
+
+Credential 是内部资源凭据签发模块，不是登录鉴权中心。它的运行机制是：业务模块先完成用户身份、业务权限、bucket/key/purpose 审查，然后调用 `CredentialService.issueResourceCredential(...)` 签发 RS256 JWT；OSS 写接口只接收 `X-Write-Token`，通过 JWKS 公钥验签，并检查 `action`、`bucket`、`key` 和过期时间。
+
+使用约定：
+
+1. 用户登录仍然使用 `auth` + `JwtTokenProvider`，算法是 HS256，密钥来自 `jwt.secret`。
+2. OSS 写令牌的私钥签发已经迁移到 `credential`。
+3. OSS 不再持有写令牌私钥，只通过 JWKS 公钥验签。
+4. 私有读 URL 仍然由 OSS 使用 `MEOW_STORAGE_TOKEN_SECRET` 做 HMAC，不进入 credential。
+5. 新签发配置使用 `MEOW_CREDENTIAL_*`。
+6. 旧配置 `MEOW_OSS_WRITE_TOKEN_PRIVATE_KEY_PEM` / `MEOW_OSS_WRITE_TOKEN_KID` 仅作为兼容期回退，不推荐新部署使用。
+
 本目录是 Meow 项目的后端服务（Spring Boot + Kotlin + MyBatis）。
 
 ## 1. 后端概览
@@ -21,8 +40,10 @@
 已存在的模块文档：
 
 1. [OSS 模块说明](src/main/kotlin/com/meow/oss/README.md)
-2. [OSS 端到端测试说明](scripts/e2e/README.md)
-3. [OSS Devlog 索引](src/main/kotlin/com/meow/oss/docs/devlog.md)
+2. [Credential 模块说明](src/main/kotlin/com/meow/credential/README.md)
+3. [Credential 设计说明](docs/credential.md)
+4. [OSS 端到端测试说明](scripts/e2e/README.md)
+5. [开发日志索引](docs/devlog.md)
 
 当前尚未独立文档化的模块（建议后续补齐）：
 
@@ -202,9 +223,9 @@
 
 补充说明：
 
-1. 完成分片不会合并大文件，而是写入清单（manifest）并校验总大小与最终哈希；manifest 先写临时文件，再优先 `ATOMIC_MOVE` 发布，不支持时 fallback 为 replace move。
+1. 完成分片不会合并大文件，而是写入清单（manifest）并校验总大小与最终哈希；manifest 先写临时文件，再优先 `ATOMIC_MOVE` 发布，不支持时回退为替换移动。
 2. Range 读会按清单流式拼接输出，不依赖单一大文件。
-3. 写令牌使用 RS256 + JWKS；验签失败时会 force refresh JWKS 并重试一次，即使缓存 TTL 未过期也会重新拉取。
+3. 写令牌由 `credential` 内部模块使用 RS256 私钥签发；OSS 只持有 JWKS 公钥并验签。验签失败时会强制刷新 JWKS 并重试一次，即使缓存 TTL 未过期也会重新拉取。
 4. PUT、multipart complete、DELETE 对同一 bucket/key 使用对象级事务锁串行化。
 5. `uploadPart` 不声称文件系统与 DB 在单个事务中严格原子；当前依赖 partHash、complete 校验、GC 和 integrity e2e 做最终一致性补偿。
 6. Controller 拦截 raw encoded key 中的危险编码，Service 校验 decoded path 段，拒绝空段、`.`、`..`、反斜杠等危险路径。
@@ -315,7 +336,7 @@ python scripts/e2e/run-all.py --pg-user postgres --pg-password 你的数据库�
 1. e2e 会启动真实 Spring Boot 进程，使用 `application-e2e.yaml`。
 2. e2e 使用真实 PostgreSQL 数据库 `meow_e2e` 和 `meow_storage_e2e`。
 3. e2e 使用真实文件系统目录 `target/e2e-storage`、`target/e2e-temp`、`target/e2e-downloads`。
-4. e2e 不调用 `/api/auth/register` 或 `/api/auth/login`，而是用脚本生成 HS256 access token、RS256 OSS write token 和 private read HMAC sign。
+4. e2e 不调用 `/api/auth/register` 或 `/api/auth/login`，而是用脚本生成 HS256 访问令牌；写令牌通过后端 `tokenWrite` 入口由 credential 签发，私有读仍使用 HMAC 签名。
 5. 报告写入 `target/e2e-reports`。
 
 ### 5.3 CI/CD（GitLab CI）

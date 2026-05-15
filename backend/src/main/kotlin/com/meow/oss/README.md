@@ -59,7 +59,7 @@
 2. 分片级校验：重读每片文件计算 SHA-256，与 UploadPart 阶段记录的哈希逐一比对。
 3. 对象级校验：流式拼接所有分片计算总 SHA-256 与 `totalSize`，与 Init 声明的值比对（哈希使用常量时间比较防时序攻击）。
 
-校验通过后生成清单（manifest JSON），记录 `fileHash`、`totalSize`、`partSize` 和排序后的 `[{partNumber, partHash, size}]` 列表。清单先写入临时文件，再优先通过 `ATOMIC_MOVE` 发布；如果底层文件系统不支持原子移动，则 fallback 为 replace move，并依赖 manifest/hash/integrity 校验发现异常。发布后，`object_meta` 记录 `storage_type = "manifest"`，`object_part` 表记录分片映射。之后删除 `multipart_upload` 和 `multipart_upload_part` 行，清理临时目录。
+校验通过后生成清单（manifest JSON），记录 `fileHash`、`totalSize`、`partSize` 和排序后的 `[{partNumber, partHash, size}]` 列表。清单先写入临时文件，再优先通过 `ATOMIC_MOVE` 发布；如果底层文件系统不支持原子移动，则回退为替换移动，并依赖 manifest/hash/integrity 校验发现异常。发布后，`object_meta` 记录 `storage_type = "manifest"`，`object_part` 表记录分片映射。之后删除 `multipart_upload` 和 `multipart_upload_part` 行，清理临时目录。
 
 **过期处理**：上传任务的 `expiresAt` 到期后，写操作会直接拒绝（返回 "上传任务已过期"），GC 会异步清理。
 
@@ -133,6 +133,13 @@ GC 是一个**全局维护操作**，分三个阶段执行：
 - 验证时使用常量时间比较（`MessageDigest.isEqual`）防时序攻击
 - TTL 默认 300s，范围限制 `[30s, 7d]`
 
+Credential 迁移说明：
+
+- 写令牌私钥只由内部 `credential` 模块加载。
+- OSS 不再加载 `private-key-pem`，也不再签发写令牌。
+- OSS 通过 JWKS 验证 `X-Write-Token`，并检查 `action`、`bucket`、`key` 和 `exp`。
+- 私有读签名保持不变，仍使用 `meow.storage.local.token-secret` / `MEOW_STORAGE_TOKEN_SECRET`。
+
 #### 0.4.7 并发控制
 
 - **分片完成锁**：`completeMultipartUpload` 使用 `ConcurrentHashMap<uploadId, ReentrantLock>` 防止同一 `uploadId` 被并发完成。锁在 `finally` 中释放并无等待线程时从 Map 移除，防止内存泄漏。
@@ -172,12 +179,12 @@ Storage MyBatis `SqlSessionFactory` 配置了 `VendorDatabaseIdProvider`：
 
 #### 0.4.10 端到端测试
 
-OSS 端到端测试位于 [scripts/e2e/README.md](../../../../../../scripts/e2e/README.md)。它会启动真实 Spring Boot 进程、连接真实 PostgreSQL，并通过真实 HTTP client 验证：
+OSS 端到端测试位于 [scripts/e2e/README.md](../../../../../../scripts/e2e/README.md)。它会启动真实 Spring Boot 进程、连接真实 PostgreSQL，并通过真实 HTTP 客户端验证：
 
 1. public/private 对象读写。
-2. RS256 OSS write token。
-3. HS256 access token。
-4. private read HMAC 签名。
+2. RS256 OSS 写令牌。
+3. HS256 访问令牌。
+4. 私有读 HMAC 签名。
 5. multipart 流程和跨分片 Range。
 6. admin GC 权限。
 7. key 校验（含 raw encoded key 拦截）。
@@ -187,7 +194,7 @@ OSS 端到端测试位于 [scripts/e2e/README.md](../../../../../../scripts/e2e/
 端到端测试不调用 `/api/auth/register` 或 `/api/auth/login`，也不使用 MockMvc/H2/fake storage。它的验收链路是：
 
 ```text
-Python HTTP client -> real Spring Boot process -> real PostgreSQL -> real filesystem
+Python HTTP 客户端 -> 真实 Spring Boot 进程 -> 真实 PostgreSQL -> 真实文件系统
 ```
 
 本地快速运行：
@@ -591,6 +598,15 @@ JSON 接口统一返回 `ApiResponse<T>`：
 
 ```yaml
 meow:
+  credential:
+    issuer: meow-credential
+    key-id: credential-key-1
+    private-key-pem: ${MEOW_CREDENTIAL_PRIVATE_KEY_PEM}
+    private-key-passphrase: ${MEOW_CREDENTIAL_PRIVATE_KEY_PASSPHRASE}
+    default-expire-seconds: 900
+    min-expire-seconds: 30
+    max-expire-seconds: 604800
+    clock-skew-seconds: 5
   storage:
     datasource:
       url: jdbc:postgresql://localhost:5432/meow_storage
@@ -609,13 +625,13 @@ meow:
       gc-fixed-delay-seconds: 21600
       gc-initial-delay-seconds: 600
     auth:
-      issuer: meow-oss
-      key-id: meow-oss-key-1
+      issuer: meow-credential
       jwks-url: http://auth.example.com/.well-known/jwks.json
-      private-key-pem: ${MEOW_OSS_WRITE_TOKEN_PRIVATE_KEY_PEM}
       jwks-cache-seconds: 300
       clock-skew-seconds: 5
 ```
+
+`meow.storage.auth.private-key-pem` / `MEOW_OSS_WRITE_TOKEN_PRIVATE_KEY_PEM` 已废弃。OSS 不再签发写令牌，新部署应使用 `meow.credential.private-key-pem` / `MEOW_CREDENTIAL_PRIVATE_KEY_PEM`。私有读 URL 仍使用 `meow.storage.local.token-secret` / `MEOW_STORAGE_TOKEN_SECRET`。
 
 ## 7. 快速自测（curl）
 
