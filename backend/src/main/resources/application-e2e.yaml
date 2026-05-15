@@ -39,6 +39,15 @@ logging:
     com.meow: info
 
 meow:
+  credential:
+    issuer: ${MEOW_E2E_CREDENTIAL_ISSUER:${MEOW_E2E_OSS_WRITE_TOKEN_ISSUER:meow-oss-e2e}}
+    key-id: ${MEOW_E2E_CREDENTIAL_KEY_ID:${MEOW_E2E_OSS_WRITE_TOKEN_KID:e2e-credential-key-1}}
+    private-key-pem: ${MEOW_E2E_CREDENTIAL_PRIVATE_KEY_PEM:${MEOW_E2E_OSS_WRITE_TOKEN_PRIVATE_KEY_PEM:file:./e2e/keys/credential-private-encrypted.pem}}
+    private-key-passphrase: ${MEOW_E2E_CREDENTIAL_PRIVATE_KEY_PASSPHRASE:MeowE2eCredentialPassphrase123!}
+    default-expire-seconds: 900
+    min-expire-seconds: 30
+    max-expire-seconds: 604800
+    clock-skew-seconds: 5
   storage:
     datasource:
       url: ${MEOW_E2E_STORAGE_DB_URL:jdbc:postgresql://localhost:5432/meow_storage_e2e}
@@ -58,9 +67,7 @@ meow:
       gc-fixed-delay-seconds: 21600
       gc-initial-delay-seconds: 600
     auth:
-      issuer: ${MEOW_E2E_OSS_WRITE_TOKEN_ISSUER:meow-oss-e2e}
-      key-id: ${MEOW_E2E_OSS_WRITE_TOKEN_KID:e2e-key-1}
-      jwks-url: ${MEOW_E2E_OSS_WRITE_TOKEN_JWKS_URL:file:./e2e/keys/oss-jwks.json}
-      private-key-pem: ${MEOW_E2E_OSS_WRITE_TOKEN_PRIVATE_KEY_PEM:file:./e2e/keys/oss-private.pem}
+      issuer: ${MEOW_E2E_OSS_WRITE_TOKEN_ISSUER:${MEOW_E2E_CREDENTIAL_ISSUER:meow-oss-e2e}}
+      jwks-url: ${MEOW_E2E_OSS_WRITE_TOKEN_JWKS_URL:file:./e2e/keys/credential-jwks.json}
       jwks-cache-seconds: 1
       clock-skew-seconds: 5

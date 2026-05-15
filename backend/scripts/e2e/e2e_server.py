@@ -11,10 +11,11 @@ import requests
 
 from e2e_db import PgConfig
 from e2e_token import (
+    DEFAULT_CREDENTIAL_ISSUER,
+    DEFAULT_CREDENTIAL_KID,
+    DEFAULT_CREDENTIAL_PASSPHRASE,
     DEFAULT_JWT_ISSUER,
     DEFAULT_JWT_SECRET,
-    DEFAULT_OSS_ISSUER,
-    DEFAULT_OSS_KID,
     DEFAULT_STORAGE_TOKEN_SECRET,
 )
 
@@ -88,8 +89,8 @@ def start_server(
     stdout_handle = stdout_log.open("wb")
     stderr_handle = stderr_log.open("wb")
 
-    private_key = backend_dir / "e2e/keys/oss-private.pem"
-    jwks = backend_dir / "e2e/keys/oss-jwks.json"
+    private_key = backend_dir / "e2e/keys/credential-private-encrypted.pem"
+    jwks = backend_dir / "e2e/keys/credential-jwks.json"
     env = os.environ.copy()
     env.update(
         {
@@ -106,9 +107,11 @@ def start_server(
             "MEOW_E2E_JWT_ISSUER": DEFAULT_JWT_ISSUER,
             "MEOW_E2E_JWT_SECRET": DEFAULT_JWT_SECRET,
             "MEOW_E2E_STORAGE_TOKEN_SECRET": DEFAULT_STORAGE_TOKEN_SECRET,
-            "MEOW_E2E_OSS_WRITE_TOKEN_ISSUER": DEFAULT_OSS_ISSUER,
-            "MEOW_E2E_OSS_WRITE_TOKEN_KID": DEFAULT_OSS_KID,
-            "MEOW_E2E_OSS_WRITE_TOKEN_PRIVATE_KEY_PEM": _file_uri(private_key),
+            "MEOW_E2E_CREDENTIAL_ISSUER": DEFAULT_CREDENTIAL_ISSUER,
+            "MEOW_E2E_CREDENTIAL_KEY_ID": DEFAULT_CREDENTIAL_KID,
+            "MEOW_E2E_CREDENTIAL_PRIVATE_KEY_PEM": _file_uri(private_key),
+            "MEOW_E2E_CREDENTIAL_PRIVATE_KEY_PASSPHRASE": DEFAULT_CREDENTIAL_PASSPHRASE,
+            "MEOW_E2E_OSS_WRITE_TOKEN_ISSUER": DEFAULT_CREDENTIAL_ISSUER,
             "MEOW_E2E_OSS_WRITE_TOKEN_JWKS_URL": _file_uri(jwks),
         }
     )

@@ -3,7 +3,7 @@
 本目录维护 OSS 模块的真实端到端测试。测试路径是：
 
 ```text
-Python HTTP client -> real Spring Boot process -> real PostgreSQL -> real filesystem
+Python HTTP 客户端 -> 真实 Spring Boot 进程 -> 真实 PostgreSQL -> 真实文件系统
 ```
 
 它不是 MockMvc，不使用 H2，也不绕过鉴权。测试会启动 `e2e` profile 的真实 Spring Boot 服务，连接本机 PostgreSQL，写入本地 `target/e2e-*` 目录，并通过真实 HTTP 请求验证 OSS 行为。
@@ -18,7 +18,7 @@ scripts/e2e/
   run-all.sh         Linux/macOS 薄包装，只调用 python3 run-all.py
   e2e_db.py          PostgreSQL drop/create/schema/query 工具
   e2e_server.py      Maven/Spring Boot 子进程启动、ready 检查、日志和停止
-  e2e_token.py       e2e 专用 access token、OSS write token、private read sign 和 RSA/JWKS
+  e2e_token.py       e2e 专用访问令牌、OSS 写令牌、私有读签名和 RSA/JWKS
   oss_e2e.py         功能场景
   oss_stress.py      压力 workload
   legacy/            已废弃的旧 PowerShell 核心脚本，仅保留对照
@@ -172,8 +172,8 @@ PowerShell wrapper 参数名是 PowerShell 风格：
    - `schema.sql` -> `meow_e2e`
    - `schema-storage.sql` -> `meow_storage_e2e`
 8. 确保本地 e2e OSS 密钥存在：
-   - `e2e/keys/oss-private.pem`
-   - `e2e/keys/oss-jwks.json`
+   - `e2e/keys/credential-private-encrypted.pem`
+   - `e2e/keys/credential-jwks.json`
 9. 用 Maven wrapper 启动真实 Spring Boot：
    - Windows：`mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=e2e`
    - Linux/macOS：`./mvnw spring-boot:run -Dspring-boot.run.profiles=e2e`
@@ -199,15 +199,17 @@ PowerShell wrapper 参数名是 PowerShell 风格：
 | `MEOW_E2E_STORAGE_DB_PASSWORD`             | OSS storage 库密码            |
 | `MEOW_E2E_STORAGE_BASE_PATH`               | OSS 物理存储目录              |
 | `MEOW_E2E_STORAGE_TEMP_PATH`               | OSS 临时目录                  |
-| `MEOW_E2E_JWT_ISSUER`                      | HS256 access token issuer     |
-| `MEOW_E2E_JWT_SECRET`                      | HS256 access token secret     |
-| `MEOW_E2E_STORAGE_TOKEN_SECRET`            | private read sign HMAC secret |
-| `MEOW_E2E_OSS_WRITE_TOKEN_ISSUER`          | RS256 OSS write token issuer  |
-| `MEOW_E2E_OSS_WRITE_TOKEN_KID`             | JWKS key id                   |
-| `MEOW_E2E_OSS_WRITE_TOKEN_PRIVATE_KEY_PEM` | e2e private key file URI      |
-| `MEOW_E2E_OSS_WRITE_TOKEN_JWKS_URL`        | e2e JWKS file URI             |
+| `MEOW_E2E_JWT_ISSUER`                      | HS256 访问令牌签发方          |
+| `MEOW_E2E_JWT_SECRET`                      | HS256 访问令牌密钥            |
+| `MEOW_E2E_STORAGE_TOKEN_SECRET`            | 私有读签名 HMAC 密钥          |
+| `MEOW_E2E_CREDENTIAL_ISSUER`               | credential 凭据令牌签发方     |
+| `MEOW_E2E_CREDENTIAL_KEY_ID`               | credential 签名密钥 ID        |
+| `MEOW_E2E_CREDENTIAL_PRIVATE_KEY_PEM`      | 加密 credential 私钥 URI      |
+| `MEOW_E2E_CREDENTIAL_PRIVATE_KEY_PASSPHRASE` | 加密私钥解密口令            |
+| `MEOW_E2E_OSS_WRITE_TOKEN_ISSUER`          | OSS 验签期望签发方            |
+| `MEOW_E2E_OSS_WRITE_TOKEN_JWKS_URL`        | OSS 验签 JWKS 文件 URI        |
 
-私钥和 JWKS 使用标准 `file:///...` URI，便于 Spring `DefaultResourceLoader` 解析。
+私钥和 JWKS 使用标准 `file:///...` URI，便于 Spring `DefaultResourceLoader` 解析。私钥由 credential 加载，OSS 只读取 JWKS 公钥。
 
 ## 8. 鉴权模型
 
@@ -255,7 +257,7 @@ Authorization: Bearer <accessToken>
 X-Write-Token: <writeToken>
 ```
 
-### 8.3 private read sign
+### 8.3 私有读签名
 
 私有桶 `GET`、`HEAD`、`GET ?meta=1` 必须携带：
 
@@ -280,7 +282,7 @@ r:{bucket}:{key}:{expires}
 | ------------------- | ---------------------------------------------------------------------------- |
 | `public-small-file` | public 小文件上传、meta、全量 GET、Range GET、HEAD                           |
 | `private-sign-read` | private 上传、无签名拒绝、签名 GET/HEAD/meta、篡改 key/expires 拒绝          |
-| `write-token-scope` | write token 绑定 bucket/key，错误 key 或 bucket 返回 401                     |
+| `write-token-scope` | 写令牌绑定 bucket/key，错误 key 或 bucket 返回 401                           |
 | `multipart-flow`    | 初始化分片、上传 3 个 part、complete、parts 查询、跨分片 Range、完整下载哈希 |
 | `delete`            | 删除对象后 GET/meta 返回 404                                                 |
 | `admin-gc-auth`     | USER 调 GC 返回 403，ADMIN 调 GC 返回 200 且业务 code=0                      |
@@ -411,14 +413,14 @@ target/e2e-storage      OSS base path
 target/e2e-temp         OSS temp path
 target/e2e-downloads    e2e 下载校验文件
 target/e2e-reports      e2e 报告
-e2e/keys                e2e OSS RS256 key/JWKS
+e2e/keys                e2e credential 加密私钥/JWKS
 ```
 
 生成的密钥：
 
 ```text
-e2e/keys/oss-private.pem
-e2e/keys/oss-jwks.json
+e2e/keys/credential-private-encrypted.pem
+e2e/keys/credential-jwks.json
 ```
 
 这些是本地运行产物，不允许提交。仓库只保留：
@@ -475,7 +477,7 @@ target/e2e-reports/server.err.log
 chmod +x mvnw scripts/e2e/run-all.sh
 ```
 
-### 14.6 private read 签名 401
+### 14.6 私有读签名 401
 
 检查：
 
@@ -484,7 +486,7 @@ chmod +x mvnw scripts/e2e/run-all.sh
 3. HMAC secret 是否与 `MEOW_E2E_STORAGE_TOKEN_SECRET` 一致。
 4. URL 编码是否没有破坏 `sign`。
 
-### 14.7 write token 401
+### 14.7 写令牌 401
 
 检查：
 

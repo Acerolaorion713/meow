@@ -16,12 +16,9 @@ import requests
 from e2e_db import PgConfig, STORAGE_DB, query
 from e2e_token import (
     DEFAULT_JWT_SECRET,
-    DEFAULT_OSS_ISSUER,
-    DEFAULT_OSS_KID,
     DEFAULT_STORAGE_TOKEN_SECRET,
     generate_access_token,
     generate_private_read_sign,
-    generate_write_token,
 )
 
 
@@ -71,16 +68,11 @@ class OssPersistenceRunner:
         pg: PgConfig,
         jwt_secret: str = DEFAULT_JWT_SECRET,
         storage_token_secret: str = DEFAULT_STORAGE_TOKEN_SECRET,
-        oss_issuer: str = DEFAULT_OSS_ISSUER,
-        oss_kid: str = DEFAULT_OSS_KID,
     ) -> None:
         self.backend_dir = backend_dir
         self.base_url = base_url.rstrip("/")
         self.pg = pg
         self.storage_token_secret = storage_token_secret
-        self.oss_issuer = oss_issuer
-        self.oss_kid = oss_kid
-        self.private_key_path = backend_dir / "e2e/keys/oss-private.pem"
         self.report_dir = backend_dir / "target/e2e-reports"
         self.manifest_path = self.report_dir / "persistence-manifest.json"
         self.user_token = generate_access_token(secret=jwt_secret, role="USER", user_id=1, username="oss_persistence", ttl_seconds=7200)
@@ -273,14 +265,16 @@ class OssPersistenceRunner:
         return f"{self.base_url}/file/{bucket}/{quote(key, safe='/')}{suffix}"
 
     def write_token(self, bucket: str, key: str, ttl: int = 300) -> str:
-        return generate_write_token(
-            private_key_path=self.private_key_path,
-            issuer=self.oss_issuer,
-            kid=self.oss_kid,
-            bucket=bucket,
-            key=key,
-            ttl_seconds=ttl,
+        result = self.request(
+            "POST",
+            self.object_url(bucket, key, f"?tokenWrite=1&expireSeconds={ttl}"),
+            headers={"Authorization": f"Bearer {self.user_token}"},
         )
+        data = result.json().get("data", {})
+        token = data.get("token")
+        if result.status == 200 and token:
+            return token
+        raise RuntimeError(f"failed to issue credential write token: HTTP {result.status} {result.text}")
 
     def write_headers(self, bucket: str, key: str, token: str | None = None) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.user_token}", "X-Write-Token": token or self.write_token(bucket, key)}

@@ -14,6 +14,7 @@ import requests
 
 from e2e_db import PgConfig, STORAGE_DB, exec_sql, query
 from e2e_token import (
+    DEFAULT_CREDENTIAL_PASSPHRASE,
     DEFAULT_JWT_SECRET,
     DEFAULT_OSS_ISSUER,
     DEFAULT_OSS_KID,
@@ -64,7 +65,8 @@ class OssE2eRunner:
         self.storage_token_secret = storage_token_secret
         self.oss_issuer = oss_issuer
         self.oss_kid = oss_kid
-        self.private_key_path = backend_dir / "e2e/keys/oss-private.pem"
+        self.private_key_path = backend_dir / "e2e/keys/credential-private-encrypted.pem"
+        self.private_key_passphrase = DEFAULT_CREDENTIAL_PASSPHRASE
         self.download_dir = backend_dir / "target/e2e-downloads"
         self.report_dir = backend_dir / "target/e2e-reports"
         self.storage_base = (backend_dir / "target/e2e-storage").resolve()
@@ -139,6 +141,18 @@ class OssE2eRunner:
         return {"Authorization": f"Bearer {token or self.user_token}"}
 
     def write_token(self, bucket: str, key: str, ttl: int = 300) -> str:
+        result = self.request(
+            "POST",
+            self.object_url(bucket, key, f"?tokenWrite=1&expireSeconds={ttl}"),
+            headers=self.auth_headers(),
+        )
+        data = result.json().get("data", {})
+        token = data.get("token")
+        if result.status == 200 and token:
+            return token
+        raise RuntimeError(f"failed to issue credential write token: HTTP {result.status} {result.text}")
+
+    def local_write_token(self, bucket: str, key: str, ttl: int = 300) -> str:
         return generate_write_token(
             private_key_path=self.private_key_path,
             issuer=self.oss_issuer,
@@ -146,6 +160,7 @@ class OssE2eRunner:
             bucket=bucket,
             key=key,
             ttl_seconds=ttl,
+            passphrase=self.private_key_passphrase,
         )
 
     def write_headers(self, bucket: str, key: str, token: str | None = None) -> dict[str, str]:
@@ -310,14 +325,14 @@ class OssE2eRunner:
 
     def key_validation(self) -> None:
         name = "key-validation"
-        invalid_bucket_token = self.write_token("evil", "bad.txt")
+        invalid_bucket_token = self.local_write_token("evil", "bad.txt")
         invalid_bucket = self.request(
             "PUT",
             f"{self.base_url}/file/evil/bad.txt",
             headers=self.write_headers("evil", "bad.txt", invalid_bucket_token),
             body=b"x",
         )
-        dot_token = self.write_token("public", "../evil.txt")
+        dot_token = self.local_write_token("public", "../evil.txt")
         dot_key = self.request(
             "PUT",
             f"{self.base_url}/file/public/%2e%2e/evil.txt",
@@ -729,7 +744,7 @@ class OssE2eRunner:
         key = "e2e/negative/auth.txt"
         no_auth = self.request("PUT", self.object_url("public", key), headers={"X-Write-Token": self.write_token("public", key)}, body=b"x")
         no_write = self.request("PUT", self.object_url("public", key), headers=self.auth_headers(), body=b"x")
-        expired_write = self.request("PUT", self.object_url("public", key), headers=self.write_headers("public", key, self.write_token("public", key, ttl=-60)), body=b"x")
+        expired_write = self.request("PUT", self.object_url("public", key), headers=self.write_headers("public", key, self.local_write_token("public", key, ttl=-60)), body=b"x")
         wrong_token = self.write_token("public", "e2e/negative/other.txt")
         wrong_scope = self.request("PUT", self.object_url("public", key), headers=self.write_headers("public", key, wrong_token), body=b"x")
         private_key = "e2e/negative/private.txt"

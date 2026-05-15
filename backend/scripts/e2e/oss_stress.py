@@ -21,7 +21,6 @@ from e2e_token import (
     DEFAULT_STORAGE_TOKEN_SECRET,
     generate_access_token,
     generate_private_read_sign,
-    generate_write_token,
 )
 
 
@@ -79,7 +78,6 @@ class OssStressRunner:
         self.multipart_file_size_mb = multipart_file_size_mb
         self.part_size_mb = part_size_mb
         self.duration_seconds = duration_seconds
-        self.private_key_path = backend_dir / "e2e/keys/oss-private.pem"
         self.report_dir = backend_dir / "target/e2e-reports"
         self.storage_base = (backend_dir / "target/e2e-storage").resolve()
         self.metrics: list[Metric] = []
@@ -125,7 +123,16 @@ class OssStressRunner:
         return f"{self.base_url}/file/{bucket}/{quote(key, safe='/')}{suffix}"
 
     def write_token(self, bucket: str, key: str, ttl: int = 300) -> str:
-        return generate_write_token(private_key_path=self.private_key_path, bucket=bucket, key=key, ttl_seconds=ttl)
+        response = self.request(
+            "POST",
+            self.object_url(bucket, key, f"?tokenWrite=1&expireSeconds={ttl}"),
+            headers={"Authorization": f"Bearer {self.token}"},
+        )
+        if response.metric.status == 200:
+            token = response.json().get("data", {}).get("token")
+            if token:
+                return token
+        raise RuntimeError(f"failed to issue credential write token: HTTP {response.metric.status} {response.text}")
 
     def write_headers(self, bucket: str, key: str, token: str | None = None) -> dict[str, str]:
         return {
