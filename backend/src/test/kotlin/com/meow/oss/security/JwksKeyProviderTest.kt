@@ -26,9 +26,7 @@ class JwksKeyProviderTest {
         val provider = JwksKeyProvider(
             StorageAuthProperties(
                 issuer = "meow-test",
-                keyId = "old",
                 jwksUrl = jwksFile.toString(),
-                privateKeyPem = "unused",
                 jwksCacheSeconds = 3600,
             ),
             ObjectMapper(),

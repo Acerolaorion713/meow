@@ -2,6 +2,8 @@ package com.meow.oss.service.impl
 
 import com.meow.common.exception.BusinessException
 import com.meow.common.exception.ErrorCode
+import com.meow.credential.dto.IssueResourceCredentialRequest
+import com.meow.credential.service.CredentialService
 import com.meow.oss.config.StorageProperties
 import com.meow.oss.dto.response.MultipartUploadPartItem
 import com.meow.oss.dto.response.MultipartUploadPartsResponse
@@ -14,7 +16,7 @@ import com.meow.oss.mapper.MultipartUploadMapper
 import com.meow.oss.mapper.MultipartUploadPartMapper
 import com.meow.oss.mapper.ObjectMetaDataMapper
 import com.meow.oss.mapper.ObjectPartMapper
-import com.meow.oss.security.OssWriteTokenJwtProvider
+import com.meow.oss.security.OssWriteTokenVerifier
 import com.meow.oss.service.StorageService
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.stereotype.Service
@@ -45,7 +47,8 @@ class LocalStorageServiceImpl(
     private val multipartUploadPartMapper: MultipartUploadPartMapper,
     private val objectPartMapper: ObjectPartMapper,
     private val objectMapper: ObjectMapper,
-    private val writeTokenJwtProvider: OssWriteTokenJwtProvider,
+    private val credentialService: CredentialService,
+    private val writeTokenVerifier: OssWriteTokenVerifier,
 ) : StorageService {
 
     private val basePath: Path = Path.of(storageProperties.basePath).toAbsolutePath().normalize()
@@ -538,18 +541,24 @@ class LocalStorageServiceImpl(
     override fun createWriteToken(bucketName: String, objectKey: String, expireSeconds: Long?): Pair<String, Long> {
         val safeBucket = normalizeBucket(bucketName)
         val safeKey = normalizeObjectKey(objectKey)
-        val ttl = (expireSeconds ?: storageProperties.writeTokenExpireSeconds)
-            .coerceAtLeast(30)
-            .coerceAtMost(7 * 24 * 3600)
-        val expires = nowEpochSecond() + ttl
-        val token = writeTokenJwtProvider.createToken(safeBucket, safeKey, expires)
-        return token to expires
+        val credential = credentialService.issueResourceCredential(
+            IssueResourceCredentialRequest(
+                action = "oss:PutObject",
+                bucket = safeBucket,
+                key = safeKey,
+                subject = "oss-write-token",
+                purpose = "storage_write",
+                audience = "meow-oss",
+                expireSeconds = expireSeconds ?: storageProperties.writeTokenExpireSeconds,
+            )
+        )
+        return credential.token to credential.expiresAtEpochSecond
     }
 
     override fun verifyWriteToken(bucketName: String, objectKey: String, token: String) {
         val safeBucket = normalizeBucket(bucketName)
         val safeKey = normalizeObjectKey(objectKey)
-        writeTokenJwtProvider.verifyToken(safeBucket, safeKey, token)
+        writeTokenVerifier.verifyToken(safeBucket, safeKey, token)
     }
 
     override fun createReadSignature(bucketName: String, objectKey: String, expireSeconds: Long?): Pair<String, Long> {

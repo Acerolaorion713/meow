@@ -6,6 +6,7 @@ import com.meow.common.fixture.TestUserFixture
 import com.meow.common.support.JsonTestUtil
 import com.meow.common.support.TestTokenHelper
 import com.meow.common.util.TestSql
+import com.meow.credential.CredentialTestKeys
 import com.meow.oss.mapper.ObjectMetaDataMapper
 import java.nio.file.Files
 import java.nio.file.Path
@@ -19,6 +20,8 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase
 import org.springframework.test.context.jdbc.SqlConfig
@@ -46,6 +49,25 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
     config = SqlConfig(dataSource = "storageDataSource", transactionManager = "storageTransactionManager"),
 )
 abstract class StorageIntegrationTestSupport {
+
+    companion object {
+        private const val TEST_CREDENTIAL_KEY_ID = "test-key-1"
+        private val testCredentialKeyPair = CredentialTestKeys.generateRsaKeyPair()
+        private val testJwksFile: Path = Files.createTempFile("meow-test-credential-jwks-", ".json").also { path ->
+            Files.writeString(path, CredentialTestKeys.jwksJson(TEST_CREDENTIAL_KEY_ID, testCredentialKeyPair))
+            path.toFile().deleteOnExit()
+        }
+
+        @JvmStatic
+        @DynamicPropertySource
+        fun credentialProperties(registry: DynamicPropertyRegistry) {
+            registry.add("meow.credential.key-id") { TEST_CREDENTIAL_KEY_ID }
+            registry.add("meow.credential.private-key-pem") {
+                CredentialTestKeys.unencryptedPkcs8Pem(testCredentialKeyPair)
+            }
+            registry.add("meow.storage.auth.jwks-url") { testJwksFile.toUri().toString() }
+        }
+    }
 
     @Autowired
     protected lateinit var mockMvc: MockMvc
