@@ -8,7 +8,7 @@ Credential 设计说明：[docs/credential.md](docs/credential.md)
 
 迁移开发日志：[docs/devlog/2026-05-15-credential-resource-signing.md](docs/devlog/2026-05-15-credential-resource-signing.md)
 
-Credential 是内部资源凭据签发模块，不是登录鉴权中心。它的运行机制是：业务模块先完成用户身份、业务权限、bucket/key/purpose 审查，然后调用 `CredentialService.issueResourceCredential(...)` 签发 RS256 JWT；OSS 写接口只接收 `X-Write-Token`，通过 JWKS 公钥验签，并检查 `action`、`bucket`、`key` 和过期时间。
+Credential 是内部资源凭据签发模块，不是登录鉴权中心。它的运行机制是：业务模块先完成用户身份、业务权限、bucket/key/purpose 审查，然后调用 `CredentialService.issueResourceCredential(...)` 签发 RS256 JWT；OSS 写接口只接收 `X-Write-Token`，通过 JWKS 公钥验签，并检查 issuer、audience、signature、expiration、`action`、`bucket` 和 `key`。
 
 使用约定：
 
@@ -225,7 +225,7 @@ Credential 是内部资源凭据签发模块，不是登录鉴权中心。它的
 
 1. 完成分片不会合并大文件，而是写入清单（manifest）并校验总大小与最终哈希；manifest 先写临时文件，再优先 `ATOMIC_MOVE` 发布，不支持时回退为替换移动。
 2. Range 读会按清单流式拼接输出，不依赖单一大文件。
-3. 写令牌由 `credential` 内部模块使用 RS256 私钥签发；OSS 只持有 JWKS 公钥并验签。验签失败时会强制刷新 JWKS 并重试一次，即使缓存 TTL 未过期也会重新拉取。
+3. 写令牌由 `credential` 内部模块使用 RS256 私钥签发；OSS 只持有 JWKS 公钥并验签，同时校验 issuer、audience、expiration 和资源范围。验签失败时会强制刷新 JWKS 并重试一次，即使缓存 TTL 未过期也会重新拉取。
 4. PUT、multipart complete、DELETE 对同一 bucket/key 使用对象级事务锁串行化。
 5. `uploadPart` 不声称文件系统与 DB 在单个事务中严格原子；当前依赖 partHash、complete 校验、GC 和 integrity e2e 做最终一致性补偿。
 6. Controller 拦截 raw encoded key 中的危险编码，Service 校验 decoded path 段，拒绝空段、`.`、`..`、反斜杠等危险路径。

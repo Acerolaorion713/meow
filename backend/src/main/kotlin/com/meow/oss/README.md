@@ -115,7 +115,7 @@ GC 是一个**全局维护操作**，分三个阶段执行：
 
 - 算法：RS256 JWT
 - Header 含 `kid` 用于 JWKS 公钥匹配
-- Payload：`{iss, sub: "oss-write-token", action: "oss:PutObject", bucket, key, iat, exp}`
+- Payload：`{iss, sub, aud, action: "oss:PutObject", bucket, key, purpose, iat, exp}`
 - 私钥支持三种来源：直接 PEM 字符串、`file:` 路径、`classpath:` 路径
 - TTL 默认 900s，范围限制 `[30s, 7d]`
 
@@ -137,7 +137,7 @@ Credential 迁移说明：
 
 - 写令牌私钥只由内部 `credential` 模块加载。
 - OSS 不再加载 `private-key-pem`，也不再签发写令牌。
-- OSS 通过 JWKS 验证 `X-Write-Token`，并检查 `action`、`bucket`、`key` 和 `exp`。
+- OSS 通过 JWKS 验证 `X-Write-Token`，并检查 issuer、audience、signature、expiration、`action`、`bucket` 和 `key`。
 - 私有读签名保持不变，仍使用 `meow.storage.local.token-secret` / `MEOW_STORAGE_TOKEN_SECRET`。
 
 #### 0.4.7 并发控制
@@ -248,7 +248,7 @@ python scripts\e2e\run-all.py --pg-user postgres --pg-password 你的数据库�
 1. 先调用 `POST /file/{bucket}/{key}?tokenWrite=1` 申请写令牌。
 2. 写请求在 header 中携带 `X-Write-Token: <token>`。
 3. 写令牌为 RS256 JWT，包含 `bucket`、`key`、`action=oss:PutObject`、`exp` 等字段，并通过 `kid` 指向 JWKS 公钥。
-4. OSS 使用 JWKS 公钥验签，校验 `exp` 与 `bucket/key` 权限范围。
+4. OSS 使用 JWKS 公钥验签，校验 issuer、audience、`exp` 与 `bucket/key` 权限范围。
 
 JWKS 拉取与校验流程：
 
@@ -626,6 +626,7 @@ meow:
       gc-initial-delay-seconds: 600
     auth:
       issuer: meow-credential
+      audience: meow-oss
       jwks-url: http://auth.example.com/.well-known/jwks.json
       jwks-cache-seconds: 300
       clock-skew-seconds: 5

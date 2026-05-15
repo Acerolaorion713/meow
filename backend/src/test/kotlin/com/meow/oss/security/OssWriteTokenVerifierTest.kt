@@ -42,6 +42,14 @@ class OssWriteTokenVerifierTest {
     }
 
     @Test
+    fun `rejects token with wrong audience`() {
+        val fixture = fixture()
+        val token = fixture.issue(bucket = "public", key = "a/b.txt", audience = "meow-media")
+
+        assertFailsWith<BusinessException> { fixture.verifier.verifyToken("public", "a/b.txt", token) }
+    }
+
+    @Test
     fun `rejects expired token unknown kid and invalid signature`() {
         val fixture = fixture()
         val expired = fixture.issue(bucket = "public", key = "expired.txt", expireSeconds = -60, direct = true)
@@ -87,6 +95,7 @@ class OssWriteTokenVerifierTest {
     private fun verifier(jwksFile: Path): OssWriteTokenVerifier {
         val authProperties = StorageAuthProperties(
             issuer = "meow-credential-test",
+            audience = "meow-oss",
             jwksUrl = jwksFile.toString(),
             jwksCacheSeconds = 3600,
         )
@@ -105,12 +114,13 @@ class OssWriteTokenVerifierTest {
         key: String,
         action: String = "oss:PutObject",
         expireSeconds: Long = 300,
+        audience: String = "meow-oss",
     ): String {
         val now = Instant.now()
         return Jwts.builder()
             .setIssuer("meow-credential-test")
             .setSubject("user:123")
-            .setAudience("meow-oss")
+            .setAudience(audience)
             .claim("action", action)
             .claim("bucket", bucket)
             .claim("key", key)
@@ -132,12 +142,13 @@ class OssWriteTokenVerifierTest {
             key: String,
             action: String = "oss:PutObject",
             expireSeconds: Long = 300,
+            audience: String = "meow-oss",
             kid: String = "test-key",
             signingKey: java.security.KeyPair = keyPair,
             direct: Boolean = false,
         ): String {
             if (direct) {
-                return directToken(signingKey, kid, bucket, key, action, expireSeconds)
+                return directToken(signingKey, kid, bucket, key, action, expireSeconds, audience)
             }
             return service.issueResourceCredential(
                 IssueResourceCredentialRequest(
@@ -146,6 +157,7 @@ class OssWriteTokenVerifierTest {
                     key = key,
                     subject = "user:123",
                     purpose = "test",
+                    audience = audience,
                     expireSeconds = expireSeconds,
                 )
             ).token

@@ -65,6 +65,18 @@ class CredentialPrivateKeyProviderTest {
     }
 
     @Test
+    fun `loads private key from plain file path`() {
+        val keyPair = CredentialTestKeys.generateRsaKeyPair()
+        val pemFile = tempDir.resolve("credential-private-plain-path.pem")
+        pemFile.toFile().writeText(CredentialTestKeys.unencryptedPkcs8Pem(keyPair), Charsets.UTF_8)
+        val provider = CredentialPrivateKeyProvider(
+            CredentialProperties(privateKeyPem = pemFile.toString())
+        )
+
+        assertEquals("RSA", provider.getPrivateKey().algorithm)
+    }
+
+    @Test
     fun `missing private key fails clearly when used`() {
         val provider = CredentialPrivateKeyProvider(CredentialProperties(privateKeyPem = ""))
 

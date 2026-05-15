@@ -68,6 +68,7 @@ meow:
       gc-initial-delay-seconds: ${MEOW_STORAGE_GC_INITIAL_DELAY_SECONDS:600}
     auth:
       issuer: ${MEOW_OSS_WRITE_TOKEN_ISSUER:${MEOW_CREDENTIAL_ISSUER:meow-credential}}
+      audience: ${MEOW_OSS_WRITE_TOKEN_AUDIENCE:meow-oss}
       jwks-url: ${MEOW_OSS_WRITE_TOKEN_JWKS_URL:}
       jwks-cache-seconds: ${MEOW_OSS_WRITE_TOKEN_JWKS_CACHE_SECONDS:300}
       clock-skew-seconds: ${MEOW_OSS_WRITE_TOKEN_CLOCK_SKEW_SECONDS:5}

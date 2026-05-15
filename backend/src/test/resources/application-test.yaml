@@ -55,6 +55,7 @@ meow:
       gc-enabled: false
     auth:
       issuer: meow-oss-test
+      audience: meow-oss
       jwks-url:
       jwks-cache-seconds: 1
       clock-skew-seconds: 5

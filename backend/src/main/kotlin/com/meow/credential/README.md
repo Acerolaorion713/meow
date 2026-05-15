@@ -92,7 +92,7 @@ API 主服务或当前兼容的 OSS tokenWrite 入口
 OSS 写接口
   -> 从 X-Write-Token 读取 token
   -> 通过 JWKS 公钥验签
-  -> 检查 action、bucket、key、exp 是否匹配
+  -> 检查 issuer、audience、signature、expiration、action、bucket、key 是否匹配
 ```
 
 因此：
@@ -172,6 +172,7 @@ meow:
   storage:
     auth:
       issuer: ${MEOW_OSS_WRITE_TOKEN_ISSUER:meow-credential}
+      audience: ${MEOW_OSS_WRITE_TOKEN_AUDIENCE:meow-oss}
       jwks-url: ${MEOW_OSS_WRITE_TOKEN_JWKS_URL:}
       jwks-cache-seconds: ${MEOW_OSS_WRITE_TOKEN_JWKS_CACHE_SECONDS:300}
       clock-skew-seconds: ${MEOW_OSS_WRITE_TOKEN_CLOCK_SKEW_SECONDS:5}

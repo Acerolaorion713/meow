@@ -144,9 +144,11 @@ def generate_write_token(
     payload = {
         "iss": issuer,
         "sub": "oss-write-token",
+        "aud": "meow-oss",
         "action": "oss:PutObject",
         "bucket": bucket,
         "key": key,
+        "purpose": "e2e_negative_token",
         "iat": iat,
         "exp": iat + ttl_seconds,
     }

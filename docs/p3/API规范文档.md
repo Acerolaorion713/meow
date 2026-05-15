@@ -1152,7 +1152,7 @@ Resource API 是 API 主服务包装 OSS 的关键边界。
 
 credential 是后端内部资源凭据签发模块，不直接向前端暴露业务 API。前端申请上传资源时，仍然请求 API 主服务的 Resource API。API 主服务负责用户身份校验、业务权限判断、资源用途检查、bucket/key 生成和上传会话创建。只有在业务判断通过后，API 主服务才调用 credential 签发短期上传凭据。
 
-credential 持有受解密口令保护的私钥，负责生成带有 `action`、`bucket`、`key`、`subject`、`purpose`、`expires` 等声明的 RS256 令牌。OSS 不持有私钥，只通过 JWKS 公钥验签，并检查令牌中的资源范围是否与当前请求匹配。
+credential 持有受解密口令保护的私钥，负责生成带有 `action`、`bucket`、`key`、`subject`、`purpose`、`audience`、`expires` 等声明的 RS256 令牌。OSS 不持有私钥，只通过 JWKS 公钥验签，并检查令牌中的资源范围是否与当前请求匹配。
 
 私有对象读取的 `expires + sign` 临时读 URL 不进入 credential，仍由 OSS 使用 HMAC 读签名机制处理。
 
@@ -1170,7 +1170,7 @@ credential 持有受解密口令保护的私钥，负责生成带有 `action`、
 4. `bucket/key` 不作为前端契约的一部分，不应暴露给前端长期依赖。
 5. API 主服务负责生成 objectKey、判断资源归属、维护 resource 表、调用 credential 签发上传凭据，并调用 OSS 上传/读取/删除对象。
 6. credential 持有私钥并签发上传凭据；OSS 不持有私钥。
-7. OSS 只持有 JWKS 公钥，用于验证上传凭据，并检查 `action`、`bucket`、`key`、`expires` 等范围。
+7. OSS 只持有 JWKS 公钥，用于验证上传凭据，并检查 issuer、audience、signature、expiration、`action`、`bucket`、`key` 等范围。
 8. OSS 保存对象元数据与物理文件，不保存教程、视频、评论等业务关系。
 
 资源状态枚举：
@@ -1286,7 +1286,7 @@ X-Resource-Credential: <credential>
 1. `X-Resource-Credential` 携带上传会话创建时返回的 `credential`。
 2. 若当前实现仍使用 `X-Write-Token`，该值本质上也是 credential 签发的短期资源凭据。
 3. API 主服务可以代理上传并在内部向 OSS 传递该凭据；若后续改为 OSS 数据面直连，前端也只能携带该短期凭据上传。
-4. OSS 收到上传请求后只使用 JWKS 公钥验签，并检查 `action`、`bucket`、`key`、`expires` 与当前请求匹配。
+4. OSS 收到上传请求后只使用 JWKS 公钥验签，并检查 issuer、audience、signature、expiration、`action`、`bucket`、`key` 与当前请求匹配。
 
 成功响应：
 
@@ -1902,7 +1902,7 @@ POST /api/tutorials/{tutorialId}/rating
 
 credential 模块不是用户鉴权中心，不负责判断用户是否有权限上传某个资源。API 主服务在完成用户身份、业务权限、资源用途和 objectKey 审查后，调用 credential 模块签发短期资源访问凭据。
 
-资源凭据使用 RS256 非对称签名。credential 持有受解密口令保护的私钥，OSS 持有 JWKS 公钥。OSS 验证令牌签名后，还必须检查令牌中的 `action`、`bucket`、`key`、`purpose`、`expires` 是否与当前请求匹配。
+资源凭据使用 RS256 非对称签名。credential 持有受解密口令保护的私钥，OSS 持有 JWKS 公钥。OSS 验证令牌签名后，还必须检查 issuer、audience、signature、expiration、`action`、`bucket`、`key`、`purpose` 是否与当前请求匹配。
 
 私有读 URL 不进入 credential，仍由 OSS 使用 HMAC 读签名机制生成。
 

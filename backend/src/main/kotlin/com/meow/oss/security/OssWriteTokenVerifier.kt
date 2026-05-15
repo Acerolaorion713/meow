@@ -6,6 +6,7 @@ import com.meow.common.exception.ErrorCode
 import com.meow.oss.config.StorageAuthProperties
 import io.jsonwebtoken.Claims
 import io.jsonwebtoken.ExpiredJwtException
+import io.jsonwebtoken.JwtException
 import io.jsonwebtoken.Jwts
 import io.jsonwebtoken.MalformedJwtException
 import io.jsonwebtoken.UnsupportedJwtException
@@ -41,6 +42,7 @@ class OssWriteTokenVerifier(
         val parser = Jwts.parserBuilder()
             .setSigningKey(publicKey)
             .requireIssuer(authProperties.issuer)
+            .requireAudience(authProperties.audience)
             .setAllowedClockSkewSeconds(authProperties.clockSkewSeconds)
             .build()
         return try {
@@ -54,6 +56,8 @@ class OssWriteTokenVerifier(
             throw BusinessException(ErrorCode.TOKEN_INVALID)
         } catch (_: MalformedJwtException) {
             throw BusinessException(ErrorCode.TOKEN_INVALID)
+        } catch (_: JwtException) {
+            throw BusinessException(ErrorCode.TOKEN_INVALID)
         } catch (_: IllegalArgumentException) {
             throw BusinessException(ErrorCode.TOKEN_INVALID)
         }
@@ -64,6 +68,7 @@ class OssWriteTokenVerifier(
             Jwts.parserBuilder()
                 .setSigningKey(key)
                 .requireIssuer(authProperties.issuer)
+                .requireAudience(authProperties.audience)
                 .setAllowedClockSkewSeconds(authProperties.clockSkewSeconds)
                 .build()
                 .parseClaimsJws(token)

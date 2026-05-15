@@ -207,6 +207,7 @@ PowerShell wrapper 参数名是 PowerShell 风格：
 | `MEOW_E2E_CREDENTIAL_PRIVATE_KEY_PEM`      | 加密 credential 私钥 URI      |
 | `MEOW_E2E_CREDENTIAL_PRIVATE_KEY_PASSPHRASE` | 加密私钥解密口令            |
 | `MEOW_E2E_OSS_WRITE_TOKEN_ISSUER`          | OSS 验签期望签发方            |
+| `MEOW_E2E_OSS_WRITE_TOKEN_AUDIENCE`        | OSS 验签期望 audience         |
 | `MEOW_E2E_OSS_WRITE_TOKEN_JWKS_URL`        | OSS 验签 JWKS 文件 URI        |
 
 私钥和 JWKS 使用标准 `file:///...` URI，便于 Spring `DefaultResourceLoader` 解析。私钥由 credential 加载，OSS 只读取 JWKS 公钥。
