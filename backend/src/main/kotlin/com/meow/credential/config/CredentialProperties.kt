@@ -11,5 +11,4 @@ data class CredentialProperties(
     val defaultExpireSeconds: Long = 900,
     val minExpireSeconds: Long = 30,
     val maxExpireSeconds: Long = 604800,
-    val clockSkewSeconds: Long = 5,
 )

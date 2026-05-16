@@ -47,7 +47,6 @@ meow:
     default-expire-seconds: 900
     min-expire-seconds: 30
     max-expire-seconds: 604800
-    clock-skew-seconds: 5
   storage:
     datasource:
       url: ${MEOW_E2E_STORAGE_DB_URL:jdbc:postgresql://localhost:5432/meow_storage_e2e}
@@ -71,4 +70,6 @@ meow:
       audience: ${MEOW_E2E_OSS_WRITE_TOKEN_AUDIENCE:meow-oss}
       jwks-url: ${MEOW_E2E_OSS_WRITE_TOKEN_JWKS_URL:file:./e2e/keys/credential-jwks.json}
       jwks-cache-seconds: 1
+      jwks-connect-timeout-millis: 3000
+      jwks-read-timeout-millis: 3000
       clock-skew-seconds: 5

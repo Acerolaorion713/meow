@@ -10,6 +10,7 @@ import io.jsonwebtoken.Jwts
 import io.jsonwebtoken.SignatureAlgorithm
 import java.time.Instant
 import java.util.Date
+import java.util.UUID
 import org.springframework.stereotype.Service
 
 @Service
@@ -29,6 +30,7 @@ class CredentialServiceImpl(
             .setIssuer(properties.issuer)
             .setSubject(request.subject.trim())
             .setAudience(request.audience.trim())
+            .setId(UUID.randomUUID().toString())
             .claim("action", request.action.trim())
             .claim("bucket", request.bucket.trim())
             .claim("key", request.key.trim())
@@ -45,6 +47,9 @@ class CredentialServiceImpl(
         if (request.action.isBlank()) {
             throw BusinessException(ErrorCode.BAD_REQUEST, "credential action must not be blank")
         }
+        if (request.action.trim() !in ALLOWED_ACTIONS) {
+            throw BusinessException(ErrorCode.BAD_REQUEST, "credential action is not allowed")
+        }
         if (request.bucket.isBlank()) {
             throw BusinessException(ErrorCode.BAD_REQUEST, "credential bucket must not be blank")
         }
@@ -60,5 +65,13 @@ class CredentialServiceImpl(
         if (request.audience.isBlank()) {
             throw BusinessException(ErrorCode.BAD_REQUEST, "credential audience must not be blank")
         }
+        if (request.audience.trim() !in ALLOWED_AUDIENCES) {
+            throw BusinessException(ErrorCode.BAD_REQUEST, "credential audience is not allowed")
+        }
+    }
+
+    private companion object {
+        private val ALLOWED_ACTIONS = setOf("oss:PutObject", "oss:DeleteObject")
+        private val ALLOWED_AUDIENCES = setOf("meow-oss")
     }
 }

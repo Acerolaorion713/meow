@@ -31,6 +31,7 @@ class CredentialServiceTest {
         assertEquals("credential-test-key", parsed.header["kid"])
         assertEquals("RS256", parsed.header.algorithm)
         assertEquals("user:123", parsed.body.subject)
+        assertTrue(parsed.body.id.isNotBlank())
         assertEquals("oss:PutObject", parsed.body["action"])
         assertEquals("public", parsed.body["bucket"])
         assertEquals("video/source.mp4", parsed.body["key"])
@@ -76,6 +77,16 @@ class CredentialServiceTest {
         assertFailsWith<BusinessException> { service.issueResourceCredential(request(purpose = "")) }
     }
 
+    @Test
+    fun `enforces action and audience allowlists`() {
+        val service = service(keyPair = CredentialTestKeys.generateRsaKeyPair())
+
+        service.issueResourceCredential(request(action = "oss:PutObject"))
+        service.issueResourceCredential(request(action = "oss:DeleteObject"))
+        assertFailsWith<BusinessException> { service.issueResourceCredential(request(action = "oss:GetObject")) }
+        assertFailsWith<BusinessException> { service.issueResourceCredential(request(audience = "meow-media")) }
+    }
+
     private fun service(
         keyPair: java.security.KeyPair,
         issuer: String = "meow-credential-test",
@@ -101,6 +112,7 @@ class CredentialServiceTest {
         key: String = "video/source.mp4",
         subject: String = "user:123",
         purpose: String = "upload_source_video",
+        audience: String = "meow-oss",
         expireSeconds: Long? = 300,
     ): IssueResourceCredentialRequest {
         return IssueResourceCredentialRequest(
@@ -109,6 +121,7 @@ class CredentialServiceTest {
             key = key,
             subject = subject,
             purpose = purpose,
+            audience = audience,
             expireSeconds = expireSeconds,
         )
     }

@@ -36,7 +36,6 @@ meow:
     default-expire-seconds: 900
     min-expire-seconds: 30
     max-expire-seconds: 604800
-    clock-skew-seconds: 5
   storage:
     datasource:
       url: jdbc:h2:mem:meow_storage_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
@@ -58,4 +57,6 @@ meow:
       audience: meow-oss
       jwks-url:
       jwks-cache-seconds: 1
+      jwks-connect-timeout-millis: 3000
+      jwks-read-timeout-millis: 3000
       clock-skew-seconds: 5

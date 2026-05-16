@@ -41,6 +41,31 @@ class JwksKeyProviderTest {
         assertEquals(newKey.publicExponent, refreshed.publicExponent)
     }
 
+    @Test
+    fun `clamps low jwks cache ttl to avoid immediate expiration`() {
+        val oldKey = rsaPublicKey()
+        val newKey = rsaPublicKey()
+        val jwksFile = tempDir.resolve("oss-jwks-low-ttl.json")
+        jwksFile.toFile().writeText(jwksJson("old", oldKey), Charsets.UTF_8)
+
+        val provider = JwksKeyProvider(
+            StorageAuthProperties(
+                issuer = "meow-test",
+                jwksUrl = jwksFile.toString(),
+                jwksCacheSeconds = 0,
+            ),
+            ObjectMapper(),
+        )
+
+        assertEquals(oldKey.modulus, provider.getKey("old").modulus)
+
+        jwksFile.toFile().writeText(jwksJson("new", newKey), Charsets.UTF_8)
+
+        val cached = provider.getKey("old")
+        assertEquals(oldKey.modulus, cached.modulus)
+        assertEquals(oldKey.publicExponent, cached.publicExponent)
+    }
+
     private fun rsaPublicKey(): RSAPublicKey {
         val generator = KeyPairGenerator.getInstance("RSA")
         generator.initialize(2048)

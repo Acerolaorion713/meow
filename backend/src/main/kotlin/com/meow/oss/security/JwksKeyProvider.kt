@@ -52,7 +52,7 @@ class JwksKeyProvider(
             if (!force && current != null && !current.isExpired()) {
                 return
             }
-            cached = CachedJwks(loadJwks(), Instant.now(), authProperties.jwksCacheSeconds)
+            cached = CachedJwks(loadJwks(), Instant.now(), authProperties.jwksCacheSeconds.coerceIn(MIN_JWKS_CACHE_SECONDS, MAX_JWKS_CACHE_SECONDS))
         }
     }
 
@@ -98,7 +98,10 @@ class JwksKeyProvider(
         return if (resource != null && resource.exists()) {
             resource.inputStream.use { it.readBytes().toString(StandardCharsets.UTF_8) }
         } else {
-            java.net.URI.create(url).toURL().openStream().use { it.readBytes().toString(StandardCharsets.UTF_8) }
+            val connection = java.net.URI.create(url).toURL().openConnection()
+            connection.connectTimeout = authProperties.jwksConnectTimeoutMillis
+            connection.readTimeout = authProperties.jwksReadTimeoutMillis
+            connection.getInputStream().use { it.readBytes().toString(StandardCharsets.UTF_8) }
         }
     }
 
@@ -116,5 +119,10 @@ class JwksKeyProvider(
         val ttlSeconds: Long,
     ) {
         fun isExpired(): Boolean = Instant.now().isAfter(loadedAt.plusSeconds(ttlSeconds))
+    }
+
+    private companion object {
+        private const val MIN_JWKS_CACHE_SECONDS = 5L
+        private const val MAX_JWKS_CACHE_SECONDS = 86400L
     }
 }
