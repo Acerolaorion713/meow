@@ -83,6 +83,8 @@ class OssE2eRunner:
             self.public_small_file,
             self.private_sign_read,
             self.write_token_scope,
+            self.signing_endpoints_disabled,
+            self.delete_action_scope,
             self.multipart_flow,
             self.delete,
             self.admin_gc_auth,
@@ -140,32 +142,24 @@ class OssE2eRunner:
     def auth_headers(self, token: str | None = None) -> dict[str, str]:
         return {"Authorization": f"Bearer {token or self.user_token}"}
 
-    def write_token(self, bucket: str, key: str, ttl: int = 300) -> str:
-        result = self.request(
-            "POST",
-            self.object_url(bucket, key, f"?tokenWrite=1&expireSeconds={ttl}"),
-            headers=self.auth_headers(),
-        )
-        data = result.json().get("data", {})
-        token = data.get("token")
-        if result.status == 200 and token:
-            return token
-        raise RuntimeError(f"failed to issue credential write token: HTTP {result.status} {result.text}")
-
-    def local_write_token(self, bucket: str, key: str, ttl: int = 300) -> str:
+    def write_token(self, bucket: str, key: str, ttl: int = 300, action: str = "oss:PutObject") -> str:
         return generate_write_token(
             private_key_path=self.private_key_path,
             issuer=self.oss_issuer,
             kid=self.oss_kid,
             bucket=bucket,
             key=key,
+            action=action,
             ttl_seconds=ttl,
             passphrase=self.private_key_passphrase,
         )
 
-    def write_headers(self, bucket: str, key: str, token: str | None = None) -> dict[str, str]:
+    def local_write_token(self, bucket: str, key: str, ttl: int = 300, action: str = "oss:PutObject") -> str:
+        return self.write_token(bucket, key, ttl, action)
+
+    def write_headers(self, bucket: str, key: str, token: str | None = None, action: str = "oss:PutObject") -> dict[str, str]:
         headers = self.auth_headers()
-        headers["X-Write-Token"] = token or self.write_token(bucket, key)
+        headers["X-Write-Token"] = token or self.write_token(bucket, key, action=action)
         return headers
 
     def private_sign(self, bucket: str, key: str, expires: int) -> str:
@@ -259,6 +253,25 @@ class OssE2eRunner:
         ok = wrong_key.status == 401 and wrong_bucket.status == 401
         self.add_result(name, ok, f"wrong_key={wrong_key.status} wrong_bucket={wrong_bucket.status}")
 
+    def signing_endpoints_disabled(self) -> None:
+        name = "signing-endpoints-disabled"
+        write = self.request("POST", self.object_url("public", "a.txt", "?tokenWrite=1"), headers=self.auth_headers())
+        read = self.request("POST", self.object_url("private", "a.txt", "?signRead=1"), headers=self.auth_headers())
+        ok = write.status in (404, 405) and read.status in (404, 405)
+        self.add_result(name, ok, f"tokenWrite={write.status} signRead={read.status}")
+
+    def delete_action_scope(self) -> None:
+        name = "delete-action-scope"
+        key = "e2e/delete-action-scope.txt"
+        put_token = self.write_token("public", key, action="oss:PutObject")
+        delete_token = self.write_token("public", key, action="oss:DeleteObject")
+        put_with_delete = self.request("PUT", self.object_url("public", key), headers=self.write_headers("public", key, delete_token), body=b"x")
+        put = self.request("PUT", self.object_url("public", key), headers=self.write_headers("public", key, put_token), body=b"x")
+        delete_with_put = self.request("DELETE", self.object_url("public", key), headers=self.write_headers("public", key, put_token))
+        deleted = self.request("DELETE", self.object_url("public", key), headers=self.write_headers("public", key, delete_token))
+        ok = put_with_delete.status == 401 and put.status == 200 and delete_with_put.status == 401 and deleted.status == 200
+        self.add_result(name, ok, f"putDeleteToken={put_with_delete.status} put={put.status} deletePutToken={delete_with_put.status} delete={deleted.status}")
+
     def multipart_flow(self) -> None:
         name = "multipart-flow"
         key = "e2e/multipart.bin"
@@ -306,7 +319,7 @@ class OssE2eRunner:
     def delete(self) -> None:
         name = "delete"
         key = "e2e/hello.txt"
-        token = self.write_token("public", key)
+        token = self.write_token("public", key, action="oss:DeleteObject")
         deleted = self.request("DELETE", self.object_url("public", key), headers=self.write_headers("public", key, token))
         get_missing = self.request("GET", self.object_url("public", key))
         meta_missing = self.request("GET", self.object_url("public", key, "?meta=1"))
@@ -858,7 +871,7 @@ class OssE2eRunner:
         else:
             path_a = Path(meta_a["physicalPath"])
             path_b = Path(meta_b["physicalPath"])
-            delete_a = self.request("DELETE", self.object_url("public", key_a), headers=self.write_headers("public", key_a))
+            delete_a = self.request("DELETE", self.object_url("public", key_a), headers=self.write_headers("public", key_a, action="oss:DeleteObject"))
             if delete_a.status != 200 or path_a.exists() or not path_b.exists() or self.db_meta("public", key_a) is not None:
                 failures.append(f"unique delete failed: deleteA={delete_a.status} pathAExists={path_a.exists()} pathBExists={path_b.exists()}")
 
@@ -875,10 +888,10 @@ class OssE2eRunner:
             failures.append("shared C/D did not dedupe to same physicalPath")
         else:
             shared_path = Path(meta_c["physicalPath"])
-            delete_c = self.request("DELETE", self.object_url("public", key_c), headers=self.write_headers("public", key_c))
+            delete_c = self.request("DELETE", self.object_url("public", key_c), headers=self.write_headers("public", key_c, action="oss:DeleteObject"))
             if delete_c.status != 200 or not shared_path.exists():
                 failures.append(f"shared delete C failed: deleteC={delete_c.status} sharedPathExists={shared_path.exists()}")
-            delete_d = self.request("DELETE", self.object_url("public", key_d), headers=self.write_headers("public", key_d))
+            delete_d = self.request("DELETE", self.object_url("public", key_d), headers=self.write_headers("public", key_d, action="oss:DeleteObject"))
             if delete_d.status != 200 or shared_path.exists():
                 failures.append(f"shared delete D failed: deleteD={delete_d.status} sharedPathExists={shared_path.exists()}")
         self.add_result(name, not failures, "; ".join(failures) if failures else "physical cleanup verified")

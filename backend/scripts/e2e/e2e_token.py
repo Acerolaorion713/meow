@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -137,18 +138,20 @@ def generate_write_token(
     kid: str = DEFAULT_OSS_KID,
     bucket: str,
     key: str,
+    action: str = "oss:PutObject",
     ttl_seconds: int = 300,
     passphrase: str | None = None,
 ) -> str:
     iat = int(time.time())
     payload = {
         "iss": issuer,
-        "sub": "oss-write-token",
+        "sub": "user:e2e",
+        "jti": str(uuid.uuid4()),
         "aud": "meow-oss",
-        "action": "oss:PutObject",
+        "action": action,
         "bucket": bucket,
         "key": key,
-        "purpose": "e2e_negative_token",
+        "purpose": "e2e_oss_delete" if action == "oss:DeleteObject" else "e2e_oss_put",
         "iat": iat,
         "exp": iat + ttl_seconds,
     }
@@ -194,6 +197,7 @@ def main() -> int:
     write.add_argument("--kid", default=DEFAULT_OSS_KID)
     write.add_argument("--bucket", required=True)
     write.add_argument("--key", required=True)
+    write.add_argument("--action", default="oss:PutObject")
     write.add_argument("--ttl", type=int, default=300)
     write.add_argument("--passphrase", default=None)
 
@@ -231,6 +235,7 @@ def main() -> int:
                 kid=args.kid,
                 bucket=args.bucket,
                 key=args.key,
+                action=args.action,
                 ttl_seconds=args.ttl,
                 passphrase=args.passphrase,
             )

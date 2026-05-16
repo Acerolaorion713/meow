@@ -115,7 +115,7 @@ public class E2eTokenTool {
             "}";
         String payload = "{" +
             "\"iss\":\"" + jsonEscape(issuer) + "\"," +
-            "\"sub\":\"oss-write-token\"," +
+            "\"sub\":\"user:e2e\"," +
             "\"action\":\"oss:PutObject\"," +
             "\"bucket\":\"" + jsonEscape(bucket) + "\"," +
             "\"key\":\"" + jsonEscape(key) + "\"," +

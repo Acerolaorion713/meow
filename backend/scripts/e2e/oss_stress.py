@@ -17,10 +17,14 @@ import requests
 
 from e2e_db import PgConfig, STORAGE_DB, exec_sql, query
 from e2e_token import (
+    DEFAULT_CREDENTIAL_ISSUER,
+    DEFAULT_CREDENTIAL_KID,
+    DEFAULT_CREDENTIAL_PASSPHRASE,
     DEFAULT_JWT_SECRET,
     DEFAULT_STORAGE_TOKEN_SECRET,
     generate_access_token,
     generate_private_read_sign,
+    generate_write_token,
 )
 
 
@@ -80,6 +84,7 @@ class OssStressRunner:
         self.duration_seconds = duration_seconds
         self.report_dir = backend_dir / "target/e2e-reports"
         self.storage_base = (backend_dir / "target/e2e-storage").resolve()
+        self.private_key_path = backend_dir / "e2e/keys/credential-private-encrypted.pem"
         self.metrics: list[Metric] = []
         self.validations: list[ValidationResult] = []
         self.uploaded = 0
@@ -122,22 +127,22 @@ class OssStressRunner:
     def object_url(self, bucket: str, key: str, suffix: str = "") -> str:
         return f"{self.base_url}/file/{bucket}/{quote(key, safe='/')}{suffix}"
 
-    def write_token(self, bucket: str, key: str, ttl: int = 300) -> str:
-        response = self.request(
-            "POST",
-            self.object_url(bucket, key, f"?tokenWrite=1&expireSeconds={ttl}"),
-            headers={"Authorization": f"Bearer {self.token}"},
+    def write_token(self, bucket: str, key: str, ttl: int = 300, action: str = "oss:PutObject") -> str:
+        return generate_write_token(
+            private_key_path=self.private_key_path,
+            issuer=DEFAULT_CREDENTIAL_ISSUER,
+            kid=DEFAULT_CREDENTIAL_KID,
+            bucket=bucket,
+            key=key,
+            action=action,
+            ttl_seconds=ttl,
+            passphrase=DEFAULT_CREDENTIAL_PASSPHRASE,
         )
-        if response.metric.status == 200:
-            token = response.json().get("data", {}).get("token")
-            if token:
-                return token
-        raise RuntimeError(f"failed to issue credential write token: HTTP {response.metric.status} {response.text}")
 
-    def write_headers(self, bucket: str, key: str, token: str | None = None) -> dict[str, str]:
+    def write_headers(self, bucket: str, key: str, token: str | None = None, action: str = "oss:PutObject") -> dict[str, str]:
         return {
             "Authorization": f"Bearer {self.token}",
-            "X-Write-Token": token or self.write_token(bucket, key),
+            "X-Write-Token": token or self.write_token(bucket, key, action=action),
         }
 
     def admin_headers(self) -> dict[str, str]:
@@ -250,13 +255,14 @@ class OssStressRunner:
                 key = f"e2e/stress/small-{worker_id}-{i}.bin"
                 payload = self.random_bytes(self.file_size_kb * 1024, worker_id * 1000 + i)
                 headers = self.write_headers("public", key)
+                delete_headers = self.write_headers("public", key, action="oss:DeleteObject")
                 put = self.request("PUT", self.object_url("public", key), headers=headers, body=payload)
                 metrics.append(put.metric)
                 uploaded += len(payload)
                 meta = self.request("GET", self.object_url("public", key, "?meta=1"))
                 range_get = self.request("GET", self.object_url("public", key), headers={"Range": "bytes=0-1023"})
                 full = self.request("GET", self.object_url("public", key))
-                delete = self.request("DELETE", self.object_url("public", key), headers=headers)
+                delete = self.request("DELETE", self.object_url("public", key), headers=delete_headers)
                 metrics.extend([meta.metric, range_get.metric, full.metric, delete.metric])
                 downloaded += len(full.content)
                 missing = self.request("GET", self.object_url("public", key))
@@ -317,13 +323,14 @@ class OssStressRunner:
             metrics: list[Metric] = []
             rng = random.Random(worker_id * 7919)
             headers = self.write_headers("public", key)
+            delete_headers = self.write_headers("public", key, action="oss:DeleteObject")
             for i in range(1, self.requests_per_worker + 1):
                 if rng.random() < 0.55:
                     payload = f"same-key-put-delete-{worker_id}-{i}".encode("utf-8")
                     response = self.request("PUT", self.object_url("public", key), headers=headers, body=payload)
                     metrics.append(response.metric)
                 else:
-                    response = self.request("DELETE", self.object_url("public", key), headers=headers, expected_reject=True)
+                    response = self.request("DELETE", self.object_url("public", key), headers=delete_headers, expected_reject=True)
                     metrics.append(response.metric)
             return metrics, 0, 0
 
