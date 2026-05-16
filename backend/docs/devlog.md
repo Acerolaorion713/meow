@@ -1,22 +1,25 @@
-# OSS Devlog
+# 开发日志索引
 
-This directory records OSS and credential migration changes.
+本目录记录 OSS 与 credential 迁移相关的后端开发日志。文件名使用大驼峰，日期保留在索引中。
 
-## Index
+## 索引
 
-1. [2026-04-17 - OSS V1 bootstrap](./devlog/2026-04-17-oss-v1-bootstrap.md)
-2. [2026-04-24 - OSS hardening and test expansion](./devlog/2026-04-24-oss-hardening-and-test-expansion.md)
-3. [2026-04-25 - OSS test layering and benchmark samples](./devlog/2026-04-25-oss-test-layering-and-bench-samples.md)
-4. [2026-05-05 - OSS large file streaming tests](./devlog/2026-05-05-oss-large-file-streaming-tests.md)
-5. [2026-05-05 - OSS write token JWKS](./devlog/2026-05-05-oss-write-token-jwks.md)
-6. [2026-05-10 - OSS manifest streaming](./devlog/2026-05-10-oss-manifest-streaming.md)
-7. [2026-05-11 - OSS manifest alignment](./devlog/2026-05-11-oss-manifest-alignment.md)
-8. [2026-05-12 - OSS resume and GC](./devlog/2026-05-12-oss-resume-gc.md)
-9. [2026-05-13 - OSS e2e integrity and persistence](./devlog/2026-05-13-oss-e2e-integrity-persistence.md)
-10. [2026-05-14 - OSS JWKS delete lock manifest security](./devlog/2026-05-14-oss-jwks-delete-lock-manifest-security.md)
-11. [2026-05-15 - Credential resource signing migration](./devlog/2026-05-15-credential-resource-signing.md)
-12. [2026-05-16 - OSS GitLab CI/CD](./devlog/2026-05-16-oss-gitlab-ci-cd.md)
+1. 2026-04-17：[OSS V1 初始化](devlog/OssV1Bootstrap.md)
+2. 2026-04-24：[OSS 加固与测试扩展](devlog/OssHardeningAndTestExpansion.md)
+3. 2026-04-25：[OSS 测试分层与 benchmark 示例](devlog/OssTestLayeringAndBenchSamples.md)
+4. 2026-05-05：[OSS 大文件流式测试](devlog/OssLargeFileStreamingTests.md)
+5. 2026-05-05：[OSS write token JWKS](devlog/OssWriteTokenJwks.md)
+6. 2026-05-10：[OSS manifest 流式读取](devlog/OssManifestStreaming.md)
+7. 2026-05-11：[OSS manifest 对齐](devlog/OssManifestAlignment.md)
+8. 2026-05-12：[OSS 断点续传与 GC](devlog/OssResumeGc.md)
+9. 2026-05-13：[OSS e2e 完整性与持久化](devlog/OssE2EIntegrityPersistence.md)
+10. 2026-05-14：[OSS JWKS、删除锁、manifest 安全](devlog/OssJwksDeleteLockManifestSecurity.md)
+11. 2026-05-15：[Credential 资源凭据迁移](devlog/CredentialResourceSigning.md)
+12. 2026-05-16：[OSS GitLab CI/CD](devlog/OssGitlabCiCd.md)
 
-## Current Note
+## 当前边界
 
-The credential migration entry has been updated for the corrected boundary: generic `tokenWrite` and `signRead` HTTP signing endpoints are removed, credential is internal-only, and OSS is data-plane verification plus object operations.
+1. `credential` 是内部 Spring Service，只负责资源凭据签发。
+2. OSS 只负责数据面、write token 验签和 private read sign 验签。
+3. 通用 HTTP 签发入口 `/file/**?tokenWrite` 与 `/file/**?signRead` 已删除。
+4. `oss:PutObject` token 不能用于 `DELETE`，`oss:DeleteObject` token 不能用于上传。
