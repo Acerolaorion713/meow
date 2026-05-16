@@ -318,7 +318,18 @@ python scripts/e2e/run-all.py --pg-user postgres --pg-password 你的数据库�
 4. e2e 不调用 `/api/auth/register` 或 `/api/auth/login`，而是用脚本生成 HS256 access token、RS256 OSS write token 和 private read HMAC sign。
 5. 报告写入 `target/e2e-reports`。
 
-### 5.3 压力测试
+### 5.3 CI/CD（GitLab CI）
+
+当前 GitLab CI 将后端流水线拆成四类任务：
+
+1. `backend:test`：后端相关变更触发时（包含 MR 到 main）运行后端单测。
+2. `backend:oss-e2e`：后端相关变更触发时运行 OSS e2e（跳过 stress），并上传 `target/e2e-reports`、`target/e2e-downloads`。
+3. `backend:package`：仅在后端相关变更时 main 分支 push 自动打包 jar；web pipeline 可手动打包；schedule 不打包。
+4. `backend:oss-stress`：schedule 自动跑 stress；非 schedule 情况下可手动触发（不作为 MR 必跑），并上传 `target/e2e-reports`、`target/e2e-storage`。
+
+说明：schedule 的 stress-only 流水线会跳过 `backend:test`、`backend:oss-e2e` 和 `backend:package`。
+
+### 5.4 压力测试
 
 ```powershell
 ./mvnw.cmd test -Pstress-tests
@@ -326,7 +337,7 @@ python scripts/e2e/run-all.py --pg-user postgres --pg-password 你的数据库�
 
 说明：默认跳过大文件流式测试，如需执行请使用 `-Doss.largeFileGibs=...` 开关。
 
-### 5.4 性能测试
+### 5.5 性能测试
 
 ```powershell
 ./mvnw.cmd test -Pperf-tests
@@ -334,14 +345,14 @@ python scripts/e2e/run-all.py --pg-user postgres --pg-password 你的数据库�
 
 说明：默认跳过大文件流式测试，如需执行请使用 `-Doss.largeFileGibs=...` 开关。
 
-### 5.5 单类快速运行
+### 5.6 单类快速运行
 
 ```powershell
 ./mvnw.cmd test -Pstress-tests -Dtest=StorageSoakStressTest
 ./mvnw.cmd test -Pperf-tests -Dtest=StorageUploadPerformanceTest
 ```
 
-### 5.6 大文件/流式压测（stress/perf）
+### 5.7 大文件/流式压测（stress/perf）
 
 以下测试会使用流式读取本地临时文件，避免在 JVM 内存中构造超大 byte[]。
 
@@ -362,7 +373,7 @@ python scripts/e2e/run-all.py --pg-user postgres --pg-password 你的数据库�
 ./mvnw.cmd -Pperf-tests -Dtest=StorageLargeFileStreamingPerformanceTest -Doss.largeFileGibs=1 test
 ```
 
-### 5.7 未来计划：接入 Testcontainers
+### 5.8 未来计划：接入 Testcontainers
 
 如果选择方案 B（前提是你的电脑上运行着 Docker），可以按以下步骤接入：
 

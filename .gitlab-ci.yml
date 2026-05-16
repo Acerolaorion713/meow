@@ -1,22 +1,39 @@
 stages:
   - trigger
 
-# 触发后端 pipeline
 backend:
   stage: trigger
   trigger:
     include:
       - local: .gitlab/backend.yml
+    strategy: depend
   rules:
+    # 定时流水线：只让后端子 pipeline 跑 stress
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      variables:
+        RUN_BACKEND_STRESS: "1"
+        BACKEND_STRESS_ONLY: "1"
+
+    # 手动 web pipeline：允许 package / stress 在子 pipeline 中按规则或手动触发
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+      variables:
+        RUN_BACKEND_PACKAGE: "1"
+        RUN_BACKEND_STRESS: "1"
+
+    # 正常后端相关变更
     - changes:
         - backend/**/*
+        - .gitlab/backend.yml
+        - .gitlab-ci.yml
 
-# 触发前端 pipeline
 frontend:
   stage: trigger
   trigger:
     include:
       - local: .gitlab/frontend.yml
+    strategy: depend
   rules:
     - changes:
         - frontend/**/*
+        - .gitlab/frontend.yml
+        - .gitlab-ci.yml
