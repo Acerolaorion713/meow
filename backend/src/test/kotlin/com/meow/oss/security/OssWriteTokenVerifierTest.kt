@@ -126,7 +126,7 @@ class OssWriteTokenVerifierTest {
             .claim("action", action)
             .claim("bucket", bucket)
             .claim("key", key)
-            .claim("purpose", "test")
+            .claim("purpose", "e2e_oss_put")
             .setIssuedAt(Date.from(now))
             .setExpiration(Date.from(now.plusSeconds(expireSeconds)))
             .setHeaderParam("kid", kid)
@@ -158,7 +158,7 @@ class OssWriteTokenVerifierTest {
                     bucket = bucket,
                     key = key,
                     subject = "user:123",
-                    purpose = "test",
+                    purpose = "e2e_oss_put",
                     audience = audience,
                     expireSeconds = expireSeconds,
                 )

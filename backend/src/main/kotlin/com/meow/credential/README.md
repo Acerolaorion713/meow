@@ -33,12 +33,13 @@ interface CredentialService {
 }
 ```
 
-`CredentialService` validates basic fields, TTL, action allowlist, audience allowlist, and signs the token. The caller must already have checked user identity, resource ownership, purpose, and path.
+`CredentialService` validates basic fields, TTL, action allowlist, audience allowlist, purpose allowlist, and signs the token. The caller must already have checked user identity, resource ownership, purpose, and path.
 
 Allowed values:
 
 1. `action`: `oss:PutObject`, `oss:DeleteObject`
 2. `audience`: `meow-oss`
+3. `purpose`: `upload_source_video`, `upload_cover`, `media_output_write`, `e2e_oss_put`, `e2e_oss_delete`
 
 `subject` should be a real caller or actor, such as `user:{id}`, `service:{name}`, or `media-task:{id}`. Do not use a fixed placeholder subject for production issuance.
 

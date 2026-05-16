@@ -62,6 +62,9 @@ class CredentialServiceImpl(
         if (request.purpose.isBlank()) {
             throw BusinessException(ErrorCode.BAD_REQUEST, "credential purpose must not be blank")
         }
+        if (request.purpose.trim() !in ALLOWED_PURPOSES) {
+            throw BusinessException(ErrorCode.BAD_REQUEST, "credential purpose is not allowed")
+        }
         if (request.audience.isBlank()) {
             throw BusinessException(ErrorCode.BAD_REQUEST, "credential audience must not be blank")
         }
@@ -73,5 +76,12 @@ class CredentialServiceImpl(
     private companion object {
         private val ALLOWED_ACTIONS = setOf("oss:PutObject", "oss:DeleteObject")
         private val ALLOWED_AUDIENCES = setOf("meow-oss")
+        private val ALLOWED_PURPOSES = setOf(
+            "upload_source_video",
+            "upload_cover",
+            "media_output_write",
+            "e2e_oss_put",
+            "e2e_oss_delete",
+        )
     }
 }

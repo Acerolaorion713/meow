@@ -92,4 +92,4 @@ Credential tokens include `jti` and scoped resource claims:
 }
 ```
 
-Allowed `action` values are `oss:PutObject` and `oss:DeleteObject`. Allowed `audience` is `meow-oss`. `subject` should identify the real actor, such as `user:{id}`, `service:{name}`, or `media-task:{id}`.
+Allowed `action` values are `oss:PutObject` and `oss:DeleteObject`. Allowed `audience` is `meow-oss`. Allowed `purpose` values are `upload_source_video`, `upload_cover`, `media_output_write`, `e2e_oss_put`, and `e2e_oss_delete`. `subject` should identify the real actor, such as `user:{id}`, `service:{name}`, or `media-task:{id}`.

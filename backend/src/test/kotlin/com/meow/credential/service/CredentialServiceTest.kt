@@ -87,6 +87,18 @@ class CredentialServiceTest {
         assertFailsWith<BusinessException> { service.issueResourceCredential(request(audience = "meow-media")) }
     }
 
+    @Test
+    fun `enforces purpose allowlist`() {
+        val service = service(keyPair = CredentialTestKeys.generateRsaKeyPair())
+
+        service.issueResourceCredential(request(purpose = "upload_source_video"))
+        service.issueResourceCredential(request(purpose = "upload_cover"))
+        service.issueResourceCredential(request(purpose = "media_output_write"))
+        service.issueResourceCredential(request(purpose = "e2e_oss_put"))
+        service.issueResourceCredential(request(purpose = "e2e_oss_delete"))
+        assertFailsWith<BusinessException> { service.issueResourceCredential(request(purpose = "test")) }
+    }
+
     private fun service(
         keyPair: java.security.KeyPair,
         issuer: String = "meow-credential-test",
