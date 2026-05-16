@@ -3,6 +3,8 @@ package com.meow.oss.controller
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.meow.common.exception.ErrorCode
 import com.meow.oss.entity.ObjectMetaData
+import com.meow.oss.security.OssWriteTokenVerifier
+import com.meow.oss.security.PrivateReadUrlSigner
 import com.meow.oss.service.StorageService
 import com.meow.security.jwt.JwtTokenProvider
 import java.io.ByteArrayInputStream
@@ -53,37 +55,32 @@ class StorageControllerTest {
     private lateinit var storageService: StorageService
 
     @MockBean
+    private lateinit var writeTokenVerifier: OssWriteTokenVerifier
+
+    @MockBean
+    private lateinit var privateReadUrlSigner: PrivateReadUrlSigner
+
+    @MockBean
     private lateinit var jwtTokenProvider: JwtTokenProvider
 
 
 
     @Test
-    fun shouldCreateWriteTokenByS3StyleEndpoint() {
-        given(storageService.createWriteToken("public", "a/b/c.txt", 300)).willReturn("token-2" to 1234567999L)
-
+    fun shouldNotExposeWriteTokenSigningEndpoint() {
         mockMvc.perform(
             post("/file/public/a/b/c.txt")
                 .param("tokenWrite", "1")
                 .param("expireSeconds", "300"),
-        ).andExpect(status().isOk)
-            .andExpect(jsonPath("$.code").value(0))
-            .andExpect(jsonPath("$.data.token").value("token-2"))
-            .andExpect(jsonPath("$.data.expires").value(1234567999L))
+        ).andExpect(status().isNotFound)
     }
 
     @Test
-    fun shouldCreateReadSignByS3StyleEndpoint() {
-        given(storageService.createReadSignature("private", "docs/private.txt", 300)).willReturn("sign-abc" to 2233445566L)
-
+    fun shouldNotExposeReadSignEndpoint() {
         mockMvc.perform(
             post("/file/private/docs/private.txt")
                 .param("signRead", "1")
                 .param("expireSeconds", "300"),
-        ).andExpect(status().isOk)
-            .andExpect(jsonPath("$.code").value(0))
-            .andExpect(jsonPath("$.data.sign").value("sign-abc"))
-            .andExpect(jsonPath("$.data.expires").value(2233445566L))
-            .andExpect(jsonPath("$.data.url").value(org.hamcrest.Matchers.containsString("/file/private/docs/private.txt")))
+        ).andExpect(status().isNotFound)
     }
 
     @Test
@@ -183,6 +180,7 @@ class StorageControllerTest {
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(0))
+        Mockito.verify(writeTokenVerifier).verifyToken("public", key, "test-token", "oss:DeleteObject")
     }
 
     @Test

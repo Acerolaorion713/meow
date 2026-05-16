@@ -21,14 +21,14 @@ class OssWriteTokenVerifier(
     private val objectMapper: ObjectMapper,
 ) {
 
-    fun verifyToken(bucket: String, key: String, token: String) {
+    fun verifyToken(bucket: String, key: String, token: String, expectedAction: String) {
         val kid = extractKid(token)
         val claims = parseClaims(token, kid)
 
         val action = claims["action", String::class.java]
         val tokenBucket = claims["bucket", String::class.java]
         val tokenKey = claims["key", String::class.java]
-        if (action != "oss:PutObject" || tokenBucket != bucket || tokenKey != key) {
+        if (action != expectedAction || tokenBucket != bucket || tokenKey != key) {
             throw BusinessException(ErrorCode.TOKEN_INVALID, "Write token scope does not match")
         }
     }

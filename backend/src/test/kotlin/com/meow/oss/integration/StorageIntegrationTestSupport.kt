@@ -7,7 +7,10 @@ import com.meow.common.support.JsonTestUtil
 import com.meow.common.support.TestTokenHelper
 import com.meow.common.util.TestSql
 import com.meow.credential.CredentialTestKeys
+import com.meow.credential.dto.IssueResourceCredentialRequest
+import com.meow.credential.service.CredentialService
 import com.meow.oss.mapper.ObjectMetaDataMapper
+import com.meow.oss.security.PrivateReadUrlSigner
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -17,7 +20,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
@@ -26,9 +28,6 @@ import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase
 import org.springframework.test.context.jdbc.SqlConfig
 import org.springframework.test.web.servlet.MockMvc
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 @SpringBootTest(properties = [
     "meow.storage.local.multipart-part-size=5",
@@ -84,6 +83,12 @@ abstract class StorageIntegrationTestSupport {
     @Autowired
     protected lateinit var objectMetaDataMapper: ObjectMetaDataMapper
 
+    @Autowired
+    protected lateinit var credentialService: CredentialService
+
+    @Autowired
+    protected lateinit var privateReadUrlSigner: PrivateReadUrlSigner
+
     @Value("\${meow.storage.local.base-path}")
     protected lateinit var storageBasePath: String
 
@@ -103,32 +108,25 @@ abstract class StorageIntegrationTestSupport {
     }
 
     protected fun createWriteToken(accessToken: String, bucket: String, key: String): String {
-        val result = mockMvc.perform(
-            post("/file/$bucket/$key")
-                .param("tokenWrite", "1")
-                .param("expireSeconds", "300")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-        ).andExpect(status().isOk)
-            .andExpect(jsonPath("$.code").value(0))
-            .andReturn()
+        return createWriteToken(accessToken, bucket, key, "oss:PutObject")
+    }
 
-        val json = jsonTestUtil.readTree(result.response.contentAsString)
-        return json.path("data").path("token").asText()
+    protected fun createWriteToken(accessToken: String, bucket: String, key: String, action: String): String {
+        return credentialService.issueResourceCredential(
+            IssueResourceCredentialRequest(
+                action = action,
+                bucket = bucket,
+                key = key,
+                subject = "test-user-token",
+                purpose = if (action == "oss:DeleteObject") "e2e_oss_delete" else "e2e_oss_put",
+                audience = "meow-oss",
+                expireSeconds = 300,
+            ),
+        ).token
     }
 
     protected fun createReadSignature(accessToken: String, bucket: String, key: String): Pair<Long, String> {
-        val result = mockMvc.perform(
-            post("/file/$bucket/$key")
-                .param("signRead", "1")
-                .param("expireSeconds", "300")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-        ).andExpect(status().isOk)
-            .andExpect(jsonPath("$.code").value(0))
-            .andReturn()
-
-        val json = jsonTestUtil.readTree(result.response.contentAsString)
-        val expires = json.path("data").path("expires").asLong()
-        val sign = json.path("data").path("sign").asText()
+        val (sign, expires) = privateReadUrlSigner.createSignature(bucket, key, 300)
         return expires to sign
     }
 

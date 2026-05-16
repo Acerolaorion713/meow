@@ -27,26 +27,28 @@ class OssWriteTokenVerifierTest {
         val fixture = fixture()
         val token = fixture.issue(bucket = "public", key = "a/b.txt")
 
-        fixture.verifier.verifyToken("public", "a/b.txt", token)
+        fixture.verifier.verifyToken("public", "a/b.txt", token, "oss:PutObject")
     }
 
     @Test
     fun `rejects mismatched bucket key and action`() {
         val fixture = fixture()
         val token = fixture.issue(bucket = "public", key = "a/b.txt")
-        val wrongAction = fixture.issue(bucket = "public", key = "a/b.txt", action = "oss:DeleteObject")
+        val deleteToken = fixture.issue(bucket = "public", key = "a/b.txt", action = "oss:DeleteObject")
 
-        assertFailsWith<BusinessException> { fixture.verifier.verifyToken("private", "a/b.txt", token) }
-        assertFailsWith<BusinessException> { fixture.verifier.verifyToken("public", "a/c.txt", token) }
-        assertFailsWith<BusinessException> { fixture.verifier.verifyToken("public", "a/b.txt", wrongAction) }
+        fixture.verifier.verifyToken("public", "a/b.txt", deleteToken, "oss:DeleteObject")
+        assertFailsWith<BusinessException> { fixture.verifier.verifyToken("private", "a/b.txt", token, "oss:PutObject") }
+        assertFailsWith<BusinessException> { fixture.verifier.verifyToken("public", "a/c.txt", token, "oss:PutObject") }
+        assertFailsWith<BusinessException> { fixture.verifier.verifyToken("public", "a/b.txt", deleteToken, "oss:PutObject") }
+        assertFailsWith<BusinessException> { fixture.verifier.verifyToken("public", "a/b.txt", token, "oss:DeleteObject") }
     }
 
     @Test
     fun `rejects token with wrong audience`() {
         val fixture = fixture()
-        val token = fixture.issue(bucket = "public", key = "a/b.txt", audience = "meow-media")
+        val token = fixture.issue(bucket = "public", key = "a/b.txt", audience = "meow-media", direct = true)
 
-        assertFailsWith<BusinessException> { fixture.verifier.verifyToken("public", "a/b.txt", token) }
+        assertFailsWith<BusinessException> { fixture.verifier.verifyToken("public", "a/b.txt", token, "oss:PutObject") }
     }
 
     @Test
@@ -57,9 +59,9 @@ class OssWriteTokenVerifierTest {
         val otherKey = CredentialTestKeys.generateRsaKeyPair()
         val invalidSignature = fixture.issue(bucket = "public", key = "sig.txt", signingKey = otherKey, direct = true)
 
-        assertFailsWith<BusinessException> { fixture.verifier.verifyToken("public", "expired.txt", expired) }
-        assertFailsWith<BusinessException> { fixture.verifier.verifyToken("public", "kid.txt", unknownKid) }
-        assertFailsWith<BusinessException> { fixture.verifier.verifyToken("public", "sig.txt", invalidSignature) }
+        assertFailsWith<BusinessException> { fixture.verifier.verifyToken("public", "expired.txt", expired, "oss:PutObject") }
+        assertFailsWith<BusinessException> { fixture.verifier.verifyToken("public", "kid.txt", unknownKid, "oss:PutObject") }
+        assertFailsWith<BusinessException> { fixture.verifier.verifyToken("public", "sig.txt", invalidSignature, "oss:PutObject") }
     }
 
     @Test
@@ -70,12 +72,12 @@ class OssWriteTokenVerifierTest {
         jwksFile.toFile().writeText(CredentialTestKeys.jwksJson("old", oldKey), Charsets.UTF_8)
         val verifier = verifier(jwksFile)
         val oldToken = directToken(oldKey, "old", "public", "old.txt")
-        verifier.verifyToken("public", "old.txt", oldToken)
+        verifier.verifyToken("public", "old.txt", oldToken, "oss:PutObject")
 
         jwksFile.toFile().writeText(CredentialTestKeys.jwksJson("new", newKey), Charsets.UTF_8)
         val newToken = directToken(newKey, "new", "public", "new.txt")
 
-        verifier.verifyToken("public", "new.txt", newToken)
+        verifier.verifyToken("public", "new.txt", newToken, "oss:PutObject")
     }
 
     private fun fixture(): Fixture {

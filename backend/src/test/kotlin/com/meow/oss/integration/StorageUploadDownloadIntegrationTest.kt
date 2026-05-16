@@ -146,7 +146,7 @@ class StorageUploadDownloadIntegrationTest : StorageIntegrationTestSupport() {
             .andExpect(status().isNotFound)
             .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_OBJECT_NOT_FOUND.code))
 
-        val writeToken = createWriteToken(accessToken, "public", missingPublicKey)
+        val writeToken = createWriteToken(accessToken, "public", missingPublicKey, "oss:DeleteObject")
         mockMvc.perform(
             delete("/file/public/$missingPublicKey")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))

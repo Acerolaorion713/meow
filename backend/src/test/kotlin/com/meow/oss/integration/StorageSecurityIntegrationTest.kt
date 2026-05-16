@@ -10,6 +10,7 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
@@ -51,17 +52,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
             .andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
 
-        val signResult = mockMvc.perform(
-            post("/file/private/$key")
-                .param("signRead", "1")
-                .param("expireSeconds", "300")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-        ).andExpect(status().isOk)
-            .andReturn()
-
-        val signJson = jsonTestUtil.readTree(signResult.response.contentAsString)
-        val expires = signJson.path("data").path("expires").asLong()
-        val sign = signJson.path("data").path("sign").asText()
+        val (expires, sign) = createReadSignature(accessToken, "private", key)
 
         val privateDownloadResult = mockMvc.perform(
             get("/file/private/$key")
@@ -100,15 +91,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
                 .header("X-Write-Token", validWriteToken),
         ).andExpect(status().isOk)
 
-        val signResult = mockMvc.perform(
-            post("/file/private/$key")
-                .param("signRead", "1")
-                .param("expireSeconds", "30")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-        ).andExpect(status().isOk)
-            .andReturn()
-
-        val sign = jsonTestUtil.readTree(signResult.response.contentAsString).path("data").path("sign").asText()
+        val (_, sign) = createReadSignature(accessToken, "private", key)
 
         mockMvc.perform(get("/file/private/$key").param("expires", "1").param("sign", sign))
             .andExpect(status().isUnauthorized)
@@ -166,6 +149,62 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
                 .header("X-Write-Token", tokenForB),
         ).andExpect(status().isNotFound)
             .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_UPLOAD_NOT_FOUND.code))
+    }
+
+    @Test
+    fun shouldRejectRemovedSigningEndpoints() {
+        val accessToken = createAccessToken("storage_user_removed_signing")
+
+        mockMvc.perform(
+            post("/file/public/a.txt")
+                .param("tokenWrite", "1")
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken)),
+        ).andExpect(status().isNotFound)
+
+        mockMvc.perform(
+            post("/file/private/a.txt")
+                .param("signRead", "1")
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken)),
+        ).andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun shouldEnforceDeleteActionScope() {
+        val accessToken = createAccessToken("storage_user_delete_scope")
+        val key = "secure/delete-scope.txt"
+        val putToken = createWriteToken(accessToken, "public", key, "oss:PutObject")
+        val deleteToken = createWriteToken(accessToken, "public", key, "oss:DeleteObject")
+        val uploadFile = MockMultipartFile("file", "delete-scope.txt", MediaType.TEXT_PLAIN_VALUE, "delete-scope".toByteArray())
+
+        mockMvc.perform(
+            multipart("/file/public/$key")
+                .file(uploadFile)
+                .with { request -> request.method = "PUT"; request }
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                .header("X-Write-Token", deleteToken),
+        ).andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+
+        mockMvc.perform(
+            multipart("/file/public/$key")
+                .file(uploadFile)
+                .with { request -> request.method = "PUT"; request }
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                .header("X-Write-Token", putToken),
+        ).andExpect(status().isOk)
+
+        mockMvc.perform(
+            delete("/file/public/$key")
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                .header("X-Write-Token", putToken),
+        ).andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+
+        mockMvc.perform(
+            delete("/file/public/$key")
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                .header("X-Write-Token", deleteToken),
+        ).andExpect(status().isOk)
     }
 
     @Test
