@@ -77,14 +77,14 @@ python -m pip install -r scripts/e2e/requirements.txt
 
 ## 模块位置
 
-| 模块 | 代码位置 | 功能 |
-| --- | --- | --- |
-| auth | `src/main/kotlin/com/meow/auth` | 注册、登录、刷新 token、登出、当前用户信息 |
-| security | `src/main/kotlin/com/meow/security` | 用户 JWT 解析、认证过滤器、401/403 处理 |
-| credential | `src/main/kotlin/com/meow/credential` | 后端内部 RS256 资源凭据签发 |
-| oss | `src/main/kotlin/com/meow/oss` | 对象存储数据面、multipart、range read、GC、验签 |
-| common | `src/main/kotlin/com/meow/common` | API 响应、业务异常、错误码、通用工具 |
-| config | `src/main/kotlin/com/meow/config` | Spring Security 与 OpenAPI 配置 |
+| 模块       | 代码位置                              | 功能                                            |
+| ---------- | ------------------------------------- | ----------------------------------------------- |
+| auth       | `src/main/kotlin/com/meow/auth`       | 注册、登录、刷新 token、登出、当前用户信息      |
+| security   | `src/main/kotlin/com/meow/security`   | 用户 JWT 解析、认证过滤器、401/403 处理         |
+| credential | `src/main/kotlin/com/meow/credential` | 后端内部 RS256 资源凭据签发                     |
+| oss        | `src/main/kotlin/com/meow/oss`        | 对象存储数据面、multipart、range read、GC、验签 |
+| common     | `src/main/kotlin/com/meow/common`     | API 响应、业务异常、错误码、通用工具            |
+| config     | `src/main/kotlin/com/meow/config`     | Spring Security 与 OpenAPI 配置                 |
 
 ## 模块文档索引
 
@@ -101,10 +101,13 @@ python -m pip install -r scripts/e2e/requirements.txt
 其他文档：
 
 1. [开发日志索引](docs/Devlog.md)
-2. [LLM 后端模块速查](docs/Misc/BackendModules.md)
-3. [迁移里程碑](docs/Misc/Milestones.md)
-4. [未来接入指南](docs/Misc/GuideForFuture.md)
-5. [临时接入草稿](docs/Misc/GuideTmp.md)
+2. [LLM 后端模块速查](docs/Archive/BackendModules.md)
+3. [迁移里程碑](docs/Archive/Milestones.md)
+4. [未来接入指南](docs/Archive/GuideForFuture.md)
+5. [临时接入草稿](docs/Archive/GuideTmp.md)
+6. [后端详细实现说明](docs/Archive/BackendDetailed.md)
+7. [端侧详细说明](docs/Archive/E2eDetailed.md)
+8. [oss模块详细实现说明](docs/Archive/OssDetailed.md)
 
 ## 边界提醒
 
