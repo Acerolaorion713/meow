@@ -320,14 +320,13 @@ python scripts/e2e/run-all.py --pg-user postgres --pg-password 你的数据库�
 
 ### 5.3 CI/CD（GitLab CI）
 
-当前 GitLab CI 将后端流水线拆成四类任务：
+当前 GitLab CI 将后端流水线拆成三类任务：
 
-1. `backend:test`：后端相关变更触发时（包含 MR 到 main）运行后端单测。
-2. `backend:oss-e2e`：后端相关变更触发时运行 OSS e2e（跳过 stress），并上传 `target/e2e-reports`、`target/e2e-downloads`。
-3. `backend:package`：仅在后端相关变更时 main 分支 push 自动打包 jar；web pipeline 可手动打包；schedule 不打包。
-4. `backend:oss-stress`：schedule 自动跑 stress；非 schedule 情况下可手动触发（不作为 MR 必跑），并上传 `target/e2e-reports`、`target/e2e-storage`。
+1. `backend:test`：MR/PR 或 main 分支后端变更时自动跑后端单测。
+2. `backend:package`：MR/PR 或 main 分支后端变更时自动打包 jar，并上传 `target/*.jar` 产物。
+3. `backend:oss-e2e`：出现在流水线中但需手动触发（跳过 stress），并上传 `target/e2e-reports`、`target/e2e-downloads`。
 
-说明：schedule 的 stress-only 流水线会跳过 `backend:test`、`backend:oss-e2e` 和 `backend:package`。
+说明：个人分支 push 不触发后端流水线，stress/perf 不进入当前流水线。
 
 ### 5.4 压力测试
 

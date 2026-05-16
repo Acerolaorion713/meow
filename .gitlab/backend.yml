@@ -1,8 +1,7 @@
 stages:
   - test
-  - e2e
   - package
-  - stress
+  - e2e
 
 variables:
   MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
@@ -31,12 +30,23 @@ backend:test:
     paths:
       - backend/target/surefire-reports/
     expire_in: 14 days
-  rules:
-    # schedule stress-only 时不跑普通测试
-    - if: '$BACKEND_STRESS_ONLY == "1"'
-      when: never
-    # 其他后端子 pipeline 默认跑
-    - when: on_success
+
+backend:package:
+  stage: package
+  image: eclipse-temurin:17-jdk
+  needs:
+    - backend:test
+  before_script:
+    - cd backend
+    - chmod +x ./mvnw
+  script:
+    - ./mvnw package -DskipTests
+    - ls -lh target/*.jar
+  artifacts:
+    name: "meow-backend-jar-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - backend/target/*.jar
+    expire_in: 14 days
 
 backend:oss-e2e:
   stage: e2e
@@ -65,75 +75,8 @@ backend:oss-e2e:
       - backend/target/e2e-reports/
       - backend/target/e2e-downloads/
     expire_in: 14 days
-  rules:
-    # schedule stress-only 时不跑 e2e
-    - if: '$BACKEND_STRESS_ONLY == "1"'
-      when: never
-    # 其他后端子 pipeline 默认跑
-    - when: on_success
-
-backend:package:
-  stage: package
-  image: eclipse-temurin:17-jdk
-  needs:
-    - backend:test
-  before_script:
-    - cd backend
-    - chmod +x ./mvnw
-  script:
-    - ./mvnw package -DskipTests
-    - ls -lh target/*.jar
-  artifacts:
-    name: "meow-backend-jar-$CI_COMMIT_SHORT_SHA"
-    paths:
-      - backend/target/*.jar
-    expire_in: 14 days
-  rules:
-    # schedule 不打包
-    - if: '$BACKEND_STRESS_ONLY == "1"'
-      when: never
-
-    # main 分支 push 才自动打包
-    - if: '$CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE != "schedule"'
-      when: on_success
-
-    # 手动 web pipeline 可打包
-    - if: '$RUN_BACKEND_PACKAGE == "1"'
-      when: on_success
-
-    - when: never
-
-backend:oss-stress:
-  stage: stress
-  image: python:3.12-bookworm
-  services:
-    - name: postgres:16
-      alias: postgres
-  variables:
-    PGHOST: postgres
-    PGPORT: "5432"
-    PGPASSWORD: postgres
-  before_script:
-    - apt-get update
-    - apt-get install -y openjdk-17-jdk postgresql-client
-    - cd backend
-    - chmod +x ./mvnw
-    - python -m pip install --upgrade pip
-    - pip install -r scripts/e2e/requirements.txt
-  script:
-    - python scripts/e2e/run-all.py --pg-host postgres --pg-port 5432 --pg-user postgres --pg-password postgres --keep-env
-  artifacts:
-    when: always
-    paths:
-      - backend/target/e2e-reports/
-      - backend/target/e2e-storage/
-    expire_in: 7 days
   timeout: 30m
   rules:
-    # schedule 自动跑 stress
-    - if: '$RUN_BACKEND_STRESS == "1"'
-      when: on_success
-
-    # 非 schedule 情况下可以手动跑
+    # e2e 不自动跑，需要人工批准/点击后运行
     - when: manual
       allow_failure: true

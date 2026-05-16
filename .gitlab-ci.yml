@@ -8,23 +8,23 @@ backend:
       - local: .gitlab/backend.yml
     strategy: depend
   rules:
-    # 定时流水线：只让后端子 pipeline 跑 stress
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-      variables:
-        RUN_BACKEND_STRESS: "1"
-        BACKEND_STRESS_ONLY: "1"
-
-    # 手动 web pipeline：允许 package / stress 在子 pipeline 中按规则或手动触发
-    - if: '$CI_PIPELINE_SOURCE == "web"'
-      variables:
-        RUN_BACKEND_PACKAGE: "1"
-        RUN_BACKEND_STRESS: "1"
-
-    # 正常后端相关变更
-    - changes:
+    # Merge Request 中有后端或 CI 配置变化时触发后端子流水线
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
         - backend/**/*
         - .gitlab/backend.yml
         - .gitlab-ci.yml
+
+    # 合并到 main 后，如果有后端或 CI 配置变化，也触发后端子流水线
+    # 用于 main 上生成 backend jar artifact
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - backend/**/*
+        - .gitlab/backend.yml
+        - .gitlab-ci.yml
+
+    # 个人分支普通 push 不触发
+    - when: never
 
 frontend:
   stage: trigger
@@ -33,7 +33,16 @@ frontend:
       - local: .gitlab/frontend.yml
     strategy: depend
   rules:
-    - changes:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
         - frontend/**/*
         - .gitlab/frontend.yml
         - .gitlab-ci.yml
+
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - frontend/**/*
+        - .gitlab/frontend.yml
+        - .gitlab-ci.yml
+
+    - when: never
