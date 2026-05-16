@@ -1,10 +1,82 @@
-# 配置仅供参考！
 stages:
-  - build
+  - test
+  - package
+  - e2e
 
-backend-build:
-  stage: build
-  image: maven:3.9.9-eclipse-temurin-17
-  script:
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  POSTGRES_USER: postgres
+  POSTGRES_PASSWORD: postgres
+  POSTGRES_DB: postgres
+
+cache:
+  key: "$CI_COMMIT_REF_SLUG"
+  paths:
+    - .m2/repository/
+
+backend:test:
+  stage: test
+  image: eclipse-temurin:17-jdk
+  before_script:
     - cd backend
-    - mvn clean package -DskipTests
+    - chmod +x ./mvnw
+  script:
+    - ./mvnw test
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - backend/target/surefire-reports/TEST-*.xml
+    paths:
+      - backend/target/surefire-reports/
+    expire_in: 14 days
+
+backend:package:
+  stage: package
+  image: eclipse-temurin:17-jdk
+  needs:
+    - backend:test
+  before_script:
+    - cd backend
+    - chmod +x ./mvnw
+  script:
+    - ./mvnw package -DskipTests
+    - ls -lh target/*.jar
+  artifacts:
+    name: "meow-backend-jar-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - backend/target/*.jar
+    expire_in: 14 days
+
+backend:oss-e2e:
+  stage: e2e
+  image: python:3.12-bookworm
+  services:
+    - name: postgres:16
+      alias: postgres
+  needs:
+    - backend:test
+  variables:
+    PGHOST: postgres
+    PGPORT: "5432"
+    PGPASSWORD: postgres
+  before_script:
+    - apt-get update
+    - apt-get install -y openjdk-17-jdk postgresql-client
+    - cd backend
+    - chmod +x ./mvnw
+    - python -m pip install --upgrade pip
+    - pip install -r scripts/e2e/requirements.txt
+  script:
+    - python scripts/e2e/run-all.py --pg-host postgres --pg-port 5432 --pg-user postgres --pg-password postgres --skip-stress
+  artifacts:
+    when: always
+    paths:
+      - backend/target/e2e-reports/
+      - backend/target/e2e-downloads/
+    expire_in: 14 days
+  timeout: 30m
+  rules:
+    # e2e 不自动跑，需要人工批准/点击后运行
+    - when: manual
+      allow_failure: true
