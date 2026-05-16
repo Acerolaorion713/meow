@@ -1991,3 +1991,17 @@ Controller -> Service -> 多个 Mapper
 4. 评分系统和复杂推荐流。
 5. AI 锚点识别、字幕语义分析和自动关键动作识别。
 6. CDN、Nginx 内部转发、`X-Accel-Redirect` 或外部 OSS 数据面直连优化。
+## Credential / OSS 边界更新
+
+当前 credential 只作为 API 主服务/业务模块内部 Spring Service 使用，不暴露独立 HTTP API，也不能通过 OSS HTTP 路径间接暴露。通用签发入口已经删除：
+
+```text
+POST /file/{bucket}/{key}?tokenWrite=1
+POST /file/{bucket}/{key}?signRead=1
+```
+
+OSS 数据面只负责验证 `X-Write-Token` 或 private read HMAC sign，并执行对象操作。`PUT`、multipart 写入和 multipart parts 查询使用 `oss:PutObject`；`DELETE` 使用 `oss:DeleteObject`，两种 action 不可互用。
+
+Credential 签发的资源 token 包含 `jti`，`action` 仅允许 `oss:PutObject`、`oss:DeleteObject`，`audience` 仅允许 `meow-oss`。`subject` 应由业务模块传真实主体，例如 `user:{id}`、`service:{name}` 或 `media-task:{id}`。
+
+`PrivateReadUrlSigner` 是 OSS 内部 HMAC signer/verifier，使用 storage token secret，不属于 credential，不暴露 HTTP API。Credential 私钥仅支持 PKCS#8 `BEGIN PRIVATE KEY` / `BEGIN ENCRYPTED PRIVATE KEY`，不支持传统 PKCS#1 `BEGIN RSA PRIVATE KEY`。

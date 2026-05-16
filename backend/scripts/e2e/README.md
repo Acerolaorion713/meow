@@ -242,8 +242,9 @@ exp
 
 ```text
 iss=meow-oss-e2e
-sub=oss-write-token
-action=oss:PutObject
+sub=user:e2e
+jti=<uuid>
+action=oss:PutObject 或 oss:DeleteObject
 bucket
 key
 iat
@@ -259,6 +260,8 @@ X-Write-Token: <writeToken>
 ```
 
 ### 8.3 私有读签名
+
+e2e 脚本本地生成 write/delete token 和 private read sign，不调用 `POST /file/**?tokenWrite=1` 或 `POST /file/**?signRead=1`。`signing-endpoints-disabled` 场景会验证这两个通用签发入口返回 404/405。
 
 私有桶 `GET`、`HEAD`、`GET ?meta=1` 必须携带：
 
@@ -493,7 +496,7 @@ chmod +x mvnw scripts/e2e/run-all.sh
 
 1. `iss=meow-oss-e2e`
 2. `kid=e2e-key-1`
-3. `action=oss:PutObject`
+3. 写入场景使用 `action=oss:PutObject`，删除场景使用 `action=oss:DeleteObject`。
 4. `bucket` 和 `key` 是否与请求路径完全一致。
 5. `application-e2e.yaml` 与 `e2e_server.py` 注入的环境变量是否一致。
 

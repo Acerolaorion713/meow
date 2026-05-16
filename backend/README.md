@@ -233,8 +233,8 @@ Credential 是内部资源凭据签发模块，不是登录鉴权中心。它的
 
 写令牌/读签名接口：
 
-1. `POST /file/{bucket}/{key}?tokenWrite=1&expireSeconds=300`
-2. `POST /file/{bucket}/{key}?signRead=1&expireSeconds=300`
+1. `POST /file/{bucket}/{key}?tokenWrite=1` 已删除。
+2. `POST /file/{bucket}/{key}?signRead=1` 已删除。
 
 签名返回结构：
 
@@ -336,7 +336,7 @@ python scripts/e2e/run-all.py --pg-user postgres --pg-password 你的数据库�
 1. e2e 会启动真实 Spring Boot 进程，使用 `application-e2e.yaml`。
 2. e2e 使用真实 PostgreSQL 数据库 `meow_e2e` 和 `meow_storage_e2e`。
 3. e2e 使用真实文件系统目录 `target/e2e-storage`、`target/e2e-temp`、`target/e2e-downloads`。
-4. e2e 不调用 `/api/auth/register` 或 `/api/auth/login`，而是用脚本生成 HS256 访问令牌；写令牌通过后端 `tokenWrite` 入口由 credential 签发，私有读仍使用 HMAC 签名。
+4. e2e 不调用 `/api/auth/register` 或 `/api/auth/login`，而是由脚本生成 HS256 访问令牌、本地 RS256 write/delete token 和本地 private read HMAC sign；不会调用 `tokenWrite` 或 `signRead` HTTP 入口。
 5. 报告写入 `target/e2e-reports`。
 
 ### 5.3 CI/CD（GitLab CI）

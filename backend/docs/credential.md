@@ -1,59 +1,49 @@
-# Credential 设计说明
+# Credential Design
 
-更贴近源码结构的说明见：[backend/src/main/kotlin/com/meow/credential/README.md](../src/main/kotlin/com/meow/credential/README.md)。
+Source-oriented notes live in [backend/src/main/kotlin/com/meow/credential/README.md](../src/main/kotlin/com/meow/credential/README.md).
 
-`credential` 是后端内部资源凭据签发模块，不是统一鉴权中心。
+`credential` is an internal resource credential signing module. It is not a user authentication center and does not expose an HTTP API.
 
-## 1. 职责
+## Responsibilities
 
-Credential 负责：
+Credential is responsible for:
 
-1. 加载 credential RSA 私钥。
-2. 使用 `MEOW_CREDENTIAL_PRIVATE_KEY_PASSPHRASE` 解密加密 PKCS#8 私钥。
-3. 管理签名 `kid`。
-4. 在业务模块已经确认资源访问范围合法后，签发范围明确的资源访问 token。
+1. Loading the credential RSA private key.
+2. Decrypting encrypted PKCS#8 private keys with `MEOW_CREDENTIAL_PRIVATE_KEY_PASSPHRASE`.
+3. Managing signing `kid`.
+4. Signing scoped resource credentials only after a business module has validated identity, ownership, purpose, bucket, and key.
 
-第一版只暴露内部 Spring Service：
+Credential is not responsible for:
 
-```kotlin
-CredentialService.issueResourceCredential(request)
-```
+1. User login or user JWT migration.
+2. Business authorization decisions.
+3. Private read URL signing.
+4. Object storage operations.
 
-暂不暴露独立 credential HTTP API。
-
-生产调用方必须先完成用户身份、业务权限、bucket/key/purpose 审查，再调用 credential。
-
-## 2. 非职责
-
-Credential 不负责：
-
-1. 用户登录。
-2. 替代 `auth` 或 `JwtTokenProvider`。
-3. 判断业务权限。
-4. 判断 bucket/key/purpose 是否符合业务规则。
-5. 签发或验证私有读 URL。
-
-用户登录仍然使用 `auth` + `JwtTokenProvider`，算法是 HS256，密钥来自 `jwt.secret`。
-
-私有读 URL 仍然属于 OSS，继续使用 `MEOW_STORAGE_TOKEN_SECRET` 做 HMAC。
-
-## 3. 调用链路
+## Boundary
 
 ```text
-API 主服务或当前兼容的 OSS tokenWrite 入口
-  -> 校验用户身份、业务权限、bucket、key、purpose
-  -> 调用 CredentialService.issueResourceCredential(...)
-  -> 返回 RS256 JWT
+API main service / business module
+  -> validates user, resource ownership, purpose, bucket, key
+  -> calls CredentialService.issueResourceCredential(...)
+  -> receives RS256 JWT
 
-OSS 写接口
-  -> 接收 X-Write-Token
-  -> 通过 JWKS 公钥验签
-  -> 检查 issuer、audience、signature、expiration、action、bucket、key
+OSS data plane
+  -> receives X-Write-Token
+  -> verifies issuer, audience, signature, expiration, action, bucket, key through JWKS
+  -> performs object operation
 ```
 
-OSS 只保留公钥验签材料：`meow.storage.auth.jwks-url`。
+The generic OSS signing endpoints have been removed:
 
-## 4. 签发侧配置
+```text
+POST /file/{bucket}/{key}?tokenWrite=1
+POST /file/{bucket}/{key}?signRead=1
+```
+
+`CredentialService` must not be reachable through any external HTTP path that allows a caller to choose arbitrary `bucket/key`.
+
+## Configuration
 
 ```yaml
 meow:
@@ -65,62 +55,33 @@ meow:
     default-expire-seconds: ${MEOW_CREDENTIAL_DEFAULT_EXPIRE_SECONDS:900}
     min-expire-seconds: ${MEOW_CREDENTIAL_MIN_EXPIRE_SECONDS:30}
     max-expire-seconds: ${MEOW_CREDENTIAL_MAX_EXPIRE_SECONDS:604800}
-    clock-skew-seconds: ${MEOW_CREDENTIAL_CLOCK_SKEW_SECONDS:5}
 ```
 
-`private-key-pem` 可以是：
-
-1. PEM 内容。
-2. `file:/path/to/private.pem`。
-3. 普通文件路径。
-
-支持的私钥格式：
-
-1. 未加密 PKCS#8：`-----BEGIN PRIVATE KEY-----`。
-2. 加密 PKCS#8：`-----BEGIN ENCRYPTED PRIVATE KEY-----`。
-
-如果私钥已加密，passphrase 必须正确。passphrase 错误时签发失败，不会静默降级。私钥为空时应用可以启动，但调用签发会明确失败。
-
-## 5. OSS 验签侧配置
+Clock skew is configured only on the verifier side:
 
 ```yaml
 meow:
   storage:
     auth:
-      issuer: ${MEOW_OSS_WRITE_TOKEN_ISSUER:meow-credential}
-      audience: ${MEOW_OSS_WRITE_TOKEN_AUDIENCE:meow-oss}
-      jwks-url: ${MEOW_OSS_WRITE_TOKEN_JWKS_URL:}
-      jwks-cache-seconds: ${MEOW_OSS_WRITE_TOKEN_JWKS_CACHE_SECONDS:300}
       clock-skew-seconds: ${MEOW_OSS_WRITE_TOKEN_CLOCK_SKEW_SECONDS:5}
 ```
 
-兼容期说明：
+Supported private key formats:
 
-1. `MEOW_OSS_WRITE_TOKEN_PRIVATE_KEY_PEM` 仅作为 `MEOW_CREDENTIAL_PRIVATE_KEY_PEM` 的临时兼容回退。
-2. `MEOW_OSS_WRITE_TOKEN_KID` 仅作为 `MEOW_CREDENTIAL_KEY_ID` 的临时兼容回退。
-3. 新部署应使用 `MEOW_CREDENTIAL_*`。
+1. `-----BEGIN PRIVATE KEY-----`
+2. `-----BEGIN ENCRYPTED PRIVATE KEY-----`
 
-`MEOW_STORAGE_TOKEN_SECRET` 不废弃，它仍然是 OSS 私有读 HMAC 密钥。
+Traditional PKCS#1 `-----BEGIN RSA PRIVATE KEY-----` is not supported. Convert it to PKCS#8 before use.
 
-## 6. Token 结构
+## Claims
 
-Credential 凭据令牌使用 RS256。
-
-Header 至少包含：
-
-```json
-{
-  "alg": "RS256",
-  "kid": "<meow.credential.key-id>"
-}
-```
-
-Claims 至少包含：
+Credential tokens include `jti` and scoped resource claims:
 
 ```json
 {
   "iss": "meow-credential",
   "sub": "user:123",
+  "jti": "4f0f1e1f-1111-4222-8333-abcdefabcdef",
   "aud": "meow-oss",
   "action": "oss:PutObject",
   "bucket": "public",
@@ -131,4 +92,4 @@ Claims 至少包含：
 }
 ```
 
-第一版只支持精确 `bucket` + `key`，暂不支持 `keyPrefix`。
+Allowed `action` values are `oss:PutObject` and `oss:DeleteObject`. Allowed `audience` is `meow-oss`. `subject` should identify the real actor, such as `user:{id}`, `service:{name}`, or `media-task:{id}`.
