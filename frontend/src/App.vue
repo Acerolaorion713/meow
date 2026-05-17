@@ -1,7 +1,22 @@
 <script setup lang="ts">
-import { RouterView } from 'vue-router'
+import { watch } from 'vue'
+import { useTheme } from 'vuetify'
+import { useThemeStore } from '@/stores/theme'
+
+const theme = useTheme()
+const themeStore = useThemeStore()
+
+watch(
+    () => themeStore.themeName,
+    (next) => {
+        theme.global.name.value = next
+    },
+    { immediate: true },
+)
 </script>
 
 <template>
-    <RouterView />
+    <v-app>
+        <router-view />
+    </v-app>
 </template>

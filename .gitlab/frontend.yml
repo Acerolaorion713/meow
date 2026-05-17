@@ -1,11 +1,86 @@
-# 配置仅供参考！
+variables:
+  PNPM_STORE_PATH: .pnpm-store
+
+image: node:20
+
 stages:
-  - build
+  - lint    # 静态检查 (Oxlint, ESLint, TypeScript)
+  - test    # 单元测试 (Vitest)
+  - build   # 产物构建 (Vite)
+  - e2e     # 端到端测试 (Playwright)
+  - deploy  # 自动化部署
+
+cache:
+  key:
+    files:
+      - frontend/pnpm-lock.yaml
+  paths:
+    - frontend/$PNPM_STORE_PATH
+  policy: pull-push
+
+before_script:
+  - cd frontend
+  - corepack enable pnpm
+  - pnpm config set store-dir $PNPM_STORE_PATH
+
+frontend-lint:
+  stage: lint
+  script:
+    - pnpm install --frozen-lockfile
+    - pnpm run lint:oxlint  
+    - pnpm run lint        
+    - pnpm run type-check  
+  rules:
+    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+    - if: $CI_COMMIT_BRANCH == 'main'
+
+frontend-unit-test:
+  stage: test
+  script:
+    - pnpm install --frozen-lockfile
+    - pnpm run test:unit   
+  rules:
+    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+    - if: $CI_COMMIT_BRANCH == 'main'
 
 frontend-build:
   stage: build
-  image: node:20
   script:
-    - cd frontend
-    - npm install
-    - npm run build
+    - pnpm install --frozen-lockfile
+    - pnpm run build
+  artifacts:
+    name: "meow-frontend-dist-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - frontend/dist/
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+    - if: $CI_COMMIT_BRANCH == 'main'
+
+frontend-e2e-test:
+  stage: e2e
+  image: mcr.microsoft.com/playwright:v1.58.2-jammy 
+  dependencies:
+    - frontend-build 
+  script:
+    - pnpm install --frozen-lockfile
+    - pnpm run test:e2e
+  artifacts:
+    when: always
+    name: "playwright-report-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - frontend/playwright-report/
+    expire_in: 1 week
+  rules:
+    - if: $CI_COMMIT_BRANCH == 'main' 
+
+frontend-deploy:
+  stage: deploy
+  image: alpine:latest
+  before_script: [] 
+  dependencies:
+    - frontend-build 
+  script:
+    - echo "准备部署 /frontend/dist/ 内的静态资源..."
+  rules:
+    - if: $CI_COMMIT_BRANCH == 'main'
