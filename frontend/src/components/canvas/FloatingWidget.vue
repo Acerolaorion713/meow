@@ -234,7 +234,8 @@ const cursor = computed(() => {
 </script>
 
 <template>
-  <div class="floating-widget" :style="{
+  <div
+class="floating-widget" :style="{
     position: 'absolute',
     top: position.y + 'px',
     left: position.x + 'px',
@@ -261,7 +262,8 @@ const cursor = computed(() => {
       </div>
 
       <!-- Resize handles -->
-      <div v-for="dir in resizeHandles" :key="dir" class="resize-handle" :class="`resize-handle--${dir}`"
+      <div
+v-for="dir in resizeHandles" :key="dir" class="resize-handle" :class="`resize-handle--${dir}`"
         @pointerdown="onResizePointerDown($event, dir)" />
     </div>
   </div>

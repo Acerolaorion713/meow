@@ -24,7 +24,8 @@ function getWidgetTitle(name: string): string {
 </script>
 
 <template>
-  <splitpanes v-if="node.type === 'row' || node.type === 'column'" :horizontal="node.type === 'column'"
+  <splitpanes
+v-if="node.type === 'row' || node.type === 'column'" :horizontal="node.type === 'column'"
     class="tiling-splitpanes">
     <pane v-for="child in node.children" :key="child.id" :size="child.size || undefined">
       <TilingNode :node="child" @tear-off="(name, cx, cy) => emit('tear-off', name, cx, cy)">
@@ -39,7 +40,8 @@ function getWidgetTitle(name: string): string {
 
   <div v-else-if="node.type === 'widget'" class="tiling-widget-cell">
     <!-- Title bar — drag to tear off (release from tiling back to floating) -->
-    <div class="tiling-widget-bar"
+    <div
+class="tiling-widget-bar"
       @pointerdown.prevent.stop="emit('tear-off', node.widgetName!, $event.clientX, $event.clientY)">
       <span class="tiling-widget-bar__title">
         {{ getWidgetTitle(node.widgetName || '') }}

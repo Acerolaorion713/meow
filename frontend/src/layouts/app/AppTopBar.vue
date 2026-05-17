@@ -39,7 +39,8 @@ function goToProfile(): void {
         <v-spacer />
 
         <div class="d-none d-md-flex align-center" style="max-width: 560px; width: 100%">
-            <v-text-field v-model="searchQuery" placeholder="Search tutorials..." prepend-inner-icon="mdi-magnify"
+            <v-text-field
+v-model="searchQuery" placeholder="Search tutorials..." prepend-inner-icon="mdi-magnify"
                 rounded hide-details @keyup.enter="submitSearch" />
         </div>
 
@@ -51,7 +52,8 @@ function goToProfile(): void {
 
         <ThemeMenu />
 
-        <v-btn v-if="!authStore.isAuthenticated" class="ml-2 btn-signin" variant="flat" color="primary"
+        <v-btn
+v-if="!authStore.isAuthenticated" class="ml-2 btn-signin" variant="flat" color="primary"
             @click="router.push('/auth')">
             Sign In
         </v-btn>

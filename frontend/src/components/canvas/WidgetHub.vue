@@ -103,7 +103,8 @@ function onCenterClick(): void {
 </script>
 
 <template>
-  <div class="widget-hub" :class="{ 'widget-hub--dragging': isDragging && hasMoved }" :style="{
+  <div
+class="widget-hub" :class="{ 'widget-hub--dragging': isDragging && hasMoved }" :style="{
     position: 'absolute',
     left: `calc(50% - 32px + ${String(props.hubPos.x)}px)`,
     top: `calc(100% - 100px + ${String(props.hubPos.y)}px)`,
@@ -111,7 +112,8 @@ function onCenterClick(): void {
     cursor: isDragging && hasMoved ? 'grabbing' : 'grab',
   }">
     <!-- Radial buttons -->
-    <div v-for="(btn, i) in buttons" :key="btn.key" class="hub-radial-btn-wrap" :style="{
+    <div
+v-for="(btn, i) in buttons" :key="btn.key" class="hub-radial-btn-wrap" :style="{
       position: 'absolute',
       left: 0,
       top: 0,
@@ -119,7 +121,8 @@ function onCenterClick(): void {
       ...getButtonStyle(i),
     }">
       <div class="hub-btn-group">
-        <button class="hub-radial-btn"
+        <button
+class="hub-radial-btn"
           :class="{ 'hub-radial-btn--active': btn.action !== 'reset' && widgets[btn.key]?.isOpen }" :style="btn.action !== 'reset' && widgets[btn.key]?.isOpen
             ? {
               background: `linear-gradient(135deg, ${btn.colorStart}, ${btn.colorEnd})`,

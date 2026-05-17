@@ -260,12 +260,14 @@ const ghostStyle = computed(() => {
     <div v-if="layoutStore.tilingTree.root" class="tiling-layer">
       <TilingNode :node="layoutStore.tilingTree.root" @tear-off="handleTearOff">
         <template #player>
-          <CanvasVideoPlayer :current-time="currentTime" :is-playing="isPlaying" :duration="duration"
+          <CanvasVideoPlayer
+:current-time="currentTime" :is-playing="isPlaying" :duration="duration"
             @update:current-time="currentTime = $event" @update:is-playing="isPlaying = $event"
             @update:duration="duration = $event" />
         </template>
         <template #tutorial>
-          <CanvasTutorial :source="tutorialSource" :current-time="currentTime" :is-playing="isPlaying"
+          <CanvasTutorial
+:source="tutorialSource" :current-time="currentTime" :is-playing="isPlaying"
             :active-page="activePage" :tldr-mode="tldrMode" @update:active-page="activePage = $event"
             @update:tldr-mode="tldrMode = $event" @seek="seekTo" @play="startPlaying" />
         </template>
@@ -282,7 +284,8 @@ const ghostStyle = computed(() => {
     </div>
 
     <!-- ====== Layer 2: Floating Layer (higher z-index, absolute positioning) ====== -->
-    <FloatingWidget v-for="key in WIDGET_KEYS" v-show="isFloating(key)" :key="key" :position="widgets[key].pos"
+    <FloatingWidget
+v-for="key in WIDGET_KEYS" v-show="isFloating(key)" :key="key" :position="widgets[key].pos"
       :size="widgets[key].size" :z-index="widgets[key].z" :title="WIDGET_TITLES[key]" :icon="WIDGET_ICONS[key]"
       :dark-header="key === 'player'"
       :min-width="{ player: 360, tutorial: 320, info: 340, comments: 320, notes: 320 }[key]"
@@ -291,10 +294,12 @@ const ghostStyle = computed(() => {
       :tear-off-drag-seq="tearOffDragSeq" :tear-off-drag-pos="tearOffDragClientPos"
       @update:position="widgets[key].pos = $event" @update:size="widgets[key].size = $event" @focus="focusWidget(key)"
       @close="toggleWidget(key)" @ghost-zone="ghostZone = $event" @snap-to-tiling="handleSnapToTiling(key, $event)">
-      <CanvasVideoPlayer v-if="key === 'player'" :current-time="currentTime" :is-playing="isPlaying"
+      <CanvasVideoPlayer
+v-if="key === 'player'" :current-time="currentTime" :is-playing="isPlaying"
         :duration="duration" @update:current-time="currentTime = $event" @update:is-playing="isPlaying = $event"
         @update:duration="duration = $event" />
-      <CanvasTutorial v-else-if="key === 'tutorial'" :source="tutorialSource" :current-time="currentTime"
+      <CanvasTutorial
+v-else-if="key === 'tutorial'" :source="tutorialSource" :current-time="currentTime"
         :is-playing="isPlaying" :active-page="activePage" :tldr-mode="tldrMode"
         @update:active-page="activePage = $event" @update:tldr-mode="tldrMode = $event" @seek="seekTo"
         @play="startPlaying" />
@@ -304,7 +309,8 @@ const ghostStyle = computed(() => {
     </FloatingWidget>
 
     <!-- Ghost zone preview overlay -->
-    <div v-if="ghostStyle" class="ghost-zone-overlay" :style="{
+    <div
+v-if="ghostStyle" class="ghost-zone-overlay" :style="{
       left: ghostStyle.left,
       top: ghostStyle.top,
       width: ghostStyle.width,
@@ -312,7 +318,8 @@ const ghostStyle = computed(() => {
     }" />
 
     <!-- Widget Hub -->
-    <WidgetHub :widgets="widgets" :container-el="workspaceRef" :hub-pos="layoutStore.widgets.hubPos"
+    <WidgetHub
+:widgets="widgets" :container-el="workspaceRef" :hub-pos="layoutStore.widgets.hubPos"
       @toggle-widget="toggleWidget($event as WidgetKey)" @reset-widgets="resetWidgetsToCenter"
       @update:hub-pos="layoutStore.widgets.hubPos = $event" />
   </div>
