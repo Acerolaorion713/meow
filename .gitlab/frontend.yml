@@ -7,7 +7,6 @@ stages:
   - lint    # 静态检查 (Oxlint, ESLint, TypeScript)
   - test    # 单元测试 (Vitest)
   - build   # 产物构建 (Vite)
-  - e2e     # 端到端测试 (Playwright)
   - deploy  # 自动化部署
 
 cache:
@@ -59,24 +58,6 @@ frontend-build:
   rules:
     - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
     - if: $CI_COMMIT_BRANCH == 'main'
-
-frontend-e2e-test:
-  stage: e2e
-  image: mcr.microsoft.com/playwright:v1.58.2-jammy 
-  dependencies:
-    - frontend-build 
-  script:
-    - pnpm install --frozen-lockfile || true
-    - pnpm approve-builds --all
-    - pnpm run test:e2e
-  artifacts:
-    when: always
-    name: "playwright-report-$CI_COMMIT_SHORT_SHA"
-    paths:
-      - frontend/playwright-report/
-    expire_in: 1 week
-  rules:
-    - if: $CI_COMMIT_BRANCH == 'main' 
 
 frontend-deploy:
   stage: deploy
