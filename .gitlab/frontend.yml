@@ -26,7 +26,7 @@ before_script:
 frontend-lint:
   stage: lint
   script:
-    - pnpm config set ignore-scripts false
+    - pnpm approve-builds --all
     - pnpm install --frozen-lockfile
     - pnpm run lint:oxlint  
     - pnpm run lint        
