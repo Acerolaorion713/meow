@@ -11,10 +11,14 @@ import com.meow.credential.dto.IssueResourceCredentialRequest
 import com.meow.credential.service.CredentialService
 import com.meow.oss.mapper.ObjectMetaDataMapper
 import com.meow.oss.security.PrivateReadUrlSigner
+import io.jsonwebtoken.Jwts
+import io.jsonwebtoken.SignatureAlgorithm
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
+import java.time.Instant
 import java.util.Comparator
+import java.util.Date
 import java.util.UUID
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
@@ -51,9 +55,15 @@ abstract class StorageIntegrationTestSupport {
 
     companion object {
         private const val TEST_CREDENTIAL_KEY_ID = "test-key-1"
+        private const val TEST_MEDIA_INTERNAL_KEY_ID = "test-media-key-1"
         private val testCredentialKeyPair = CredentialTestKeys.generateRsaKeyPair()
+        private val testMediaInternalKeyPair = CredentialTestKeys.generateRsaKeyPair()
         private val testJwksFile: Path = Files.createTempFile("meow-test-credential-jwks-", ".json").also { path ->
             Files.writeString(path, CredentialTestKeys.jwksJson(TEST_CREDENTIAL_KEY_ID, testCredentialKeyPair))
+            path.toFile().deleteOnExit()
+        }
+        private val testMediaInternalJwksFile: Path = Files.createTempFile("meow-test-media-internal-jwks-", ".json").also { path ->
+            Files.writeString(path, CredentialTestKeys.jwksJson(TEST_MEDIA_INTERNAL_KEY_ID, testMediaInternalKeyPair))
             path.toFile().deleteOnExit()
         }
 
@@ -65,6 +75,7 @@ abstract class StorageIntegrationTestSupport {
                 CredentialTestKeys.unencryptedPkcs8Pem(testCredentialKeyPair)
             }
             registry.add("meow.storage.auth.jwks-url") { testJwksFile.toUri().toString() }
+            registry.add("meow.storage.internal-auth.jwks-url") { testMediaInternalJwksFile.toUri().toString() }
         }
     }
 
@@ -128,6 +139,23 @@ abstract class StorageIntegrationTestSupport {
     protected fun createReadSignature(accessToken: String, bucket: String, key: String): Pair<Long, String> {
         val (sign, expires) = privateReadUrlSigner.createSignature(bucket, key, 300)
         return expires to sign
+    }
+
+    protected fun createMediaInternalToken(bucket: String, key: String, action: String): String {
+        val now = Instant.now()
+        val expiry = now.plusSeconds(300)
+        return Jwts.builder()
+            .setHeaderParam("kid", TEST_MEDIA_INTERNAL_KEY_ID)
+            .setIssuer("meow-media")
+            .setAudience("meow-oss-internal")
+            .setSubject("media-internal-test")
+            .claim("action", action)
+            .claim("bucket", bucket)
+            .claim("key", key)
+            .setIssuedAt(Date.from(now))
+            .setExpiration(Date.from(expiry))
+            .signWith(testMediaInternalKeyPair.private, SignatureAlgorithm.RS256)
+            .compact()
     }
 
     protected fun cleanStorageDirectories() {

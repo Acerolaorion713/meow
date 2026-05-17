@@ -3,10 +3,8 @@ package com.meow.oss.controller
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.meow.common.exception.ErrorCode
 import com.meow.oss.entity.ObjectMetaData
-import com.meow.oss.security.OssWriteTokenVerifier
-import com.meow.oss.security.PrivateReadUrlSigner
+import com.meow.oss.security.OssInternalAccessFilter.Companion.MEOW_OSS_INTERNAL_ACCESS
 import com.meow.oss.service.StorageService
-import com.meow.security.jwt.JwtTokenProvider
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
@@ -54,17 +52,6 @@ class StorageControllerTest {
     @MockBean
     private lateinit var storageService: StorageService
 
-    @MockBean
-    private lateinit var writeTokenVerifier: OssWriteTokenVerifier
-
-    @MockBean
-    private lateinit var privateReadUrlSigner: PrivateReadUrlSigner
-
-    @MockBean
-    private lateinit var jwtTokenProvider: JwtTokenProvider
-
-
-
     @Test
     fun shouldNotExposeWriteTokenSigningEndpoint() {
         mockMvc.perform(
@@ -97,13 +84,13 @@ class StorageControllerTest {
         )
 
         mockMvc.perform(
-            multipart("/file/public/docs/hello.txt")
+            multipart("/internal/file/public/docs/hello.txt")
                 .file(file)
                 .with { request ->
                     request.method = "PUT"
+                    request.setAttribute(MEOW_OSS_INTERNAL_ACCESS, true)
                     request
                 }
-                .header("X-Write-Token", "test-token"),
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(0))
@@ -175,12 +162,12 @@ class StorageControllerTest {
     fun shouldDeleteObject() {
         val key = "docs/delete.txt"
         mockMvc.perform(
-            delete("/file/public/$key")
-                .header("X-Write-Token", "test-token"),
+            delete("/internal/file/public/$key")
+                .requestAttr(MEOW_OSS_INTERNAL_ACCESS, true),
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(0))
-        Mockito.verify(writeTokenVerifier).verifyToken("public", key, "test-token", "oss:DeleteObject")
+        Mockito.verify(storageService).deleteObject("public", key)
     }
 
     @Test
@@ -188,6 +175,58 @@ class StorageControllerTest {
         mockMvc.perform(get("/file/private/docs/private.txt"))
             .andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+    }
+
+    @Test
+    fun shouldAllowInternalPutWithoutWriteToken() {
+        val key = "docs/internal.txt"
+        val file = MockMultipartFile(
+            "file",
+            "internal.txt",
+            MediaType.TEXT_PLAIN_VALUE,
+            "internal".toByteArray(),
+        )
+
+        mockMvc.perform(
+            multipart("/internal/file/private/$key")
+                .file(file)
+                .with { request ->
+                    request.method = "PUT"
+                    request.setAttribute(MEOW_OSS_INTERNAL_ACCESS, true)
+                    request
+                },
+        ).andExpect(status().isOk)
+
+        Mockito.verify(storageService).putObject(anyString(), anyString(), anyInputStream(), anyString(), anyLong())
+    }
+
+    @Test
+    fun shouldAllowInternalGetPrivateWithoutReadSignature() {
+        val key = "docs/internal-read.txt"
+        given(storageService.getObjectMeta("private", key)).willReturn(
+            ObjectMetaData(
+                bucketName = "private",
+                objectKey = key,
+                physicalPath = "/tmp/internal",
+                fileHash = "c".repeat(64),
+                mimeType = "text/plain",
+                size = 8,
+                createdAt = LocalDateTime.now(),
+            ),
+        )
+        Mockito.doAnswer { invocation ->
+            val out = invocation.getArgument<OutputStream>(4)
+            out.write("internal".toByteArray())
+        }.`when`(storageService).writeObjectRange(anyString(), anyString(), anyLong(), anyLong(), anyOutputStream())
+
+        val result = mockMvc.perform(
+            get("/internal/file/private/$key")
+                .requestAttr(MEOW_OSS_INTERNAL_ACCESS, true),
+        ).andExpect(request().asyncStarted()).andReturn()
+
+        mockMvc.perform(asyncDispatch(result))
+            .andExpect(status().isOk)
+            .andExpect(content().string("internal"))
     }
 
     private fun anyInputStream(): java.io.InputStream {
