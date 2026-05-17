@@ -1,7 +1,7 @@
 variables:
   PNPM_STORE_PATH: .pnpm-store
 
-image: node:20
+image: node:24
 
 stages:
   - lint    # 静态检查 (Oxlint, ESLint, TypeScript)
