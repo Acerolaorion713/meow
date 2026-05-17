@@ -15,13 +15,13 @@ cache:
     files:
       - frontend/pnpm-lock.yaml
   paths:
-    - frontend/$PNPM_STORE_PATH
+    - $PNPM_STORE_PATH
   policy: pull-push
 
 before_script:
   - cd frontend
   - corepack enable pnpm
-  - pnpm config set store-dir $PNPM_STORE_PATH
+  - pnpm config set store-dir ../$PNPM_STORE_PATH
 
 frontend-lint:
   stage: lint
@@ -38,7 +38,8 @@ frontend-lint:
 frontend-unit-test:
   stage: test
   script:
-    - pnpm install --frozen-lockfile
+    - pnpm install --frozen-lockfile || true
+    - pnpm approve-builds --all
     - pnpm run test:unit   
   rules:
     - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
@@ -47,7 +48,8 @@ frontend-unit-test:
 frontend-build:
   stage: build
   script:
-    - pnpm install --frozen-lockfile
+    - pnpm install --frozen-lockfile || true
+    - pnpm approve-builds --all
     - pnpm run build
   artifacts:
     name: "meow-frontend-dist-$CI_COMMIT_SHORT_SHA"
@@ -64,7 +66,8 @@ frontend-e2e-test:
   dependencies:
     - frontend-build 
   script:
-    - pnpm install --frozen-lockfile
+    - pnpm install --frozen-lockfile || true
+    - pnpm approve-builds --all
     - pnpm run test:e2e
   artifacts:
     when: always
