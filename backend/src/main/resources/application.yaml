@@ -73,3 +73,11 @@ meow:
       jwks-connect-timeout-millis: ${MEOW_OSS_WRITE_TOKEN_JWKS_CONNECT_TIMEOUT_MILLIS:3000}
       jwks-read-timeout-millis: ${MEOW_OSS_WRITE_TOKEN_JWKS_READ_TIMEOUT_MILLIS:3000}
       clock-skew-seconds: ${MEOW_OSS_WRITE_TOKEN_CLOCK_SKEW_SECONDS:5}
+    internal-auth:
+      issuer: ${MEOW_OSS_INTERNAL_TOKEN_ISSUER:meow-media}
+      audience: ${MEOW_OSS_INTERNAL_TOKEN_AUDIENCE:meow-oss-internal}
+      jwks-url: ${MEOW_OSS_INTERNAL_TOKEN_JWKS_URL:}
+      jwks-cache-seconds: ${MEOW_OSS_INTERNAL_TOKEN_JWKS_CACHE_SECONDS:300}
+      jwks-connect-timeout-millis: ${MEOW_OSS_INTERNAL_TOKEN_JWKS_CONNECT_TIMEOUT_MILLIS:3000}
+      jwks-read-timeout-millis: ${MEOW_OSS_INTERNAL_TOKEN_JWKS_READ_TIMEOUT_MILLIS:3000}
+      clock-skew-seconds: ${MEOW_OSS_INTERNAL_TOKEN_CLOCK_SKEW_SECONDS:5}

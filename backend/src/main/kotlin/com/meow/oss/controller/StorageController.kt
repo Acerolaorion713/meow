@@ -7,6 +7,7 @@ import com.meow.oss.dto.response.MultipartUploadPartsResponse
 import com.meow.oss.dto.response.ObjectMetaResponse
 import com.meow.oss.dto.response.StorageUploadResponse
 import com.meow.oss.security.OssWriteTokenVerifier
+import com.meow.oss.security.OssInternalAccessFilter.Companion.MEOW_OSS_INTERNAL_ACCESS
 import com.meow.oss.security.PrivateReadUrlSigner
 import com.meow.oss.service.StorageService
 import jakarta.servlet.http.HttpServletRequest
@@ -44,7 +45,7 @@ class StorageController(
     private val privateReadUrlSigner: PrivateReadUrlSigner,
 ) {
 
-    @PutMapping("/file/{bucket}/**")
+    @PutMapping(value = ["/file/{bucket}/**", "/internal/file/{bucket}/**"])
     fun putObject(
         @PathVariable bucket: String,
         @RequestPart("file", required = false) file: MultipartFile?,
@@ -52,7 +53,7 @@ class StorageController(
         request: HttpServletRequest,
     ): ApiResponse<StorageUploadResponse> {
         val key = extractObjectKey(request)
-        requireWriteToken(bucket, key, writeToken, OSS_PUT_OBJECT)
+        requireWriteToken(bucket, key, writeToken, OSS_PUT_OBJECT, request)
 
         val (stream, contentType, size) = resolveUploadInput(file, request)
         stream.use {
@@ -61,7 +62,7 @@ class StorageController(
         return ApiResponse.success(StorageUploadResponse(key = key, url = buildObjectUrl(bucket, key)))
     }
 
-    @PostMapping(value = ["/file/{bucket}/**"], params = ["uploads"])
+    @PostMapping(value = ["/file/{bucket}/**", "/internal/file/{bucket}/**"], params = ["uploads"])
     fun initiateMultipartUpload(
         @PathVariable bucket: String,
         @RequestParam(value = "contentType", required = false) contentType: String?,
@@ -71,12 +72,12 @@ class StorageController(
         request: HttpServletRequest,
     ): ApiResponse<Map<String, String>> {
         val key = extractObjectKey(request)
-        requireWriteToken(bucket, key, writeToken, OSS_PUT_OBJECT)
+        requireWriteToken(bucket, key, writeToken, OSS_PUT_OBJECT, request)
         val uploadId = storageService.initiateMultipartUpload(bucket, key, contentType, totalSize, fileHash)
         return ApiResponse.success(mapOf("uploadId" to uploadId, "bucket" to bucket, "key" to key))
     }
 
-    @PutMapping(value = ["/file/{bucket}/**"], params = ["uploadId", "partNumber"])
+    @PutMapping(value = ["/file/{bucket}/**", "/internal/file/{bucket}/**"], params = ["uploadId", "partNumber"])
     fun uploadPart(
         @PathVariable bucket: String,
         @RequestParam uploadId: String,
@@ -86,7 +87,7 @@ class StorageController(
         request: HttpServletRequest,
     ): ApiResponse<Void> {
         val key = extractObjectKey(request)
-        requireWriteToken(bucket, key, writeToken, OSS_PUT_OBJECT)
+        requireWriteToken(bucket, key, writeToken, OSS_PUT_OBJECT, request)
         val partInputStream = file?.inputStream ?: request.inputStream
         partInputStream.use {
             storageService.uploadPart(bucket, key, uploadId, partNumber, it)
@@ -94,7 +95,7 @@ class StorageController(
         return ApiResponse.success("分片上传成功")
     }
 
-    @PostMapping(value = ["/file/{bucket}/**"], params = ["uploadId", "complete"])
+    @PostMapping(value = ["/file/{bucket}/**", "/internal/file/{bucket}/**"], params = ["uploadId", "complete"])
     fun completeMultipartUpload(
         @PathVariable bucket: String,
         @RequestParam uploadId: String,
@@ -102,12 +103,12 @@ class StorageController(
         request: HttpServletRequest,
     ): ApiResponse<StorageUploadResponse> {
         val key = extractObjectKey(request)
-        requireWriteToken(bucket, key, writeToken, OSS_PUT_OBJECT)
+        requireWriteToken(bucket, key, writeToken, OSS_PUT_OBJECT, request)
         storageService.completeMultipartUpload(bucket, key, uploadId)
         return ApiResponse.success(StorageUploadResponse(key = key, url = buildObjectUrl(bucket, key)))
     }
 
-    @GetMapping(value = ["/file/{bucket}/**"], params = ["uploadId", "parts"])
+    @GetMapping(value = ["/file/{bucket}/**", "/internal/file/{bucket}/**"], params = ["uploadId", "parts"])
     fun listMultipartUploadParts(
         @PathVariable bucket: String,
         @RequestParam uploadId: String,
@@ -116,12 +117,12 @@ class StorageController(
         request: HttpServletRequest,
     ): ApiResponse<MultipartUploadPartsResponse> {
         val key = extractObjectKey(request)
-        requireWriteToken(bucket, key, writeToken, OSS_PUT_OBJECT)
+        requireWriteToken(bucket, key, writeToken, OSS_PUT_OBJECT, request)
         val response = storageService.getMultipartUploadParts(bucket, key, uploadId, detail)
         return ApiResponse.success(response)
     }
 
-    @GetMapping("/file/{bucket}/**")
+    @GetMapping(value = ["/file/{bucket}/**", "/internal/file/{bucket}/**"])
     fun getObject(
         @PathVariable bucket: String,
         @RequestHeader(value = HttpHeaders.RANGE, required = false) rangeHeader: String?,
@@ -130,7 +131,7 @@ class StorageController(
         request: HttpServletRequest,
     ): ResponseEntity<StreamingResponseBody> {
         val key = extractObjectKey(request)
-        ensureReadAccess(bucket, key, expires, sign)
+        ensureReadAccess(request, bucket, key, expires, sign)
 
         val meta = storageService.getObjectMeta(bucket, key)
         val mediaType = parseMediaType(meta.mimeType)
@@ -174,7 +175,7 @@ class StorageController(
             .body(body)
     }
 
-    @RequestMapping(value = ["/file/{bucket}/**"], method = [RequestMethod.HEAD])
+    @RequestMapping(value = ["/file/{bucket}/**", "/internal/file/{bucket}/**"], method = [RequestMethod.HEAD])
     fun headObject(
         @PathVariable bucket: String,
         @RequestParam(value = "expires", required = false) expires: Long?,
@@ -182,7 +183,7 @@ class StorageController(
         request: HttpServletRequest,
     ): ResponseEntity<Void> {
         val key = extractObjectKey(request)
-        ensureReadAccess(bucket, key, expires, sign)
+        ensureReadAccess(request, bucket, key, expires, sign)
 
         val meta = storageService.getObjectMeta(bucket, key)
         return ResponseEntity.ok()
@@ -196,7 +197,7 @@ class StorageController(
             .build()
     }
 
-    @GetMapping(value = ["/file/{bucket}/**"], params = ["meta"])
+    @GetMapping(value = ["/file/{bucket}/**", "/internal/file/{bucket}/**"], params = ["meta"])
     fun getObjectMeta(
         @PathVariable bucket: String,
         @RequestParam(value = "expires", required = false) expires: Long?,
@@ -204,7 +205,7 @@ class StorageController(
         request: HttpServletRequest,
     ): ApiResponse<ObjectMetaResponse> {
         val key = extractObjectKey(request)
-        ensureReadAccess(bucket, key, expires, sign)
+        ensureReadAccess(request, bucket, key, expires, sign)
         val meta = storageService.getObjectMeta(bucket, key)
         return ApiResponse.success(
             ObjectMetaResponse(
@@ -218,19 +219,22 @@ class StorageController(
         )
     }
 
-    @DeleteMapping("/file/{bucket}/**")
+    @DeleteMapping(value = ["/file/{bucket}/**", "/internal/file/{bucket}/**"])
     fun deleteObject(
         @PathVariable bucket: String,
         @RequestHeader(value = WRITE_TOKEN_HEADER, required = false) writeToken: String?,
         request: HttpServletRequest,
     ): ApiResponse<Void> {
         val key = extractObjectKey(request)
-        requireWriteToken(bucket, key, writeToken, OSS_DELETE_OBJECT)
+        requireWriteToken(bucket, key, writeToken, OSS_DELETE_OBJECT, request)
         storageService.deleteObject(bucket, key)
         return ApiResponse.success("删除成功")
     }
 
-    private fun ensureReadAccess(bucket: String, key: String, expires: Long?, sign: String?) {
+    private fun ensureReadAccess(request: HttpServletRequest, bucket: String, key: String, expires: Long?, sign: String?) {
+        if (isInternalAccess(request)) {
+            return
+        }
         if (bucket.lowercase() == "public") {
             return
         }
@@ -240,7 +244,10 @@ class StorageController(
         privateReadUrlSigner.verifySignature(bucket, key, expires, sign)
     }
 
-    private fun requireWriteToken(bucket: String, key: String, writeToken: String?, expectedAction: String) {
+    private fun requireWriteToken(bucket: String, key: String, writeToken: String?, expectedAction: String, request: HttpServletRequest) {
+        if (isInternalAccess(request)) {
+            return
+        }
         if (writeToken.isNullOrBlank()) {
             throw BusinessException(ErrorCode.UNAUTHORIZED, "写操作缺少写令牌")
         }
@@ -261,12 +268,17 @@ class StorageController(
 
     private fun extractObjectKey(request: HttpServletRequest): String {
         val requestUri = request.requestURI
-        val prefix = "${request.contextPath.orEmpty()}/file/"
-        val fileIndex = requestUri.indexOf(prefix)
-        if (fileIndex < 0) {
+        val contextPath = request.contextPath.orEmpty()
+        val publicPrefix = "${contextPath}/file/"
+        val internalPrefix = "${contextPath}/internal/file/"
+        val prefix = when {
+            requestUri.startsWith(publicPrefix) -> publicPrefix
+            requestUri.startsWith(internalPrefix) -> internalPrefix
+            else -> null
+        } ?: run {
             throw BusinessException(ErrorCode.BAD_REQUEST, "无法解析对象路径")
         }
-        val bucketEnd = requestUri.indexOf('/', fileIndex + prefix.length)
+        val bucketEnd = requestUri.indexOf('/', prefix.length)
         if (bucketEnd < 0 || bucketEnd + 1 >= requestUri.length) {
             throw BusinessException(ErrorCode.BAD_REQUEST, "无法解析对象路径")
         }
@@ -283,6 +295,10 @@ class StorageController(
             throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 不能为空")
         }
         return decodedKey
+    }
+
+    private fun isInternalAccess(request: HttpServletRequest): Boolean {
+        return request.getAttribute(MEOW_OSS_INTERNAL_ACCESS) == true
     }
 
     private fun buildObjectUrl(bucket: String, key: String): String {

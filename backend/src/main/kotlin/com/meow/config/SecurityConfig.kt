@@ -3,6 +3,7 @@ package com.meow.config
 import com.meow.security.handler.AccessDeniedHandlerImpl
 import com.meow.security.handler.AuthenticationEntryPointImpl
 import com.meow.security.jwt.JwtAuthenticationFilter
+import com.meow.oss.security.OssInternalAccessFilter
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
@@ -20,6 +21,7 @@ import org.springframework.security.web.firewall.StrictHttpFirewall
 @EnableMethodSecurity
 class SecurityConfig(
     private val jwtAuthenticationFilter: JwtAuthenticationFilter,
+    private val ossInternalAccessFilter: OssInternalAccessFilter,
     private val authenticationEntryPoint: AuthenticationEntryPointImpl,
     private val accessDeniedHandler: AccessDeniedHandlerImpl,
 ) {
@@ -48,8 +50,10 @@ class SecurityConfig(
                 ).permitAll()
                 it.requestMatchers(HttpMethod.GET, "/file/**").permitAll()
                 it.requestMatchers(HttpMethod.HEAD, "/file/**").permitAll()
+                it.requestMatchers("/internal/file/**").permitAll()
                 it.anyRequest().authenticated()
             }
+            .addFilterBefore(ossInternalAccessFilter, UsernamePasswordAuthenticationFilter::class.java)
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter::class.java)
 
         return http.build()
