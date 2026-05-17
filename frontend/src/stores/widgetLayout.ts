@@ -126,69 +126,6 @@ function replaceNodeWithEmpty(root: LayoutNode, targetId: string): LayoutNode {
   }
 }
 
-// Try to insert newNode into a column's children by zone.
-// Returns true if the child was a column and we inserted into it.
-function tryInsertIntoColumn(
-  colChild: LayoutNode,
-  newNode: LayoutNode,
-  zone: string,
-): LayoutNode | null {
-  if (colChild.type !== 'column') return null
-
-  const children = [...(colChild.children ?? [])]
-
-  if (zone === 'right-top' || zone === 'left-top') {
-    const firstChild = children[0]
-    if (firstChild && isEmptyNode(firstChild)) {
-      children[0] = newNode
-    } else {
-      children.unshift(newNode)
-    }
-  } else if (zone === 'right-bottom' || zone === 'left-bottom') {
-    const lastChild = children[children.length - 1]
-    if (lastChild && isEmptyNode(lastChild)) {
-      children[children.length - 1] = newNode
-    } else {
-      children.push(newNode)
-    }
-  } else {
-    return null
-  }
-
-  return { ...colChild, children }
-}
-
-// Try to insert newNode into a row's children by zone.
-function tryInsertIntoRow(
-  rowChild: LayoutNode,
-  newNode: LayoutNode,
-  zone: string,
-): LayoutNode | null {
-  if (rowChild.type !== 'row') return null
-
-  const children = [...(rowChild.children ?? [])]
-
-  if (zone === 'left-top' || zone === 'left-bottom') {
-    const firstChild = children[0]
-    if (firstChild && isEmptyNode(firstChild)) {
-      children[0] = newNode
-    } else {
-      children.unshift(newNode)
-    }
-  } else if (zone === 'right-top' || zone === 'right-bottom') {
-    const lastChild = children[children.length - 1]
-    if (lastChild && isEmptyNode(lastChild)) {
-      children[children.length - 1] = newNode
-    } else {
-      children.push(newNode)
-    }
-  } else {
-    return null
-  }
-
-  return { ...rowChild, children }
-}
-
 export function insertIntoTree(
   tree: LayoutNode | null,
   newNode: LayoutNode,
@@ -458,7 +395,7 @@ export function insertIntoTree(
     return { ...tree, children }
   }
 
-  return tree
+  return tree ?? newNode
 }
 
 export const useWidgetLayoutStore = defineStore('widgetLayout', () => {
