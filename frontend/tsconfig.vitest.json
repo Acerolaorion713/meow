@@ -9,6 +9,8 @@
   ],
   "exclude": [],
   "compilerOptions": {
+    // Tests frequently use array index access after asserting length — relax this rule.
+    "noUncheckedIndexedAccess": false,
     // Vitest runs in a different environment than the application code.
     // Adjust lib and types accordingly.
     "lib": [],
