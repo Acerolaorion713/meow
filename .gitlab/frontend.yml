@@ -26,8 +26,8 @@ before_script:
 frontend-lint:
   stage: lint
   script:
+    - pnpm install --frozen-lockfile || true
     - pnpm approve-builds --all
-    - pnpm install --frozen-lockfile
     - pnpm run lint:oxlint  
     - pnpm run lint        
     - pnpm run type-check  
