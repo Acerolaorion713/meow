@@ -55,7 +55,7 @@ class StorageConcurrentDeleteStressTest : StorageIntegrationTestSupport() {
         val executor = Executors.newFixedThreadPool(8)
         val tasks = keys.map { key ->
             Callable {
-                val token = createWriteToken(accessToken, "public", key)
+                val token = createWriteToken(accessToken, "public", key, "oss:DeleteObject")
                 mockMvc.perform(
                     delete("/file/public/$key")
                         .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))

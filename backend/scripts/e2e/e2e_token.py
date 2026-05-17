@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -16,8 +17,11 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 DEFAULT_JWT_ISSUER = "meow-server-e2e"
 DEFAULT_JWT_SECRET = "TestSecretKeyForJwtNeedsAtLeast32Chars123456"
 DEFAULT_STORAGE_TOKEN_SECRET = "TestStorageTokenSecretNeedsAtLeast32Chars123"
-DEFAULT_OSS_ISSUER = "meow-oss-e2e"
-DEFAULT_OSS_KID = "e2e-key-1"
+DEFAULT_CREDENTIAL_ISSUER = "meow-oss-e2e"
+DEFAULT_CREDENTIAL_KID = "e2e-credential-key-1"
+DEFAULT_CREDENTIAL_PASSPHRASE = "MeowE2eCredentialPassphrase123!"
+DEFAULT_OSS_ISSUER = DEFAULT_CREDENTIAL_ISSUER
+DEFAULT_OSS_KID = DEFAULT_CREDENTIAL_KID
 
 
 def _b64url_uint(value: int) -> str:
@@ -33,11 +37,16 @@ def generate_rsa_key_pair() -> rsa.RSAPrivateKey:
     return rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
-def private_key_to_pkcs8_pem(private_key: rsa.RSAPrivateKey) -> str:
+def private_key_to_pkcs8_pem(private_key: rsa.RSAPrivateKey, passphrase: str | None = None) -> str:
+    encryption = (
+        serialization.BestAvailableEncryption(passphrase.encode("utf-8"))
+        if passphrase
+        else serialization.NoEncryption()
+    )
     return private_key.private_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PrivateFormat.PKCS8,
-        encryption_algorithm=serialization.NoEncryption(),
+        encryption_algorithm=encryption,
     ).decode("ascii")
 
 
@@ -70,9 +79,30 @@ def ensure_oss_keys(private_key_path: Path, jwks_path: Path, kid: str = DEFAULT_
     )
 
 
-def load_private_key(private_key_path: Path) -> rsa.RSAPrivateKey:
+def ensure_credential_keys(
+    private_key_path: Path,
+    jwks_path: Path,
+    kid: str = DEFAULT_CREDENTIAL_KID,
+    passphrase: str = DEFAULT_CREDENTIAL_PASSPHRASE,
+) -> None:
+    if private_key_path.exists() and jwks_path.exists():
+        return
+
+    private_key_path.parent.mkdir(parents=True, exist_ok=True)
+    private_key = generate_rsa_key_pair()
+    private_key_path.write_text(private_key_to_pkcs8_pem(private_key, passphrase), encoding="utf-8")
+    jwks_path.write_text(
+        json.dumps(public_key_to_jwks(private_key, kid), indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+
+def load_private_key(private_key_path: Path, passphrase: str | None = None) -> rsa.RSAPrivateKey:
     data = private_key_path.read_bytes()
-    private_key = serialization.load_pem_private_key(data, password=None)
+    private_key = serialization.load_pem_private_key(
+        data,
+        password=passphrase.encode("utf-8") if passphrase else None,
+    )
     if not isinstance(private_key, rsa.RSAPrivateKey):
         raise ValueError(f"{private_key_path} is not an RSA private key")
     return private_key
@@ -108,19 +138,24 @@ def generate_write_token(
     kid: str = DEFAULT_OSS_KID,
     bucket: str,
     key: str,
+    action: str = "oss:PutObject",
     ttl_seconds: int = 300,
+    passphrase: str | None = None,
 ) -> str:
     iat = int(time.time())
     payload = {
         "iss": issuer,
-        "sub": "oss-write-token",
-        "action": "oss:PutObject",
+        "sub": "user:e2e",
+        "jti": str(uuid.uuid4()),
+        "aud": "meow-oss",
+        "action": action,
         "bucket": bucket,
         "key": key,
+        "purpose": "e2e_oss_delete" if action == "oss:DeleteObject" else "e2e_oss_put",
         "iat": iat,
         "exp": iat + ttl_seconds,
     }
-    private_key = load_private_key(private_key_path)
+    private_key = load_private_key(private_key_path, passphrase=passphrase)
     return jwt.encode(payload, private_key, algorithm="RS256", headers={"kid": kid})
 
 
@@ -146,6 +181,7 @@ def main() -> int:
     gen.add_argument("--private-out", required=True)
     gen.add_argument("--jwks-out", required=True)
     gen.add_argument("--kid", default=DEFAULT_OSS_KID)
+    gen.add_argument("--passphrase", default=None)
 
     access = sub.add_parser("access-token")
     access.add_argument("--secret", default=DEFAULT_JWT_SECRET)
@@ -161,7 +197,9 @@ def main() -> int:
     write.add_argument("--kid", default=DEFAULT_OSS_KID)
     write.add_argument("--bucket", required=True)
     write.add_argument("--key", required=True)
+    write.add_argument("--action", default="oss:PutObject")
     write.add_argument("--ttl", type=int, default=300)
+    write.add_argument("--passphrase", default=None)
 
     sign = sub.add_parser("read-sign")
     sign.add_argument("--secret", default=DEFAULT_STORAGE_TOKEN_SECRET)
@@ -175,7 +213,7 @@ def main() -> int:
         jwks_path = Path(args.jwks_out)
         private_path.parent.mkdir(parents=True, exist_ok=True)
         private_key = generate_rsa_key_pair()
-        private_path.write_text(private_key_to_pkcs8_pem(private_key), encoding="utf-8")
+        private_path.write_text(private_key_to_pkcs8_pem(private_key, args.passphrase), encoding="utf-8")
         jwks_path.write_text(json.dumps(public_key_to_jwks(private_key, args.kid), indent=2) + "\n", encoding="utf-8")
         print("OK")
     elif args.command == "access-token":
@@ -197,7 +235,9 @@ def main() -> int:
                 kid=args.kid,
                 bucket=args.bucket,
                 key=args.key,
+                action=args.action,
                 ttl_seconds=args.ttl,
+                passphrase=args.passphrase,
             )
         )
     elif args.command == "read-sign":

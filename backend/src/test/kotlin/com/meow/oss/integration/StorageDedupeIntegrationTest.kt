@@ -77,6 +77,8 @@ class StorageDedupeIntegrationTest : StorageIntegrationTestSupport() {
         val key2 = "docs/ref-b.txt"
         val writeToken1 = createWriteToken(accessToken, "public", key1)
         val writeToken2 = createWriteToken(accessToken, "public", key2)
+        val deleteToken1 = createWriteToken(accessToken, "public", key1, "oss:DeleteObject")
+        val deleteToken2 = createWriteToken(accessToken, "public", key2, "oss:DeleteObject")
         val content = "shared-reference-content"
 
         val file1 = MockMultipartFile("file", "ref-a.txt", MediaType.TEXT_PLAIN_VALUE, content.toByteArray())
@@ -105,7 +107,7 @@ class StorageDedupeIntegrationTest : StorageIntegrationTestSupport() {
         mockMvc.perform(
             delete("/file/public/$key1")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken1),
+                .header("X-Write-Token", deleteToken1),
         ).andExpect(status().isOk)
 
         assertThat(Files.exists(sharedPath)).isTrue()
@@ -121,7 +123,7 @@ class StorageDedupeIntegrationTest : StorageIntegrationTestSupport() {
         mockMvc.perform(
             delete("/file/public/$key2")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken2),
+                .header("X-Write-Token", deleteToken2),
         ).andExpect(status().isOk)
 
         assertThat(Files.exists(sharedPath)).isFalse()

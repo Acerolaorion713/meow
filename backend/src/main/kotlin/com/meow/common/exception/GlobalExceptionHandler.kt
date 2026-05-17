@@ -13,6 +13,9 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.HttpRequestMethodNotSupportedException
+import org.springframework.web.bind.UnsatisfiedServletRequestParameterException
+import org.springframework.web.servlet.resource.NoResourceFoundException
 
 @RestControllerAdvice
 class GlobalExceptionHandler {
@@ -63,6 +66,24 @@ class GlobalExceptionHandler {
     fun handleAuthorizationDeniedException(): ResponseEntity<ApiResponse<Void>> {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
             .body(ApiResponse.fail(ErrorCode.FORBIDDEN.code, ErrorCode.FORBIDDEN.message))
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException::class)
+    fun handleHttpRequestMethodNotSupportedException(): ResponseEntity<ApiResponse<Void>> {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+            .body(ApiResponse.fail(HttpStatus.METHOD_NOT_ALLOWED.value(), "method not allowed"))
+    }
+
+    @ExceptionHandler(UnsatisfiedServletRequestParameterException::class)
+    fun handleUnsatisfiedServletRequestParameterException(): ResponseEntity<ApiResponse<Void>> {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+            .body(ApiResponse.fail(HttpStatus.NOT_FOUND.value(), "not found"))
+    }
+
+    @ExceptionHandler(NoResourceFoundException::class)
+    fun handleNoResourceFoundException(): ResponseEntity<ApiResponse<Void>> {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+            .body(ApiResponse.fail(HttpStatus.NOT_FOUND.value(), "not found"))
     }
 
     @ExceptionHandler(Exception::class)

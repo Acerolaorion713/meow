@@ -14,28 +14,24 @@ import com.meow.oss.mapper.MultipartUploadMapper
 import com.meow.oss.mapper.MultipartUploadPartMapper
 import com.meow.oss.mapper.ObjectMetaDataMapper
 import com.meow.oss.mapper.ObjectPartMapper
-import com.meow.oss.security.OssWriteTokenJwtProvider
 import com.meow.oss.service.StorageService
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.io.InputStream
 import java.io.OutputStream
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.charset.StandardCharsets
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.security.DigestInputStream
-import java.time.Instant
 import java.time.LocalDateTime
 import java.util.Comparator
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantLock
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 
 @Service
 class LocalStorageServiceImpl(
@@ -45,7 +41,6 @@ class LocalStorageServiceImpl(
     private val multipartUploadPartMapper: MultipartUploadPartMapper,
     private val objectPartMapper: ObjectPartMapper,
     private val objectMapper: ObjectMapper,
-    private val writeTokenJwtProvider: OssWriteTokenJwtProvider,
 ) : StorageService {
 
     private val basePath: Path = Path.of(storageProperties.basePath).toAbsolutePath().normalize()
@@ -535,46 +530,6 @@ class LocalStorageServiceImpl(
         )
     }
 
-    override fun createWriteToken(bucketName: String, objectKey: String, expireSeconds: Long?): Pair<String, Long> {
-        val safeBucket = normalizeBucket(bucketName)
-        val safeKey = normalizeObjectKey(objectKey)
-        val ttl = (expireSeconds ?: storageProperties.writeTokenExpireSeconds)
-            .coerceAtLeast(30)
-            .coerceAtMost(7 * 24 * 3600)
-        val expires = nowEpochSecond() + ttl
-        val token = writeTokenJwtProvider.createToken(safeBucket, safeKey, expires)
-        return token to expires
-    }
-
-    override fun verifyWriteToken(bucketName: String, objectKey: String, token: String) {
-        val safeBucket = normalizeBucket(bucketName)
-        val safeKey = normalizeObjectKey(objectKey)
-        writeTokenJwtProvider.verifyToken(safeBucket, safeKey, token)
-    }
-
-    override fun createReadSignature(bucketName: String, objectKey: String, expireSeconds: Long?): Pair<String, Long> {
-        val safeBucket = normalizeBucket(bucketName)
-        val safeKey = normalizeObjectKey(objectKey)
-        val ttl = (expireSeconds ?: storageProperties.readSignExpireSeconds)
-            .coerceAtLeast(30)
-            .coerceAtMost(7 * 24 * 3600)
-        val expires = nowEpochSecond() + ttl
-        val sign = signPayload("r:$safeBucket:$safeKey:$expires")
-        return sign to expires
-    }
-
-    override fun verifyReadSignature(bucketName: String, objectKey: String, expires: Long, sign: String) {
-        val safeBucket = normalizeBucket(bucketName)
-        val safeKey = normalizeObjectKey(objectKey)
-        if (expires < nowEpochSecond()) {
-            throw BusinessException(ErrorCode.TOKEN_EXPIRED, "下载签名已过期")
-        }
-        val expected = signPayload("r:$safeBucket:$safeKey:$expires")
-        if (!constantTimeEquals(expected, sign)) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID, "下载签名无效")
-        }
-    }
-
     private fun findUpload(uploadId: String, bucketName: String, objectKey: String): MultipartUpload {
         val upload = multipartUploadMapper.findByUploadId(uploadId) ?: throw BusinessException(ErrorCode.STORAGE_UPLOAD_NOT_FOUND)
         if (upload.bucketName != bucketName || upload.objectKey != objectKey) {
@@ -783,22 +738,11 @@ class LocalStorageServiceImpl(
         return "application/octet-stream"
     }
 
-    private fun signPayload(payload: String): String {
-        val mac = Mac.getInstance("HmacSHA256")
-        mac.init(SecretKeySpec(storageProperties.tokenSecret.toByteArray(StandardCharsets.UTF_8), "HmacSHA256"))
-        return base64Url(mac.doFinal(payload.toByteArray(StandardCharsets.UTF_8)))
-    }
-
     private fun constantTimeEquals(left: String, right: String): Boolean {
         val leftBytes = left.toByteArray(StandardCharsets.UTF_8)
         val rightBytes = right.toByteArray(StandardCharsets.UTF_8)
         return MessageDigest.isEqual(leftBytes, rightBytes)
     }
-
-    private fun base64Url(bytes: ByteArray): String =
-        java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
-
-    private fun nowEpochSecond(): Long = Instant.now().epochSecond
 
     private fun MessageDigest.toHexString(): String = digest().joinToString("") { "%02x".format(it) }
 

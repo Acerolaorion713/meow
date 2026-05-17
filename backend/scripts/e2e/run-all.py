@@ -14,7 +14,7 @@ from e2e_db import PgConfig, drop_e2e_databases, exec_sql, initialize_schemas, r
 def load_runner_modules():
     try:
         from e2e_server import start_server
-        from e2e_token import ensure_oss_keys
+        from e2e_token import ensure_credential_keys
         from oss_e2e import OssE2eRunner
         from oss_integrity import OssIntegrityRunner
         from oss_persistence import OssPersistenceRunner
@@ -23,7 +23,7 @@ def load_runner_modules():
         print("Missing Python dependency. Run: pip install -r scripts/e2e/requirements.txt", file=sys.stderr)
         print(f"Missing module: {exc.name}", file=sys.stderr)
         raise SystemExit(2) from exc
-    return start_server, ensure_oss_keys, OssE2eRunner, OssStressRunner, OssIntegrityRunner, OssPersistenceRunner
+    return start_server, ensure_credential_keys, OssE2eRunner, OssStressRunner, OssIntegrityRunner, OssPersistenceRunner
 
 
 def locate_backend() -> Path:
@@ -152,7 +152,7 @@ def main() -> int:
 
     print(f"==> Backend directory: {backend_dir}")
     check_env(backend_dir, args.server_port, pg)
-    start_server, ensure_oss_keys, OssE2eRunner, OssStressRunner, OssIntegrityRunner, OssPersistenceRunner = load_runner_modules()
+    start_server, ensure_credential_keys, OssE2eRunner, OssStressRunner, OssIntegrityRunner, OssPersistenceRunner = load_runner_modules()
     clean_start(backend_dir)
 
     base_url = f"http://localhost:{args.server_port}"
@@ -177,7 +177,10 @@ def main() -> int:
         initialize_schemas(pg, backend_dir)
 
         print("==> Ensuring OSS e2e keys exist")
-        ensure_oss_keys(backend_dir / "e2e/keys/oss-private.pem", backend_dir / "e2e/keys/oss-jwks.json")
+        ensure_credential_keys(
+            backend_dir / "e2e/keys/credential-private-encrypted.pem",
+            backend_dir / "e2e/keys/credential-jwks.json",
+        )
 
         server = start_e2e_server()
 

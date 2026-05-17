@@ -276,19 +276,19 @@ r:{bucket}:{key}:{expires}
 
 `oss_e2e.py` 当前按顺序运行功能场景。每个场景都会输出 `PASS` 或 `FAIL`，任何失败都会让脚本 exit code = 1。
 
-| 场景                | 覆盖内容                                                                     |
-| ------------------- | ---------------------------------------------------------------------------- |
-| `public-small-file` | public 小文件上传、meta、全量 GET、Range GET、HEAD                           |
-| `private-sign-read` | private 上传、无签名拒绝、签名 GET/HEAD/meta、篡改 key/expires 拒绝          |
-| `write-token-scope` | write token 绑定 bucket/key，错误 key 或 bucket 返回 401                     |
-| `multipart-flow`    | 初始化分片、上传 3 个 part、complete、parts 查询、跨分片 Range、完整下载哈希 |
-| `delete`            | 删除对象后 GET/meta 返回 404                                                 |
-| `admin-gc-auth`     | USER 调 GC 返回 403，ADMIN 调 GC 返回 200 且业务 code=0                      |
-| `gc-expired-multipart-cleanup` | 构造过期 multipart upload，验证 upload/part 行、临时目录和 part 文件被 GC 清理 |
-| `gc-orphan-manifest-cleanup` | 制造 orphan manifest，验证 manifest 文件、`object_part` 行和无引用 part 文件被 GC 清理 |
-| `gc-preserve-live-object-parts` | GC 清理过期 residue 时验证 live multipart object 仍可 GET，manifest/part 保留 |
-| `key-validation`    | 非法 bucket、路径穿越、空白 key、危险 raw encoded key 返回 400，且 DB 不写危险 key |
-| `dedupe-basic`      | 相同内容两个 key 复用同一 `file_hash` 和 `physical_path`，通过 DB 校验       |
+| 场景                            | 覆盖内容                                                                               |
+| ------------------------------- | -------------------------------------------------------------------------------------- |
+| `public-small-file`             | public 小文件上传、meta、全量 GET、Range GET、HEAD                                     |
+| `private-sign-read`             | private 上传、无签名拒绝、签名 GET/HEAD/meta、篡改 key/expires 拒绝                    |
+| `write-token-scope`             | write token 绑定 bucket/key，错误 key 或 bucket 返回 401                               |
+| `multipart-flow`                | 初始化分片、上传 3 个 part、complete、parts 查询、跨分片 Range、完整下载哈希           |
+| `delete`                        | 删除对象后 GET/meta 返回 404                                                           |
+| `admin-gc-auth`                 | USER 调 GC 返回 403，ADMIN 调 GC 返回 200 且业务 code=0                                |
+| `gc-expired-multipart-cleanup`  | 构造过期 multipart upload，验证 upload/part 行、临时目录和 part 文件被 GC 清理         |
+| `gc-orphan-manifest-cleanup`    | 制造 orphan manifest，验证 manifest 文件、`object_part` 行和无引用 part 文件被 GC 清理 |
+| `gc-preserve-live-object-parts` | GC 清理过期 residue 时验证 live multipart object 仍可 GET，manifest/part 保留          |
+| `key-validation`                | 非法 bucket、路径穿越、空白 key、危险 raw encoded key 返回 400，且 DB 不写危险 key     |
+| `dedupe-basic`                  | 相同内容两个 key 复用同一 `file_hash` 和 `physical_path`，通过 DB 校验                 |
 
 说明：
 
@@ -326,16 +326,16 @@ workload 列表：
 
 stress 报告中的关键字段：
 
-| 字段                     | 含义                                             |
-| ------------------------ | ------------------------------------------------ |
-| `totalRequests`          | 总请求数                                         |
-| `success`                | 2xx/3xx 请求数                                   |
-| `failed`                 | 非 2xx/3xx 请求数                                |
+| 字段                     | 含义                                                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------ |
+| `totalRequests`          | 总请求数                                                                                   |
+| `success`                | 2xx/3xx 请求数                                                                             |
+| `failed`                 | 非 2xx/3xx 请求数                                                                          |
 | `expectedRejects`        | 明确预期的拒绝，例如 private sign 篡改产生的 401，或 PUT/DELETE 竞争中对象不存在产生的 404 |
-| `unexpectedFailed`       | 非预期失败数，必须为 0 才算通过                  |
-| `validationFailures`     | workload 级 DB/文件校验失败数                    |
-| `statusCodeDistribution` | HTTP 状态码分布                                  |
-| `validations`            | 额外校验结果，例如 `dedupe-race`                 |
+| `unexpectedFailed`       | 非预期失败数，必须为 0 才算通过                                                            |
+| `validationFailures`     | workload 级 DB/文件校验失败数                                                              |
+| `statusCodeDistribution` | HTTP 状态码分布                                                                            |
+| `validations`            | 额外校验结果，例如 `dedupe-race`                                                           |
 
 ## 11. 报告与诊断
 
@@ -551,9 +551,9 @@ multipart_file_size_mb = 128 / 512 / 1024
 压测前后记录：
 
 SELECT COUNT(_) FROM object_meta;
-SELECT COUNT(_) FROM multipart_upload;
-SELECT COUNT(_) FROM multipart_upload_part;
-SELECT COUNT(_) FROM object_part;
+SELECT COUNT(_) FROM multipart*upload;
+SELECT COUNT(*) FROM multipart*upload_part;
+SELECT COUNT(*) FROM object_part;
 
 用于确认是否有残留。
 

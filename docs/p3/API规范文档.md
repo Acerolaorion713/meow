@@ -11,6 +11,8 @@
 
 未标记为 MVP-A 或 MVP-B 的接口不作为当前阶段前后端联调的强制交付内容。若代码中提前暴露未实现接口，应返回明确的未实现错误，而不能返回假成功。
 
+`credential` 是后端内部资源凭据签发基础设施，不直接增加前端公开 API。前端仍通过 Resource API 申请上传会话；API 主服务在完成用户身份、业务权限、资源用途、bucket/key 审查后，内部调用 `credential` 签发短期资源访问凭据。
+
 推荐未实现响应：
 
 ```http
@@ -150,17 +152,19 @@ P3 模板中“发布需求 / 浏览需求列表 / 接单 / 查看订单详情 /
 
 ### 1.3 架构约束
 
-本 API 设计遵循 P2 中“前端 → API 主服务 → 业务模块 / 数据访问网关 / OSS / Media”的方向：
+本 API 设计遵循 P2 中“前端 → API 主服务 → 业务模块 / 数据访问网关 / credential / OSS / Media”的方向：
 
 1. 前端所有 HTTP 请求统一访问 `/api/**`。
 2. 前端不直接调用 `/file/{bucket}/{key}` 等 OSS 底层接口。
 3. API 主服务负责鉴权、参数校验、资源归属校验、业务记录创建与权限判断。
 4. API 主服务通过内部 `OssClient` 或同进程 `StorageService` 与 OSS 模块通信。
 5. API 主服务通过内部 `MediaClient` 与 Media 服务通信。
-6. 复合查询通过数据访问网关完成，不允许业务模块随意跨库 join。
-7. OSS 只承担对象存储能力，不保存教程、评论、学习记录等业务语义。
+6. API 主服务在资源上传场景中通过内部 `CredentialService` 签发短期资源访问凭据。
+7. 复合查询通过数据访问网关完成，不允许业务模块随意跨库 join。
+8. OSS 只承担对象存储能力，不保存教程、评论、学习记录等业务语义。
+9. credential 只持有签发私钥并生成资源访问凭据，不访问业务库，不判断业务权限，不接管用户登录。
 
-当前 P3 API 设计采用“前端统一访问 API 主服务”的契约，资源上传、下载与播放也通过 `/api/resources/**` 暴露。该方案优先保证接口统一、权限集中和前后端联调简单。后续若视频、大文件或 HLS 分片压力增大，可在不改变前端业务语义的前提下，将 `/api/resources/**` 背后的文件流转发优化为 Nginx 内部转发、`X-Accel-Redirect` 或 OSS 数据面直连。
+当前 P3 API 设计采用“前端统一访问 API 主服务”的契约，资源上传、下载与播放也通过 `/api/resources/**` 暴露。该方案优先保证接口统一、权限集中和前后端联调简单。后续若视频、大文件或 HLS 分片压力增大，可在不改变前端业务语义的前提下，将 `/api/resources/**` 背后的文件流转发优化为 Nginx 内部转发、`X-Accel-Redirect` 或 OSS 数据面直连。若启用 OSS 数据面直连，前端只能使用 API 主服务签发并返回的短期资源凭据，不能获得长期 bucket/key 权限或任何私钥材料。
 
 ---
 
@@ -243,6 +247,12 @@ Authorization: Bearer <accessToken>
 ```
 
 公开接口包括注册、登录、教程公开列表、教程公开详情、社区列表、公开资源读取等。涉及创建、修改、删除、上传、下载私有资源、进度记录、收藏、评论等接口必须认证。
+
+资源相关安全机制分为三类：
+
+1. 用户登录使用 `auth` 模块签发的 HS256 用户 JWT，通过 `Authorization: Bearer <accessToken>` 访问 API 主服务。
+2. 上传 / Media 资源访问使用 credential 模块签发的短期资源凭据，由 API 主服务完成业务审查后内部签发。
+3. 私有对象临时读取 URL 使用 OSS HMAC 读签名，仍由 `MEOW_STORAGE_TOKEN_SECRET` 管理，不进入 credential。
 
 ### 2.5 通用成功响应
 
@@ -1138,14 +1148,30 @@ GET /api/tutorials/{tutorialId}/steps/analytics
 
 Resource API 是 API 主服务包装 OSS 的关键边界。
 
+#### 7.1.1 Credential 与资源上传边界
+
+credential 是后端内部资源凭据签发模块，不直接向前端暴露业务 API。前端申请上传资源时，仍然请求 API 主服务的 Resource API。API 主服务负责用户身份校验、业务权限判断、资源用途检查、bucket/key 生成和上传会话创建。只有在业务判断通过后，API 主服务才调用 credential 签发短期上传凭据。
+
+credential 持有受解密口令保护的私钥，负责生成带有 `action`、`bucket`、`key`、`subject`、`purpose`、`audience`、`expires` 等声明的 RS256 令牌。OSS 不持有私钥，只通过 JWKS 公钥验签，并检查令牌中的资源范围是否与当前请求匹配。
+
+私有对象读取的 `expires + sign` 临时读 URL 不进入 credential，仍由 OSS 使用 HMAC 读签名机制处理。
+
+资源相关的三套安全机制必须分清：
+
+1. 用户登录：`auth` 模块签发 HS256 用户 JWT。
+2. 上传 / Media 访问凭据：API 主服务审查业务权限后调用 credential 签发 RS256 资源凭据。
+3. private 读 URL：OSS 使用 `MEOW_STORAGE_TOKEN_SECRET` 做 HMAC 读签名。
+
 核心约束：
 
 1. `resourceId` 是 API 主服务中的业务资源 ID。
 2. `bucket/key` 是 OSS 内部对象定位信息。
 3. 前端只能看到 `resourceId` 和 `/api/resources/{resourceId}/content`。
 4. `bucket/key` 不作为前端契约的一部分，不应暴露给前端长期依赖。
-5. API 主服务负责生成 objectKey、判断资源归属、维护 resource 表、调用 OSS 上传/读取/删除对象。
-6. OSS 保存对象元数据与物理文件，不保存教程、视频、评论等业务关系。
+5. API 主服务负责生成 objectKey、判断资源归属、维护 resource 表、调用 credential 签发上传凭据，并调用 OSS 上传/读取/删除对象。
+6. credential 持有私钥并签发上传凭据；OSS 不持有私钥。
+7. OSS 只持有 JWKS 公钥，用于验证上传凭据，并检查 issuer、audience、signature、expiration、`action`、`bucket`、`key` 等范围。
+8. OSS 保存对象元数据与物理文件，不保存教程、视频、评论等业务关系。
 
 资源状态枚举：
 
@@ -1220,12 +1246,14 @@ POST /api/resources/upload-sessions
     "status": "CREATED",
     "uploadMode": "SINGLE",
     "contentUploadUrl": "/api/resources/upload-sessions/us_01HX/content",
+    "credential": "...",
+    "credentialExpiresAt": "2026-05-13T19:00:00+08:00",
     "expiresAt": "2026-05-13T19:00:00+08:00"
   }
 }
 ```
 
-说明：如果文件超过单次上传阈值，后端可返回 `uploadMode = MULTIPART`，并附带分片大小建议。
+说明：如果文件超过单次上传阈值，后端可返回 `uploadMode = MULTIPART`，并附带分片大小建议。`credential` 是 credential 模块签发的短期资源凭据，用于授权本次会话对应的精确 `bucket/key` 上传范围。若历史字段仍命名为 `writeToken`，其本质也应说明为 credential 签发的短期资源凭据，不表示 OSS 持有私钥或负责签发。
 
 > 注意：`VIDEO` 类型保留在枚举中，但大视频上传、Range 播放和分片上传不属于 MVP-A。MVP-A 阶段上传建议以 `IMAGE`、`MARKDOWN`、`ATTACHMENT` 等中小文件为主。
 
@@ -1246,11 +1274,19 @@ PUT /api/resources/upload-sessions/us_01HX/content
 Content-Type: image/png
 Content-Length: 204800
 Authorization: Bearer <accessToken>
+X-Resource-Credential: <credential>
 ```
 
 请求体：文件二进制内容。
 
 兼容请求：`multipart/form-data`，字段名 `file`。但后端代理 OSS 时，推荐 raw body，避免 multipart 边界解析与重复缓冲。
+
+上传凭据说明：
+
+1. `X-Resource-Credential` 携带上传会话创建时返回的 `credential`。
+2. 若当前实现仍使用 `X-Write-Token`，该值本质上也是 credential 签发的短期资源凭据。
+3. API 主服务可以代理上传并在内部向 OSS 传递该凭据；若后续改为 OSS 数据面直连，前端也只能携带该短期凭据上传。
+4. OSS 收到上传请求后只使用 JWKS 公钥验签，并检查 issuer、audience、signature、expiration、`action`、`bucket`、`key` 与当前请求匹配。
 
 成功响应：
 
@@ -1862,7 +1898,23 @@ POST /api/tutorials/{tutorialId}/rating
 4. 对可预览内容设置合理 `Content-Type` 与 `Content-Disposition`。
 5. 支持 Range，但要限制非法 Range 和超大并发 Range 请求。
 
-### 11.4 API 主服务代理大文件的性能风险与缓解
+### 11.4 资源凭据（Resource Credential）机制
+
+credential 模块不是用户鉴权中心，不负责判断用户是否有权限上传某个资源。API 主服务在完成用户身份、业务权限、资源用途和 objectKey 审查后，调用 credential 模块签发短期资源访问凭据。
+
+资源凭据使用 RS256 非对称签名。credential 持有受解密口令保护的私钥，OSS 持有 JWKS 公钥。OSS 验证令牌签名后，还必须检查 issuer、audience、signature、expiration、`action`、`bucket`、`key`、`purpose` 是否与当前请求匹配。
+
+私有读 URL 不进入 credential，仍由 OSS 使用 HMAC 读签名机制生成。
+
+三类令牌 / 签名的边界如下：
+
+| 机制 | 负责模块 | 用途 |
+| --- | --- | --- |
+| 用户 JWT | auth | 用户登录态、API 主服务鉴权 |
+| 资源凭据 | credential | 已通过业务审查后的上传 / Media 资源访问授权 |
+| 私有读签名 | OSS | 私有对象临时读取 URL，使用 `MEOW_STORAGE_TOKEN_SECRET` HMAC |
+
+### 11.5 API 主服务代理大文件的性能风险与缓解
 
 当前设计要求前端所有请求都经过 API 主服务，包括资源上传、下载和播放。这会带来额外带宽、连接数和线程/协程占用压力。P3 阶段接受该设计，原因是它能统一前端契约、集中鉴权和降低联调复杂度。
 
@@ -1881,6 +1933,8 @@ POST /api/tutorials/{tutorialId}/rating
 ## 12. 数据访问网关与聚合接口说明
 
 P2 架构要求跨域数据访问由数据访问网关统一承接，禁止跨库 join。API 文档中以下接口尤其依赖聚合查询：
+
+credential 不属于数据访问网关，也不负责聚合查询。它是内部签名基础设施，只接收 API 主服务已经审查完成的 `action`、`bucket`、`key`、`subject`、`purpose`、`audience` 和过期时间，返回短期资源凭据。credential 不访问 content DB、record DB、identity DB 或 storage DB，也不判断业务权限。
 
 | 接口                                             | 数据来源                                               | Gateway 建议                            |
 | ------------------------------------------------ | ------------------------------------------------------ | --------------------------------------- |
@@ -1907,11 +1961,20 @@ Controller -> Service -> 多个 Mapper
 
 ---
 
-## 13. 当前阶段不承诺实现的能力
+## 13. AI/SOLID 审查补充
+
+1. 将资源凭据私钥签发从 OSS 中剥离到 credential，符合单一职责原则：credential 负责签名，OSS 负责存储与验签，API 主服务负责业务权限判断。
+2. credential 通过内部 `CredentialService` 暴露能力，不直接面向前端暴露 HTTP API，避免把基础设施能力误建模为业务接口。
+3. Resource API 的公开接口数量不因 credential 引入而增加，MVP-A/MVP-B 前端联调边界保持稳定。
+4. 私有读 URL 继续由 OSS HMAC 读签名机制负责，避免 credential 同时承接上传凭据和私有读签名两类不同职责。
+
+---
+
+## 14. 当前阶段不承诺实现的能力
 
 以下能力保留在设计中，但不作为本阶段必做：
 
-### 13.1 P3 设计保留但不承诺实现
+### 14.1 P3 设计保留但不承诺实现
 
 1. 完整分片上传、断点续传和上传会话恢复。
 2. 视频转码真实执行、播放信息和 HLS 子资源代理。
@@ -1920,7 +1983,7 @@ Controller -> Service -> 多个 Mapper
 5. 创作者数据看板、教程 analytics 和步骤 analytics。
 6. 全局细粒度搜索，尤其是 Step / Code / Text 级精确定位。
 
-### 13.2 Future 扩展
+### 14.2 Future 扩展
 
 1. 第三方账号绑定与解绑。
 2. 账号注销的完整合规流程。
@@ -1928,3 +1991,17 @@ Controller -> Service -> 多个 Mapper
 4. 评分系统和复杂推荐流。
 5. AI 锚点识别、字幕语义分析和自动关键动作识别。
 6. CDN、Nginx 内部转发、`X-Accel-Redirect` 或外部 OSS 数据面直连优化。
+## Credential / OSS 边界更新
+
+当前 credential 只作为 API 主服务/业务模块内部 Spring Service 使用，不暴露独立 HTTP API，也不能通过 OSS HTTP 路径间接暴露。通用签发入口已经删除：
+
+```text
+POST /file/{bucket}/{key}?tokenWrite=1
+POST /file/{bucket}/{key}?signRead=1
+```
+
+OSS 数据面只负责验证 `X-Write-Token` 或 private read HMAC sign，并执行对象操作。`PUT`、multipart 写入和 multipart parts 查询使用 `oss:PutObject`；`DELETE` 使用 `oss:DeleteObject`，两种 action 不可互用。
+
+Credential 签发的资源 token 包含 `jti`，`action` 仅允许 `oss:PutObject`、`oss:DeleteObject`，`audience` 仅允许 `meow-oss`。`subject` 应由业务模块传真实主体，例如 `user:{id}`、`service:{name}` 或 `media-task:{id}`。
+
+`PrivateReadUrlSigner` 是 OSS 内部 HMAC signer/verifier，使用 storage token secret，不属于 credential，不暴露 HTTP API。Credential 私钥仅支持 PKCS#8 `BEGIN PRIVATE KEY` / `BEGIN ENCRYPTED PRIVATE KEY`，不支持传统 PKCS#1 `BEGIN RSA PRIVATE KEY`。

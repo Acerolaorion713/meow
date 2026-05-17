@@ -35,6 +35,7 @@ class StorageSoakStressTest : StorageIntegrationTestSupport() {
         repeat(30) { i ->
             val key = "stress/soak/$i.txt"
             val token = createWriteToken(accessToken, "public", key)
+            val deleteToken = createWriteToken(accessToken, "public", key, "oss:DeleteObject")
             val payload = "soak-payload-$i"
             val file = MockMultipartFile("file", "soak.txt", MediaType.TEXT_PLAIN_VALUE, payload.toByteArray())
 
@@ -54,7 +55,7 @@ class StorageSoakStressTest : StorageIntegrationTestSupport() {
             mockMvc.perform(
                 delete("/file/public/$key")
                     .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                    .header("X-Write-Token", token),
+                    .header("X-Write-Token", deleteToken),
             ).andExpect(status().isOk)
         }
     }

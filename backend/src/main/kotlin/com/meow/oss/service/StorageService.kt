@@ -35,12 +35,4 @@ interface StorageService {
     ): MultipartUploadPartsResponse
 
     fun runGarbageCollector(): StorageGcResponse
-
-    fun createWriteToken(bucketName: String, objectKey: String, expireSeconds: Long?): Pair<String, Long>
-
-    fun verifyWriteToken(bucketName: String, objectKey: String, token: String)
-
-    fun createReadSignature(bucketName: String, objectKey: String, expireSeconds: Long?): Pair<String, Long>
-
-    fun verifyReadSignature(bucketName: String, objectKey: String, expires: Long, sign: String)
 }

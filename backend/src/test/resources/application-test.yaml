@@ -28,6 +28,14 @@ logging:
     com.meow: info
 
 meow:
+  credential:
+    issuer: meow-oss-test
+    key-id: test-key-1
+    private-key-pem:
+    private-key-passphrase:
+    default-expire-seconds: 900
+    min-expire-seconds: 30
+    max-expire-seconds: 604800
   storage:
     datasource:
       url: jdbc:h2:mem:meow_storage_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
@@ -46,36 +54,9 @@ meow:
       gc-enabled: false
     auth:
       issuer: meow-oss-test
-      key-id: test-key-1
-      jwks-url: classpath:oss-jwks.json
-      private-key-pem: |-
-        -----BEGIN PRIVATE KEY-----
-        MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCuXocC35odKAYc
-        OOsRIVkZrHPT0/UjcVTdnAHlwdktWJ9SwRKliLOjj+SfLqrR8px57c4tioAXj83z
-        5v1r6Fs7SKx/BDBf3/UIrxXCgh6jT12UW0G5pKuOBqZTR38gSw9OaKg9v6SZmCFa
-        ZRZ3MFCyFkGu2TLwJXl03EMQ8q0HRj745PvHks+388+QTv3Z+9h3gcSUmJo/wW9S
-        Aw2cXCsm1hHOKsL15PkTKSzH3M21FeUeuvPzGlM/123XaDEBz9r91gk7lviehCyJ
-        s5EPYhBGG/LxjugJ+BiwrteqAxxmBKQft0eFeRyIhixMNpUnTVOPdhBVhxvT17VQ
-        Rni5zHvdAgMBAAECggEAGnn9f6zysocriFkHLoJ1DE4wh0Npt2BDzeOcsSWyY62P
-        gaoR+gMsHcOhaB9WrkrrwiLfGfCsGwfJssWKCPrO8Y1LLf01mDVCOHeXcwG9g7gv
-        IjIKJJVxvD7bvgz+62kiUZpYI4ooRO9B7z8mvmHeevAguJs/3hGeo+U3JMlohxA9
-        qGCcmMEG0HOKtbEUQf1qV3j95zHGleZ8WvMQ/bS1ZcAdGLFs6IHtRjgwAEYgWyrL
-        Bjz3NVAvQumAzGxyRVAeeukOldiZX6L+3Q7QpzyDmHfLwvI5TOA2EPn/psFGP2ug
-        6sm+K4te6JUXCmxkg9VcjTLdlrVCbcf6PfNILO1OoQKBgQDuia0Vbi1RbkI8Jv/q
-        yVn3zSU4CvCDMGZw6P4+WxAApv3YA3hJsSfEVyH6UnWpXpdjqeu2kuXMo9I2SjQg
-        sKK9w4CaCYLPjCSyPy8ezGYT1+OvDzqbnK3rGDOefoYYhAKcDLBHJfFnHVJtSOWo
-        LlsO8sjJEFf6POw/AJRKL/6ufQKBgQC7IkyDUPY3XrIbAQYD/pnN3PLJ4Atbc/Ch
-        xlIISajaHW6JbgVTgwL95aIuO/RsLMoYSj2cDQ6V2WnoQuVJm3sA0Dpy0ae44I8f
-        BBVBc+qKyFa0jh+8NSti4y4JkJ3pVexjRebTk+zgA8rd7ZliBGqo0uUys22GUPsx
-        UU9G9zOg4QKBgQCeCaEe/awQs1g2ui/7wgNVZhkulDDc+ggk7njjnzlu9TRhFYtw
-        Z2rNbl0Yl+FUoVLzuPRuNc0CU9dGGMuIjP6Fcy2U4JBGKbd2UN5LLWjD5Nj4dsKB
-        rsCbbaFldLYrL+r6sH1p5f2WL5sYxJ9DWdMCiF/2tllTdWGgLCYTMNEvkQKBgAPX
-        K1zSj4sJXXxiY/42/m8UJsNv3qvM0FZxnINhB58aVYdqg594I9qUGOT8BAMoVCl1
-        dJg8SF1Y7ex/WvdMwpR8sYZjuR55NVa8nbcPKvQYMndYJ1yUdsR7xxkZJ7R/N++9
-        ooQbGBRs33/4fVpentXCJkQJHKlSBiW39nmNXzjhAoGBAJMARAB8BJfYVDGNU+26
-        dcYfu12jmwoMzyLz9qS3PM/WYqD+q5N0WNnfKeqctyQJzsBM4Ri6ne70WklKMHHM
-        WwON9/gfFC1AeVbHJpL780sfXJ1v17F/w6hQ7a1TObt+Q8BhIffSwf/EFuHjeoDI
-        wSIH0srRCS9zdB1UXjsDii7P
-        -----END PRIVATE KEY-----
+      audience: meow-oss
+      jwks-url:
       jwks-cache-seconds: 1
+      jwks-connect-timeout-millis: 3000
+      jwks-read-timeout-millis: 3000
       clock-skew-seconds: 5
