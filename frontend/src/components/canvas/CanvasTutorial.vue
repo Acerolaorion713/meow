@@ -104,7 +104,7 @@ function parseTimeFromMetaRaw(metaRaw: string): {
 
 const currentStepData = computed<RenderedStep | null>(() => {
     if (renderedSteps.value.length === 0) return null
-    return renderedSteps.value.find((s) => s.order === props.activePage) ?? renderedSteps.value[0]
+    return renderedSteps.value.find((s) => s.order === props.activePage) ?? renderedSteps.value[0] ?? null
 })
 
 const currentStepParaRanges = computed(() => {
@@ -334,7 +334,8 @@ onMounted(() => {
             <!-- Header -->
             <div class="tutorial-header">
                 <h3 class="tutorial-title">{{ currentStepData?.title ?? '' }}</h3>
-                <button v-if="currentStepData?.briefHtmlContent" class="tutorial-tldr-btn"
+                <button
+v-if="currentStepData?.briefHtmlContent" class="tutorial-tldr-btn"
                     :class="{ 'tutorial-tldr-btn--active': tldrMode }" @click="emit('update:tldrMode', !tldrMode)">
                     TL;DR
                 </button>
@@ -343,9 +344,11 @@ onMounted(() => {
             <!-- Body -->
             <div class="tutorial-body markdown-body no-border">
                 <!-- eslint-disable vue/no-v-html -->
-                <div v-if="tldrMode && currentStepData?.briefHtmlContent" :key="`${String(activePage)}-brief`"
+                <div
+v-if="tldrMode && currentStepData?.briefHtmlContent" :key="`${String(activePage)}-brief`"
                     class="tutorial-html-content" v-html="currentStepData.briefHtmlContent" />
-                <div v-else-if="currentStepData" :key="`${String(activePage)}-full`" class="tutorial-html-content"
+                <div
+v-else-if="currentStepData" :key="`${String(activePage)}-full`" class="tutorial-html-content"
                     v-html="currentStepData.htmlContent" />
                 <!-- eslint-enable vue/no-v-html -->
             </div>
@@ -357,7 +360,8 @@ onMounted(() => {
                 </button>
 
                 <div class="tutorial-dots">
-                    <button v-for="(step, i) in renderedSteps" :key="step.order" class="tutorial-dot"
+                    <button
+v-for="(step, i) in renderedSteps" :key="step.order" class="tutorial-dot"
                         :class="{ 'tutorial-dot--active': i + 1 === activePage }" @click="goToPage(i + 1)" />
                 </div>
 

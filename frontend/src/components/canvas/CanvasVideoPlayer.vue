@@ -74,7 +74,7 @@ watch(
     (playing) => {
         if (!player) return
         if (playing && player.paused) {
-            player.play().catch((error: unknown) => {
+            Promise.resolve(player.play()).catch((error: unknown) => {
                 console.warn('Plyr play failed', error)
             })
         } else if (!playing && !player.paused) {
@@ -97,8 +97,9 @@ watch(
 
 <template>
     <div ref="containerRef" class="plyr-wrapper">
-        <video ref="videoRef" crossorigin playsinline>
-            <source src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
+        <video ref="videoRef" crossorigin="anonymous" playsinline>
+            <source
+src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
                 type="video/mp4" />
         </video>
     </div>
