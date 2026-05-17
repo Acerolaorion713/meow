@@ -19,6 +19,15 @@ OSS 不签发资源凭据。
 | HEAD | `/file/{bucket}/{key}` | public 免签；private 需要 `expires + sign` | 读取对象头 |
 | GET | `/file/{bucket}/{key}?meta=1` | public 免签；private 需要 `expires + sign` | 读取对象元数据 |
 | DELETE | `/file/{bucket}/{key}` | 登录态 + `X-Write-Token`，action=`oss:DeleteObject` | 删除对象 |
+| PUT | `/internal/file/{bucket}/{key}` | `Authorization: Bearer <media-internal-jwt>`，action=`oss:PutObject` | 内部上传小对象 |
+| POST | `/internal/file/{bucket}/{key}?uploads=1` | `Authorization: Bearer <media-internal-jwt>`，action=`oss:PutObject` | 内部初始化 multipart upload |
+| PUT | `/internal/file/{bucket}/{key}?uploadId=...&partNumber=...` | `Authorization: Bearer <media-internal-jwt>`，action=`oss:PutObject` | 内部分片上传 |
+| POST | `/internal/file/{bucket}/{key}?uploadId=...&complete=1` | `Authorization: Bearer <media-internal-jwt>`，action=`oss:PutObject` | 内部完成 multipart upload |
+| GET | `/internal/file/{bucket}/{key}?uploadId=...&parts=1` | `Authorization: Bearer <media-internal-jwt>`，action=`oss:PutObject` | 内部查询上传分片 |
+| GET | `/internal/file/{bucket}/{key}` | `Authorization: Bearer <media-internal-jwt>`，action=`oss:GetObject` | 内部读取对象 |
+| HEAD | `/internal/file/{bucket}/{key}` | `Authorization: Bearer <media-internal-jwt>`，action=`oss:GetObject` | 内部读取对象头 |
+| GET | `/internal/file/{bucket}/{key}?meta=1` | `Authorization: Bearer <media-internal-jwt>`，action=`oss:GetObject` | 内部读取对象元数据 |
+| DELETE | `/internal/file/{bucket}/{key}` | `Authorization: Bearer <media-internal-jwt>`，action=`oss:DeleteObject` | 内部删除对象 |
 | POST | `/api/storage/admin/gc` | 登录态 + 管理员权限 | 手动执行 GC |
 
 已删除且禁止恢复：
@@ -45,6 +54,17 @@ StorageService.runGarbageCollector()
 ```
 
 `StorageService` 不签发 write token，不签发 private read URL。
+
+## Internal Media Access
+
+1. `/internal/file/{bucket}/**` 是内部数据面入口，复用现有 `StorageController + StorageService`。
+2. internal 数据面不签发 write token。
+3. internal 数据面不签发 private read sign。
+4. internal 数据面不使用用户登录 JWT。
+5. internal 数据面使用 Media internal JWT。
+6. Media internal JWT 由 Media 专用私钥签发，OSS 通过 `meow.storage.internal-auth.jwks-url` 提供的 Media JWKS 验签。
+7. `/file/**` 公开数据面逻辑保持不变。
+8. 后续可在该模型上继续扩展 UDS 传输层；当前仅实现 internal token 访问模型。
 
 ## Write Token 验签
 
