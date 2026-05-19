@@ -4,6 +4,15 @@ import "testing"
 
 func TestNewLocalHlsPipelinePlanUsesFixedStageOrder(t *testing.T) {
 	plan := NewLocalHlsPipelinePlan("pipeline-local", "video_001", "v1")
+	if plan.MediaVersion != "v1" {
+		t.Fatalf("plan.MediaVersion = %q, want v1", plan.MediaVersion)
+	}
+	if plan.SourceObject.Bucket == "" || plan.SourceObject.Key == "" {
+		t.Fatalf("source object is empty: %+v", plan.SourceObject)
+	}
+	if plan.OutputObject.Bucket == "" || plan.OutputObject.Prefix == "" {
+		t.Fatalf("output object is empty: %+v", plan.OutputObject)
+	}
 
 	wantTypes := []StageType{
 		STAGE_TYPE_PROBE_SOURCE,
