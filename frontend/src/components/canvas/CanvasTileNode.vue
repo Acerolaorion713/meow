@@ -1,0 +1,443 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import type { CanvasDropEdge, CanvasLayoutNode, CanvasWidgetKey } from './canvasTypes'
+
+const props = defineProps<{
+    node: CanvasLayoutNode
+    activePane: CanvasWidgetKey
+    draggingNodeId: string | null
+}>()
+
+const emit = defineEmits<{
+    focus: [key: CanvasWidgetKey]
+    close: [key: CanvasWidgetKey]
+    'drag-start': [nodeId: string]
+    'drag-end': []
+    drop: [payload: { sourceNodeId: string; targetNodeId: string; edge: CanvasDropEdge }]
+}>()
+
+const paneMeta: Record<CanvasWidgetKey, { title: string; icon: string; dark?: boolean }> = {
+    player: { title: 'Video Player', icon: 'mdi-video', dark: true },
+    tutorial: { title: 'Interactive Tutorial', icon: 'mdi-file-document-outline' },
+    info: { title: 'Video Info', icon: 'mdi-information-outline' },
+    notes: { title: 'My Notes', icon: 'mdi-notebook-edit-outline' },
+    comments: { title: 'Comments', icon: 'mdi-message-text-outline' },
+}
+
+const edges: CanvasDropEdge[] = ['top', 'bottom', 'left', 'right']
+const hoveredEdge = ref<CanvasDropEdge | null>(null)
+const dragging = ref(false)
+const groupRef = ref<HTMLElement | null>(null)
+const sizes = ref<number[]>([])
+const splitKey = computed(() => {
+    if (props.node.type === 'window') return props.node.id
+    return `${props.node.id}:${props.node.direction}:${props.node.children.map((child) => child.id).join('|')}`
+})
+const isVerticalSplit = computed(() => props.node.type === 'split' && props.node.direction === 'vertical')
+
+let resizeIndex = -1
+let resizeStartCoord = 0
+let resizeStartSizes: number[] = []
+
+watch(
+    splitKey,
+    () => {
+        if (props.node.type !== 'split') return
+        const node = props.node
+        sizes.value = Array.from(
+            { length: node.children.length },
+            () => 100 / node.children.length,
+        )
+    },
+    { immediate: true },
+)
+
+function startDrag(event: DragEvent, nodeId: string): void {
+    dragging.value = true
+    emit('drag-start', nodeId)
+    event.dataTransfer?.setData('application/x-meow-canvas-pane', nodeId)
+    event.dataTransfer?.setData('text/plain', nodeId)
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+}
+
+function endDrag(): void {
+    dragging.value = false
+    hoveredEdge.value = null
+    emit('drag-end')
+}
+
+function sourceId(event: DragEvent): string {
+    return (
+        event.dataTransfer?.getData('application/x-meow-canvas-pane') ||
+        event.dataTransfer?.getData('text/plain') ||
+        ''
+    )
+}
+
+function dragOver(event: DragEvent, edge: CanvasDropEdge): void {
+    if (props.node.type !== 'window') return
+    const source = props.draggingNodeId || sourceId(event)
+    if (!source || source === props.node.id) return
+    hoveredEdge.value = edge
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+}
+
+function dropOnEdge(event: DragEvent, edge: CanvasDropEdge): void {
+    if (props.node.type !== 'window') return
+    const source = props.draggingNodeId || sourceId(event)
+    hoveredEdge.value = null
+    if (!source || source === props.node.id) return
+    emit('drop', { sourceNodeId: source, targetNodeId: props.node.id, edge })
+    emit('drag-end')
+}
+
+function onResizePointerDown(event: PointerEvent, index: number): void {
+    if (props.node.type !== 'split') return
+    resizeIndex = index
+    resizeStartCoord = isVerticalSplit.value ? event.clientY : event.clientX
+    resizeStartSizes = [...sizes.value]
+    document.addEventListener('pointermove', onResizePointerMove)
+    document.addEventListener('pointerup', onResizePointerUp)
+    document.body.classList.add('is-canvas-resizing')
+    event.preventDefault()
+}
+
+function onResizePointerMove(event: PointerEvent): void {
+    if (resizeIndex < 0 || props.node.type !== 'split') return
+    const rect = groupRef.value?.getBoundingClientRect()
+    if (!rect) return
+
+    const totalPx = isVerticalSplit.value ? rect.height : rect.width
+    if (totalPx <= 0) return
+
+    const coord = isVerticalSplit.value ? event.clientY : event.clientX
+    const deltaPercent = ((coord - resizeStartCoord) / totalPx) * 100
+    const min = 8
+    const before = resizeStartSizes[resizeIndex] ?? 0
+    const after = resizeStartSizes[resizeIndex + 1] ?? 0
+    const pairTotal = before + after
+
+    let nextBefore = Math.max(min, Math.min(pairTotal - min, before + deltaPercent))
+    let nextAfter = pairTotal - nextBefore
+
+    if (nextAfter < min) {
+        nextAfter = min
+        nextBefore = pairTotal - min
+    }
+
+    const next = [...resizeStartSizes]
+    next[resizeIndex] = nextBefore
+    next[resizeIndex + 1] = nextAfter
+    sizes.value = next
+}
+
+function onResizePointerUp(): void {
+    resizeIndex = -1
+    resizeStartSizes = []
+    document.removeEventListener('pointermove', onResizePointerMove)
+    document.removeEventListener('pointerup', onResizePointerUp)
+    document.body.classList.remove('is-canvas-resizing')
+}
+
+onBeforeUnmount(onResizePointerUp)
+</script>
+
+<template>
+    <div
+        v-if="node.type === 'split'"
+        :key="splitKey"
+        ref="groupRef"
+        class="canvas-panel-group"
+        :class="{
+            'canvas-panel-group--horizontal': node.direction === 'horizontal',
+            'canvas-panel-group--vertical': node.direction === 'vertical',
+        }"
+    >
+        <template v-for="(child, index) in node.children" :key="child.id">
+            <div
+                class="canvas-panel"
+                :style="{
+                    flexGrow: sizes[index] ?? 100 / node.children.length,
+                }"
+            >
+                <CanvasTileNode
+                    :node="child"
+                    :active-pane="activePane"
+                    :dragging-node-id="draggingNodeId"
+                    @focus="emit('focus', $event)"
+                    @close="emit('close', $event)"
+                    @drag-start="emit('drag-start', $event)"
+                    @drag-end="emit('drag-end')"
+                    @drop="emit('drop', $event)"
+                >
+                    <template v-for="(_, slotName) in $slots" :key="slotName" #[slotName]>
+                        <slot :name="slotName" />
+                    </template>
+                </CanvasTileNode>
+            </div>
+
+            <div
+                v-if="index < node.children.length - 1"
+                class="canvas-resize-handle"
+                :class="{
+                    'canvas-resize-handle--horizontal': node.direction === 'horizontal',
+                    'canvas-resize-handle--vertical': node.direction === 'vertical',
+                }"
+                @pointerdown="onResizePointerDown($event, index)"
+            >
+                <div />
+            </div>
+        </template>
+    </div>
+
+    <div
+        v-else
+        class="canvas-pane"
+        :class="{
+            'canvas-pane--active': activePane === node.windowId,
+            'canvas-pane--dark': paneMeta[node.windowId].dark,
+            'canvas-pane--dragging': dragging,
+        }"
+        @click.capture="emit('focus', node.windowId)"
+    >
+        <div
+            class="canvas-pane__bar"
+            :class="{ 'canvas-pane__bar--dark': paneMeta[node.windowId].dark }"
+            draggable="true"
+            @dragstart="startDrag($event, node.id)"
+            @dragend="endDrag"
+        >
+            <div class="canvas-pane__title">
+                <v-icon :icon="paneMeta[node.windowId].icon" size="14" />
+                <span>{{ paneMeta[node.windowId].title }}</span>
+            </div>
+            <v-btn
+                icon="mdi-close"
+                variant="text"
+                density="compact"
+                size="x-small"
+                @pointerdown.stop
+                @click.stop="emit('close', node.windowId)"
+            />
+        </div>
+
+        <div class="canvas-pane__body">
+            <slot :name="node.windowId" />
+        </div>
+
+        <div
+            v-for="edge in edges"
+            v-if="draggingNodeId && draggingNodeId !== node.id"
+            :key="edge"
+            class="canvas-drop-zone"
+            :class="[`canvas-drop-zone--${edge}`, { 'canvas-drop-zone--active': hoveredEdge === edge }]"
+            @dragenter.prevent="hoveredEdge = edge"
+            @dragover.prevent="dragOver($event, edge)"
+            @dragleave="hoveredEdge = null"
+            @drop.prevent="dropOnEdge($event, edge)"
+        />
+    </div>
+</template>
+
+<style scoped>
+.canvas-panel-group {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+}
+
+.canvas-panel-group--horizontal {
+    flex-direction: row;
+}
+
+.canvas-panel-group--vertical {
+    flex-direction: column;
+}
+
+.canvas-panel {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    flex-grow: 0;
+    flex-shrink: 1;
+    flex-basis: 0;
+}
+
+.canvas-resize-handle {
+    position: relative;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 12px;
+    background: transparent;
+    touch-action: none;
+}
+
+.canvas-resize-handle--horizontal {
+    width: 12px;
+    cursor: col-resize;
+}
+
+.canvas-resize-handle--vertical {
+    height: 12px;
+    cursor: row-resize;
+}
+
+.canvas-resize-handle > div {
+    border-radius: 999px;
+    background: rgba(156, 163, 175, 0.32);
+    transition: background-color 0.15s ease;
+}
+
+.canvas-resize-handle--horizontal > div {
+    width: 3px;
+    height: calc(100% - 20px);
+}
+
+.canvas-resize-handle--vertical > div {
+    width: calc(100% - 20px);
+    height: 3px;
+}
+
+.canvas-resize-handle:hover > div,
+.canvas-resize-handle:active > div {
+    background: rgba(var(--v-theme-primary), 0.75);
+}
+
+:global(body.is-canvas-resizing) {
+    user-select: none;
+    cursor: col-resize;
+}
+
+.canvas-pane {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    color: #111827;
+    background: #fff;
+    border: 2px solid rgba(229, 231, 235, 0.72);
+    border-radius: 12px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.canvas-pane--active {
+    border-color: rgb(var(--v-theme-primary));
+    box-shadow: 0 0 15px rgba(59, 130, 246, 0.15);
+}
+
+.canvas-pane--dark {
+    color: #fff;
+    background: #050505;
+    border-color: #111827;
+}
+
+.canvas-pane--dragging {
+    opacity: 0.5;
+}
+
+.canvas-pane__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 38px;
+    padding: 0 10px 0 16px;
+    flex-shrink: 0;
+    border-bottom: 1px solid #f3f4f6;
+    background: rgba(249, 250, 251, 0.65);
+    cursor: grab;
+    user-select: none;
+}
+
+.canvas-pane__bar:active {
+    cursor: grabbing;
+}
+
+.canvas-pane__bar--dark {
+    border-bottom-color: #1f2937;
+    background: #030712;
+}
+
+.canvas-pane__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    color: #6b7280;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    pointer-events: none;
+}
+
+.canvas-pane__bar--dark .canvas-pane__title {
+    color: #9ca3af;
+}
+
+.canvas-pane__title span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.canvas-pane__body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    flex-direction: column;
+}
+
+.canvas-drop-zone {
+    position: absolute;
+    z-index: 50;
+    border: 2px solid transparent;
+    background: transparent;
+    pointer-events: auto;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.canvas-drop-zone--top,
+.canvas-drop-zone--bottom {
+    right: 0;
+    left: 0;
+    height: 30%;
+}
+
+.canvas-drop-zone--top {
+    top: 0;
+}
+
+.canvas-drop-zone--bottom {
+    bottom: 0;
+}
+
+.canvas-drop-zone--left,
+.canvas-drop-zone--right {
+    top: 30%;
+    bottom: 30%;
+    width: 30%;
+}
+
+.canvas-drop-zone--left {
+    left: 0;
+}
+
+.canvas-drop-zone--right {
+    right: 0;
+}
+
+.canvas-drop-zone--active {
+    border-color: rgb(var(--v-theme-primary));
+    background: rgba(var(--v-theme-primary), 0.2);
+}
+
+</style>

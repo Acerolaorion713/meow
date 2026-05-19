@@ -1,444 +1,465 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { videos } from '@/data/videos'
-import { useWidgetLayoutStore, type GhostZone, type WidgetKey } from '@/stores/widgetLayout'
 import tutorialSource from '@/assets/testMd.md?raw'
-import FloatingWidget from '@/components/canvas/FloatingWidget.vue'
-import TilingNode from '@/components/canvas/TilingNode.vue'
-import WidgetHub from '@/components/canvas/WidgetHub.vue'
+import { videos, type Video } from '@/data/videos'
+import CanvasTileNode from '@/components/canvas/CanvasTileNode.vue'
 import CanvasVideoPlayer from '@/components/canvas/CanvasVideoPlayer.vue'
-import CanvasTutorial from '@/components/canvas/CanvasTutorial.vue'
-import CanvasInfo from '@/components/canvas/CanvasInfo.vue'
-import CanvasComments from '@/components/canvas/CanvasComments.vue'
-import CanvasNotes from '@/components/canvas/CanvasNotes.vue'
+import CanvasTutorialPane from '@/components/canvas/CanvasTutorialPane.vue'
+import CanvasInfoPane from '@/components/canvas/CanvasInfoPane.vue'
+import CanvasNotesPane from '@/components/canvas/CanvasNotesPane.vue'
+import CanvasCommentsPane from '@/components/canvas/CanvasCommentsPane.vue'
+import type { CanvasDropEdge, CanvasLayoutNode, CanvasWidgetKey } from '@/components/canvas/canvasTypes'
 
 const route = useRoute()
 const videoId = computed(() => (route.params.id as string | undefined) ?? 'v1')
-const fallbackVideo = videos[0] ?? {
-  id: '',
-  title: '',
-  thumbnail: '',
-  channel: { name: '', avatar: '' },
-  views: '',
-  publishedAt: '',
-  duration: '',
-  description: '',
-  steps: [],
+const fallbackVideo: Video = videos[0] ?? {
+    id: '',
+    title: '',
+    thumbnail: '',
+    channel: { name: '', avatar: '' },
+    views: '',
+    publishedAt: '',
+    duration: '',
+    description: '',
+    steps: [],
 }
-const video = computed(() => videos.find((v) => v.id === videoId.value) ?? fallbackVideo)
+const video = computed(() => videos.find((item) => item.id === videoId.value) ?? fallbackVideo)
 
-const layoutStore = useWidgetLayoutStore()
-const widgets = layoutStore.widgets
+const generateId = (): string => Math.random().toString(36).slice(2, 9)
 
-const workspaceRef = ref<HTMLElement | null>(null)
-const topZ = ref(20)
-
-const WIDGET_KEYS: WidgetKey[] = ['player', 'tutorial', 'info', 'comments', 'notes']
-
-const WIDGET_TITLES: Record<WidgetKey, string> = {
-  player: 'Video Player',
-  tutorial: 'Interactive Tutorial',
-  info: 'Video Information',
-  comments: 'Discussion',
-  notes: 'My Notes',
-}
-
-const WIDGET_ICONS: Record<WidgetKey, string> = {
-  player: 'mdi-video',
-  tutorial: 'mdi-file-document',
-  info: 'mdi-information',
-  comments: 'mdi-message-text',
-  notes: 'mdi-notebook-edit',
-}
-
-// Ghost zone state — emitted from FloatingWidget during drag
-const ghostZone = ref<GhostZone>(null)
-
-// ---- Floating widget helpers ----
-
-function isFloating(key: WidgetKey): boolean {
-  return widgets[key].isOpen && !layoutStore.checkTiled(key)
+const initialLayout: CanvasLayoutNode = {
+    type: 'split',
+    id: 'root-h',
+    direction: 'horizontal',
+    children: [
+        {
+            type: 'split',
+            id: 'left-col-v',
+            direction: 'vertical',
+            children: [
+                { type: 'window', id: 'player-win', windowId: 'player' },
+                {
+                    type: 'split',
+                    id: 'bottom-row-h',
+                    direction: 'horizontal',
+                    children: [
+                        { type: 'window', id: 'info-win', windowId: 'info' },
+                        { type: 'window', id: 'notes-win', windowId: 'notes' },
+                        { type: 'window', id: 'comments-win', windowId: 'comments' },
+                    ],
+                },
+            ],
+        },
+        { type: 'window', id: 'tutorial-win', windowId: 'tutorial' },
+    ],
 }
 
-// ---- Z-index ----
-
-function focusWidget(key: WidgetKey): void {
-  topZ.value += 1
-  widgets[key].z = topZ.value
-}
-
-function toggleWidget(key: WidgetKey): void {
-  if (layoutStore.checkTiled(key)) {
-    layoutStore.tearOff(key)
-  }
-  const w = widgets[key]
-  if (!w.isOpen) {
-    topZ.value += 1
-    w.z = topZ.value
-  }
-  w.isOpen = !w.isOpen
-}
-
-// ---- Snap handler ----
-
-function handleSnapToTiling(key: WidgetKey, zone: GhostZone): void {
-  if (!zone) return
-  layoutStore.snapToTiling(key, zone)
-}
-
-const tearOffDragSeq = ref(0)
-const tearOffDragKey = ref<WidgetKey | null>(null)
-const tearOffDragClientPos = ref({ x: 0, y: 0 })
-
-function handleTearOff(widgetName: string, clientX: number, clientY: number): void {
-  layoutStore.tearOff(widgetName)
-  const key = widgetName as WidgetKey
-  if (workspaceRef.value) {
-    const rect = workspaceRef.value.getBoundingClientRect()
-    const w = widgets[key]
-    w.pos = {
-      x: Math.max(0, clientX - rect.left - w.size.width / 2),
-      y: Math.max(0, clientY - rect.top - 22),
-    }
-  }
-  tearOffDragKey.value = key
-  tearOffDragClientPos.value = { x: clientX, y: clientY }
-  tearOffDragSeq.value += 1
-}
-
-function clampToWorkspace(x: number, y: number, size: { width: number; height: number }): { x: number; y: number } {
-  const rect = workspaceRef.value?.getBoundingClientRect()
-  if (!rect) return { x: Math.max(0, x), y: Math.max(0, y) }
-  return {
-    x: Math.max(0, Math.min(x, rect.width - size.width)),
-    y: Math.max(0, Math.min(y, rect.height - size.height)),
-  }
-}
-
-function resetWidgetsToCenter(): void {
-  const rect = workspaceRef.value?.getBoundingClientRect()
-  const W = rect?.width ?? window.innerWidth
-  const H = rect?.height ?? window.innerHeight - 64
-
-  const pad = 16
-  const gap = 16
-  const stackGap = 12
-  const innerW = Math.max(0, W - pad * 2)
-  const innerH = Math.max(0, H - pad * 2)
-
-  const rightW = Math.min(420, Math.max(320, Math.floor(innerW * 0.32)))
-  const leftW = Math.max(360, innerW - rightW - gap)
-
-  const playerW = Math.max(520, Math.min(leftW, Math.floor(leftW)))
-  let playerH = Math.round(playerW * 9 / 16) + 44
-  const playerMaxH = Math.floor(innerH * 0.62)
-  if (playerH > playerMaxH) {
-    playerH = Math.max(240, Math.min(playerMaxH, playerH))
-  }
-
-  const infoH = Math.max(200, Math.min(240, innerH - playerH - gap))
-
-  const tutorialH = Math.max(300, Math.min(Math.floor(innerH * 0.55), innerH - gap - 280))
-  const bottomH = Math.max(280, innerH - tutorialH - gap)
-  const commentsH = Math.max(280, Math.min(Math.floor((bottomH - stackGap) * 0.5), 360))
-  const notesH = Math.max(260, bottomH - stackGap - commentsH)
-
-  const leftX = pad
-  const rightX = leftX + leftW + gap
-  const topY = pad
-  const infoY = topY + playerH + gap
-  const commentsY = topY + tutorialH + gap
-  const notesY = commentsY + commentsH + stackGap
-
-  layoutStore.tilingTree.root = null
-
-  const layout = {
-    player: { x: leftX, y: topY, width: playerW, height: playerH },
-    tutorial: { x: rightX, y: topY, width: rightW, height: tutorialH },
-    info: { x: leftX, y: infoY, width: leftW, height: infoH },
-    comments: { x: rightX, y: commentsY, width: rightW, height: commentsH },
-    notes: { x: rightX, y: notesY, width: rightW, height: notesH },
-  } satisfies Record<WidgetKey, { x: number; y: number; width: number; height: number }>
-
-  for (const key of WIDGET_KEYS) {
-    const size = { width: layout[key].width, height: layout[key].height }
-    const pos = clampToWorkspace(layout[key].x, layout[key].y, size)
-
-    widgets[key].isOpen = true
-    widgets[key].size = size
-    widgets[key].pos = pos
-    topZ.value += 1
-    widgets[key].z = topZ.value
-  }
-}
-
-// ---- Computed defaults ----
-
-function calcDefaultWidgets() {
-  const vw = window.innerWidth
-  const vh = window.innerHeight - 64
-  const M = 8
-  const G = 8
-  const TUT_W = 360
-
-  const availW = vw - TUT_W - G - M * 2
-  const playerW = Math.max(400, Math.round(availW * 0.78))
-  const playerH = Math.round(playerW * 9) / 16 + 44
-  const playerY = Math.max(M, Math.round((vh - playerH) / 2))
-  const tutH = Math.min(playerH, Math.round(vh * 0.82))
-
-  const notesW = Math.min(680, vw - 16)
-  const notesH = Math.min(380, vh - 16)
-  const notesX = Math.max(0, Math.floor((vw - notesW) / 2))
-  const notesY = Math.max(0, Math.floor((vh - notesH) / 2))
-
-  return {
-    player: { isOpen: true, z: 10, pos: { x: M, y: playerY }, size: { width: playerW, height: playerH } },
-    tutorial: { isOpen: true, z: 11, pos: { x: M + playerW + G, y: M }, size: { width: TUT_W, height: tutH } },
-    info: { isOpen: false, z: 10, pos: { x: M, y: Math.min(playerY + playerH + G, vh - 300) }, size: { width: playerW, height: 300 } },
-    comments: { isOpen: false, z: 10, pos: { x: M + playerW + G, y: Math.min(M + tutH + G, vh - 400) }, size: { width: TUT_W, height: 400 } },
-    notes: { isOpen: false, z: 10, pos: { x: notesX, y: notesY }, size: { width: notesW, height: notesH } },
-  }
-}
-
-onMounted(() => {
-  if (!localStorage.getItem('meow-widget-layout')) {
-    Object.assign(widgets, calcDefaultWidgets())
-  }
-})
-
-// ---- Playback state ----
+const layout = ref<CanvasLayoutNode | null>(initialLayout)
+const activePane = ref<CanvasWidgetKey>('player')
+const draggingNodeId = ref<string | null>(null)
 const currentTime = ref(0)
 const isPlaying = ref(false)
-const duration = ref(0)
+const duration = ref(180)
 const activePage = ref(1)
 const tldrMode = ref(false)
+let playbackTimer: ReturnType<typeof setInterval> | null = null
 
-function seekTo(time: number): void { currentTime.value = time }
-function startPlaying(): void { isPlaying.value = true }
+const dockButtons: Array<{ key: CanvasWidgetKey; label: string; icon: string; notify?: boolean }> = [
+    { key: 'player', label: 'Video', icon: 'mdi-video' },
+    { key: 'tutorial', label: 'Tutorial', icon: 'mdi-file-document-outline' },
+    { key: 'info', label: 'Info', icon: 'mdi-information-outline' },
+    { key: 'notes', label: 'Notes', icon: 'mdi-notebook-edit-outline' },
+    { key: 'comments', label: 'Comments', icon: 'mdi-message-text-outline', notify: true },
+]
 
-// ---- Ghost preview style ----
-const ghostStyle = computed(() => {
-  if (!ghostZone.value || !workspaceRef.value) return null
-  const rect = workspaceRef.value.getBoundingClientRect()
-  const W = rect.width
-  const H = rect.height
+function collectWidgets(node: CanvasLayoutNode | null, result = new Set<CanvasWidgetKey>()): Set<CanvasWidgetKey> {
+    if (!node) return result
+    if (node.type === 'window') {
+        result.add(node.windowId)
+        return result
+    }
+    node.children.forEach((child) => collectWidgets(child, result))
+    return result
+}
 
-  const map: Record<string, { left: string; top: string; width: string; height: string }> = {
-    left: { left: '0', top: '0', width: `${String(W / 2)}px`, height: `${String(H)}px` },
-    right: { left: `${String(W / 2)}px`, top: '0', width: `${String(W / 2)}px`, height: `${String(H)}px` },
-    top: { left: '0', top: '0', width: `${String(W)}px`, height: `${String(H)}px` },
-    'left-top': { left: '0', top: '0', width: `${String(W / 2)}px`, height: `${String(H / 2)}px` },
-    'left-bottom': {
-      left: '0',
-      top: `${String(H / 2)}px`,
-      width: `${String(W / 2)}px`,
-      height: `${String(H / 2)}px`,
+const openWidgets = computed(() => collectWidgets(layout.value))
+const hasWorkspace = computed(() => layout.value !== null)
+
+function isOpen(key: CanvasWidgetKey): boolean {
+    return openWidgets.value.has(key)
+}
+
+function findNode(node: CanvasLayoutNode | null, nodeId: string): CanvasLayoutNode | null {
+    if (!node) return null
+    if (node.id === nodeId) return node
+    if (node.type === 'window') return null
+    for (const child of node.children) {
+        const found = findNode(child, nodeId)
+        if (found) return found
+    }
+    return null
+}
+
+function findWidgetNode(node: CanvasLayoutNode | null, key: CanvasWidgetKey): CanvasLayoutNode | null {
+    if (!node) return null
+    if (node.type === 'window') return node.windowId === key ? node : null
+    for (const child of node.children) {
+        const found = findWidgetNode(child, key)
+        if (found) return found
+    }
+    return null
+}
+
+function cloneWithId(node: CanvasLayoutNode, id: string): CanvasLayoutNode {
+    return node.type === 'window' ? { ...node, id } : { ...node, id }
+}
+
+function removeNode(node: CanvasLayoutNode, nodeId: string): CanvasLayoutNode | null {
+    if (node.id === nodeId) return null
+    if (node.type === 'window') return node
+
+    const children = node.children
+        .map((child) => removeNode(child, nodeId))
+        .filter((child): child is CanvasLayoutNode => Boolean(child))
+
+    if (children.length === 0) return null
+    if (children.length === 1) return children[0]!
+    return { ...node, children }
+}
+
+function splitDirectionForEdge(edge: CanvasDropEdge): 'horizontal' | 'vertical' {
+    return edge === 'left' || edge === 'right' ? 'horizontal' : 'vertical'
+}
+
+function normalizeLayout(node: CanvasLayoutNode): CanvasLayoutNode {
+    if (node.type === 'window') return node
+
+    const children = node.children.map(normalizeLayout).flatMap((child) => {
+        if (child.type === 'split' && child.direction === node.direction) {
+            return child.children
+        }
+        return [child]
+    })
+
+    if (children.length === 1) return children[0]!
+    return { ...node, children }
+}
+
+function insertNode(
+    node: CanvasLayoutNode,
+    targetId: string,
+    newNode: CanvasLayoutNode,
+    edge: CanvasDropEdge,
+): CanvasLayoutNode {
+    if (node.id === targetId) {
+        const direction = splitDirectionForEdge(edge)
+        const newFirst = edge === 'top' || edge === 'left'
+        const source = cloneWithId(newNode, generateId())
+        const target = cloneWithId(node, generateId())
+        return {
+            type: 'split',
+            id: generateId(),
+            direction,
+            children: newFirst ? [source, target] : [target, source],
+        }
+    }
+
+    if (node.type === 'window') return node
+
+    const directIndex = node.children.findIndex((child) => child.id === targetId)
+    if (directIndex >= 0 && node.direction === splitDirectionForEdge(edge)) {
+        const nextChildren = [...node.children]
+        const source = cloneWithId(newNode, generateId())
+        const insertIndex = edge === 'top' || edge === 'left' ? directIndex : directIndex + 1
+        nextChildren.splice(insertIndex, 0, source)
+        return { ...node, children: nextChildren }
+    }
+
+    return {
+        ...node,
+        children: node.children.map((child) => insertNode(child, targetId, newNode, edge)),
+    }
+}
+
+function toggleWidget(key: CanvasWidgetKey): void {
+    const existing = findWidgetNode(layout.value, key)
+    if (existing && layout.value) {
+        layout.value = removeNode(layout.value, existing.id)
+        const nextActive = [...collectWidgets(layout.value)][0]
+        if (activePane.value === key && nextActive) activePane.value = nextActive
+        return
+    }
+
+    const newNode: CanvasLayoutNode = { type: 'window', id: generateId(), windowId: key }
+    layout.value = layout.value
+        ? {
+              type: 'split',
+              id: generateId(),
+              direction: 'horizontal',
+              children: [layout.value, newNode],
+          }
+        : newNode
+    activePane.value = key
+}
+
+function handleDrop(payload: {
+    sourceNodeId: string
+    targetNodeId: string
+    edge: CanvasDropEdge
+}): void {
+    if (!layout.value || payload.sourceNodeId === payload.targetNodeId) return
+
+    const source = findNode(layout.value, payload.sourceNodeId)
+    if (!source || source.type !== 'window') return
+
+    const withoutSource = removeNode(layout.value, payload.sourceNodeId)
+    if (!withoutSource) {
+        layout.value = source
+        return
+    }
+
+    if (!findNode(withoutSource, payload.targetNodeId)) return
+    layout.value = normalizeLayout(insertNode(withoutSource, payload.targetNodeId, source, payload.edge))
+    activePane.value = source.windowId
+    draggingNodeId.value = null
+}
+
+function stopPlaybackTimer(): void {
+    if (!playbackTimer) return
+    clearInterval(playbackTimer)
+    playbackTimer = null
+}
+
+watch(
+    isPlaying,
+    (playing) => {
+        stopPlaybackTimer()
+        if (!playing) return
+
+        playbackTimer = setInterval(() => {
+            const end = duration.value || 180
+            if (currentTime.value >= end) {
+                currentTime.value = end
+                isPlaying.value = false
+                return
+            }
+            currentTime.value += 1
+        }, 1000)
     },
-    'right-top': {
-      left: `${String(W / 2)}px`,
-      top: '0',
-      width: `${String(W / 2)}px`,
-      height: `${String(H / 2)}px`,
-    },
-    'right-bottom': {
-      left: `${String(W / 2)}px`,
-      top: `${String(H / 2)}px`,
-      width: `${String(W / 2)}px`,
-      height: `${String(H / 2)}px`,
-    },
-  }
+    { immediate: true },
+)
 
-  return map[ghostZone.value] ?? null
-})
+onBeforeUnmount(stopPlaybackTimer)
 </script>
 
 <template>
-  <div ref="workspaceRef" class="canvas-workspace">
-    <!-- ====== Layer 1: Tiling Layer (lower z-index, splitpanes grid) ====== -->
-    <div v-if="layoutStore.tilingTree.root" class="tiling-layer">
-      <TilingNode :node="layoutStore.tilingTree.root" @tear-off="handleTearOff">
-        <template #player>
-          <CanvasVideoPlayer
-:current-time="currentTime" :is-playing="isPlaying" :duration="duration"
-            @update:current-time="currentTime = $event" @update:is-playing="isPlaying = $event"
-            @update:duration="duration = $event" />
-        </template>
-        <template #tutorial>
-          <CanvasTutorial
-:source="tutorialSource" :current-time="currentTime" :is-playing="isPlaying"
-            :active-page="activePage" :tldr-mode="tldrMode" @update:active-page="activePage = $event"
-            @update:tldr-mode="tldrMode = $event" @seek="seekTo" @play="startPlaying" />
-        </template>
-        <template #info>
-          <CanvasInfo :video="video" />
-        </template>
-        <template #comments>
-          <CanvasComments />
-        </template>
-        <template #notes>
-          <CanvasNotes />
-        </template>
-      </TilingNode>
+    <div class="canvas-workspace">
+        <main class="canvas-stage">
+            <div v-if="hasWorkspace && layout" class="canvas-layout">
+                <CanvasTileNode
+                    :node="layout"
+                    :active-pane="activePane"
+                    :dragging-node-id="draggingNodeId"
+                    @focus="activePane = $event"
+                    @close="toggleWidget"
+                    @drag-start="draggingNodeId = $event"
+                    @drag-end="draggingNodeId = null"
+                    @drop="handleDrop"
+                >
+                    <template #player>
+                        <CanvasVideoPlayer
+                            :video="video"
+                            :current-time="currentTime"
+                            :is-playing="isPlaying"
+                            :duration="duration"
+                            @update:current-time="currentTime = $event"
+                            @update:is-playing="isPlaying = $event"
+                            @update:duration="duration = $event"
+                        />
+                    </template>
+
+                    <template #tutorial>
+                        <CanvasTutorialPane
+                            :source="tutorialSource"
+                            :current-time="currentTime"
+                            :active-page="activePage"
+                            :tldr-mode="tldrMode"
+                            @update:active-page="activePage = $event"
+                            @update:tldr-mode="tldrMode = $event"
+                            @seek="currentTime = $event"
+                            @play="isPlaying = true"
+                        />
+                    </template>
+
+                    <template #info>
+                        <CanvasInfoPane :video="video" />
+                    </template>
+
+                    <template #notes>
+                        <CanvasNotesPane />
+                    </template>
+
+                    <template #comments>
+                        <CanvasCommentsPane />
+                    </template>
+                </CanvasTileNode>
+            </div>
+
+            <div v-else class="canvas-empty">
+                Workspace is empty. Open a widget from the dock.
+            </div>
+        </main>
+
+        <footer class="canvas-dock">
+            <div class="canvas-dock__label">Workspace</div>
+            <v-btn
+                v-for="button in dockButtons"
+                :key="button.key"
+                class="canvas-dock__button"
+                :class="{ 'canvas-dock__button--active': isOpen(button.key) }"
+                variant="text"
+                rounded="pill"
+                size="small"
+                @click="toggleWidget(button.key)"
+            >
+                <span v-if="button.notify && !isOpen(button.key)" class="canvas-dock__notify" />
+                <v-icon
+                    :icon="button.icon"
+                    size="16"
+                    :class="{ 'canvas-dock__icon--active': isOpen(button.key) }"
+                />
+                <span>{{ button.label }}</span>
+            </v-btn>
+        </footer>
     </div>
-
-    <!-- ====== Layer 2: Floating Layer (higher z-index, absolute positioning) ====== -->
-    <FloatingWidget
-v-for="key in WIDGET_KEYS" v-show="isFloating(key)" :key="key" :position="widgets[key].pos"
-      :size="widgets[key].size" :z-index="widgets[key].z" :title="WIDGET_TITLES[key]" :icon="WIDGET_ICONS[key]"
-      :dark-header="key === 'player'"
-      :min-width="{ player: 360, tutorial: 320, info: 340, comments: 320, notes: 320 }[key]"
-      :min-height="{ player: 240, tutorial: 300, info: 200, comments: 280, notes: 260 }[key]"
-      :container-el="workspaceRef" :widget-key="key" :tear-off-drag-key="tearOffDragKey"
-      :tear-off-drag-seq="tearOffDragSeq" :tear-off-drag-pos="tearOffDragClientPos"
-      @update:position="widgets[key].pos = $event" @update:size="widgets[key].size = $event" @focus="focusWidget(key)"
-      @close="toggleWidget(key)" @ghost-zone="ghostZone = $event" @snap-to-tiling="handleSnapToTiling(key, $event)">
-      <CanvasVideoPlayer
-v-if="key === 'player'" :current-time="currentTime" :is-playing="isPlaying"
-        :duration="duration" @update:current-time="currentTime = $event" @update:is-playing="isPlaying = $event"
-        @update:duration="duration = $event" />
-      <CanvasTutorial
-v-else-if="key === 'tutorial'" :source="tutorialSource" :current-time="currentTime"
-        :is-playing="isPlaying" :active-page="activePage" :tldr-mode="tldrMode"
-        @update:active-page="activePage = $event" @update:tldr-mode="tldrMode = $event" @seek="seekTo"
-        @play="startPlaying" />
-      <CanvasInfo v-else-if="key === 'info'" :video="video" />
-      <CanvasComments v-else-if="key === 'comments'" />
-      <CanvasNotes v-else-if="key === 'notes'" />
-    </FloatingWidget>
-
-    <!-- Ghost zone preview overlay -->
-    <div
-v-if="ghostStyle" class="ghost-zone-overlay" :style="{
-      left: ghostStyle.left,
-      top: ghostStyle.top,
-      width: ghostStyle.width,
-      height: ghostStyle.height,
-    }" />
-
-    <!-- Widget Hub -->
-    <WidgetHub
-:widgets="widgets" :container-el="workspaceRef" :hub-pos="layoutStore.widgets.hubPos"
-      @toggle-widget="toggleWidget($event as WidgetKey)" @reset-widgets="resetWidgetsToCenter"
-      @update:hub-pos="layoutStore.widgets.hubPos = $event" />
-  </div>
 </template>
 
 <style scoped>
 .canvas-workspace {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background-color: rgb(var(--v-theme-background));
-  background-image: radial-gradient(rgba(var(--v-theme-on-surface), 0.12) 1px, transparent 1px);
-  background-size: 28px 28px;
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - var(--v-layout-top));
+    overflow: hidden;
+    background: #f3f4f6;
+    color: #111827;
 }
 
-/* ---- Tiling layer ---- */
-.tiling-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
+.canvas-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    padding: 12px;
+    overflow: hidden;
+    background-image: radial-gradient(#e5e7eb 1.5px, transparent 1.5px);
+    background-size: 24px 24px;
 }
 
-/* ---- Ghost zone preview ---- */
-.ghost-zone-overlay {
-  position: absolute;
-  z-index: 50;
-  background: rgba(var(--v-theme-primary), 0.08);
-  border: 2px dashed rgba(var(--v-theme-primary), 0.3);
-  border-radius: 12px;
-  pointer-events: none;
-  animation: ghost-zone-pulse 0.8s ease-in-out infinite alternate;
+.canvas-layout {
+    width: 100%;
+    height: 100%;
 }
 
-@keyframes ghost-zone-pulse {
-  from {
-    opacity: 0.6;
-  }
-
-  to {
-    opacity: 1;
-  }
+.canvas-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #9ca3af;
+    font-size: 14px;
+    font-weight: 800;
 }
 
-/* ---- Splitpanes theme overrides ---- */
-
-/* Base splitter: wider invisible hit area, thinner visible indicator */
-:deep(.splitpanes.default-theme .splitpanes__splitter) {
-  background-color: transparent;
-  border: none;
-  position: relative;
-  transition: background-color 0.15s;
+.canvas-empty::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    width: 360px;
+    height: 88px;
+    border: 1px solid #e5e7eb;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.55);
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
 }
 
-:deep(.splitpanes.default-theme .splitpanes__splitter:hover) {
-  background-color: rgba(var(--v-theme-primary), 0.18);
+.canvas-dock {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    height: 56px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 16px;
+    flex-shrink: 0;
+    border-top: 1px solid #e5e7eb;
+    background: #fff;
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.02);
 }
 
-/* When actively dragging the splitter — deeper color */
-:deep(.splitpanes.default-theme .splitpanes--resizing > .splitpanes__splitter) {
-  background-color: rgba(var(--v-theme-primary), 0.35);
+.canvas-dock__label {
+    position: absolute;
+    left: 16px;
+    color: #9ca3af;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
 }
 
-/* Visible indicator (thin bar in the center of the wide hit area) */
-:deep(.splitpanes.default-theme .splitpanes__splitter::after) {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  border-radius: 4px;
-  background: rgba(var(--v-theme-on-surface), 0.12);
-  transition: background 0.15s, opacity 0.15s;
-  opacity: 1;
+.canvas-dock__button {
+    position: relative;
+    height: 32px;
+    border: 2px solid transparent;
+    color: #6b7280;
+    font-size: 12px;
+    font-weight: 800;
 }
 
-:deep(.splitpanes.default-theme .splitpanes__splitter:hover::after) {
-  background: rgba(var(--v-theme-primary), 0.6);
+.canvas-dock__button:hover {
+    background: #f9fafb;
+    color: #111827;
 }
 
-:deep(.splitpanes.default-theme .splitpanes--resizing > .splitpanes__splitter::after) {
-  background: rgb(var(--v-theme-primary));
-  opacity: 1;
+.canvas-dock__button :deep(.v-btn__content) {
+    gap: 8px;
 }
 
-/* Vertical splitter: 8px hit area, 2px visible line */
-:deep(.splitpanes.default-theme .splitpanes--vertical > .splitpanes__splitter) {
-  width: 8px;
-  margin-left: -4px;
-  border-left: none;
+.canvas-dock__button--active {
+    border-color: rgb(var(--v-theme-primary));
+    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 9%, white);
+    color: rgb(var(--v-theme-primary));
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 
-:deep(.splitpanes.default-theme .splitpanes--vertical > .splitpanes__splitter::after) {
-  width: 2px;
-  height: 36px;
+.canvas-dock__icon--active {
+    color: rgb(var(--v-theme-primary));
 }
 
-/* Horizontal splitter: 8px hit area, 2px visible line */
-:deep(.splitpanes.default-theme .splitpanes--horizontal > .splitpanes__splitter) {
-  height: 8px;
-  margin-top: -4px;
-  border-top: none;
+.canvas-dock__notify {
+    position: absolute;
+    top: -3px;
+    right: -2px;
+    width: 10px;
+    height: 10px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #ef4444;
 }
 
-:deep(.splitpanes.default-theme .splitpanes--horizontal > .splitpanes__splitter::after) {
-  height: 2px;
-  width: 36px;
-}
+@media (max-width: 960px) {
+    .canvas-dock {
+        justify-content: flex-start;
+        overflow-x: auto;
+    }
 
-/* Prevent video iframes from eating mouse events during resize */
-:deep(.splitpanes--resizing .splitpanes__pane) {
-  pointer-events: none;
-}
+    .canvas-dock__label {
+        display: none;
+    }
 
-/* Extra: Plyr-specific overrides — video and its wrappers must not capture pointer */
-:deep(.splitpanes--resizing .plyr),
-:deep(.splitpanes--resizing .plyr__video-wrapper),
-:deep(.splitpanes--resizing .plyr video),
-:deep(.splitpanes--resizing .plyr iframe) {
-  pointer-events: none !important;
+    .canvas-dock__button {
+        flex: 0 0 auto;
+    }
 }
 </style>
