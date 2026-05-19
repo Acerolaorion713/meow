@@ -159,6 +159,9 @@ func printResponse(response *media_proto.MediaRpcResponse) error {
 		submit := response.GetSubmitLocalHlsPipeline()
 		fmt.Printf("pipeline id: %s\n", submit.GetPipelineId())
 		fmt.Printf("status: %s\n", submit.GetStatus())
+		if submit.GetStatus() == "PIPELINE_STATUS_QUEUED" {
+			fmt.Println("queued: use get_pipeline_status/list_pipeline_events to observe async execution")
+		}
 		if response.GetErrorMessage() != "" {
 			fmt.Printf("error: %s\n", response.GetErrorMessage())
 		}
@@ -166,6 +169,9 @@ func printResponse(response *media_proto.MediaRpcResponse) error {
 		submit := response.GetSubmitPipeline()
 		fmt.Printf("pipeline id: %s\n", submit.GetPipelineId())
 		fmt.Printf("status: %s\n", submit.GetStatus())
+		if submit.GetStatus() == "PIPELINE_STATUS_QUEUED" {
+			fmt.Println("queued: use get_pipeline_status/list_pipeline_events to observe async execution")
+		}
 		if response.GetErrorMessage() != "" {
 			fmt.Printf("error: %s\n", response.GetErrorMessage())
 		}
