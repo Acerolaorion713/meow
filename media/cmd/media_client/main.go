@@ -62,6 +62,64 @@ func buildRequest(args []string) (*media_proto.MediaRpcRequest, error) {
 			VideoId:      args[2],
 			MediaVersion: args[3],
 		}
+	case "submit_pipeline":
+		if len(args) != 8 {
+			return nil, usage()
+		}
+		videoID := args[2]
+		mediaVersion := args[3]
+		sourceBucket := args[4]
+		sourceKey := args[5]
+		outputBucket := args[6]
+		outputPrefix := args[7]
+		pipelineID := fmt.Sprintf("pipeline-%d", time.Now().UTC().UnixNano())
+		request.Operation = media_rpc.OperationSubmitPipeline
+		request.SubmitPipeline = &media_proto.SubmitPipelineRequest{
+			Plan: &media_proto.PipelinePlan{
+				PipelineId:   pipelineID,
+				VideoId:      videoID,
+				MediaVersion: mediaVersion,
+				SourceObject: &media_proto.ObjectRef{
+					Bucket: sourceBucket,
+					Key:    sourceKey,
+				},
+				OutputObject: &media_proto.ObjectRef{
+					Bucket: outputBucket,
+					Prefix: outputPrefix,
+				},
+				Stages: []*media_proto.PipelineStagePlan{
+					{
+						StageId:   pipelineID + "-probe_source",
+						StageType: "probe_source",
+						Config:    &media_proto.StageConfig{Fields: map[string]string{}},
+					},
+					{
+						StageId:   pipelineID + "-prepare_workspace",
+						StageType: "prepare_workspace",
+						DependsOn: []string{pipelineID + "-probe_source"},
+						Config:    &media_proto.StageConfig{Fields: map[string]string{}},
+					},
+					{
+						StageId:   pipelineID + "-transcode_hls_720p",
+						StageType: "transcode_hls_720p",
+						DependsOn: []string{pipelineID + "-prepare_workspace"},
+						Config:    &media_proto.StageConfig{Fields: map[string]string{}},
+					},
+					{
+						StageId:   pipelineID + "-verify_media_outputs",
+						StageType: "verify_media_outputs",
+						DependsOn: []string{pipelineID + "-transcode_hls_720p"},
+						Config:    &media_proto.StageConfig{Fields: map[string]string{}},
+					},
+					{
+						StageId:   pipelineID + "-publish_media_version",
+						StageType: "publish_media_version",
+						DependsOn: []string{pipelineID + "-verify_media_outputs"},
+						Config:    &media_proto.StageConfig{Fields: map[string]string{}},
+					},
+				},
+			},
+		}
 	case "get_pipeline_status":
 		if len(args) != 3 {
 			return nil, usage()
@@ -99,6 +157,13 @@ func printResponse(response *media_proto.MediaRpcResponse) error {
 	switch {
 	case response.GetSubmitLocalHlsPipeline() != nil:
 		submit := response.GetSubmitLocalHlsPipeline()
+		fmt.Printf("pipeline id: %s\n", submit.GetPipelineId())
+		fmt.Printf("status: %s\n", submit.GetStatus())
+		if response.GetErrorMessage() != "" {
+			fmt.Printf("error: %s\n", response.GetErrorMessage())
+		}
+	case response.GetSubmitPipeline() != nil:
+		submit := response.GetSubmitPipeline()
 		fmt.Printf("pipeline id: %s\n", submit.GetPipelineId())
 		fmt.Printf("status: %s\n", submit.GetStatus())
 		if response.GetErrorMessage() != "" {
@@ -149,7 +214,8 @@ func printResponse(response *media_proto.MediaRpcResponse) error {
 
 func usage() error {
 	return fmt.Errorf(`usage:
-  go run ./cmd/media_client submit_local_hls video_001 v1
+ go run ./cmd/media_client submit_local_hls video_001 v1
+  go run ./cmd/media_client submit_pipeline video_001 v1 local-inputs videos/video_001/source.mp4 local-objects videos/video_001/media/v1/
   go run ./cmd/media_client get_pipeline_status <pipeline_id>
   go run ./cmd/media_client list_pipeline_events <pipeline_id>
   go run ./cmd/media_client recover_pipelines`)
