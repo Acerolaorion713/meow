@@ -53,6 +53,7 @@ media/internal/media_proto/media_service.pb.go
 当前支持：
 
 - `submit_local_hls_pipeline`
+- `submit_pipeline`
 - `get_pipeline_status`
 - `list_pipeline_events`
 - `recover_pipelines`
@@ -83,6 +84,18 @@ status=PIPELINE_STATUS_FAILED
 ```
 
 失败原因保存在 pipeline 或 stage 的 `error_message` 中。
+
+## Submission Entrypoints
+
+- `submit_pipeline`：正式接入入口，请求体携带标准 `PipelinePlan`（`pipeline_id`、`video_id`、`media_version`、`source_object`、`output_object`、`stages`、stage config 扩展字段）。
+- `submit_local_hls_pipeline`：仅用于 debug/dev，本地构造标准 `PipelinePlan` 后提交。
+- 两个入口共享同一条内部提交流程，状态写入与事件记录逻辑一致，因此 `get_pipeline_status` / `list_pipeline_events` 对两者行为一致。
+
+## P1 Scope
+
+- P1 保持同步执行。
+- P1 不包含异步队列、`cancel_pipeline`、OSS 接入、backend 接入。
+- 异步入队属于后续 P2。
 
 ## Future Backend Integration
 

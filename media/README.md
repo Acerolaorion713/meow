@@ -56,11 +56,16 @@ go run ./cmd/media_service
 ```sh
 go run ./cmd/media_client recover_pipelines
 go run ./cmd/media_client submit_local_hls video_001 v1
+go run ./cmd/media_client submit_pipeline video_001 v1 local-inputs videos/video_001/source.mp4 local-objects videos/video_001/media/v1/
 go run ./cmd/media_client get_pipeline_status <pipeline_id>
 go run ./cmd/media_client list_pipeline_events <pipeline_id>
 ```
 
-`submit_local_hls` 会执行真实 FFprobe / FFmpeg HLS pipeline，是重型命令，不在默认 smoke test 中执行。
+`submit_local_hls` 是 debug/dev helper，会构造本地 HLS 的标准 pipeline plan 后同步执行真实 FFprobe / FFmpeg。
+
+`submit_pipeline` 是正式接入入口，直接提交标准 PipelinePlan（含 `source_object` / `output_object` / `stages`）。
+
+当前 P1 仍是同步执行：不包含异步队列、`cancel_pipeline`、OSS 接入和 backend 接入。异步入队属于后续 P2。
 
 ## 开发命令
 
