@@ -2,20 +2,13 @@ package media_rpc
 
 import (
 	"fmt"
-	"sync"
 	"time"
 
-	"github.com/Aromatic05/Meow/media/internal/config"
-	"github.com/Aromatic05/Meow/media/internal/ffmpeg_executor"
 	"github.com/Aromatic05/Meow/media/internal/media_proto"
-	"github.com/Aromatic05/Meow/media/internal/media_storage"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_recovery"
-	"github.com/Aromatic05/Meow/media/internal/pipeline_runner"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_store"
 	"github.com/Aromatic05/Meow/media/internal/progress_reporter"
-	"github.com/Aromatic05/Meow/media/internal/stage_executor"
-	"github.com/Aromatic05/Meow/media/internal/stage_scheduler"
 )
 
 const (
@@ -26,48 +19,33 @@ const (
 	OperationRecoverPipelines       = "recover_pipelines"
 )
 
-type PipelineRunner interface {
-	RunPipeline(plan pipeline_model.PipelinePlan) (pipeline_model.Pipeline, error)
+type PipelineSubmitter interface {
+	Submit(plan pipeline_model.PipelinePlan) (pipeline_model.Pipeline, error)
 }
 
-type RunnerFactory func(plan pipeline_model.PipelinePlan, paths media_storage.MediaWorkspacePaths) PipelineRunner
-
 type Handler struct {
-	store         pipeline_store.PipelineStore
-	reporter      progress_reporter.ProgressReporter
-	scheduler     stage_scheduler.StageScheduler
-	storageConfig config.StorageConfig
-	newRunner     RunnerFactory
-	now           func() time.Time
-	submitMu      sync.Mutex
+	store     pipeline_store.PipelineStore
+	reporter  progress_reporter.ProgressReporter
+	submitter PipelineSubmitter
+	now       func() time.Time
 }
 
 type HandlerConfig struct {
-	Store         pipeline_store.PipelineStore
-	Reporter      progress_reporter.ProgressReporter
-	Scheduler     stage_scheduler.StageScheduler
-	StorageConfig config.StorageConfig
-	NewRunner     RunnerFactory
-	Now           func() time.Time
+	Store     pipeline_store.PipelineStore
+	Reporter  progress_reporter.ProgressReporter
+	Submitter PipelineSubmitter
+	Now       func() time.Time
 }
 
 func NewHandler(handlerConfig HandlerConfig) *Handler {
 	handler := &Handler{
-		store:         handlerConfig.Store,
-		reporter:      handlerConfig.Reporter,
-		scheduler:     handlerConfig.Scheduler,
-		storageConfig: handlerConfig.StorageConfig,
-		newRunner:     handlerConfig.NewRunner,
-		now:           handlerConfig.Now,
-	}
-	if handler.scheduler == nil {
-		handler.scheduler = stage_scheduler.NewStageScheduler()
+		store:     handlerConfig.Store,
+		reporter:  handlerConfig.Reporter,
+		submitter: handlerConfig.Submitter,
+		now:       handlerConfig.Now,
 	}
 	if handler.now == nil {
 		handler.now = func() time.Time { return time.Now().UTC() }
-	}
-	if handler.newRunner == nil {
-		handler.newRunner = handler.defaultRunner
 	}
 	return handler
 }
@@ -153,19 +131,17 @@ func (h *Handler) handleSubmitPipeline(response *media_proto.MediaRpcResponse, r
 }
 
 func (h *Handler) submitPipeline(plan pipeline_model.PipelinePlan) (pipeline_model.Pipeline, error) {
-	h.submitMu.Lock()
-	defer h.submitMu.Unlock()
-
-	paths := media_storage.NewMediaWorkspacePaths(h.storageConfig, plan.PipelineID, plan.VideoID, plan.MediaVersion)
-	runner := h.newRunner(plan, paths)
-	pipeline, err := runner.RunPipeline(plan)
-	if err != nil && pipeline.PipelineID == "" {
-		return pipeline, err
+	if h.submitter == nil {
+		return pipeline_model.Pipeline{}, fmt.Errorf("pipeline submitter is required")
+	}
+	pipeline, err := h.submitter.Submit(plan)
+	if err != nil {
+		return pipeline_model.Pipeline{}, err
 	}
 	if pipeline.PipelineID == "" {
-		pipeline.PipelineID = plan.PipelineID
+		return pipeline_model.Pipeline{}, fmt.Errorf("submitted pipeline is missing pipeline_id")
 	}
-	return pipeline, err
+	return pipeline, nil
 }
 
 func (h *Handler) handleGetPipelineStatus(response *media_proto.MediaRpcResponse, request *media_proto.GetPipelineStatusRequest) *media_proto.MediaRpcResponse {
@@ -227,15 +203,6 @@ func (h *Handler) handleRecoverPipelines(response *media_proto.MediaRpcResponse)
 		RecoveredStages:    int32(result.StageCount),
 	}
 	return response
-}
-
-func (h *Handler) defaultRunner(_ pipeline_model.PipelinePlan, paths media_storage.MediaWorkspacePaths) PipelineRunner {
-	executor := stage_executor.NewLocalStageExecutor(h.store, h.reporter, stage_executor.LocalStageExecutorConfig{
-		Paths:   paths,
-		Ffprobe: ffmpeg_executor.NewFfprobeExecutor("ffprobe"),
-		Ffmpeg:  ffmpeg_executor.NewFfmpegExecutor("ffmpeg"),
-	})
-	return pipeline_runner.NewPipelineRunner(h.store, h.scheduler, executor, h.reporter)
 }
 
 func fail(response *media_proto.MediaRpcResponse, message string) *media_proto.MediaRpcResponse {
