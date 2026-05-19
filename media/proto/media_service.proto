@@ -11,6 +11,7 @@ message MediaRpcRequest {
   GetPipelineStatusRequest get_pipeline_status = 4;
   ListPipelineEventsRequest list_pipeline_events = 5;
   RecoverPipelinesRequest recover_pipelines = 6;
+  SubmitPipelineRequest submit_pipeline = 7;
 }
 
 message MediaRpcResponse {
@@ -21,6 +22,7 @@ message MediaRpcResponse {
   GetPipelineStatusResponse get_pipeline_status = 5;
   ListPipelineEventsResponse list_pipeline_events = 6;
   RecoverPipelinesResponse recover_pipelines = 7;
+  SubmitPipelineResponse submit_pipeline = 8;
 }
 
 message SubmitLocalHlsPipelineRequest {
@@ -31,6 +33,41 @@ message SubmitLocalHlsPipelineRequest {
 message SubmitLocalHlsPipelineResponse {
   string pipeline_id = 1;
   string status = 2;
+}
+
+message SubmitPipelineRequest {
+  PipelinePlan plan = 1;
+}
+
+message SubmitPipelineResponse {
+  string pipeline_id = 1;
+  string status = 2;
+}
+
+message PipelinePlan {
+  string pipeline_id = 1;
+  string video_id = 2;
+  string media_version = 3;
+  ObjectRef source_object = 4;
+  ObjectRef output_object = 5;
+  repeated PipelineStagePlan stages = 6;
+}
+
+message PipelineStagePlan {
+  string stage_id = 1;
+  string stage_type = 2;
+  repeated string depends_on = 3;
+  StageConfig config = 4;
+}
+
+message ObjectRef {
+  string bucket = 1;
+  string key = 2;
+  string prefix = 3;
+}
+
+message StageConfig {
+  map<string, string> fields = 1;
 }
 
 message GetPipelineStatusRequest {
