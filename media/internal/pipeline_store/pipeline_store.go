@@ -13,6 +13,7 @@ import (
 
 type PipelineStore interface {
 	SavePipeline(plan pipeline_model.PipelinePlan) (pipeline_model.Pipeline, error)
+	GetPipelinePlan(pipelineID string) (pipeline_model.PipelinePlan, error)
 	GetPipeline(pipelineID string) (pipeline_model.Pipeline, error)
 	ListPipelinesByStatus(status pipeline_model.PipelineStatus) ([]pipeline_model.Pipeline, error)
 	ListStages(pipelineID string) ([]pipeline_model.PipelineStage, error)
@@ -69,10 +70,23 @@ func (s *SQLitePipelineStore) SavePipeline(plan pipeline_model.PipelinePlan) (pi
 	}
 	defer tx.Rollback()
 
+	sourceObjectJSON, err := marshalJSON(plan.SourceObject)
+	if err != nil {
+		return pipeline_model.Pipeline{}, err
+	}
+	outputObjectJSON, err := marshalJSON(plan.OutputObject)
+	if err != nil {
+		return pipeline_model.Pipeline{}, err
+	}
+
 	_, err = tx.Exec(
-		`INSERT INTO pipelines (pipeline_id, status, created_at, updated_at) VALUES (?, ?, ?, ?)`,
+		`INSERT INTO pipelines (pipeline_id, status, video_id, media_version, source_object, output_object, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		pipeline.PipelineID,
 		pipeline.Status,
+		plan.VideoID,
+		plan.MediaVersion,
+		sourceObjectJSON,
+		outputObjectJSON,
 		formatTime(pipeline.CreatedAt),
 		formatTime(pipeline.UpdatedAt),
 	)
@@ -82,6 +96,10 @@ func (s *SQLitePipelineStore) SavePipeline(plan pipeline_model.PipelinePlan) (pi
 
 	for index, stage := range plan.Stages {
 		dependsOn, err := json.Marshal(stage.DependsOn)
+		if err != nil {
+			return pipeline_model.Pipeline{}, err
+		}
+		stageConfigJSON, err := marshalJSON(stage.Config)
 		if err != nil {
 			return pipeline_model.Pipeline{}, err
 		}
@@ -100,12 +118,13 @@ func (s *SQLitePipelineStore) SavePipeline(plan pipeline_model.PipelinePlan) (pi
 		}
 
 		_, err = tx.Exec(
-			`INSERT INTO pipeline_stages (stage_id, pipeline_id, stage_type, status, depends_on, stage_order, created_at, updated_at, attempt_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO pipeline_stages (stage_id, pipeline_id, stage_type, status, depends_on, config, stage_order, created_at, updated_at, attempt_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			stage.StageID,
 			plan.PipelineID,
 			stage.Type,
 			stageStatus,
 			string(dependsOn),
+			stageConfigJSON,
 			index,
 			formatTime(stageCreatedAt),
 			formatTime(stageUpdatedAt),
@@ -121,6 +140,42 @@ func (s *SQLitePipelineStore) SavePipeline(plan pipeline_model.PipelinePlan) (pi
 	}
 
 	return pipeline, nil
+}
+
+func (s *SQLitePipelineStore) GetPipelinePlan(pipelineID string) (pipeline_model.PipelinePlan, error) {
+	row := s.db.QueryRow(
+		`SELECT pipeline_id, video_id, media_version, source_object, output_object
+		 FROM pipelines
+		 WHERE pipeline_id = ?`,
+		pipelineID,
+	)
+
+	var plan pipeline_model.PipelinePlan
+	var sourceObjectJSON string
+	var outputObjectJSON string
+	if err := row.Scan(
+		&plan.PipelineID,
+		&plan.VideoID,
+		&plan.MediaVersion,
+		&sourceObjectJSON,
+		&outputObjectJSON,
+	); err != nil {
+		return pipeline_model.PipelinePlan{}, err
+	}
+
+	if err := json.Unmarshal([]byte(sourceObjectJSON), &plan.SourceObject); err != nil {
+		return pipeline_model.PipelinePlan{}, err
+	}
+	if err := json.Unmarshal([]byte(outputObjectJSON), &plan.OutputObject); err != nil {
+		return pipeline_model.PipelinePlan{}, err
+	}
+
+	stages, err := s.ListStages(pipelineID)
+	if err != nil {
+		return pipeline_model.PipelinePlan{}, err
+	}
+	plan.Stages = stages
+	return plan, nil
 }
 
 func (s *SQLitePipelineStore) GetPipeline(pipelineID string) (pipeline_model.Pipeline, error) {
@@ -157,7 +212,7 @@ func (s *SQLitePipelineStore) ListPipelinesByStatus(status pipeline_model.Pipeli
 
 func (s *SQLitePipelineStore) ListStages(pipelineID string) ([]pipeline_model.PipelineStage, error) {
 	rows, err := s.db.Query(
-		`SELECT stage_id, pipeline_id, stage_type, status, depends_on, error_message, attempt_count, created_at, updated_at, started_at, finished_at
+		`SELECT stage_id, pipeline_id, stage_type, status, depends_on, config, error_message, attempt_count, created_at, updated_at, started_at, finished_at
 		 FROM pipeline_stages
 		 WHERE pipeline_id = ?
 		 ORDER BY stage_order`,
@@ -172,7 +227,7 @@ func (s *SQLitePipelineStore) ListStages(pipelineID string) ([]pipeline_model.Pi
 
 func (s *SQLitePipelineStore) ListStagesByStatus(status pipeline_model.StageStatus) ([]pipeline_model.PipelineStage, error) {
 	rows, err := s.db.Query(
-		`SELECT stage_id, pipeline_id, stage_type, status, depends_on, error_message, attempt_count, created_at, updated_at, started_at, finished_at
+		`SELECT stage_id, pipeline_id, stage_type, status, depends_on, config, error_message, attempt_count, created_at, updated_at, started_at, finished_at
 		 FROM pipeline_stages
 		 WHERE status = ?
 		 ORDER BY pipeline_id, stage_order`,
@@ -379,6 +434,10 @@ func (s *SQLitePipelineStore) createTables() error {
 		CREATE TABLE IF NOT EXISTS pipelines (
 			pipeline_id TEXT PRIMARY KEY,
 			status TEXT NOT NULL,
+			video_id TEXT NOT NULL DEFAULT '',
+			media_version TEXT NOT NULL DEFAULT '',
+			source_object TEXT NOT NULL DEFAULT '{}',
+			output_object TEXT NOT NULL DEFAULT '{}',
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL,
 			started_at TEXT,
@@ -392,6 +451,7 @@ func (s *SQLitePipelineStore) createTables() error {
 			stage_type TEXT NOT NULL,
 			status TEXT NOT NULL,
 			depends_on TEXT NOT NULL,
+			config TEXT NOT NULL DEFAULT '{}',
 			stage_order INTEGER NOT NULL,
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL,
@@ -418,11 +478,16 @@ func (s *SQLitePipelineStore) createTables() error {
 
 func (s *SQLitePipelineStore) ensureSchemaColumns() error {
 	pipelineColumns := map[string]string{
+		"video_id":      "TEXT NOT NULL DEFAULT ''",
+		"media_version": "TEXT NOT NULL DEFAULT ''",
+		"source_object": "TEXT NOT NULL DEFAULT '{}'",
+		"output_object": "TEXT NOT NULL DEFAULT '{}'",
 		"started_at":    "TEXT",
 		"finished_at":   "TEXT",
 		"error_message": "TEXT",
 	}
 	stageColumns := map[string]string{
+		"config":        "TEXT NOT NULL DEFAULT '{}'",
 		"started_at":    "TEXT",
 		"finished_at":   "TEXT",
 		"error_message": "TEXT",
@@ -480,7 +545,7 @@ func (s *SQLitePipelineStore) listColumns(tableName string) (map[string]bool, er
 
 func (s *SQLitePipelineStore) getStage(stageID string) (pipeline_model.PipelineStage, error) {
 	row := s.db.QueryRow(
-		`SELECT stage_id, pipeline_id, stage_type, status, depends_on, error_message, attempt_count, created_at, updated_at, started_at, finished_at
+		`SELECT stage_id, pipeline_id, stage_type, status, depends_on, config, error_message, attempt_count, created_at, updated_at, started_at, finished_at
 		 FROM pipeline_stages
 		 WHERE stage_id = ?`,
 		stageID,
@@ -565,6 +630,7 @@ func scanStage(scanner interface {
 }) (pipeline_model.PipelineStage, error) {
 	var stage pipeline_model.PipelineStage
 	var dependsOn string
+	var configJSON string
 	var errorMessage sql.NullString
 	var createdAt string
 	var updatedAt string
@@ -576,6 +642,7 @@ func scanStage(scanner interface {
 		&stage.Type,
 		&stage.Status,
 		&dependsOn,
+		&configJSON,
 		&errorMessage,
 		&stage.AttemptCount,
 		&createdAt,
@@ -588,6 +655,12 @@ func scanStage(scanner interface {
 
 	if err := json.Unmarshal([]byte(dependsOn), &stage.DependsOn); err != nil {
 		return pipeline_model.PipelineStage{}, err
+	}
+	if err := json.Unmarshal([]byte(configJSON), &stage.Config); err != nil {
+		return pipeline_model.PipelineStage{}, err
+	}
+	if stage.Config == nil {
+		stage.Config = map[string]string{}
 	}
 	if errorMessage.Valid {
 		stage.ErrorMessage = errorMessage.String
@@ -673,4 +746,12 @@ func formatTime(value time.Time) string {
 
 func parseTime(value string) (time.Time, error) {
 	return time.Parse(time.RFC3339Nano, value)
+}
+
+func marshalJSON(value any) (string, error) {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
 }
