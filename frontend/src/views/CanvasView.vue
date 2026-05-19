@@ -9,7 +9,13 @@ import CanvasTutorialPane from '@/components/canvas/CanvasTutorialPane.vue'
 import CanvasInfoPane from '@/components/canvas/CanvasInfoPane.vue'
 import CanvasNotesPane from '@/components/canvas/CanvasNotesPane.vue'
 import CanvasCommentsPane from '@/components/canvas/CanvasCommentsPane.vue'
-import type { CanvasDropEdge, CanvasLayoutNode, CanvasWidgetKey } from '@/components/canvas/canvasTypes'
+import CanvasFloatingHub from '@/components/canvas/CanvasFloatingHub.vue'
+import type {
+    CanvasDropEdge,
+    CanvasLayoutNode,
+    CanvasPresetKey,
+    CanvasWidgetKey,
+} from '@/components/canvas/canvasTypes'
 
 const route = useRoute()
 const videoId = computed(() => (route.params.id as string | undefined) ?? 'v1')
@@ -27,6 +33,12 @@ const fallbackVideo: Video = videos[0] ?? {
 const video = computed(() => videos.find((item) => item.id === videoId.value) ?? fallbackVideo)
 
 const generateId = (): string => Math.random().toString(36).slice(2, 9)
+const CANVAS_LAYOUT_STORAGE_KEY = 'meow-canvas-layout'
+const CANVAS_HUB_STORAGE_KEY = 'meow-canvas-hub-position'
+
+function canvasWindow(key: CanvasWidgetKey): CanvasLayoutNode {
+    return { type: 'window', id: generateId(), windowId: key }
+}
 
 const initialLayout: CanvasLayoutNode = {
     type: 'split',
@@ -55,23 +67,142 @@ const initialLayout: CanvasLayoutNode = {
     ],
 }
 
-const layout = ref<CanvasLayoutNode | null>(initialLayout)
+function createPresetLayout(preset: CanvasPresetKey): CanvasLayoutNode {
+    if (preset === 'immersive') return canvasWindow('player')
+
+    if (preset === 'follow') {
+        return {
+            type: 'split',
+            id: generateId(),
+            direction: 'horizontal',
+            sizes: [58, 42],
+            children: [
+                {
+                    type: 'split',
+                    id: generateId(),
+                    direction: 'vertical',
+                    sizes: [68, 32],
+                    children: [canvasWindow('player'), canvasWindow('info')],
+                },
+                canvasWindow('tutorial'),
+            ],
+        }
+    }
+
+    if (preset === 'doing') {
+        return {
+            type: 'split',
+            id: generateId(),
+            direction: 'horizontal',
+            sizes: [52, 48],
+            children: [
+                {
+                    type: 'split',
+                    id: generateId(),
+                    direction: 'vertical',
+                    sizes: [58, 42],
+                    children: [canvasWindow('player'), canvasWindow('info')],
+                },
+                {
+                    type: 'split',
+                    id: generateId(),
+                    direction: 'vertical',
+                    sizes: [50, 50],
+                    children: [canvasWindow('tutorial'), canvasWindow('notes')],
+                },
+            ],
+        }
+    }
+
+    return {
+        type: 'split',
+        id: generateId(),
+        direction: 'horizontal',
+        sizes: [52, 48],
+        children: [
+            canvasWindow('tutorial'),
+            {
+                type: 'split',
+                id: generateId(),
+                direction: 'vertical',
+                sizes: [62, 38],
+                children: [canvasWindow('notes'), canvasWindow('player')],
+            },
+        ],
+    }
+}
+
+function cloneLayout(node: CanvasLayoutNode): CanvasLayoutNode {
+    return node.type === 'window'
+        ? { ...node }
+        : {
+              ...node,
+              sizes: node.sizes ? [...node.sizes] : undefined,
+              children: node.children.map(cloneLayout),
+          }
+}
+
+function isWidgetKey(value: unknown): value is CanvasWidgetKey {
+    return ['player', 'tutorial', 'info', 'notes', 'comments'].includes(String(value))
+}
+
+function isLayoutNode(value: unknown): value is CanvasLayoutNode {
+    if (!value || typeof value !== 'object') return false
+    const node = value as Partial<CanvasLayoutNode>
+    if (typeof node.id !== 'string') return false
+    if (node.type === 'window') return isWidgetKey(node.windowId)
+    if (node.type !== 'split') return false
+    return (
+        (node.direction === 'horizontal' || node.direction === 'vertical') &&
+        Array.isArray(node.children) &&
+        node.children.length > 0 &&
+        node.children.every(isLayoutNode) &&
+        (node.sizes === undefined ||
+            (Array.isArray(node.sizes) && node.sizes.every((size) => typeof size === 'number')))
+    )
+}
+
+function loadStoredLayout(): CanvasLayoutNode | null {
+    const raw = localStorage.getItem(CANVAS_LAYOUT_STORAGE_KEY)
+    if (!raw) return cloneLayout(initialLayout)
+    try {
+        const parsed: unknown = JSON.parse(raw)
+        return parsed === null || isLayoutNode(parsed) ? parsed : cloneLayout(initialLayout)
+    } catch {
+        return cloneLayout(initialLayout)
+    }
+}
+
+function loadHubPosition(): { x: number; y: number } {
+    const fallback = { x: Math.max(24, window.innerWidth - 112), y: Math.max(24, window.innerHeight - 160) }
+    const raw = localStorage.getItem(CANVAS_HUB_STORAGE_KEY)
+    if (!raw) return fallback
+    try {
+        const parsed: unknown = JSON.parse(raw)
+        if (
+            parsed &&
+            typeof parsed === 'object' &&
+            typeof (parsed as { x?: unknown }).x === 'number' &&
+            typeof (parsed as { y?: unknown }).y === 'number'
+        ) {
+            return parsed as { x: number; y: number }
+        }
+    } catch {
+        return fallback
+    }
+    return fallback
+}
+
+const layout = ref<CanvasLayoutNode | null>(loadStoredLayout())
 const activePane = ref<CanvasWidgetKey>('player')
 const draggingNodeId = ref<string | null>(null)
+const hubPosition = ref(loadHubPosition())
 const currentTime = ref(0)
 const isPlaying = ref(false)
 const duration = ref(180)
 const activePage = ref(1)
 const tldrMode = ref(false)
 let playbackTimer: ReturnType<typeof setInterval> | null = null
-
-const dockButtons: Array<{ key: CanvasWidgetKey; label: string; icon: string; notify?: boolean }> = [
-    { key: 'player', label: 'Video', icon: 'mdi-video' },
-    { key: 'tutorial', label: 'Tutorial', icon: 'mdi-file-document-outline' },
-    { key: 'info', label: 'Info', icon: 'mdi-information-outline' },
-    { key: 'notes', label: 'Notes', icon: 'mdi-notebook-edit-outline' },
-    { key: 'comments', label: 'Comments', icon: 'mdi-message-text-outline', notify: true },
-]
 
 function collectWidgets(node: CanvasLayoutNode | null, result = new Set<CanvasWidgetKey>()): Set<CanvasWidgetKey> {
     if (!node) return result
@@ -84,6 +215,7 @@ function collectWidgets(node: CanvasLayoutNode | null, result = new Set<CanvasWi
 }
 
 const openWidgets = computed(() => collectWidgets(layout.value))
+const openWidgetList = computed(() => [...openWidgets.value])
 const hasWorkspace = computed(() => layout.value !== null)
 
 function isOpen(key: CanvasWidgetKey): boolean {
@@ -143,7 +275,11 @@ function normalizeLayout(node: CanvasLayoutNode): CanvasLayoutNode {
     })
 
     if (children.length === 1) return children[0]!
-    return { ...node, children }
+    const sizes =
+        node.sizes?.length === children.length
+            ? node.sizes
+            : Array.from({ length: children.length }, () => 100 / children.length)
+    return { ...node, sizes, children }
 }
 
 function insertNode(
@@ -161,6 +297,7 @@ function insertNode(
             type: 'split',
             id: generateId(),
             direction,
+            sizes: [50, 50],
             children: newFirst ? [source, target] : [target, source],
         }
     }
@@ -173,7 +310,11 @@ function insertNode(
         const source = cloneWithId(newNode, generateId())
         const insertIndex = edge === 'top' || edge === 'left' ? directIndex : directIndex + 1
         nextChildren.splice(insertIndex, 0, source)
-        return { ...node, children: nextChildren }
+        return {
+            ...node,
+            sizes: Array.from({ length: nextChildren.length }, () => 100 / nextChildren.length),
+            children: nextChildren,
+        }
     }
 
     return {
@@ -197,6 +338,7 @@ function toggleWidget(key: CanvasWidgetKey): void {
               type: 'split',
               id: generateId(),
               direction: 'horizontal',
+              sizes: [75, 25],
               children: [layout.value, newNode],
           }
         : newNode
@@ -225,6 +367,48 @@ function handleDrop(payload: {
     draggingNodeId.value = null
 }
 
+function applyNodeSizes(
+    node: CanvasLayoutNode,
+    nodeId: string,
+    sizes: number[],
+): CanvasLayoutNode {
+    if (node.type === 'window') return node
+    if (node.id === nodeId) return { ...node, sizes: [...sizes] }
+    return {
+        ...node,
+        children: node.children.map((child) => applyNodeSizes(child, nodeId, sizes)),
+    }
+}
+
+function handleResize(payload: { nodeId: string; sizes: number[] }): void {
+    if (!layout.value) return
+    layout.value = applyNodeSizes(layout.value, payload.nodeId, payload.sizes)
+}
+
+function existingWindowIds(node: CanvasLayoutNode | null, result = new Map<CanvasWidgetKey, string>()): Map<CanvasWidgetKey, string> {
+    if (!node) return result
+    if (node.type === 'window') {
+        result.set(node.windowId, node.id)
+        return result
+    }
+    node.children.forEach((child) => existingWindowIds(child, result))
+    return result
+}
+
+function injectExistingWindowIds(node: CanvasLayoutNode, ids: Map<CanvasWidgetKey, string>): CanvasLayoutNode {
+    if (node.type === 'window') {
+        return { ...node, id: ids.get(node.windowId) ?? node.id }
+    }
+    return { ...node, children: node.children.map((child) => injectExistingWindowIds(child, ids)) }
+}
+
+function applyPreset(key: CanvasPresetKey): void {
+    const ids = existingWindowIds(layout.value)
+    layout.value = injectExistingWindowIds(createPresetLayout(key), ids)
+    const first = [...collectWidgets(layout.value)][0]
+    if (first) activePane.value = first
+}
+
 function stopPlaybackTimer(): void {
     if (!playbackTimer) return
     clearInterval(playbackTimer)
@@ -250,6 +434,18 @@ watch(
     { immediate: true },
 )
 
+watch(
+    layout,
+    (next) => {
+        localStorage.setItem(CANVAS_LAYOUT_STORAGE_KEY, JSON.stringify(next))
+    },
+    { deep: true },
+)
+
+watch(hubPosition, (position) => {
+    localStorage.setItem(CANVAS_HUB_STORAGE_KEY, JSON.stringify(position))
+})
+
 onBeforeUnmount(stopPlaybackTimer)
 </script>
 
@@ -266,6 +462,7 @@ onBeforeUnmount(stopPlaybackTimer)
                     @drag-start="draggingNodeId = $event"
                     @drag-end="draggingNodeId = null"
                     @drop="handleDrop"
+                    @resize="handleResize"
                 >
                     <template #player>
                         <CanvasVideoPlayer
@@ -307,42 +504,28 @@ onBeforeUnmount(stopPlaybackTimer)
             </div>
 
             <div v-else class="canvas-empty">
-                Workspace is empty. Open a widget from the dock.
+                Workspace is empty. Open a widget from the floating hub.
             </div>
         </main>
 
-        <footer class="canvas-dock">
-            <div class="canvas-dock__label">Workspace</div>
-            <v-btn
-                v-for="button in dockButtons"
-                :key="button.key"
-                class="canvas-dock__button"
-                :class="{ 'canvas-dock__button--active': isOpen(button.key) }"
-                variant="text"
-                rounded="pill"
-                size="small"
-                @click="toggleWidget(button.key)"
-            >
-                <span v-if="button.notify && !isOpen(button.key)" class="canvas-dock__notify" />
-                <v-icon
-                    :icon="button.icon"
-                    size="16"
-                    :class="{ 'canvas-dock__icon--active': isOpen(button.key) }"
-                />
-                <span>{{ button.label }}</span>
-            </v-btn>
-        </footer>
+        <CanvasFloatingHub
+            v-model:position="hubPosition"
+            :open-widgets="openWidgetList"
+            @toggle="toggleWidget"
+            @preset="applyPreset"
+        />
     </div>
 </template>
 
 <style scoped>
 .canvas-workspace {
+    position: relative;
     display: flex;
     flex-direction: column;
     height: calc(100vh - var(--v-layout-top));
     overflow: hidden;
-    background: #f3f4f6;
-    color: #111827;
+    background: rgb(var(--v-theme-background));
+    color: rgb(var(--v-theme-on-background));
 }
 
 .canvas-stage {
@@ -351,7 +534,10 @@ onBeforeUnmount(stopPlaybackTimer)
     min-height: 0;
     padding: 12px;
     overflow: hidden;
-    background-image: radial-gradient(#e5e7eb 1.5px, transparent 1.5px);
+    background-image: radial-gradient(
+        rgba(var(--v-theme-on-surface), 0.12) 1.5px,
+        transparent 1.5px
+    );
     background-size: 24px 24px;
 }
 
@@ -366,7 +552,7 @@ onBeforeUnmount(stopPlaybackTimer)
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #9ca3af;
+    color: rgba(var(--v-theme-on-surface), 0.48);
     font-size: 14px;
     font-weight: 800;
 }
@@ -377,89 +563,10 @@ onBeforeUnmount(stopPlaybackTimer)
     z-index: -1;
     width: 360px;
     height: 88px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.55);
+    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 72%, transparent);
     box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
 }
 
-.canvas-dock {
-    position: relative;
-    z-index: 2;
-    display: flex;
-    height: 56px;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 0 16px;
-    flex-shrink: 0;
-    border-top: 1px solid #e5e7eb;
-    background: #fff;
-    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.02);
-}
-
-.canvas-dock__label {
-    position: absolute;
-    left: 16px;
-    color: #9ca3af;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
-.canvas-dock__button {
-    position: relative;
-    height: 32px;
-    border: 2px solid transparent;
-    color: #6b7280;
-    font-size: 12px;
-    font-weight: 800;
-}
-
-.canvas-dock__button:hover {
-    background: #f9fafb;
-    color: #111827;
-}
-
-.canvas-dock__button :deep(.v-btn__content) {
-    gap: 8px;
-}
-
-.canvas-dock__button--active {
-    border-color: rgb(var(--v-theme-primary));
-    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 9%, white);
-    color: rgb(var(--v-theme-primary));
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
-}
-
-.canvas-dock__icon--active {
-    color: rgb(var(--v-theme-primary));
-}
-
-.canvas-dock__notify {
-    position: absolute;
-    top: -3px;
-    right: -2px;
-    width: 10px;
-    height: 10px;
-    border: 2px solid #fff;
-    border-radius: 50%;
-    background: #ef4444;
-}
-
-@media (max-width: 960px) {
-    .canvas-dock {
-        justify-content: flex-start;
-        overflow-x: auto;
-    }
-
-    .canvas-dock__label {
-        display: none;
-    }
-
-    .canvas-dock__button {
-        flex: 0 0 auto;
-    }
-}
 </style>
