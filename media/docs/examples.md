@@ -57,6 +57,8 @@ go run ./cmd/media_client get_pipeline_status <pipeline_id>
 go run ./cmd/media_client list_pipeline_events <pipeline_id>
 ```
 
+`submit_local_hls` / `submit_pipeline` 在 P2 都是异步提交：先返回 `PIPELINE_STATUS_QUEUED`，再由后台 worker 执行。
+
 也可以显式运行脚本的重型验收开关：
 
 ```sh

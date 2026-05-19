@@ -90,12 +90,13 @@ status=PIPELINE_STATUS_FAILED
 - `submit_pipeline`：正式接入入口，请求体携带标准 `PipelinePlan`（`pipeline_id`、`video_id`、`media_version`、`source_object`、`output_object`、`stages`、stage config 扩展字段）。
 - `submit_local_hls_pipeline`：仅用于 debug/dev，本地构造标准 `PipelinePlan` 后提交。
 - 两个入口共享同一条内部提交流程，状态写入与事件记录逻辑一致，因此 `get_pipeline_status` / `list_pipeline_events` 对两者行为一致。
+- 两个 submit 入口成功时都会立即返回 `PIPELINE_STATUS_QUEUED`，不会等待 FFprobe/FFmpeg 完成。
 
 ## P1 Scope
 
-- P1 保持同步执行。
-- P1 不包含异步队列、`cancel_pipeline`、OSS 接入、backend 接入。
-- 异步入队属于后续 P2。
+- P2 使用单机内存队列和单 worker 异步执行。
+- P2 不包含 `cancel_pipeline`、OSS 接入、backend 接入。
+- P2 仍不引入 HTTP/gRPC/TCP 或外部消息中间件。
 
 ## Future Backend Integration
 

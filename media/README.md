@@ -61,11 +61,15 @@ go run ./cmd/media_client get_pipeline_status <pipeline_id>
 go run ./cmd/media_client list_pipeline_events <pipeline_id>
 ```
 
-`submit_local_hls` 是 debug/dev helper，会构造本地 HLS 的标准 pipeline plan 后同步执行真实 FFprobe / FFmpeg。
+`submit_local_hls` 是 debug/dev helper，会构造本地 HLS 的标准 pipeline plan 并异步提交执行。
 
 `submit_pipeline` 是正式接入入口，直接提交标准 PipelinePlan（含 `source_object` / `output_object` / `stages`）。
 
-当前 P1 仍是同步执行：不包含异步队列、`cancel_pipeline`、OSS 接入和 backend 接入。异步入队属于后续 P2。
+当前 P2 是异步提交：submit 成功后立即返回 `PIPELINE_STATUS_QUEUED`，后台 worker 再执行 pipeline。
+
+后续状态通过 `get_pipeline_status` 和 `list_pipeline_events` 观察。
+
+当前仍不包含 `cancel_pipeline`、OSS 接入和 backend 接入。
 
 ## 开发命令
 
