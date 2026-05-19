@@ -14,6 +14,8 @@ interface RenderedStep {
     timeEndMs: number
 }
 
+type HighlightMode = 'none' | 'page' | 'paragraph'
+
 const props = defineProps<{
     source: string
     currentTime: number
@@ -32,6 +34,7 @@ const rootRef = ref<HTMLElement | null>(null)
 const steps = ref<RenderedStep[]>([])
 const compileError = ref<TutorialCompileError | null>(null)
 const activePara = ref<number | null>(null)
+const highlightMode = ref<HighlightMode>('none')
 
 function metaTimes(metaRaw: string): {
     timeStartMs: number
@@ -70,9 +73,29 @@ const pageDots = computed(() => steps.value.map((step) => step.order))
 function applyHighlight(): void {
     const body = rootRef.value?.querySelector<HTMLElement>('.canvas-tutorial__body')
     if (!body) return
+    body.classList.remove('canvas-tutorial__body--page-highlight')
     body.querySelectorAll('[data-para]').forEach((node) => node.classList.remove('canvas-tutorial__para--active'))
-    if (activePara.value === null) return
+    if (highlightMode.value === 'page') {
+        body.classList.add('canvas-tutorial__body--page-highlight')
+        return
+    }
+    if (highlightMode.value !== 'paragraph' || activePara.value === null) return
     body.querySelector(`[data-para="${String(activePara.value)}"]`)?.classList.add('canvas-tutorial__para--active')
+}
+
+function scrollToActiveHighlight(): void {
+    const body = rootRef.value?.querySelector<HTMLElement>('.canvas-tutorial__body')
+    if (!body) return
+
+    if (highlightMode.value === 'paragraph' && activePara.value !== null) {
+        body.querySelector<HTMLElement>(`[data-para="${String(activePara.value)}"]`)?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'center',
+        })
+        return
+    }
+
+    body.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 watch(
@@ -92,6 +115,8 @@ watch(
                 }
             })
             compileError.value = null
+            highlightMode.value = 'none'
+            activePara.value = null
         } catch (error) {
             steps.value = []
             compileError.value =
@@ -118,6 +143,7 @@ watch(
         const ranges = metaTimes(active.metaRaw).paraRanges
         const nextPara = ranges.findIndex((range) => ms >= range.startMs && ms < range.endMs)
         activePara.value = nextPara >= 0 ? nextPara + 1 : null
+        highlightMode.value = activePara.value === null ? 'none' : 'paragraph'
         void nextTick(applyHighlight)
     },
 )
@@ -129,6 +155,8 @@ watch(currentStep, () => {
 function setPage(page: number): void {
     emit('update:activePage', page)
     emit('update:tldrMode', false)
+    highlightMode.value = 'none'
+    activePara.value = null
 }
 
 function go(delta: number): void {
@@ -144,9 +172,16 @@ function onActionClick(event: MouseEvent): void {
     const url = new URL(href)
     const step = Number.parseInt(url.searchParams.get('step') ?? '', 10)
     const para = Number.parseInt(url.searchParams.get('para') ?? '', 10)
-    if (!Number.isNaN(step)) setPage(step)
-    activePara.value = Number.isNaN(para) ? null : para
-    void nextTick(applyHighlight)
+    if (Number.isNaN(step)) return
+
+    emit('update:activePage', step)
+    emit('update:tldrMode', false)
+    activePara.value = Number.isNaN(para) || para <= 0 ? null : para
+    highlightMode.value = activePara.value === null ? 'page' : 'paragraph'
+    void nextTick(() => {
+        applyHighlight()
+        scrollToActiveHighlight()
+    })
 }
 
 onMounted(() => {
@@ -234,7 +269,7 @@ onMounted(() => {
     flex-direction: column;
     height: 100%;
     padding: 20px;
-    background: #fff;
+    background: rgb(var(--v-theme-surface));
 }
 
 .canvas-tutorial__state {
@@ -243,7 +278,7 @@ onMounted(() => {
     align-items: center;
     justify-content: center;
     gap: 8px;
-    color: #9ca3af;
+    color: rgba(var(--v-theme-on-surface), 0.52);
     font-size: 14px;
     font-weight: 700;
 }
@@ -259,15 +294,15 @@ onMounted(() => {
 
 .canvas-tutorial__header h3 {
     margin: 0;
-    color: #111827;
+    color: rgb(var(--v-theme-on-surface));
     font-size: 14px;
     font-weight: 800;
     line-height: 1.4;
 }
 
 .canvas-tutorial__tldr {
-    border-color: #e5e7eb !important;
-    color: #4b5563 !important;
+    border-color: rgba(var(--v-theme-on-surface), 0.12) !important;
+    color: rgba(var(--v-theme-on-surface), 0.72) !important;
     font-size: 10px;
     font-weight: 900;
     letter-spacing: 0.08em;
@@ -276,14 +311,14 @@ onMounted(() => {
 .canvas-tutorial__tldr--active {
     border-color: rgb(var(--v-theme-primary)) !important;
     background: rgb(var(--v-theme-primary)) !important;
-    color: #fff !important;
+    color: rgb(var(--v-theme-on-primary)) !important;
 }
 
 .canvas-tutorial__body {
     min-height: 0;
     flex: 1;
     overflow-y: auto;
-    color: #374151;
+    color: rgba(var(--v-theme-on-surface), 0.78);
     font-size: 14px;
     line-height: 1.65;
     scrollbar-width: none;
@@ -294,11 +329,11 @@ onMounted(() => {
 }
 
 .canvas-tutorial__summary {
-    border: 1px solid #bfdbfe;
+    border: 1px solid rgba(var(--v-theme-primary), 0.28);
     border-radius: 12px;
-    background: #eff6ff;
+    background: rgba(var(--v-theme-primary), 0.08);
     padding: 18px;
-    color: #1e3a8a;
+    color: rgb(var(--v-theme-on-surface));
 }
 
 .canvas-tutorial__summary > span {
@@ -314,11 +349,31 @@ onMounted(() => {
 .canvas-tutorial__body :deep([data-para].canvas-tutorial__para--active) {
     position: relative;
     display: block;
-    border: 1px solid #bfdbfe;
+    border: 1px solid rgba(var(--v-theme-primary), 0.28);
     border-radius: 12px;
-    background: #eff6ff;
-    color: #1e3a8a !important;
+    background: rgba(var(--v-theme-primary), 0.08);
+    color: rgb(var(--v-theme-primary)) !important;
     padding: 12px 14px 12px 18px;
+}
+
+.canvas-tutorial__body--page-highlight :deep(p),
+.canvas-tutorial__body--page-highlight :deep(li),
+.canvas-tutorial__body--page-highlight :deep(h1),
+.canvas-tutorial__body--page-highlight :deep(h2),
+.canvas-tutorial__body--page-highlight :deep(h3),
+.canvas-tutorial__body--page-highlight :deep(h4),
+.canvas-tutorial__body--page-highlight :deep(h5),
+.canvas-tutorial__body--page-highlight :deep(h6),
+.canvas-tutorial__body--page-highlight :deep(blockquote),
+.canvas-tutorial__body--page-highlight :deep(a),
+.canvas-tutorial__body--page-highlight :deep(strong),
+.canvas-tutorial__body--page-highlight :deep(em),
+.canvas-tutorial__body--page-highlight :deep(mark),
+.canvas-tutorial__body--page-highlight :deep(pre),
+.canvas-tutorial__body--page-highlight :deep(code),
+.canvas-tutorial__body--page-highlight :deep(table),
+.canvas-tutorial__body--page-highlight :deep(.katex) {
+    color: rgb(var(--v-theme-primary)) !important;
 }
 
 .canvas-tutorial__body :deep([data-para].canvas-tutorial__para--active::before) {
@@ -339,13 +394,13 @@ onMounted(() => {
     gap: 12px;
     margin-top: 14px;
     padding-top: 14px;
-    border-top: 1px solid #f3f4f6;
+    border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);
     flex-shrink: 0;
 }
 
 .canvas-tutorial__footer :deep(.v-btn) {
-    border-color: #e5e7eb !important;
-    color: #4b5563 !important;
+    border-color: rgba(var(--v-theme-on-surface), 0.12) !important;
+    color: rgba(var(--v-theme-on-surface), 0.72) !important;
 }
 
 .canvas-tutorial__dots {
@@ -359,7 +414,7 @@ onMounted(() => {
     height: 6px;
     border: 0;
     border-radius: 999px;
-    background: #e5e7eb;
+    background: rgba(var(--v-theme-on-surface), 0.14);
     cursor: pointer;
     transition: width 0.2s ease, background-color 0.2s ease;
 }

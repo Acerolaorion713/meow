@@ -47,7 +47,7 @@ const renderedHtml = computed(() => renderToHtml(content.value))
     display: flex;
     flex-direction: column;
     height: 100%;
-    background: #fff;
+    background: rgb(var(--v-theme-surface));
 }
 
 .canvas-notes__toolbar {
@@ -55,28 +55,28 @@ const renderedHtml = computed(() => renderToHtml(content.value))
     align-items: center;
     justify-content: space-between;
     padding: 8px;
-    border-bottom: 1px solid #f3f4f6;
-    background: rgba(249, 250, 251, 0.65);
+    border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+    background: rgba(var(--v-theme-on-surface), 0.025);
     flex-shrink: 0;
 }
 
 .canvas-notes__toggle {
     padding: 2px;
     border-radius: 10px;
-    background: #f3f4f6;
+    background: rgba(var(--v-theme-on-surface), 0.05);
 }
 
 .canvas-notes__toggle :deep(.v-btn) {
     height: 28px;
     border-radius: 8px !important;
-    color: #6b7280;
+    color: rgba(var(--v-theme-on-surface), 0.62);
     font-size: 12px;
     font-weight: 800;
 }
 
 .canvas-notes__toggle :deep(.v-btn--active) {
-    background: #fff !important;
-    color: #111827 !important;
+    background: rgb(var(--v-theme-surface)) !important;
+    color: rgb(var(--v-theme-on-surface)) !important;
     box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 
@@ -85,7 +85,7 @@ const renderedHtml = computed(() => renderToHtml(content.value))
 }
 
 .canvas-notes__toolbar span {
-    color: #9ca3af;
+    color: rgba(var(--v-theme-on-surface), 0.48);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -100,15 +100,15 @@ const renderedHtml = computed(() => renderToHtml(content.value))
     border: 0;
     outline: 0;
     padding: 16px;
-    background: #fff;
-    color: #374151;
+    background: rgb(var(--v-theme-surface));
+    color: rgba(var(--v-theme-on-surface), 0.78);
     font-family: 'Fira Code', 'Cascadia Code', Consolas, monospace;
     font-size: 13px;
     line-height: 1.65;
 }
 
 .canvas-notes__editor::placeholder {
-    color: #d1d5db;
+    color: rgba(var(--v-theme-on-surface), 0.32);
 }
 
 .canvas-notes__preview {
@@ -116,7 +116,7 @@ const renderedHtml = computed(() => renderToHtml(content.value))
     flex: 1;
     overflow-y: auto;
     padding: 20px;
-    color: #1f2937;
+    color: rgb(var(--v-theme-on-surface));
     font-size: 14px;
     line-height: 1.65;
     scrollbar-width: none;

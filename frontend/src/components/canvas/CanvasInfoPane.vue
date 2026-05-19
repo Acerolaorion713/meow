@@ -57,7 +57,7 @@ const liked = ref(false)
     height: 100%;
     overflow-y: auto;
     padding: 20px;
-    background: #fff;
+    background: rgb(var(--v-theme-surface));
     scrollbar-width: none;
 }
 
@@ -75,7 +75,7 @@ const liked = ref(false)
 
 .canvas-info__avatar {
     flex: 0 0 auto;
-    border: 1px solid #f3f4f6;
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 
 .canvas-info__channel {
@@ -87,7 +87,7 @@ const liked = ref(false)
     display: flex;
     align-items: center;
     gap: 4px;
-    color: #111827;
+    color: rgb(var(--v-theme-on-surface));
     font-size: 14px;
     font-weight: 800;
 }
@@ -100,21 +100,21 @@ const liked = ref(false)
 
 .canvas-info__channel p {
     margin: 0;
-    color: #6b7280;
+    color: rgba(var(--v-theme-on-surface), 0.62);
     font-size: 12px;
 }
 
 .canvas-info__subscribe {
     flex: 0 0 auto;
-    background: #111827 !important;
-    color: #fff !important;
+    background: rgb(var(--v-theme-on-surface)) !important;
+    color: rgb(var(--v-theme-surface)) !important;
     font-size: 12px;
     font-weight: 800;
 }
 
 .canvas-info__title {
     margin: 0 0 4px;
-    color: #111827;
+    color: rgb(var(--v-theme-on-surface));
     font-size: 16px;
     font-weight: 800;
     line-height: 1.35;
@@ -122,7 +122,7 @@ const liked = ref(false)
 
 .canvas-info__meta {
     margin: 0 0 14px;
-    color: #9ca3af;
+    color: rgba(var(--v-theme-on-surface), 0.48);
     font-size: 12px;
 }
 
@@ -134,9 +134,9 @@ const liked = ref(false)
 }
 
 .canvas-info__action {
-    border-color: #e5e7eb !important;
-    background: #f9fafb !important;
-    color: #374151 !important;
+    border-color: rgba(var(--v-theme-on-surface), 0.12) !important;
+    background: rgba(var(--v-theme-on-surface), 0.035) !important;
+    color: rgba(var(--v-theme-on-surface), 0.78) !important;
     font-size: 12px;
     font-weight: 800;
 }
@@ -146,14 +146,14 @@ const liked = ref(false)
 }
 
 .canvas-info__action--liked {
-    border-color: #bfdbfe !important;
-    background: #eff6ff !important;
-    color: #1d4ed8 !important;
+    border-color: rgba(var(--v-theme-primary), 0.28) !important;
+    background: rgba(var(--v-theme-primary), 0.08) !important;
+    color: rgb(var(--v-theme-primary)) !important;
 }
 
 .canvas-info__description {
     margin: 0;
-    color: #4b5563;
+    color: rgba(var(--v-theme-on-surface), 0.72);
     font-size: 14px;
     line-height: 1.65;
 }

@@ -14,6 +14,7 @@ const emit = defineEmits<{
     'drag-start': [nodeId: string]
     'drag-end': []
     drop: [payload: { sourceNodeId: string; targetNodeId: string; edge: CanvasDropEdge }]
+    resize: [payload: { nodeId: string; sizes: number[] }]
 }>()
 
 const paneMeta: Record<CanvasWidgetKey, { title: string; icon: string; dark?: boolean }> = {
@@ -44,12 +45,20 @@ watch(
     () => {
         if (props.node.type !== 'split') return
         const node = props.node
-        sizes.value = Array.from(
-            { length: node.children.length },
-            () => 100 / node.children.length,
-        )
+        sizes.value =
+            node.sizes?.length === node.children.length
+                ? [...node.sizes]
+                : Array.from({ length: node.children.length }, () => 100 / node.children.length)
     },
     { immediate: true },
+)
+
+watch(
+    () => (props.node.type === 'split' ? props.node.sizes : undefined),
+    (next) => {
+        if (props.node.type !== 'split' || next?.length !== props.node.children.length) return
+        sizes.value = [...next]
+    },
 )
 
 function startDrag(event: DragEvent, nodeId: string): void {
@@ -129,6 +138,7 @@ function onResizePointerMove(event: PointerEvent): void {
     next[resizeIndex] = nextBefore
     next[resizeIndex + 1] = nextAfter
     sizes.value = next
+    emit('resize', { nodeId: props.node.id, sizes: next })
 }
 
 function onResizePointerUp(): void {
@@ -169,6 +179,7 @@ onBeforeUnmount(onResizePointerUp)
                     @drag-start="emit('drag-start', $event)"
                     @drag-end="emit('drag-end')"
                     @drop="emit('drop', $event)"
+                    @resize="emit('resize', $event)"
                 >
                     <template v-for="(_, slotName) in $slots" :key="slotName" #[slotName]>
                         <slot :name="slotName" />
@@ -289,7 +300,7 @@ onBeforeUnmount(onResizePointerUp)
 
 .canvas-resize-handle > div {
     border-radius: 999px;
-    background: rgba(156, 163, 175, 0.32);
+    background: rgba(var(--v-theme-on-surface), 0.18);
     transition: background-color 0.15s ease;
 }
 
@@ -321,22 +332,22 @@ onBeforeUnmount(onResizePointerUp)
     height: 100%;
     min-height: 0;
     overflow: hidden;
-    color: #111827;
-    background: #fff;
-    border: 2px solid rgba(229, 231, 235, 0.72);
+    color: rgb(var(--v-theme-on-surface));
+    background: rgb(var(--v-theme-surface));
+    border: 2px solid rgba(var(--v-theme-on-surface), 0.08);
     border-radius: 12px;
     transition: border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
 }
 
 .canvas-pane--active {
     border-color: rgb(var(--v-theme-primary));
-    box-shadow: 0 0 15px rgba(59, 130, 246, 0.15);
+    box-shadow: 0 0 15px rgba(var(--v-theme-primary), 0.15);
 }
 
 .canvas-pane--dark {
     color: #fff;
     background: #050505;
-    border-color: #111827;
+    border-color: rgba(255, 255, 255, 0.08);
 }
 
 .canvas-pane--dragging {
@@ -350,8 +361,8 @@ onBeforeUnmount(onResizePointerUp)
     height: 38px;
     padding: 0 10px 0 16px;
     flex-shrink: 0;
-    border-bottom: 1px solid #f3f4f6;
-    background: rgba(249, 250, 251, 0.65);
+    border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+    background: rgba(var(--v-theme-on-surface), 0.025);
     cursor: grab;
     user-select: none;
 }
@@ -361,7 +372,7 @@ onBeforeUnmount(onResizePointerUp)
 }
 
 .canvas-pane__bar--dark {
-    border-bottom-color: #1f2937;
+    border-bottom-color: rgba(255, 255, 255, 0.08);
     background: #030712;
 }
 
@@ -370,7 +381,7 @@ onBeforeUnmount(onResizePointerUp)
     align-items: center;
     gap: 8px;
     min-width: 0;
-    color: #6b7280;
+    color: rgba(var(--v-theme-on-surface), 0.58);
     font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.08em;

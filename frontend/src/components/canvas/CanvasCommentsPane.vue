@@ -51,7 +51,7 @@ const comments = [
     flex-direction: column;
     height: 100%;
     padding: 16px;
-    background: #fff;
+    background: rgb(var(--v-theme-surface));
 }
 
 .canvas-comments__header {
@@ -63,14 +63,14 @@ const comments = [
 }
 
 .canvas-comments__header span {
-    color: #111827;
+    color: rgb(var(--v-theme-on-surface));
     font-size: 14px;
     font-weight: 800;
 }
 
 .canvas-comments__sort {
-    background: #f3f4f6 !important;
-    color: #6b7280 !important;
+    background: rgba(var(--v-theme-on-surface), 0.05) !important;
+    color: rgba(var(--v-theme-on-surface), 0.62) !important;
     font-size: 11px;
 }
 
@@ -101,10 +101,10 @@ const comments = [
     align-items: center;
     justify-content: center;
     flex: 0 0 auto;
-    border: 1px solid #bfdbfe;
+    border: 1px solid rgba(var(--v-theme-primary), 0.28);
     border-radius: 50%;
-    background: #eff6ff;
-    color: #2563eb;
+    background: rgba(var(--v-theme-primary), 0.08);
+    color: rgb(var(--v-theme-primary));
     font-size: 12px;
     font-weight: 800;
 }
@@ -121,21 +121,21 @@ const comments = [
 
 .canvas-comments__user {
     margin: 0;
-    color: #111827;
+    color: rgb(var(--v-theme-on-surface));
     font-size: 12px;
     font-weight: 800;
 }
 
 .canvas-comments__user span {
     margin-left: 6px;
-    color: #9ca3af;
+    color: rgba(var(--v-theme-on-surface), 0.48);
     font-size: 10px;
     font-weight: 600;
 }
 
 .canvas-comments__text {
     margin: 4px 0 0;
-    color: #4b5563;
+    color: rgba(var(--v-theme-on-surface), 0.72);
     font-size: 14px;
     line-height: 1.45;
 }
@@ -146,18 +146,18 @@ const comments = [
     gap: 8px;
     margin-top: 12px;
     padding-top: 12px;
-    border-top: 1px solid #f3f4f6;
+    border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);
     flex-shrink: 0;
 }
 
 .canvas-comments__input {
     min-width: 0;
     flex: 1;
-    border: 1px solid #e5e7eb;
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
     border-radius: 999px;
     outline: none;
-    background: #f9fafb;
-    color: #111827;
+    background: rgba(var(--v-theme-on-surface), 0.035);
+    color: rgb(var(--v-theme-on-surface));
     font-size: 12px;
     padding: 8px 12px;
     transition: border-color 0.15s ease, background-color 0.15s ease;
@@ -165,6 +165,6 @@ const comments = [
 
 .canvas-comments__input:focus {
     border-color: rgb(var(--v-theme-primary));
-    background: #fff;
+    background: rgb(var(--v-theme-surface));
 }
 </style>
