@@ -9,12 +9,16 @@ import (
 	"path/filepath"
 
 	"github.com/Aromatic05/Meow/media/internal/config"
+	"github.com/Aromatic05/Meow/media/internal/ffmpeg_executor"
 	"github.com/Aromatic05/Meow/media/internal/frame_rpc"
 	"github.com/Aromatic05/Meow/media/internal/media_proto"
 	"github.com/Aromatic05/Meow/media/internal/media_rpc"
 	"github.com/Aromatic05/Meow/media/internal/media_storage"
+	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
+	"github.com/Aromatic05/Meow/media/internal/pipeline_runner"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_store"
 	"github.com/Aromatic05/Meow/media/internal/progress_reporter"
+	"github.com/Aromatic05/Meow/media/internal/stage_executor"
 	"github.com/Aromatic05/Meow/media/internal/stage_scheduler"
 )
 
@@ -52,11 +56,30 @@ func run() error {
 	defer os.Remove(mediaConfig.Runner.SocketPath)
 
 	reporter := progress_reporter.NewProgressReporter(store)
+	queue := media_rpc.NewPipelineQueue(128)
+	submitter := media_rpc.NewPipelineSubmitter(store, reporter, queue)
+	worker := media_rpc.NewPipelineWorker(
+		store,
+		reporter,
+		queue,
+		mediaConfig.Storage,
+		func(_ pipeline_model.PipelinePlan, paths media_storage.MediaWorkspacePaths) media_rpc.QueuedPipelineRunner {
+			executor := stage_executor.NewLocalStageExecutor(store, reporter, stage_executor.LocalStageExecutorConfig{
+				Paths:   paths,
+				Ffprobe: ffmpeg_executor.NewFfprobeExecutor("ffprobe"),
+				Ffmpeg:  ffmpeg_executor.NewFfmpegExecutor("ffmpeg"),
+			})
+			return pipeline_runner.NewPipelineRunner(store, stage_scheduler.NewStageScheduler(), executor, reporter)
+		},
+	)
+	worker.Start()
+	defer worker.Stop()
+	defer queue.Close()
+
 	handler := media_rpc.NewHandler(media_rpc.HandlerConfig{
-		Store:         store,
-		Reporter:      reporter,
-		Scheduler:     stage_scheduler.NewStageScheduler(),
-		StorageConfig: mediaConfig.Storage,
+		Store:     store,
+		Reporter:  reporter,
+		Submitter: submitter,
 	})
 
 	fmt.Printf("media service listening on %s\n", mediaConfig.Runner.SocketPath)
