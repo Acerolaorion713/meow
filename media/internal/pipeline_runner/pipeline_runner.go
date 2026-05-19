@@ -47,14 +47,18 @@ func (r *MockPipelineRunner) RunPipeline(plan pipeline_model.PipelinePlan) (pipe
 		return pipeline_model.Pipeline{}, err
 	}
 
-	if err := r.store.UpdatePipelineStatus(pipeline.PipelineID, pipeline_model.PIPELINE_STATUS_RUNNING); err != nil {
+	return r.RunQueuedPipeline(pipeline.PipelineID)
+}
+
+func (r *MockPipelineRunner) RunQueuedPipeline(pipelineID string) (pipeline_model.Pipeline, error) {
+	if err := r.store.UpdatePipelineStatus(pipelineID, pipeline_model.PIPELINE_STATUS_RUNNING); err != nil {
 		return pipeline_model.Pipeline{}, err
 	}
-	if err := r.reporter.ReportPipelineStatus(pipeline.PipelineID, pipeline_model.PIPELINE_STATUS_RUNNING); err != nil {
+	if err := r.reporter.ReportPipelineStatus(pipelineID, pipeline_model.PIPELINE_STATUS_RUNNING); err != nil {
 		return pipeline_model.Pipeline{}, err
 	}
 
-	return r.ContinuePipeline(pipeline.PipelineID)
+	return r.ContinuePipeline(pipelineID)
 }
 
 func (r *MockPipelineRunner) ContinuePipeline(pipelineID string) (pipeline_model.Pipeline, error) {
