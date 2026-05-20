@@ -58,28 +58,33 @@ func run() error {
 	reporter := progress_reporter.NewProgressReporter(store)
 	queue := media_rpc.NewPipelineQueue(128)
 	submitter := media_rpc.NewPipelineSubmitter(store, reporter, queue)
+	cancelRegistry := media_rpc.NewPipelineCancelRegistry()
+	canceler := media_rpc.NewPipelineCanceler(store, reporter, cancelRegistry)
+	ffmpegLimiter := ffmpeg_executor.NewFfmpegProcessLimiter(mediaConfig.Runner.MaxFfmpegProcesses)
 	worker := media_rpc.NewPipelineWorker(
 		store,
 		reporter,
-		queue,
 		mediaConfig.Storage,
 		func(_ pipeline_model.PipelinePlan, paths media_storage.MediaWorkspacePaths) media_rpc.QueuedPipelineRunner {
 			executor := stage_executor.NewLocalStageExecutor(store, reporter, stage_executor.LocalStageExecutorConfig{
 				Paths:   paths,
 				Ffprobe: ffmpeg_executor.NewFfprobeExecutor("ffprobe"),
 				Ffmpeg:  ffmpeg_executor.NewFfmpegExecutor("ffmpeg"),
+				Limiter: ffmpegLimiter,
 			})
 			return pipeline_runner.NewPipelineRunner(store, stage_scheduler.NewStageScheduler(), executor, reporter)
 		},
 	)
-	worker.Start()
-	defer worker.Stop()
+	dispatcher := media_rpc.NewPipelineDispatcher(queue, worker, cancelRegistry, mediaConfig.Runner.MaxRunningPipelines)
+	dispatcher.Start()
+	defer dispatcher.Stop()
 	defer queue.Close()
 
 	handler := media_rpc.NewHandler(media_rpc.HandlerConfig{
 		Store:     store,
 		Reporter:  reporter,
 		Submitter: submitter,
+		Canceler:  canceler,
 	})
 
 	fmt.Printf("media service listening on %s\n", mediaConfig.Runner.SocketPath)

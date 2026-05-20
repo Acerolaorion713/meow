@@ -22,6 +22,8 @@ type PipelineStore interface {
 	UpdatePipelineStatusWithError(pipelineID string, status pipeline_model.PipelineStatus, errorMessage string) error
 	UpdateStageStatus(stageID string, status pipeline_model.StageStatus) error
 	UpdateStageStatusWithError(stageID string, status pipeline_model.StageStatus, errorMessage string) error
+	MarkPendingStagesCanceled(pipelineID string) error
+	MarkRunningStageCanceled(pipelineID string) error
 	SkipBlockedStages(pipelineID string, failedOrSkippedStageID string, errorMessage string) ([]pipeline_model.PipelineStage, error)
 	AppendPipelineEvent(event pipeline_model.PipelineEvent) error
 	ListPipelineEvents(pipelineID string) ([]pipeline_model.PipelineEvent, error)
@@ -326,6 +328,38 @@ func (s *SQLitePipelineStore) UpdateStageStatusWithError(stageID string, status 
 		return err
 	}
 	return requireAffectedRow(result, "stage", stageID)
+}
+
+func (s *SQLitePipelineStore) MarkPendingStagesCanceled(pipelineID string) error {
+	stages, err := s.ListStages(pipelineID)
+	if err != nil {
+		return err
+	}
+	for _, stage := range stages {
+		if stage.Status != pipeline_model.STAGE_STATUS_PENDING {
+			continue
+		}
+		if err := s.UpdateStageStatusWithError(stage.StageID, pipeline_model.STAGE_STATUS_CANCELED, "stage canceled"); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *SQLitePipelineStore) MarkRunningStageCanceled(pipelineID string) error {
+	stages, err := s.ListStages(pipelineID)
+	if err != nil {
+		return err
+	}
+	for _, stage := range stages {
+		if stage.Status != pipeline_model.STAGE_STATUS_RUNNING {
+			continue
+		}
+		if err := s.UpdateStageStatusWithError(stage.StageID, pipeline_model.STAGE_STATUS_CANCELED, "stage canceled"); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *SQLitePipelineStore) SkipBlockedStages(pipelineID string, failedOrSkippedStageID string, errorMessage string) ([]pipeline_model.PipelineStage, error) {

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -18,9 +19,11 @@ type Config struct {
 }
 
 type RunnerConfig struct {
-	MediaHome  string
-	SocketPath string
-	StatePath  string
+	MediaHome           string
+	SocketPath          string
+	StatePath           string
+	MaxRunningPipelines int
+	MaxFfmpegProcesses  int
 }
 
 type StorageConfig struct {
@@ -39,9 +42,11 @@ func Load() Config {
 
 	return Config{
 		Runner: RunnerConfig{
-			MediaHome:  mediaHome,
-			SocketPath: socketPath,
-			StatePath:  statePath,
+			MediaHome:           mediaHome,
+			SocketPath:          socketPath,
+			StatePath:           statePath,
+			MaxRunningPipelines: envIntOrDefault("MEOW_MEDIA_MAX_RUNNING_PIPELINES", 1),
+			MaxFfmpegProcesses:  envIntOrDefault("MEOW_MEDIA_MAX_FFMPEG_PROCESSES", 1),
 		},
 		Storage: StorageConfig{
 			MediaHome:      mediaHome,
@@ -52,6 +57,18 @@ func Load() Config {
 			SocketsPath:    childPath(mediaHome, "sockets"),
 		},
 	}
+}
+
+func envIntOrDefault(key string, defaultValue int) int {
+	value := strings.TrimSpace(os.Getenv(key))
+	if value == "" {
+		return defaultValue
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed <= 0 {
+		return defaultValue
+	}
+	return parsed
 }
 
 func envOrDefault(key string, defaultValue string) string {
