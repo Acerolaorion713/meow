@@ -89,20 +89,20 @@ func buildRequest(args []string) (*media_proto.MediaRpcRequest, error) {
 				},
 				Stages: []*media_proto.PipelineStagePlan{
 					{
-						StageId:   pipelineID + "-probe_source",
-						StageType: "probe_source",
+						StageId:   pipelineID + "-prepare_workspace",
+						StageType: "prepare_workspace",
 						Config:    &media_proto.StageConfig{Fields: map[string]string{}},
 					},
 					{
-						StageId:   pipelineID + "-prepare_workspace",
-						StageType: "prepare_workspace",
-						DependsOn: []string{pipelineID + "-probe_source"},
+						StageId:   pipelineID + "-probe_source",
+						StageType: "probe_source",
+						DependsOn: []string{pipelineID + "-prepare_workspace"},
 						Config:    &media_proto.StageConfig{Fields: map[string]string{}},
 					},
 					{
 						StageId:   pipelineID + "-transcode_hls_720p",
 						StageType: "transcode_hls_720p",
-						DependsOn: []string{pipelineID + "-prepare_workspace"},
+						DependsOn: []string{pipelineID + "-probe_source"},
 						Config:    &media_proto.StageConfig{Fields: map[string]string{}},
 					},
 					{

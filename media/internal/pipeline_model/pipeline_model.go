@@ -143,18 +143,18 @@ func NewLocalHlsPipelinePlan(pipelineID string, videoID string, mediaVersion str
 		},
 		Stages: []PipelineStage{
 			{
-				StageID:    pipelineID + "-probe_source",
-				PipelineID: pipelineID,
-				Type:       STAGE_TYPE_PROBE_SOURCE,
-				Status:     STAGE_STATUS_PENDING,
-				Config:     map[string]string{},
-			},
-			{
 				StageID:    pipelineID + "-prepare_workspace",
 				PipelineID: pipelineID,
 				Type:       STAGE_TYPE_PREPARE_WORKSPACE,
 				Status:     STAGE_STATUS_PENDING,
-				DependsOn:  []string{pipelineID + "-probe_source"},
+				Config:     map[string]string{},
+			},
+			{
+				StageID:    pipelineID + "-probe_source",
+				PipelineID: pipelineID,
+				Type:       STAGE_TYPE_PROBE_SOURCE,
+				Status:     STAGE_STATUS_PENDING,
+				DependsOn:  []string{pipelineID + "-prepare_workspace"},
 				Config:     map[string]string{},
 			},
 			{
@@ -162,7 +162,7 @@ func NewLocalHlsPipelinePlan(pipelineID string, videoID string, mediaVersion str
 				PipelineID: pipelineID,
 				Type:       STAGE_TYPE_TRANSCODE_HLS_720P,
 				Status:     STAGE_STATUS_PENDING,
-				DependsOn:  []string{pipelineID + "-prepare_workspace"},
+				DependsOn:  []string{pipelineID + "-probe_source"},
 				Config:     map[string]string{},
 			},
 			{

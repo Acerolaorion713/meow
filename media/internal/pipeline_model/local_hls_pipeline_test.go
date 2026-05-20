@@ -15,11 +15,18 @@ func TestNewLocalHlsPipelinePlanUsesFixedStageOrder(t *testing.T) {
 	}
 
 	wantTypes := []StageType{
-		STAGE_TYPE_PROBE_SOURCE,
 		STAGE_TYPE_PREPARE_WORKSPACE,
+		STAGE_TYPE_PROBE_SOURCE,
 		STAGE_TYPE_TRANSCODE_HLS_720P,
 		STAGE_TYPE_VERIFY_MEDIA_OUTPUTS,
 		STAGE_TYPE_PUBLISH_MEDIA_VERSION,
+	}
+	wantDependsOn := [][]string{
+		nil,
+		{"pipeline-local-prepare_workspace"},
+		{"pipeline-local-probe_source"},
+		{"pipeline-local-transcode_hls_720p"},
+		{"pipeline-local-verify_media_outputs"},
 	}
 
 	if len(plan.Stages) != len(wantTypes) {
@@ -28,6 +35,16 @@ func TestNewLocalHlsPipelinePlanUsesFixedStageOrder(t *testing.T) {
 	for index, wantType := range wantTypes {
 		if plan.Stages[index].Type != wantType {
 			t.Fatalf("plan.Stages[%d].Type = %q, want %q", index, plan.Stages[index].Type, wantType)
+		}
+		gotDepends := plan.Stages[index].DependsOn
+		want := wantDependsOn[index]
+		if len(gotDepends) != len(want) {
+			t.Fatalf("plan.Stages[%d].DependsOn = %#v, want %#v", index, gotDepends, want)
+		}
+		for i := range want {
+			if gotDepends[i] != want[i] {
+				t.Fatalf("plan.Stages[%d].DependsOn = %#v, want %#v", index, gotDepends, want)
+			}
 		}
 	}
 }

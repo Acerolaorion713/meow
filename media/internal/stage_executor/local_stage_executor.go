@@ -145,7 +145,7 @@ func (e *LocalStageExecutor) probeSource(ctx context.Context, stage pipeline_mod
 		}
 		defer e.limiter.Release()
 	}
-	info, err := e.ffprobe.Probe(ctx, e.paths.InputSourcePath, e.paths.ProbeOutputPath)
+	info, err := e.ffprobe.Probe(ctx, e.paths.WorkspaceSourcePath, e.paths.ProbeOutputPath)
 	if err != nil {
 		return err
 	}

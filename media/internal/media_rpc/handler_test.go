@@ -65,6 +65,18 @@ func TestSubmitLocalHlsReturnsQueued(t *testing.T) {
 	}
 }
 
+func TestSubmitLocalHlsDisabledForNonLocalBackend(t *testing.T) {
+	handler := newTestHandler(t)
+	handler.allowSubmitLocalHls = false
+	response := handler.Handle(&media_proto.MediaRpcRequest{
+		RequestId: "request-1", Operation: OperationSubmitLocalHlsPipeline,
+		SubmitLocalHlsPipeline: &media_proto.SubmitLocalHlsPipelineRequest{VideoId: "video_001", MediaVersion: "v1"},
+	})
+	if response.GetOk() || response.GetErrorMessage() == "" {
+		t.Fatalf("expected explicit submit_local_hls rejection: %+v", response)
+	}
+}
+
 func TestSubmitEntrypointsShareSubmitPipelineFlow(t *testing.T) {
 	handler := newTestHandler(t)
 	var count int32
@@ -249,9 +261,9 @@ func localHlsProtoPlan(pipelineID string, videoID string, mediaVersion string) *
 		SourceObject: &media_proto.ObjectRef{Bucket: "inputs", Key: "videos/" + videoID + "/source.mp4"},
 		OutputObject: &media_proto.ObjectRef{Bucket: "objects", Prefix: "videos/" + videoID + "/media/" + mediaVersion + "/"},
 		Stages: []*media_proto.PipelineStagePlan{
-			{StageId: pipelineID + "-probe_source", StageType: string(pipeline_model.STAGE_TYPE_PROBE_SOURCE), Config: &media_proto.StageConfig{Fields: map[string]string{"probe_mode": "quick"}}},
-			{StageId: pipelineID + "-prepare_workspace", StageType: string(pipeline_model.STAGE_TYPE_PREPARE_WORKSPACE), DependsOn: []string{pipelineID + "-probe_source"}, Config: &media_proto.StageConfig{Fields: map[string]string{}}},
-			{StageId: pipelineID + "-transcode_hls_720p", StageType: string(pipeline_model.STAGE_TYPE_TRANSCODE_HLS_720P), DependsOn: []string{pipelineID + "-prepare_workspace"}, Config: &media_proto.StageConfig{Fields: map[string]string{"bitrate": "1800k"}}},
+			{StageId: pipelineID + "-prepare_workspace", StageType: string(pipeline_model.STAGE_TYPE_PREPARE_WORKSPACE), Config: &media_proto.StageConfig{Fields: map[string]string{}}},
+			{StageId: pipelineID + "-probe_source", StageType: string(pipeline_model.STAGE_TYPE_PROBE_SOURCE), DependsOn: []string{pipelineID + "-prepare_workspace"}, Config: &media_proto.StageConfig{Fields: map[string]string{"probe_mode": "quick"}}},
+			{StageId: pipelineID + "-transcode_hls_720p", StageType: string(pipeline_model.STAGE_TYPE_TRANSCODE_HLS_720P), DependsOn: []string{pipelineID + "-probe_source"}, Config: &media_proto.StageConfig{Fields: map[string]string{"bitrate": "1800k"}}},
 			{StageId: pipelineID + "-verify_media_outputs", StageType: string(pipeline_model.STAGE_TYPE_VERIFY_MEDIA_OUTPUTS), DependsOn: []string{pipelineID + "-transcode_hls_720p"}, Config: &media_proto.StageConfig{Fields: map[string]string{}}},
 			{StageId: pipelineID + "-publish_media_version", StageType: string(pipeline_model.STAGE_TYPE_PUBLISH_MEDIA_VERSION), DependsOn: []string{pipelineID + "-verify_media_outputs"}, Config: &media_proto.StageConfig{Fields: map[string]string{}}},
 		},
