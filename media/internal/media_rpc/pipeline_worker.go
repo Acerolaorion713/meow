@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Aromatic05/Meow/media/internal/config"
 	"github.com/Aromatic05/Meow/media/internal/media_storage"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_store"
@@ -18,14 +17,14 @@ type QueuedPipelineRunner interface {
 type QueuedPipelineRunnerFactory func(plan pipeline_model.PipelinePlan, paths media_storage.MediaWorkspacePaths) QueuedPipelineRunner
 
 type PipelineWorker struct {
-	store         pipeline_store.PipelineStore
-	reporter      progress_reporter.ProgressReporter
-	storageConfig config.StorageConfig
-	newRunner     QueuedPipelineRunnerFactory
+	store     pipeline_store.PipelineStore
+	reporter  progress_reporter.ProgressReporter
+	storage   media_storage.MediaStorage
+	newRunner QueuedPipelineRunnerFactory
 }
 
-func NewPipelineWorker(store pipeline_store.PipelineStore, reporter progress_reporter.ProgressReporter, storageConfig config.StorageConfig, newRunner QueuedPipelineRunnerFactory) *PipelineWorker {
-	return &PipelineWorker{store: store, reporter: reporter, storageConfig: storageConfig, newRunner: newRunner}
+func NewPipelineWorker(store pipeline_store.PipelineStore, reporter progress_reporter.ProgressReporter, storage media_storage.MediaStorage, newRunner QueuedPipelineRunnerFactory) *PipelineWorker {
+	return &PipelineWorker{store: store, reporter: reporter, storage: storage, newRunner: newRunner}
 }
 
 func (w *PipelineWorker) RunPipeline(ctx context.Context, pipelineID string) {
@@ -50,7 +49,7 @@ func (w *PipelineWorker) RunPipeline(ctx context.Context, pipelineID string) {
 		w.markPipelineFailed(pipelineID, "queued runner factory is required")
 		return
 	}
-	paths := media_storage.NewMediaWorkspacePaths(w.storageConfig, plan.PipelineID, plan.VideoID, plan.MediaVersion)
+	paths := w.storage.GetWorkspacePaths(plan)
 	runner := w.newRunner(plan, paths)
 	pipeline, err = runner.RunQueuedPipeline(ctx, pipelineID)
 	if err != nil && pipeline.PipelineID == "" {

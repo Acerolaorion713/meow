@@ -4,30 +4,37 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"os"
-	"path/filepath"
-	"strings"
 
 	"github.com/Aromatic05/Meow/media/internal/ffmpeg_executor"
 	"github.com/Aromatic05/Meow/media/internal/media_storage"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
 )
 
+type localFfprobe interface {
+	Probe(ctx context.Context, inputPath string, outputPath string) (ffmpeg_executor.ProbeInfo, error)
+}
+
+type localFfmpeg interface {
+	TranscodeHls720p(ctx context.Context, request ffmpeg_executor.TranscodeHlsRequest, onProgress func(int) error) error
+}
+
 type LocalStageExecutor struct {
 	stageStore StageStore
 	reporter   StageProgressReporter
+	plan       pipeline_model.PipelinePlan
 	paths      media_storage.MediaWorkspacePaths
-	ffprobe    *ffmpeg_executor.FfprobeExecutor
-	ffmpeg     *ffmpeg_executor.FfmpegExecutor
+	storage    media_storage.MediaStorage
+	ffprobe    localFfprobe
+	ffmpeg     localFfmpeg
 	limiter    *ffmpeg_executor.FfmpegProcessLimiter
-	probeInfo  ffmpeg_executor.ProbeInfo
 }
 
 type LocalStageExecutorConfig struct {
+	Plan    pipeline_model.PipelinePlan
 	Paths   media_storage.MediaWorkspacePaths
-	Ffprobe *ffmpeg_executor.FfprobeExecutor
-	Ffmpeg  *ffmpeg_executor.FfmpegExecutor
+	Storage media_storage.MediaStorage
+	Ffprobe localFfprobe
+	Ffmpeg  localFfmpeg
 	Limiter *ffmpeg_executor.FfmpegProcessLimiter
 }
 
@@ -35,7 +42,9 @@ func NewLocalStageExecutor(stageStore StageStore, reporter StageProgressReporter
 	return &LocalStageExecutor{
 		stageStore: stageStore,
 		reporter:   reporter,
+		plan:       config.Plan,
 		paths:      config.Paths,
+		storage:    config.Storage,
 		ffprobe:    config.Ffprobe,
 		ffmpeg:     config.Ffmpeg,
 		limiter:    config.Limiter,
@@ -55,13 +64,25 @@ func (e *LocalStageExecutor) RunStage(ctx context.Context, stage pipeline_model.
 	case pipeline_model.STAGE_TYPE_PROBE_SOURCE:
 		err = e.probeSource(ctx, stage)
 	case pipeline_model.STAGE_TYPE_PREPARE_WORKSPACE:
-		err = PrepareWorkspace(e.paths)
+		if e.storage == nil {
+			err = fmt.Errorf("media storage is required")
+			break
+		}
+		_, err = e.storage.PrepareWorkspace(ctx, e.plan)
 	case pipeline_model.STAGE_TYPE_TRANSCODE_HLS_720P:
 		err = e.transcodeHls720p(ctx, stage)
 	case pipeline_model.STAGE_TYPE_VERIFY_MEDIA_OUTPUTS:
-		err = VerifyMediaOutputs(e.paths)
+		if e.storage == nil {
+			err = fmt.Errorf("media storage is required")
+			break
+		}
+		err = e.storage.VerifyMediaOutputs(ctx, e.plan)
 	case pipeline_model.STAGE_TYPE_PUBLISH_MEDIA_VERSION:
-		err = PublishMediaVersion(e.paths)
+		if e.storage == nil {
+			err = fmt.Errorf("media storage is required")
+			break
+		}
+		err = e.storage.PublishMediaVersion(ctx, e.plan)
 	default:
 		err = fmt.Errorf("unsupported stage type %s", stage.Type)
 	}
@@ -115,8 +136,8 @@ func (e *LocalStageExecutor) markStageFailed(stage pipeline_model.PipelineStage,
 }
 
 func (e *LocalStageExecutor) probeSource(ctx context.Context, stage pipeline_model.PipelineStage) error {
-	if _, err := os.Stat(e.paths.InputSourcePath); err != nil {
-		return err
+	if e.ffprobe == nil {
+		return fmt.Errorf("ffprobe executor is required")
 	}
 	if e.limiter != nil {
 		if err := e.limiter.Acquire(ctx); err != nil {
@@ -128,11 +149,20 @@ func (e *LocalStageExecutor) probeSource(ctx context.Context, stage pipeline_mod
 	if err != nil {
 		return err
 	}
-	e.probeInfo = info
 	return e.reporter.ReportStageMessage(stage.PipelineID, stage.StageID, fmt.Sprintf("source %dx%d %s", info.Width, info.Height, info.CodecName))
 }
 
 func (e *LocalStageExecutor) transcodeHls720p(ctx context.Context, stage pipeline_model.PipelineStage) error {
+	if e.storage == nil {
+		return fmt.Errorf("media storage is required")
+	}
+	if e.ffmpeg == nil {
+		return fmt.Errorf("ffmpeg executor is required")
+	}
+	probeInfo, err := e.storage.ReadProbeInfo(ctx, e.plan)
+	if err != nil {
+		return err
+	}
 	if e.limiter != nil {
 		if err := e.limiter.Acquire(ctx); err != nil {
 			return err
@@ -145,100 +175,10 @@ func (e *LocalStageExecutor) transcodeHls720p(ctx context.Context, stage pipelin
 			InputPath:       e.paths.WorkspaceSourcePath,
 			PlaylistPath:    e.paths.WorkspacePlaylistPath,
 			SegmentPath:     e.paths.WorkspaceSegmentPath,
-			DurationSeconds: e.probeInfo.Duration,
+			DurationSeconds: probeInfo.Duration,
 		},
 		func(progress int) error {
 			return e.reporter.ReportStageProgress(stage.PipelineID, stage.StageID, progress, fmt.Sprintf("%s progress %d", stage.Type, progress))
 		},
 	)
-}
-
-func PrepareWorkspace(paths media_storage.MediaWorkspacePaths) error {
-	if err := os.MkdirAll(paths.WorkspaceHlsPath, 0o755); err != nil {
-		return err
-	}
-	if err := os.Remove(paths.WorkspaceSourcePath); err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	sourcePath, err := filepath.Abs(paths.InputSourcePath)
-	if err != nil {
-		return err
-	}
-	return os.Symlink(sourcePath, paths.WorkspaceSourcePath)
-}
-
-func VerifyMediaOutputs(paths media_storage.MediaWorkspacePaths) error {
-	info, err := os.Stat(paths.WorkspacePlaylistPath)
-	if err != nil {
-		return err
-	}
-	if info.Size() == 0 {
-		return fmt.Errorf("playlist is empty: %s", paths.WorkspacePlaylistPath)
-	}
-
-	entries, err := os.ReadDir(paths.WorkspaceHlsPath)
-	if err != nil {
-		return err
-	}
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		if strings.HasSuffix(entry.Name(), ".ts") {
-			return nil
-		}
-	}
-
-	return fmt.Errorf("no hls segments found in %s", paths.WorkspaceHlsPath)
-}
-
-func PublishMediaVersion(paths media_storage.MediaWorkspacePaths) error {
-	if err := os.RemoveAll(paths.PublishHlsPath); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(paths.PublishHlsPath, 0o755); err != nil {
-		return err
-	}
-	return copyDirectory(paths.WorkspaceHlsPath, paths.PublishHlsPath)
-}
-
-func copyDirectory(sourceDir string, targetDir string) error {
-	entries, err := os.ReadDir(sourceDir)
-	if err != nil {
-		return err
-	}
-	for _, entry := range entries {
-		sourcePath := filepath.Join(sourceDir, entry.Name())
-		targetPath := filepath.Join(targetDir, entry.Name())
-		if entry.IsDir() {
-			if err := os.MkdirAll(targetPath, 0o755); err != nil {
-				return err
-			}
-			if err := copyDirectory(sourcePath, targetPath); err != nil {
-				return err
-			}
-			continue
-		}
-		if err := copyFile(sourcePath, targetPath); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func copyFile(sourcePath string, targetPath string) error {
-	source, err := os.Open(sourcePath)
-	if err != nil {
-		return err
-	}
-	defer source.Close()
-
-	target, err := os.Create(targetPath)
-	if err != nil {
-		return err
-	}
-	defer target.Close()
-
-	_, err = io.Copy(target, source)
-	return err
 }

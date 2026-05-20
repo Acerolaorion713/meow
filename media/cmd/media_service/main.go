@@ -31,7 +31,8 @@ func main() {
 
 func run() error {
 	mediaConfig := config.Load()
-	if _, err := media_storage.Initialize(mediaConfig.Storage); err != nil {
+	localStorage, err := media_storage.Initialize(mediaConfig.Storage)
+	if err != nil {
 		return err
 	}
 
@@ -64,10 +65,12 @@ func run() error {
 	worker := media_rpc.NewPipelineWorker(
 		store,
 		reporter,
-		mediaConfig.Storage,
-		func(_ pipeline_model.PipelinePlan, paths media_storage.MediaWorkspacePaths) media_rpc.QueuedPipelineRunner {
+		localStorage,
+		func(plan pipeline_model.PipelinePlan, paths media_storage.MediaWorkspacePaths) media_rpc.QueuedPipelineRunner {
 			executor := stage_executor.NewLocalStageExecutor(store, reporter, stage_executor.LocalStageExecutorConfig{
+				Plan:    plan,
 				Paths:   paths,
+				Storage: localStorage,
 				Ffprobe: ffmpeg_executor.NewFfprobeExecutor("ffprobe"),
 				Ffmpeg:  ffmpeg_executor.NewFfmpegExecutor("ffmpeg"),
 				Limiter: ffmpegLimiter,
