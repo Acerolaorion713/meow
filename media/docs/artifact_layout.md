@@ -25,6 +25,8 @@ Media 默认使用 `media/.runtime/` 作为开发态根目录。该目录不提�
 
 `workspace/source.mp4` 是指向输入视频的绝对软链接。`probe.json` 是 FFprobe 输出，`output/hls/` 是 FFmpeg HLS 转码结果。
 
+P4 起，`probe.json` 同时作为后续 `transcode_hls_720p` 的持久化输入，stage 不再依赖 executor 实例内存中的 probe 元数据。
+
 ## Published Artifacts
 
 当前本地发布产物路径：
@@ -35,6 +37,8 @@ Media 默认使用 `media/.runtime/` 作为开发态根目录。该目录不提�
 ```
 
 发布阶段会把 workspace 中的 HLS 文件复制到 objects 目录。
+
+P4 起，这些 workspace 准备、校验、发布动作由 `MediaStorage` 边界负责；当前唯一实现为 `LocalMediaStorage`。
 
 ## media_version
 
@@ -50,4 +54,4 @@ Media 默认使用 `media/.runtime/` 作为开发态根目录。该目录不提�
 
 当前 `publish_media_version` 是本地复制：把 workspace HLS 输出复制到本地 objects 目录。
 
-后续接入 OSS 时，应替换 publish 层的存储实现，而不是改动 `PipelineRunner` / `StageScheduler` 的主结构。
+后续接入 OSS 时，应新增 `MediaStorage` 的 OSS 实现，而不是改动 `PipelineRunner` / `StageScheduler` / `StageExecutor` 的主结构。P4 不包含 OSS 接入。

@@ -106,6 +106,14 @@ status=PIPELINE_STATUS_FAILED
 - 默认并发限制：`max_running_pipelines=1`，`max_ffmpeg_processes=1`。
 - 仍不包含 OSS 接入、backend 接入、`resume_pipeline`、服务重启后的 queued 自动重放。
 
+## P4 Scope
+
+- 引入 `MediaStorage` 抽象，当前唯一实现是 `LocalMediaStorage`。
+- `source_object` / `output_object` 继续作为正式协议字段，但 P4 仍只使用本地 `.runtime` 输入、workspace、objects。
+- `probe_source` 产出的 `probe.json` 会被后续 transcode stage 读取，避免依赖单个 executor 实例内存。
+- submit/cancel/dispatcher 语义保持不变。
+- P4 不包含 OSS 实现、backend 接入、`resume_pipeline`、重启后 queued 自动重放。
+
 ## Future Backend Integration
 
 后端未来只需要实现 UDS client：按 frame 格式发送 `MediaRpcRequest`，读取 `MediaRpcResponse`。后端不应直接调用 FFmpeg，也不应直接读写 Media 的 SQLite 状态库。

@@ -76,6 +76,14 @@ go run ./cmd/media_client cancel_pipeline <pipeline_id>
 
 当前仍不包含 OSS 接入、backend 接入、`resume_pipeline` 和重启后 queued 自动重放。
 
+## P4 Storage Boundary
+
+- P4 引入 `MediaStorage` 抽象，当前唯一实现是 `LocalMediaStorage`。
+- `LocalStageExecutor` 只负责 stage 生命周期和 ffprobe/ffmpeg 调用；workspace 准备、输出校验、产物发布由 `LocalMediaStorage` 负责。
+- `source_object` / `output_object` 仍是正式协议字段；P4 不实现 OSS，仍使用本地 `.runtime/inputs`、`.runtime/workspaces`、`.runtime/objects`。
+- `probe_source` 产出的 `probe.json` 是后续 `transcode_hls_720p` 的持久化输入，不再依赖 executor 内存态。
+- submit/cancel/dispatcher 行为在 P4 保持不变；P5 才接入 OSS 输入输出实现。
+
 ## 开发命令
 
 ```sh
