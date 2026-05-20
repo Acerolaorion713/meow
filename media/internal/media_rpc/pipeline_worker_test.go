@@ -24,7 +24,7 @@ func (r fakeQueuedRunner) RunQueuedPipeline(ctx context.Context, pipelineID stri
 }
 
 func TestPipelineWorkerRunsQueuedPipeline(t *testing.T) {
-	store, reporter, storageConfig := openWorkerTestStore(t)
+	store, reporter, storage := openWorkerTestStore(t)
 	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-worker-success", "video_001", "v1")
 	if _, err := store.SavePipeline(plan); err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func TestPipelineWorkerRunsQueuedPipeline(t *testing.T) {
 	}
 
 	runCalled := make(chan string, 1)
-	worker := NewPipelineWorker(store, reporter, storageConfig, func(restored pipeline_model.PipelinePlan, _ media_storage.MediaWorkspacePaths) QueuedPipelineRunner {
+	worker := NewPipelineWorker(store, reporter, storage, func(restored pipeline_model.PipelinePlan, _ media_storage.MediaWorkspacePaths) QueuedPipelineRunner {
 		if restored.SourceObject.Bucket == "" || restored.OutputObject.Bucket == "" {
 			t.Fatalf("restored plan metadata missing: %+v", restored)
 		}
@@ -62,7 +62,7 @@ func TestPipelineWorkerRunsQueuedPipeline(t *testing.T) {
 }
 
 func TestPipelineWorkerMarksFailedWhenRunnerReturnsEmptyPipelineID(t *testing.T) {
-	store, reporter, storageConfig := openWorkerTestStore(t)
+	store, reporter, storage := openWorkerTestStore(t)
 	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-worker-fail", "video_001", "v1")
 	if _, err := store.SavePipeline(plan); err != nil {
 		t.Fatal(err)
@@ -71,7 +71,7 @@ func TestPipelineWorkerMarksFailedWhenRunnerReturnsEmptyPipelineID(t *testing.T)
 		t.Fatal(err)
 	}
 
-	worker := NewPipelineWorker(store, reporter, storageConfig, func(_ pipeline_model.PipelinePlan, _ media_storage.MediaWorkspacePaths) QueuedPipelineRunner {
+	worker := NewPipelineWorker(store, reporter, storage, func(_ pipeline_model.PipelinePlan, _ media_storage.MediaWorkspacePaths) QueuedPipelineRunner {
 		return fakeQueuedRunner{run: func(_ context.Context, _ string) (pipeline_model.Pipeline, error) {
 			return pipeline_model.Pipeline{}, errors.New("runner failed")
 		}}
@@ -88,7 +88,7 @@ func TestPipelineWorkerMarksFailedWhenRunnerReturnsEmptyPipelineID(t *testing.T)
 }
 
 func TestDispatcherRespectsMaxRunningPipelines(t *testing.T) {
-	store, reporter, storageConfig := openWorkerTestStore(t)
+	store, reporter, storage := openWorkerTestStore(t)
 	queue := NewPipelineQueue(8)
 	defer queue.Close()
 
@@ -108,7 +108,7 @@ func TestDispatcherRespectsMaxRunningPipelines(t *testing.T) {
 	var running int32
 	var maxRunning int32
 
-	worker := NewPipelineWorker(store, reporter, storageConfig, func(_ pipeline_model.PipelinePlan, _ media_storage.MediaWorkspacePaths) QueuedPipelineRunner {
+	worker := NewPipelineWorker(store, reporter, storage, func(_ pipeline_model.PipelinePlan, _ media_storage.MediaWorkspacePaths) QueuedPipelineRunner {
 		return fakeQueuedRunner{run: func(_ context.Context, pipelineID string) (pipeline_model.Pipeline, error) {
 			started <- pipelineID
 			current := atomic.AddInt32(&running, 1)
@@ -203,11 +203,12 @@ func TestSubmitterConcurrentSubmissionsReturnQuickly(t *testing.T) {
 	}
 }
 
-func openWorkerTestStore(t *testing.T) (pipeline_store.PipelineStore, progress_reporter.ProgressReporter, config.StorageConfig) {
+func openWorkerTestStore(t *testing.T) (pipeline_store.PipelineStore, progress_reporter.ProgressReporter, media_storage.MediaStorage) {
 	t.Helper()
 	mediaHome := t.TempDir()
 	storageConfig := config.StorageConfig{MediaHome: mediaHome, InputsPath: filepath.Join(mediaHome, "inputs"), WorkspacesPath: filepath.Join(mediaHome, "workspaces"), ObjectsPath: filepath.Join(mediaHome, "objects"), StatePath: filepath.Join(mediaHome, "state"), SocketsPath: filepath.Join(mediaHome, "sockets")}
-	if _, err := media_storage.Initialize(storageConfig); err != nil {
+	storage, err := media_storage.Initialize(storageConfig)
+	if err != nil {
 		t.Fatal(err)
 	}
 	store, err := pipeline_store.OpenPipelineStore(filepath.Join(storageConfig.StatePath, "media.db"))
@@ -215,5 +216,5 @@ func openWorkerTestStore(t *testing.T) (pipeline_store.PipelineStore, progress_r
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	return store, progress_reporter.NewProgressReporter(store), storageConfig
+	return store, progress_reporter.NewProgressReporter(store), storage
 }
