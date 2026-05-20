@@ -12,6 +12,7 @@ message MediaRpcRequest {
   ListPipelineEventsRequest list_pipeline_events = 5;
   RecoverPipelinesRequest recover_pipelines = 6;
   SubmitPipelineRequest submit_pipeline = 7;
+  CancelPipelineRequest cancel_pipeline = 8;
 }
 
 message MediaRpcResponse {
@@ -23,6 +24,7 @@ message MediaRpcResponse {
   ListPipelineEventsResponse list_pipeline_events = 6;
   RecoverPipelinesResponse recover_pipelines = 7;
   SubmitPipelineResponse submit_pipeline = 8;
+  CancelPipelineResponse cancel_pipeline = 9;
 }
 
 message SubmitLocalHlsPipelineRequest {
@@ -120,4 +122,15 @@ message RecoverPipelinesRequest {}
 message RecoverPipelinesResponse {
   int32 recovered_pipelines = 1;
   int32 recovered_stages = 2;
+}
+
+message CancelPipelineRequest {
+  string pipeline_id = 1;
+}
+
+message CancelPipelineResponse {
+  string pipeline_id = 1;
+  string status = 2;
+  bool accepted = 3;
+  string message = 4;
 }

@@ -142,6 +142,14 @@ func buildRequest(args []string) (*media_proto.MediaRpcRequest, error) {
 		}
 		request.Operation = media_rpc.OperationRecoverPipelines
 		request.RecoverPipelines = &media_proto.RecoverPipelinesRequest{}
+	case "cancel_pipeline":
+		if len(args) != 3 {
+			return nil, usage()
+		}
+		request.Operation = media_rpc.OperationCancelPipeline
+		request.CancelPipeline = &media_proto.CancelPipelineRequest{
+			PipelineId: args[2],
+		}
 	default:
 		return nil, usage()
 	}
@@ -212,6 +220,12 @@ func printResponse(response *media_proto.MediaRpcResponse) error {
 		recovery := response.GetRecoverPipelines()
 		fmt.Printf("recovered pipelines: %d\n", recovery.GetRecoveredPipelines())
 		fmt.Printf("recovered stages: %d\n", recovery.GetRecoveredStages())
+	case response.GetCancelPipeline() != nil:
+		cancel := response.GetCancelPipeline()
+		fmt.Printf("pipeline id: %s\n", cancel.GetPipelineId())
+		fmt.Printf("status: %s\n", cancel.GetStatus())
+		fmt.Printf("accepted: %t\n", cancel.GetAccepted())
+		fmt.Printf("message: %s\n", cancel.GetMessage())
 	default:
 		fmt.Println("ok")
 	}
@@ -224,5 +238,6 @@ func usage() error {
   go run ./cmd/media_client submit_pipeline video_001 v1 local-inputs videos/video_001/source.mp4 local-objects videos/video_001/media/v1/
   go run ./cmd/media_client get_pipeline_status <pipeline_id>
   go run ./cmd/media_client list_pipeline_events <pipeline_id>
-  go run ./cmd/media_client recover_pipelines`)
+  go run ./cmd/media_client recover_pipelines
+  go run ./cmd/media_client cancel_pipeline <pipeline_id>`)
 }

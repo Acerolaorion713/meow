@@ -17,6 +17,7 @@ const (
 	OperationGetPipelineStatus      = "get_pipeline_status"
 	OperationListPipelineEvents     = "list_pipeline_events"
 	OperationRecoverPipelines       = "recover_pipelines"
+	OperationCancelPipeline         = "cancel_pipeline"
 )
 
 type PipelineSubmitter interface {
@@ -27,6 +28,7 @@ type Handler struct {
 	store     pipeline_store.PipelineStore
 	reporter  progress_reporter.ProgressReporter
 	submitter PipelineSubmitter
+	canceler  *PipelineCanceler
 	now       func() time.Time
 }
 
@@ -34,6 +36,7 @@ type HandlerConfig struct {
 	Store     pipeline_store.PipelineStore
 	Reporter  progress_reporter.ProgressReporter
 	Submitter PipelineSubmitter
+	Canceler  *PipelineCanceler
 	Now       func() time.Time
 }
 
@@ -42,6 +45,7 @@ func NewHandler(handlerConfig HandlerConfig) *Handler {
 		store:     handlerConfig.Store,
 		reporter:  handlerConfig.Reporter,
 		submitter: handlerConfig.Submitter,
+		canceler:  handlerConfig.Canceler,
 		now:       handlerConfig.Now,
 	}
 	if handler.now == nil {
@@ -74,9 +78,36 @@ func (h *Handler) Handle(request *media_proto.MediaRpcRequest) *media_proto.Medi
 		return h.handleListPipelineEvents(response, request.GetListPipelineEvents())
 	case OperationRecoverPipelines:
 		return h.handleRecoverPipelines(response)
+	case OperationCancelPipeline:
+		return h.handleCancelPipeline(response, request.GetCancelPipeline())
 	default:
 		return fail(response, fmt.Sprintf("unknown operation: %s", request.GetOperation()))
 	}
+}
+
+func (h *Handler) handleCancelPipeline(response *media_proto.MediaRpcResponse, request *media_proto.CancelPipelineRequest) *media_proto.MediaRpcResponse {
+	if request == nil {
+		return fail(response, "cancel_pipeline request is required")
+	}
+	if request.GetPipelineId() == "" {
+		return fail(response, "pipeline_id is required")
+	}
+	if h.canceler == nil {
+		return fail(response, "pipeline canceler is required")
+	}
+
+	result, err := h.canceler.Cancel(request.GetPipelineId())
+	if err != nil {
+		return fail(response, fmt.Sprintf("cancel pipeline %s: %v", request.GetPipelineId(), err))
+	}
+	response.Ok = true
+	response.CancelPipeline = &media_proto.CancelPipelineResponse{
+		PipelineId: result.PipelineID,
+		Status:     string(result.Status),
+		Accepted:   result.Accepted,
+		Message:    result.Message,
+	}
+	return response
 }
 
 func (h *Handler) handleSubmitLocalHlsPipeline(response *media_proto.MediaRpcResponse, request *media_proto.SubmitLocalHlsPipelineRequest) *media_proto.MediaRpcResponse {
