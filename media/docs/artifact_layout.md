@@ -55,3 +55,9 @@ P4 起，这些 workspace 准备、校验、发布动作由 `MediaStorage` 边�
 当前 `publish_media_version` 是本地复制：把 workspace HLS 输出复制到本地 objects 目录。
 
 后续接入 OSS 时，应新增 `MediaStorage` 的 OSS 实现，而不是改动 `PipelineRunner` / `StageScheduler` / `StageExecutor` 的主结构。P4 不包含 OSS 接入。
+
+## P5 Notes
+
+- `OssMediaStorage` is introduced for formal `submit_pipeline` source/download and output publish.
+- FFmpeg still reads and writes local workspace files only; OSS is only for source materialization and publish.
+- P5 does not implement active version switch or playback URL generation.

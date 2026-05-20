@@ -122,3 +122,13 @@ go run ./cmd/media_dev recover_pipelines
 - `docs/rpc_protocol.md`
 - `docs/artifact_layout.md`
 - `docs/examples.md`
+
+## P5 OSS Integration
+
+- Standard HLS stage order is now `prepare_workspace -> probe_source -> transcode_hls_720p -> verify_media_outputs -> publish_media_version`.
+- `prepare_workspace` owns source materialization. `probe_source` no longer downloads source.
+- Default backend remains `local` (`MEOW_MEDIA_STORAGE_BACKEND=local`).
+- `oss` backend is enabled only by explicit config (`MEOW_MEDIA_STORAGE_BACKEND=oss`) and uses `OssMediaStorage`.
+- Media RPC remains UDS + Protobuf frame. No HTTP/TCP media RPC is added.
+- Media accesses OSS internal object endpoint with RS256 internal token (minimal scope by `action/bucket/key`).
+- P5 does not connect backend `MediaRpcClient`, does not switch `active_media_version`, does not generate playback URL, does not implement `resume_pipeline`, and does not replay queued pipelines after restart.

@@ -117,3 +117,12 @@ status=PIPELINE_STATUS_FAILED
 ## Future Backend Integration
 
 后端未来只需要实现 UDS client：按 frame 格式发送 `MediaRpcRequest`，读取 `MediaRpcResponse`。后端不应直接调用 FFmpeg，也不应直接读写 Media 的 SQLite 状态库。
+
+## P5 Update
+
+- `submit_pipeline` can run on `local` or `oss` storage backend.
+- `submit_local_hls_pipeline` remains debug/dev entry; under `oss` backend it returns a clear error requiring local backend.
+- Standard stage order is `prepare_workspace -> probe_source -> transcode_hls_720p -> verify_media_outputs -> publish_media_version`.
+- OSS access is through backend OSS internal HTTP object endpoints with RS256 internal token (`iss/aud/sub/action/bucket/key/iat/exp`, `kid` in header).
+- Token scope is minimal per request: exact `action/bucket/key`.
+- P5 still excludes backend `MediaRpcClient`, `resume_pipeline`, active media version switch, playback URL generation, and queued auto-replay after restart.

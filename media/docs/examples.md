@@ -72,3 +72,22 @@ bash scripts/media_smoke_test.sh --run-hls video_001 v1
 ```
 
 只有传入 `--run-hls` 时脚本才会执行真实 HLS。
+
+## P5 Storage Backend Notes
+
+- Default backend: `local`.
+- Enable OSS backend explicitly:
+
+```bash
+export MEOW_MEDIA_STORAGE_BACKEND=oss
+export MEOW_MEDIA_OSS_ENDPOINT=https://oss.example
+export MEOW_MEDIA_OSS_INTERNAL_BASE_URL=https://oss.example
+export MEOW_MEDIA_OSS_TOKEN_ISSUER=meow-media
+export MEOW_MEDIA_OSS_TOKEN_AUDIENCE=meow-oss-internal
+export MEOW_MEDIA_OSS_PRIVATE_KEY_FILE=/path/to/private.pem
+export MEOW_MEDIA_OSS_KEY_ID=media-kid-1
+export MEOW_MEDIA_OSS_TOKEN_TTL_SECONDS=900
+```
+
+- `submit_pipeline` stays async QUEUED in both backends.
+- `submit_local_hls_pipeline` is for local backend debug path only.
