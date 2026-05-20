@@ -1,0 +1,156 @@
+package media_storage
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/Aromatic05/Meow/media/internal/config"
+	"github.com/Aromatic05/Meow/media/internal/oss_client"
+	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
+)
+
+type fakeObjectClient struct {
+	get func(ctx context.Context, bucket string, key string, targetPath string) error
+	put func(ctx context.Context, bucket string, key string, sourcePath string) error
+}
+
+func (f *fakeObjectClient) GetObject(ctx context.Context, bucket string, key string, targetPath string) error {
+	return f.get(ctx, bucket, key, targetPath)
+}
+func (f *fakeObjectClient) PutObject(ctx context.Context, bucket string, key string, sourcePath string) error {
+	return f.put(ctx, bucket, key, sourcePath)
+}
+func (f *fakeObjectClient) HeadObject(ctx context.Context, bucket string, key string) error {
+	return nil
+}
+func (f *fakeObjectClient) DeleteObject(ctx context.Context, bucket string, key string) error {
+	return nil
+}
+
+func TestOssMediaStoragePrepareWorkspace(t *testing.T) {
+	storage, plan, paths := newOssStoragePlan(t)
+	if _, err := storage.PrepareWorkspace(context.Background(), plan); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(paths.WorkspaceSourcePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Size() == 0 {
+		t.Fatal("source file should be non-empty")
+	}
+}
+
+func TestOssMediaStoragePrepareWorkspaceErrors(t *testing.T) {
+	storage, plan, _ := newOssStoragePlan(t)
+	plan.SourceObject.Bucket = ""
+	if _, err := storage.PrepareWorkspace(context.Background(), plan); err == nil {
+		t.Fatal("expected source object validation error")
+	}
+
+	storage.objectClient = &fakeObjectClient{get: func(ctx context.Context, bucket string, key string, targetPath string) error {
+		return errors.New("get failed")
+	}}
+	plan.SourceObject.Bucket = "src"
+	if _, err := storage.PrepareWorkspace(context.Background(), plan); err == nil {
+		t.Fatal("expected get object error")
+	}
+}
+
+func TestOssMediaStoragePublishMediaVersion(t *testing.T) {
+	uploaded := []string{}
+	storage, plan, paths := newOssStoragePlan(t)
+	storage.objectClient = &fakeObjectClient{
+		get: func(ctx context.Context, bucket string, key string, targetPath string) error { return nil },
+		put: func(ctx context.Context, bucket string, key string, sourcePath string) error {
+			uploaded = append(uploaded, bucket+":"+key)
+			return nil
+		},
+	}
+	if err := os.MkdirAll(paths.WorkspaceHlsPath, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(paths.WorkspacePlaylistPath, []byte("#EXTM3U"), 0o644)
+	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "segment_000.ts"), []byte("ts"), 0o644)
+	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "note.txt"), []byte("ignore"), 0o644)
+	if err := storage.PublishMediaVersion(context.Background(), plan); err != nil {
+		t.Fatal(err)
+	}
+	if len(uploaded) != 2 {
+		t.Fatalf("uploaded=%v", uploaded)
+	}
+}
+
+func TestOssMediaStoragePublishValidationAndCancel(t *testing.T) {
+	storage, plan, paths := newOssStoragePlan(t)
+	plan.OutputObject.Prefix = ""
+	if err := storage.PublishMediaVersion(context.Background(), plan); err == nil {
+		t.Fatal("expected output object validation error")
+	}
+	plan.OutputObject.Prefix = "videos/video_001/media/v1/"
+	_ = os.MkdirAll(paths.WorkspaceHlsPath, 0o755)
+	_ = os.WriteFile(paths.WorkspacePlaylistPath, []byte("#EXTM3U"), 0o644)
+	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "segment_000.ts"), []byte("ts"), 0o644)
+	storage.objectClient = &fakeObjectClient{put: func(ctx context.Context, bucket string, key string, sourcePath string) error {
+		return errors.New("put failed")
+	}}
+	if err := storage.PublishMediaVersion(context.Background(), plan); err == nil {
+		t.Fatal("expected put error")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := storage.PublishMediaVersion(ctx, plan); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context canceled, got %v", err)
+	}
+}
+
+func TestOssMediaStorageReadProbeInfoAndVerifyOutputs(t *testing.T) {
+	storage, plan, paths := newOssStoragePlan(t)
+	_ = os.MkdirAll(paths.WorkspacePath, 0o755)
+	_ = os.WriteFile(paths.ProbeOutputPath, []byte(`{"format":{"duration":"12.34"},"streams":[{"codec_type":"video","codec_name":"h264","width":1280,"height":720}]}`), 0o644)
+	if _, err := storage.ReadProbeInfo(context.Background(), plan); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.MkdirAll(paths.WorkspaceHlsPath, 0o755)
+	_ = os.WriteFile(paths.WorkspacePlaylistPath, []byte("#EXTM3U"), 0o644)
+	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "segment_000.ts"), []byte("ts"), 0o644)
+	if err := storage.VerifyMediaOutputs(context.Background(), plan); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func newOssStoragePlan(t *testing.T) (*OssMediaStorage, pipeline_model.PipelinePlan, MediaWorkspacePaths) {
+	t.Helper()
+	mediaHome := t.TempDir()
+	storageConfig := config.StorageConfig{
+		MediaHome:      mediaHome,
+		InputsPath:     filepath.Join(mediaHome, "inputs"),
+		WorkspacesPath: filepath.Join(mediaHome, "workspaces"),
+		ObjectsPath:    filepath.Join(mediaHome, "objects"),
+		StatePath:      filepath.Join(mediaHome, "state"),
+		SocketsPath:    filepath.Join(mediaHome, "sockets"),
+		Backend:        config.StorageBackendOss,
+	}
+	objectClient := &fakeObjectClient{
+		get: func(ctx context.Context, bucket string, key string, targetPath string) error {
+			if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
+				return err
+			}
+			return os.WriteFile(targetPath, []byte("video"), 0o644)
+		},
+		put: func(ctx context.Context, bucket string, key string, sourcePath string) error { return nil },
+	}
+	storage, err := NewOssMediaStorage(storageConfig, objectClient)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-oss", "video_001", "v1")
+	plan.SourceObject = pipeline_model.ObjectRef{Bucket: "src", Key: "videos/video_001/source.mp4"}
+	plan.OutputObject = pipeline_model.ObjectRef{Bucket: "dst", Prefix: "videos/video_001/media/v1//"}
+	return storage, plan, storage.GetWorkspacePaths(plan)
+}
+
+var _ oss_client.OssObjectClient = (*fakeObjectClient)(nil)
