@@ -1,6 +1,7 @@
 package pipeline_runner
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 
@@ -15,7 +16,7 @@ type recordingExecutor struct {
 	store       *pipeline_store.SQLitePipelineStore
 }
 
-func (e *recordingExecutor) RunStage(stage pipeline_model.PipelineStage) error {
+func (e *recordingExecutor) RunStage(_ context.Context, stage pipeline_model.PipelineStage) error {
 	e.ranStageIDs = append(e.ranStageIDs, stage.StageID)
 	if err := e.store.UpdateStageStatus(stage.StageID, pipeline_model.STAGE_STATUS_RUNNING); err != nil {
 		return err
@@ -77,7 +78,7 @@ func TestRunnerCanContinueFromPartialSucceededPipeline(t *testing.T) {
 	executor := &recordingExecutor{store: store}
 	runner := NewPipelineRunner(store, stage_scheduler.NewStageScheduler(), executor, reporter)
 
-	pipeline, err := runner.ContinuePipeline(plan.PipelineID)
+	pipeline, err := runner.ContinuePipeline(context.Background(), plan.PipelineID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -64,6 +64,17 @@ wait_for_socket() {
     exit 1
 }
 
+run_recover_with_retry() {
+    for _ in {1..20}; do
+        if go run ./cmd/media_client recover_pipelines; then
+            return
+        fi
+        sleep 0.1
+    done
+    echo "[media-smoke] recover_pipelines failed after retries" >&2
+    exit 1
+}
+
 parse_args "$@"
 trap cleanup EXIT
 
@@ -81,7 +92,7 @@ SERVICE_PID="$!"
 wait_for_socket "${SOCKET_PATH}"
 
 echo "[media-smoke] running recover_pipelines"
-go run ./cmd/media_client recover_pipelines
+run_recover_with_retry
 
 if [[ "${RUN_HLS}" -eq 1 ]]; then
     INPUT_PATH=".runtime/inputs/videos/${HLS_VIDEO_ID}/source.mp4"

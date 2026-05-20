@@ -1,6 +1,7 @@
 package pipeline_runner
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,7 +14,7 @@ import (
 
 type failingRunnerExecutor struct{}
 
-func (f failingRunnerExecutor) RunStage(stage pipeline_model.PipelineStage) error {
+func (f failingRunnerExecutor) RunStage(_ context.Context, stage pipeline_model.PipelineStage) error {
 	return filepath.ErrBadPattern
 }
 
@@ -30,7 +31,7 @@ func TestPipelineRunnerMarksPipelineFailedWhenExecutorReturnsError(t *testing.T)
 		reporter,
 	)
 
-	pipeline, err := runner.RunPipeline(plan)
+	pipeline, err := runner.RunPipeline(context.Background(), plan)
 	if err == nil {
 		t.Fatal("RunPipeline() error = nil, want error")
 	}

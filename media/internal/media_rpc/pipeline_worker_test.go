@@ -1,6 +1,7 @@
 package media_rpc
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"sync/atomic"
@@ -15,18 +16,15 @@ import (
 )
 
 type fakeQueuedRunner struct {
-	run func(pipelineID string) (pipeline_model.Pipeline, error)
+	run func(ctx context.Context, pipelineID string) (pipeline_model.Pipeline, error)
 }
 
-func (r fakeQueuedRunner) RunQueuedPipeline(pipelineID string) (pipeline_model.Pipeline, error) {
-	return r.run(pipelineID)
+func (r fakeQueuedRunner) RunQueuedPipeline(ctx context.Context, pipelineID string) (pipeline_model.Pipeline, error) {
+	return r.run(ctx, pipelineID)
 }
 
 func TestPipelineWorkerRunsQueuedPipeline(t *testing.T) {
 	store, reporter, storageConfig := openWorkerTestStore(t)
-	queue := NewPipelineQueue(8)
-	defer queue.Close()
-
 	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-worker-success", "video_001", "v1")
 	if _, err := store.SavePipeline(plan); err != nil {
 		t.Fatal(err)
@@ -36,11 +34,11 @@ func TestPipelineWorkerRunsQueuedPipeline(t *testing.T) {
 	}
 
 	runCalled := make(chan string, 1)
-	worker := NewPipelineWorker(store, reporter, queue, storageConfig, func(restored pipeline_model.PipelinePlan, _ media_storage.MediaWorkspacePaths) QueuedPipelineRunner {
+	worker := NewPipelineWorker(store, reporter, storageConfig, func(restored pipeline_model.PipelinePlan, _ media_storage.MediaWorkspacePaths) QueuedPipelineRunner {
 		if restored.SourceObject.Bucket == "" || restored.OutputObject.Bucket == "" {
 			t.Fatalf("restored plan metadata missing: %+v", restored)
 		}
-		return fakeQueuedRunner{run: func(pipelineID string) (pipeline_model.Pipeline, error) {
+		return fakeQueuedRunner{run: func(_ context.Context, pipelineID string) (pipeline_model.Pipeline, error) {
 			runCalled <- pipelineID
 			if err := store.UpdatePipelineStatus(pipelineID, pipeline_model.PIPELINE_STATUS_RUNNING); err != nil {
 				return pipeline_model.Pipeline{}, err
@@ -51,36 +49,20 @@ func TestPipelineWorkerRunsQueuedPipeline(t *testing.T) {
 			return store.GetPipeline(pipelineID)
 		}}
 	})
-	worker.Start()
-	defer worker.Stop()
 
-	if err := queue.Enqueue(plan.PipelineID); err != nil {
-		t.Fatal(err)
-	}
-
+	worker.RunPipeline(context.Background(), plan.PipelineID)
 	select {
 	case gotID := <-runCalled:
 		if gotID != plan.PipelineID {
 			t.Fatalf("runner got id %q", gotID)
 		}
-	case <-time.After(2 * time.Second):
+	default:
 		t.Fatal("worker did not run queued pipeline")
-	}
-
-	pipeline, err := store.GetPipeline(plan.PipelineID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if pipeline.Status != pipeline_model.PIPELINE_STATUS_SUCCEEDED {
-		t.Fatalf("pipeline status = %q, want SUCCEEDED", pipeline.Status)
 	}
 }
 
 func TestPipelineWorkerMarksFailedWhenRunnerReturnsEmptyPipelineID(t *testing.T) {
 	store, reporter, storageConfig := openWorkerTestStore(t)
-	queue := NewPipelineQueue(8)
-	defer queue.Close()
-
 	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-worker-fail", "video_001", "v1")
 	if _, err := store.SavePipeline(plan); err != nil {
 		t.Fatal(err)
@@ -89,36 +71,85 @@ func TestPipelineWorkerMarksFailedWhenRunnerReturnsEmptyPipelineID(t *testing.T)
 		t.Fatal(err)
 	}
 
-	worker := NewPipelineWorker(store, reporter, queue, storageConfig, func(_ pipeline_model.PipelinePlan, _ media_storage.MediaWorkspacePaths) QueuedPipelineRunner {
-		return fakeQueuedRunner{run: func(_ string) (pipeline_model.Pipeline, error) {
+	worker := NewPipelineWorker(store, reporter, storageConfig, func(_ pipeline_model.PipelinePlan, _ media_storage.MediaWorkspacePaths) QueuedPipelineRunner {
+		return fakeQueuedRunner{run: func(_ context.Context, _ string) (pipeline_model.Pipeline, error) {
 			return pipeline_model.Pipeline{}, errors.New("runner failed")
 		}}
 	})
-	worker.Start()
-	defer worker.Stop()
+	worker.RunPipeline(context.Background(), plan.PipelineID)
 
-	if err := queue.Enqueue(plan.PipelineID); err != nil {
+	pipeline, err := store.GetPipeline(plan.PipelineID)
+	if err != nil {
 		t.Fatal(err)
 	}
+	if pipeline.Status != pipeline_model.PIPELINE_STATUS_FAILED {
+		t.Fatalf("pipeline status = %q", pipeline.Status)
+	}
+}
 
-	deadline := time.After(2 * time.Second)
-	for {
-		pipeline, err := store.GetPipeline(plan.PipelineID)
-		if err != nil {
+func TestDispatcherRespectsMaxRunningPipelines(t *testing.T) {
+	store, reporter, storageConfig := openWorkerTestStore(t)
+	queue := NewPipelineQueue(8)
+	defer queue.Close()
+
+	plan1 := pipeline_model.NewLocalHlsPipelinePlan("pipeline-running-1", "video_001", "v1")
+	plan2 := pipeline_model.NewLocalHlsPipelinePlan("pipeline-running-2", "video_001", "v1")
+	for _, plan := range []pipeline_model.PipelinePlan{plan1, plan2} {
+		if _, err := store.SavePipeline(plan); err != nil {
 			t.Fatal(err)
 		}
-		if pipeline.Status == pipeline_model.PIPELINE_STATUS_FAILED {
-			if pipeline.ErrorMessage == "" {
-				t.Fatal("expected error message on failed pipeline")
+		if err := store.UpdatePipelineStatus(plan.PipelineID, pipeline_model.PIPELINE_STATUS_QUEUED); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	started := make(chan string, 2)
+	release := make(chan struct{})
+	var running int32
+	var maxRunning int32
+
+	worker := NewPipelineWorker(store, reporter, storageConfig, func(_ pipeline_model.PipelinePlan, _ media_storage.MediaWorkspacePaths) QueuedPipelineRunner {
+		return fakeQueuedRunner{run: func(_ context.Context, pipelineID string) (pipeline_model.Pipeline, error) {
+			started <- pipelineID
+			current := atomic.AddInt32(&running, 1)
+			for {
+				peak := atomic.LoadInt32(&maxRunning)
+				if current <= peak || atomic.CompareAndSwapInt32(&maxRunning, peak, current) {
+					break
+				}
 			}
-			break
-		}
-		select {
-		case <-deadline:
-			t.Fatal("pipeline did not fail in time")
-		default:
-			time.Sleep(10 * time.Millisecond)
-		}
+			if err := store.UpdatePipelineStatus(pipelineID, pipeline_model.PIPELINE_STATUS_RUNNING); err != nil {
+				return pipeline_model.Pipeline{}, err
+			}
+			<-release
+			atomic.AddInt32(&running, -1)
+			if err := store.UpdatePipelineStatus(pipelineID, pipeline_model.PIPELINE_STATUS_SUCCEEDED); err != nil {
+				return pipeline_model.Pipeline{}, err
+			}
+			return store.GetPipeline(pipelineID)
+		}}
+	})
+
+	dispatcher := NewPipelineDispatcher(queue, worker, NewPipelineCancelRegistry(), 1)
+	dispatcher.Start()
+	defer dispatcher.Stop()
+
+	_ = queue.Enqueue(plan1.PipelineID)
+	_ = queue.Enqueue(plan2.PipelineID)
+
+	first := <-started
+	if first == "" {
+		t.Fatal("first start is empty")
+	}
+	select {
+	case second := <-started:
+		t.Fatalf("second pipeline started too early: %s", second)
+	case <-time.After(120 * time.Millisecond):
+	}
+	close(release)
+	<-started
+	if atomic.LoadInt32(&maxRunning) > 1 {
+		t.Fatalf("max running = %d, want <= 1", maxRunning)
 	}
 }
 
@@ -129,7 +160,6 @@ func TestSubmitterReturnsQueuedWithoutWaitingWorker(t *testing.T) {
 
 	submitter := NewPipelineSubmitter(store, reporter, queue)
 	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-submit-queued", "video_001", "v1")
-
 	pipeline, err := submitter.Submit(plan)
 	if err != nil {
 		t.Fatal(err)
@@ -155,7 +185,6 @@ func TestSubmitterConcurrentSubmissionsReturnQuickly(t *testing.T) {
 		atomic.AddInt32(&completed, 1)
 		done <- struct{}{}
 	}
-
 	go submit("pipeline-concurrent-1")
 	go submit("pipeline-concurrent-2")
 

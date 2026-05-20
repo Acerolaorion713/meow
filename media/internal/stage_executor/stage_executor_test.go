@@ -1,6 +1,7 @@
 package stage_executor
 
 import (
+	"context"
 	"testing"
 
 	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
@@ -43,7 +44,7 @@ func TestMockStageExecutorFailurePath(t *testing.T) {
 		FailStageType: pipeline_model.STAGE_TYPE_TRANSCODE_HLS,
 	})
 
-	if err := executor.RunStage(stage); err != nil {
+	if err := executor.RunStage(context.Background(), stage); err != nil {
 		t.Fatal(err)
 	}
 

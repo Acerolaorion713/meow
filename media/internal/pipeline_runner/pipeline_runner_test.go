@@ -1,6 +1,8 @@
 package pipeline_runner
 
 import (
+	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -24,7 +26,7 @@ func TestPipelineRunnerSuccessPath(t *testing.T) {
 		reporter,
 	)
 
-	pipeline, err := runner.RunPipeline(plan)
+	pipeline, err := runner.RunPipeline(context.Background(), plan)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +61,7 @@ func TestPipelineRunnerFailurePropagation(t *testing.T) {
 		reporter,
 	)
 
-	pipeline, err := runner.RunPipeline(plan)
+	pipeline, err := runner.RunPipeline(context.Background(), plan)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +85,7 @@ func TestPipelineRunnerDoesNotExecuteStagesAfterFailedDependency(t *testing.T) {
 		reporter,
 	)
 
-	if _, err := runner.RunPipeline(plan); err != nil {
+	if _, err := runner.RunPipeline(context.Background(), plan); err != nil {
 		t.Fatal(err)
 	}
 
@@ -112,4 +114,55 @@ func openRunnerTestStore(t *testing.T) *pipeline_store.SQLitePipelineStore {
 		t.Fatal(err)
 	}
 	return store
+}
+
+type blockingExecutor struct {
+	store   pipeline_store.PipelineStore
+	started chan struct{}
+}
+
+func (e blockingExecutor) RunStage(ctx context.Context, stage pipeline_model.PipelineStage) error {
+	if err := e.store.UpdateStageStatus(stage.StageID, pipeline_model.STAGE_STATUS_RUNNING); err != nil {
+		return err
+	}
+	if e.started != nil {
+		e.started <- struct{}{}
+	}
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func TestPipelineRunnerContextCancellationMarksCanceled(t *testing.T) {
+	store := openRunnerTestStore(t)
+	defer store.Close()
+	plan := pipeline_model.NewMockPipelinePlan("pipeline-cancel")
+	reporter := progress_reporter.NewProgressReporter(store)
+	started := make(chan struct{}, 1)
+	runner := NewPipelineRunner(store, stage_scheduler.NewStageScheduler(), blockingExecutor{store: store, started: started}, reporter)
+
+	if _, err := store.SavePipeline(plan); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpdatePipelineStatus(plan.PipelineID, pipeline_model.PIPELINE_STATUS_QUEUED); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		_, err := runner.RunQueuedPipeline(ctx, plan.PipelineID)
+		done <- err
+	}()
+	<-started
+	cancel()
+	err := <-done
+	if err != nil && !errors.Is(err, context.Canceled) {
+		t.Fatalf("unexpected err: %v", err)
+	}
+	pipeline, err := store.GetPipeline(plan.PipelineID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pipeline.Status != pipeline_model.PIPELINE_STATUS_CANCELED {
+		t.Fatalf("pipeline status = %s", pipeline.Status)
+	}
 }

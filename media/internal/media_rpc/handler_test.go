@@ -131,6 +131,89 @@ func TestGetPipelineStatusAndEvents(t *testing.T) {
 	}
 }
 
+func TestCancelQueuedPipeline(t *testing.T) {
+	handler := newTestHandler(t)
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-cancel-queued", "video_001", "v1")
+	if _, err := handler.store.SavePipeline(plan); err != nil {
+		t.Fatal(err)
+	}
+	if err := handler.store.UpdatePipelineStatus(plan.PipelineID, pipeline_model.PIPELINE_STATUS_QUEUED); err != nil {
+		t.Fatal(err)
+	}
+	response := handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-cancel-queued", Operation: OperationCancelPipeline, CancelPipeline: &media_proto.CancelPipelineRequest{PipelineId: plan.PipelineID}})
+	if !response.GetOk() || !response.GetCancelPipeline().GetAccepted() {
+		t.Fatalf("unexpected cancel response: %+v", response)
+	}
+	pipeline, err := handler.store.GetPipeline(plan.PipelineID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pipeline.Status != pipeline_model.PIPELINE_STATUS_CANCELED {
+		t.Fatalf("pipeline status = %s", pipeline.Status)
+	}
+	stages, err := handler.store.ListStages(plan.PipelineID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stage := range stages {
+		if stage.Status != pipeline_model.STAGE_STATUS_CANCELED {
+			t.Fatalf("stage %s status = %s", stage.StageID, stage.Status)
+		}
+	}
+	events := handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-events", Operation: OperationListPipelineEvents, ListPipelineEvents: &media_proto.ListPipelineEventsRequest{PipelineId: plan.PipelineID}})
+	if !events.GetOk() || len(events.GetListPipelineEvents().GetEvents()) == 0 {
+		t.Fatalf("cancel events missing: %+v", events)
+	}
+}
+
+func TestCancelRunningPipelineAndRepeatedCancel(t *testing.T) {
+	handler := newTestHandler(t)
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-cancel-running", "video_001", "v1")
+	if _, err := handler.store.SavePipeline(plan); err != nil {
+		t.Fatal(err)
+	}
+	_ = handler.store.UpdatePipelineStatus(plan.PipelineID, pipeline_model.PIPELINE_STATUS_QUEUED)
+	_ = handler.store.UpdatePipelineStatus(plan.PipelineID, pipeline_model.PIPELINE_STATUS_RUNNING)
+	canceled := make(chan struct{}, 1)
+	handler.canceler.registry.Register(plan.PipelineID, func() { canceled <- struct{}{} })
+
+	first := handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-cancel-running-1", Operation: OperationCancelPipeline, CancelPipeline: &media_proto.CancelPipelineRequest{PipelineId: plan.PipelineID}})
+	if !first.GetOk() || !first.GetCancelPipeline().GetAccepted() || first.GetCancelPipeline().GetStatus() != string(pipeline_model.PIPELINE_STATUS_CANCELING) {
+		t.Fatalf("first cancel response: %+v", first)
+	}
+	select {
+	case <-canceled:
+	default:
+		t.Fatal("running registry cancel not triggered")
+	}
+
+	second := handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-cancel-running-2", Operation: OperationCancelPipeline, CancelPipeline: &media_proto.CancelPipelineRequest{PipelineId: plan.PipelineID}})
+	if !second.GetOk() || !second.GetCancelPipeline().GetAccepted() || second.GetCancelPipeline().GetStatus() != string(pipeline_model.PIPELINE_STATUS_CANCELING) {
+		t.Fatalf("second cancel response: %+v", second)
+	}
+}
+
+func TestCancelTerminalAndUnknownPipeline(t *testing.T) {
+	handler := newTestHandler(t)
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-cancel-terminal", "video_001", "v1")
+	if _, err := handler.store.SavePipeline(plan); err != nil {
+		t.Fatal(err)
+	}
+	_ = handler.store.UpdatePipelineStatus(plan.PipelineID, pipeline_model.PIPELINE_STATUS_QUEUED)
+	_ = handler.store.UpdatePipelineStatus(plan.PipelineID, pipeline_model.PIPELINE_STATUS_RUNNING)
+	_ = handler.store.UpdatePipelineStatus(plan.PipelineID, pipeline_model.PIPELINE_STATUS_SUCCEEDED)
+
+	terminal := handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-cancel-terminal", Operation: OperationCancelPipeline, CancelPipeline: &media_proto.CancelPipelineRequest{PipelineId: plan.PipelineID}})
+	if !terminal.GetOk() || terminal.GetCancelPipeline().GetAccepted() {
+		t.Fatalf("terminal cancel response: %+v", terminal)
+	}
+
+	unknown := handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-cancel-unknown", Operation: OperationCancelPipeline, CancelPipeline: &media_proto.CancelPipelineRequest{PipelineId: "missing"}})
+	if unknown.GetOk() {
+		t.Fatalf("unknown cancel should fail: %+v", unknown)
+	}
+}
+
 func newTestHandler(t *testing.T) *Handler {
 	t.Helper()
 	mediaHome := t.TempDir()
@@ -145,7 +228,10 @@ func newTestHandler(t *testing.T) *Handler {
 	t.Cleanup(func() { _ = store.Close() })
 
 	queue := NewPipelineQueue(16)
-	return NewHandler(HandlerConfig{Store: store, Reporter: progress_reporter.NewProgressReporter(store), Submitter: NewPipelineSubmitter(store, progress_reporter.NewProgressReporter(store), queue)})
+	reporter := progress_reporter.NewProgressReporter(store)
+	registry := NewPipelineCancelRegistry()
+	canceler := NewPipelineCanceler(store, reporter, registry)
+	return NewHandler(HandlerConfig{Store: store, Reporter: reporter, Submitter: NewPipelineSubmitter(store, reporter, queue), Canceler: canceler})
 }
 
 func savePlan(t *testing.T, store pipeline_store.PipelineStore, plan pipeline_model.PipelinePlan) {
