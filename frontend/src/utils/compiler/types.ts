@@ -61,10 +61,13 @@ export interface HtmlNode {
 }
 
 export interface TutorialStep {
+    id?: string
     title: string
     meta: MetaNode | Record<string, unknown>
     content: string
     htmlContent: string
     briefHtmlContent: string | null
     metaRaw: string
+    startMs?: number
+    endMs?: number
 }
