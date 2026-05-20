@@ -20,6 +20,9 @@ func (e *FfmpegExecutor) TranscodeHls720p(ctx context.Context, request Transcode
 	if _, err := exec.LookPath(e.binaryPath); err != nil {
 		return err
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 
 	args := []string{
 		"-y",
@@ -56,10 +59,16 @@ func (e *FfmpegExecutor) TranscodeHls720p(ctx context.Context, request Transcode
 		}
 	}
 	if err := scanner.Err(); err != nil {
+		if cancelErr := ctx.Err(); cancelErr != nil {
+			return cancelErr
+		}
 		return err
 	}
 
 	if err := cmd.Wait(); err != nil {
+		if cancelErr := ctx.Err(); cancelErr != nil {
+			return cancelErr
+		}
 		return fmt.Errorf("ffmpeg failed: %w: %s", err, summarize(stderr.String()))
 	}
 	return nil

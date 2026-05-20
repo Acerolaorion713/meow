@@ -27,6 +27,9 @@ func (e *FfprobeExecutor) Probe(ctx context.Context, inputPath string, outputPat
 	if _, err := exec.LookPath(e.binaryPath); err != nil {
 		return ProbeInfo{}, err
 	}
+	if err := ctx.Err(); err != nil {
+		return ProbeInfo{}, err
+	}
 
 	args := []string{
 		"-v", "error",
@@ -42,6 +45,9 @@ func (e *FfprobeExecutor) Probe(ctx context.Context, inputPath string, outputPat
 	cmd.Stderr = &stderr
 
 	if err := cmd.Run(); err != nil {
+		if cancelErr := ctx.Err(); cancelErr != nil {
+			return ProbeInfo{}, cancelErr
+		}
 		return ProbeInfo{}, fmt.Errorf("ffprobe failed: %w: %s", err, summarize(stderr.String()))
 	}
 
