@@ -25,19 +25,21 @@ type PipelineSubmitter interface {
 }
 
 type Handler struct {
-	store     pipeline_store.PipelineStore
-	reporter  progress_reporter.ProgressReporter
-	submitter PipelineSubmitter
-	canceler  *PipelineCanceler
-	now       func() time.Time
+	store               pipeline_store.PipelineStore
+	reporter            progress_reporter.ProgressReporter
+	submitter           PipelineSubmitter
+	canceler            *PipelineCanceler
+	now                 func() time.Time
+	allowSubmitLocalHls bool
 }
 
 type HandlerConfig struct {
-	Store     pipeline_store.PipelineStore
-	Reporter  progress_reporter.ProgressReporter
-	Submitter PipelineSubmitter
-	Canceler  *PipelineCanceler
-	Now       func() time.Time
+	Store                 pipeline_store.PipelineStore
+	Reporter              progress_reporter.ProgressReporter
+	Submitter             PipelineSubmitter
+	Canceler              *PipelineCanceler
+	Now                   func() time.Time
+	DisableSubmitLocalHls bool
 }
 
 func NewHandler(handlerConfig HandlerConfig) *Handler {
@@ -51,6 +53,7 @@ func NewHandler(handlerConfig HandlerConfig) *Handler {
 	if handler.now == nil {
 		handler.now = func() time.Time { return time.Now().UTC() }
 	}
+	handler.allowSubmitLocalHls = !handlerConfig.DisableSubmitLocalHls
 	return handler
 }
 
@@ -111,6 +114,9 @@ func (h *Handler) handleCancelPipeline(response *media_proto.MediaRpcResponse, r
 }
 
 func (h *Handler) handleSubmitLocalHlsPipeline(response *media_proto.MediaRpcResponse, request *media_proto.SubmitLocalHlsPipelineRequest) *media_proto.MediaRpcResponse {
+	if !h.allowSubmitLocalHls {
+		return fail(response, "submit_local_hls_pipeline requires local storage backend")
+	}
 	if request == nil {
 		return fail(response, "submit_local_hls_pipeline request is required")
 	}

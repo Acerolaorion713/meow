@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 
@@ -14,6 +15,8 @@ import (
 	"github.com/Aromatic05/Meow/media/internal/media_proto"
 	"github.com/Aromatic05/Meow/media/internal/media_rpc"
 	"github.com/Aromatic05/Meow/media/internal/media_storage"
+	"github.com/Aromatic05/Meow/media/internal/oss_auth"
+	"github.com/Aromatic05/Meow/media/internal/oss_client"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_runner"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_store"
@@ -31,7 +34,13 @@ func main() {
 
 func run() error {
 	mediaConfig := config.Load()
-	localStorage, err := media_storage.Initialize(mediaConfig.Storage)
+	if err := mediaConfig.Validate(); err != nil {
+		return err
+	}
+	if _, err := media_storage.Initialize(mediaConfig.Storage); err != nil {
+		return err
+	}
+	storage, err := buildMediaStorage(mediaConfig)
 	if err != nil {
 		return err
 	}
@@ -65,12 +74,12 @@ func run() error {
 	worker := media_rpc.NewPipelineWorker(
 		store,
 		reporter,
-		localStorage,
+		storage,
 		func(plan pipeline_model.PipelinePlan, paths media_storage.MediaWorkspacePaths) media_rpc.QueuedPipelineRunner {
 			executor := stage_executor.NewLocalStageExecutor(store, reporter, stage_executor.LocalStageExecutorConfig{
 				Plan:    plan,
 				Paths:   paths,
-				Storage: localStorage,
+				Storage: storage,
 				Ffprobe: ffmpeg_executor.NewFfprobeExecutor("ffprobe"),
 				Ffmpeg:  ffmpeg_executor.NewFfmpegExecutor("ffmpeg"),
 				Limiter: ffmpegLimiter,
@@ -84,10 +93,11 @@ func run() error {
 	defer queue.Close()
 
 	handler := media_rpc.NewHandler(media_rpc.HandlerConfig{
-		Store:     store,
-		Reporter:  reporter,
-		Submitter: submitter,
-		Canceler:  canceler,
+		Store:                 store,
+		Reporter:              reporter,
+		Submitter:             submitter,
+		Canceler:              canceler,
+		DisableSubmitLocalHls: mediaConfig.Storage.Backend == config.StorageBackendOss,
 	})
 
 	fmt.Printf("media service listening on %s\n", mediaConfig.Runner.SocketPath)
@@ -97,6 +107,32 @@ func run() error {
 			return err
 		}
 		go handleConnection(conn, handler)
+	}
+}
+
+func buildMediaStorage(mediaConfig config.Config) (media_storage.MediaStorage, error) {
+	switch mediaConfig.Storage.Backend {
+	case "", config.StorageBackendLocal:
+		return media_storage.NewLocalMediaStorage(mediaConfig.Storage), nil
+	case config.StorageBackendOss:
+		privateKey, err := mediaConfig.Oss.LoadPrivateKey()
+		if err != nil {
+			return nil, err
+		}
+		signer, err := oss_auth.NewMediaInternalTokenSigner(oss_auth.MediaInternalTokenSignerConfig{
+			Issuer: mediaConfig.Oss.TokenIssuer, Audience: mediaConfig.Oss.TokenAudience, KeyID: mediaConfig.Oss.KeyID,
+			TTL: mediaConfig.Oss.TokenTTL(), PrivateKey: privateKey,
+		})
+		if err != nil {
+			return nil, err
+		}
+		client, err := oss_client.NewHttpOssObjectClient(mediaConfig.Oss.InternalBaseURL, &http.Client{}, signer)
+		if err != nil {
+			return nil, err
+		}
+		return media_storage.NewOssMediaStorage(mediaConfig.Storage, client)
+	default:
+		return nil, fmt.Errorf("invalid storage backend %q", mediaConfig.Storage.Backend)
 	}
 }
 
