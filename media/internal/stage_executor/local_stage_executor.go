@@ -2,6 +2,7 @@ package stage_executor
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -65,6 +66,9 @@ func (e *LocalStageExecutor) RunStage(ctx context.Context, stage pipeline_model.
 		err = fmt.Errorf("unsupported stage type %s", stage.Type)
 	}
 	if err != nil {
+		if errors.Is(err, context.Canceled) {
+			return err
+		}
 		return e.markStageFailed(stage, err)
 	}
 
