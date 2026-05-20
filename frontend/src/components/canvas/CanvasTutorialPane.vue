@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useCopyCode } from 'markdown-it-copy-code'
 import { parseDSL, TutorialCompileError } from '@/utils/compiler'
-import { timestampToMilliseconds } from '@/utils/compiler/parser'
+import { parseTimestampToMs } from '@/utils/time'
 
 interface RenderedStep {
     order: number
@@ -26,8 +26,8 @@ const props = defineProps<{
 const emit = defineEmits<{
     'update:activePage': [page: number]
     'update:tldrMode': [value: boolean]
-    seek: [time: number]
-    play: []
+    'seek-step': [step: RenderedStep]
+    'back-to-current-step': []
 }>()
 
 const rootRef = ref<HTMLElement | null>(null)
@@ -35,28 +35,29 @@ const steps = ref<RenderedStep[]>([])
 const compileError = ref<TutorialCompileError | null>(null)
 const activePara = ref<number | null>(null)
 const highlightMode = ref<HighlightMode>('none')
+const stepHint = ref<string | null>(null)
 
 function metaTimes(metaRaw: string): {
     timeStartMs: number
     timeEndMs: number
-    paraRanges: Array<{ startMs: number; endMs: number }>
+    paraRanges: { startMs: number; endMs: number }[]
 } {
-    const paraRanges: Array<{ startMs: number; endMs: number }> = []
+    const paraRanges: { startMs: number; endMs: number }[] = []
     let timeStartMs = 0
     let timeEndMs = 0
 
     for (const line of metaRaw.split(/\r?\n/)) {
         const range = /^(\d{2}:\d{2}:\d{2}\.\d{3})\s*-\s*(\d{2}:\d{2}:\d{2}\.\d{3})$/.exec(line.trim())
         if (range?.[1] && range[2]) {
-            timeStartMs = timestampToMilliseconds(range[1])
-            timeEndMs = timestampToMilliseconds(range[2])
+            timeStartMs = parseTimestampToMs(range[1])
+            timeEndMs = parseTimestampToMs(range[2])
         }
 
         const para = /\[\[(\d{2}:\d{2}:\d{2}\.\d{3})\s*-\s*(\d{2}:\d{2}:\d{2}\.\d{3})\]\]/.exec(line)
         if (para?.[1] && para[2]) {
             paraRanges.push({
-                startMs: timestampToMilliseconds(para[1]),
-                endMs: timestampToMilliseconds(para[2]),
+                startMs: parseTimestampToMs(para[1]),
+                endMs: parseTimestampToMs(para[2]),
             })
         }
     }
@@ -74,7 +75,9 @@ function applyHighlight(): void {
     const body = rootRef.value?.querySelector<HTMLElement>('.canvas-tutorial__body')
     if (!body) return
     body.classList.remove('canvas-tutorial__body--page-highlight')
-    body.querySelectorAll('[data-para]').forEach((node) => node.classList.remove('canvas-tutorial__para--active'))
+    body.querySelectorAll('[data-para]').forEach((node) => {
+        node.classList.remove('canvas-tutorial__para--active')
+    })
     if (highlightMode.value === 'page') {
         body.classList.add('canvas-tutorial__body--page-highlight')
         return
@@ -128,26 +131,6 @@ watch(
     { immediate: true },
 )
 
-watch(
-    () => props.currentTime,
-    (seconds) => {
-        const ms = seconds * 1000
-        const step = steps.value.find((item) => ms >= item.timeStartMs && ms < item.timeEndMs)
-        if (step && step.order !== props.activePage) {
-            emit('update:activePage', step.order)
-            emit('update:tldrMode', false)
-        }
-
-        const active = currentStep.value
-        if (!active) return
-        const ranges = metaTimes(active.metaRaw).paraRanges
-        const nextPara = ranges.findIndex((range) => ms >= range.startMs && ms < range.endMs)
-        activePara.value = nextPara >= 0 ? nextPara + 1 : null
-        highlightMode.value = activePara.value === null ? 'none' : 'paragraph'
-        void nextTick(applyHighlight)
-    },
-)
-
 watch(currentStep, () => {
     void nextTick(applyHighlight)
 })
@@ -157,10 +140,21 @@ function setPage(page: number): void {
     emit('update:tldrMode', false)
     highlightMode.value = 'none'
     activePara.value = null
+    stepHint.value = null
 }
 
 function go(delta: number): void {
     setPage(Math.min(Math.max(props.activePage + delta, 1), steps.value.length))
+}
+
+function seekCurrentStep(): void {
+    if (!currentStep.value || currentStep.value.timeEndMs <= currentStep.value.timeStartMs) {
+        stepHint.value = '当前步骤没有绑定视频时间'
+        return
+    }
+
+    stepHint.value = null
+    emit('seek-step', currentStep.value)
 }
 
 function onActionClick(event: MouseEvent): void {
@@ -204,18 +198,45 @@ onMounted(() => {
         <template v-else-if="currentStep">
             <div class="canvas-tutorial__header">
                 <h3>{{ currentStep.title }}</h3>
-                <v-btn
-                    v-if="currentStep.briefHtmlContent"
-                    class="canvas-tutorial__tldr"
-                    :class="{ 'canvas-tutorial__tldr--active': tldrMode }"
-                    variant="outlined"
-                    rounded="pill"
-                    size="x-small"
-                    @click="emit('update:tldrMode', !tldrMode)"
-                >
-                    TL;DR
-                </v-btn>
+                <div class="canvas-tutorial__actions">
+                    <v-btn
+                        v-if="currentStep.briefHtmlContent"
+                        class="canvas-tutorial__tldr"
+                        :class="{ 'canvas-tutorial__tldr--active': tldrMode }"
+                        variant="outlined"
+                        rounded="pill"
+                        size="x-small"
+                        @click="emit('update:tldrMode', !tldrMode)"
+                    >
+                        TL;DR
+                    </v-btn>
+                    <v-btn
+                        class="canvas-tutorial__action"
+                        variant="tonal"
+                        size="x-small"
+                        @click="seekCurrentStep"
+                    >
+                        跳转到本步骤视频
+                    </v-btn>
+                    <v-btn
+                        class="canvas-tutorial__action"
+                        variant="text"
+                        size="x-small"
+                        @click="emit('back-to-current-step')"
+                    >
+                        回到当前播放步骤
+                    </v-btn>
+                </div>
             </div>
+            <v-alert
+                v-if="stepHint"
+                class="canvas-tutorial__hint"
+                type="warning"
+                variant="tonal"
+                density="compact"
+            >
+                {{ stepHint }}
+            </v-alert>
 
             <div class="canvas-tutorial__body markdown-body no-border">
                 <div
@@ -300,6 +321,14 @@ onMounted(() => {
     line-height: 1.4;
 }
 
+.canvas-tutorial__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
 .canvas-tutorial__tldr {
     border-color: rgba(var(--v-theme-on-surface), 0.12) !important;
     color: rgba(var(--v-theme-on-surface), 0.72) !important;
@@ -312,6 +341,15 @@ onMounted(() => {
     border-color: rgb(var(--v-theme-primary)) !important;
     background: rgb(var(--v-theme-primary)) !important;
     color: rgb(var(--v-theme-on-primary)) !important;
+}
+
+.canvas-tutorial__action {
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.canvas-tutorial__hint {
+    margin-bottom: 12px;
 }
 
 .canvas-tutorial__body {

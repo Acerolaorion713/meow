@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import tutorialSource from '@/assets/testMd.md?raw'
 import { videos, type Video } from '@/data/videos'
 import CanvasTileNode from '@/components/canvas/CanvasTileNode.vue'
-import CanvasVideoPlayer from '@/components/canvas/CanvasVideoPlayer.vue'
+import VideoPlayerPane from '@/components/player/VideoPlayerPane.vue'
 import CanvasTutorialPane from '@/components/canvas/CanvasTutorialPane.vue'
 import CanvasInfoPane from '@/components/canvas/CanvasInfoPane.vue'
 import CanvasNotesPane from '@/components/canvas/CanvasNotesPane.vue'
 import CanvasCommentsPane from '@/components/canvas/CanvasCommentsPane.vue'
 import CanvasFloatingHub from '@/components/canvas/CanvasFloatingHub.vue'
+import { usePlayerStore } from '@/stores/player'
+import { useTutorialPlayerStore } from '@/stores/tutorialPlayer'
+import { findStepByTimeMs } from '@/utils/time'
 import type {
     CanvasDropEdge,
     CanvasLayoutNode,
@@ -18,6 +20,8 @@ import type {
 } from '@/components/canvas/canvasTypes'
 
 const route = useRoute()
+const playerStore = usePlayerStore()
+const tutorialStore = useTutorialPlayerStore()
 const videoId = computed(() => (route.params.id as string | undefined) ?? 'v1')
 const fallbackVideo: Video = videos[0] ?? {
     id: '',
@@ -167,7 +171,10 @@ function loadStoredLayout(): CanvasLayoutNode | null {
     if (!raw) return cloneLayout(initialLayout)
     try {
         const parsed: unknown = JSON.parse(raw)
-        return parsed === null || isLayoutNode(parsed) ? parsed : cloneLayout(initialLayout)
+        if (parsed === null) {
+            return cloneLayout(initialLayout)
+        }
+        return isLayoutNode(parsed) ? parsed : cloneLayout(initialLayout)
     } catch {
         return cloneLayout(initialLayout)
     }
@@ -197,12 +204,9 @@ const layout = ref<CanvasLayoutNode | null>(loadStoredLayout())
 const activePane = ref<CanvasWidgetKey>('player')
 const draggingNodeId = ref<string | null>(null)
 const hubPosition = ref(loadHubPosition())
-const currentTime = ref(0)
-const isPlaying = ref(false)
-const duration = ref(180)
 const activePage = ref(1)
 const tldrMode = ref(false)
-let playbackTimer: ReturnType<typeof setInterval> | null = null
+const tutorialHint = ref<string | null>(null)
 
 function collectWidgets(node: CanvasLayoutNode | null, result = new Set<CanvasWidgetKey>()): Set<CanvasWidgetKey> {
     if (!node) return result
@@ -217,10 +221,6 @@ function collectWidgets(node: CanvasLayoutNode | null, result = new Set<CanvasWi
 const openWidgets = computed(() => collectWidgets(layout.value))
 const openWidgetList = computed(() => [...openWidgets.value])
 const hasWorkspace = computed(() => layout.value !== null)
-
-function isOpen(key: CanvasWidgetKey): boolean {
-    return openWidgets.value.has(key)
-}
 
 function findNode(node: CanvasLayoutNode | null, nodeId: string): CanvasLayoutNode | null {
     if (!node) return null
@@ -256,7 +256,10 @@ function removeNode(node: CanvasLayoutNode, nodeId: string): CanvasLayoutNode | 
         .filter((child): child is CanvasLayoutNode => Boolean(child))
 
     if (children.length === 0) return null
-    if (children.length === 1) return children[0]!
+    if (children.length === 1) {
+        const onlyChild = children[0]
+        return onlyChild ?? null
+    }
     return { ...node, children }
 }
 
@@ -274,7 +277,10 @@ function normalizeLayout(node: CanvasLayoutNode): CanvasLayoutNode {
         return [child]
     })
 
-    if (children.length === 1) return children[0]!
+    if (children.length === 1) {
+        const onlyChild = children[0]
+        return onlyChild ?? node
+    }
     const sizes =
         node.sizes?.length === children.length
             ? node.sizes
@@ -353,7 +359,7 @@ function handleDrop(payload: {
     if (!layout.value || payload.sourceNodeId === payload.targetNodeId) return
 
     const source = findNode(layout.value, payload.sourceNodeId)
-    if (!source || source.type !== 'window') return
+    if (source?.type !== 'window') return
 
     const withoutSource = removeNode(layout.value, payload.sourceNodeId)
     if (!withoutSource) {
@@ -409,31 +415,6 @@ function applyPreset(key: CanvasPresetKey): void {
     if (first) activePane.value = first
 }
 
-function stopPlaybackTimer(): void {
-    if (!playbackTimer) return
-    clearInterval(playbackTimer)
-    playbackTimer = null
-}
-
-watch(
-    isPlaying,
-    (playing) => {
-        stopPlaybackTimer()
-        if (!playing) return
-
-        playbackTimer = setInterval(() => {
-            const end = duration.value || 180
-            if (currentTime.value >= end) {
-                currentTime.value = end
-                isPlaying.value = false
-                return
-            }
-            currentTime.value += 1
-        }, 1000)
-    },
-    { immediate: true },
-)
-
 watch(
     layout,
     (next) => {
@@ -446,7 +427,44 @@ watch(hubPosition, (position) => {
     localStorage.setItem(CANVAS_HUB_STORAGE_KEY, JSON.stringify(position))
 })
 
-onBeforeUnmount(stopPlaybackTimer)
+watch(
+    () => tutorialStore.currentStepIndex,
+    (index) => {
+        activePage.value = index + 1
+        tldrMode.value = false
+    },
+)
+
+function setActivePage(page: number): void {
+    activePage.value = page
+    tutorialStore.currentStepIndex = page - 1
+}
+
+function seekTutorialStep(step: { order: number; timeStartMs: number | null }): void {
+    if (typeof step.timeStartMs !== 'number') {
+        tutorialHint.value = '当前步骤没有绑定视频时间'
+        return
+    }
+
+    tutorialHint.value = null
+    playerStore.requestSeek(step.timeStartMs, 'tutorial')
+    tutorialStore.goToStepIndex(step.order - 1)
+}
+
+function backToCurrentPlaybackStep(): void {
+    const step = findStepByTimeMs(tutorialStore.stepsForPlayer, playerStore.currentTimeMs)
+    if (!step) {
+        tutorialHint.value = '当前播放时间未匹配到步骤'
+        return
+    }
+
+    tutorialHint.value = null
+    tutorialStore.goToStepIndex(step.index)
+}
+
+onMounted(() => {
+    void tutorialStore.loadMock()
+})
 </script>
 
 <template>
@@ -465,27 +483,47 @@ onBeforeUnmount(stopPlaybackTimer)
                     @resize="handleResize"
                 >
                     <template #player>
-                        <CanvasVideoPlayer
-                            :video="video"
-                            :current-time="currentTime"
-                            :is-playing="isPlaying"
-                            :duration="duration"
-                            @update:current-time="currentTime = $event"
-                            @update:is-playing="isPlaying = $event"
-                            @update:duration="duration = $event"
-                        />
+                        <VideoPlayerPane />
                     </template>
 
                     <template #tutorial>
+                        <v-alert
+                            v-if="tutorialStore.compileError"
+                            type="error"
+                            variant="tonal"
+                            density="compact"
+                            class="canvas-tutorial-alert"
+                        >
+                            Line {{ tutorialStore.compileError.lineNumber }}:
+                            {{ tutorialStore.compileError.message }}
+                        </v-alert>
+                        <v-alert
+                            v-else-if="tutorialStore.stepTimeWarnings.length > 0"
+                            type="warning"
+                            variant="tonal"
+                            density="compact"
+                            class="canvas-tutorial-alert"
+                        >
+                            {{ tutorialStore.stepTimeWarnings[0] }}
+                        </v-alert>
+                        <v-alert
+                            v-if="tutorialHint"
+                            type="info"
+                            variant="tonal"
+                            density="compact"
+                            class="canvas-tutorial-alert"
+                        >
+                            {{ tutorialHint }}
+                        </v-alert>
                         <CanvasTutorialPane
-                            :source="tutorialSource"
-                            :current-time="currentTime"
+                            :source="tutorialStore.rawMarkdown"
+                            :current-time="playerStore.currentTimeMs / 1000"
                             :active-page="activePage"
                             :tldr-mode="tldrMode"
-                            @update:active-page="activePage = $event"
+                            @update:active-page="setActivePage"
                             @update:tldr-mode="tldrMode = $event"
-                            @seek="currentTime = $event"
-                            @play="isPlaying = true"
+                            @seek-step="seekTutorialStep"
+                            @back-to-current-step="backToCurrentPlaybackStep"
                         />
                     </template>
 
@@ -567,6 +605,10 @@ onBeforeUnmount(stopPlaybackTimer)
     border-radius: 999px;
     background: color-mix(in srgb, rgb(var(--v-theme-surface)) 72%, transparent);
     box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+
+.canvas-tutorial-alert {
+    margin: 10px 10px 0;
 }
 
 </style>

@@ -36,6 +36,9 @@
                     >
                         {{ isBriefMode ? '返回全文' : '极速省流' }}
                     </v-btn>
+                    <v-btn class="soft-nav-btn" variant="tonal" size="small" @click="seekCurrentStep">
+                        跳转到本步骤视频
+                    </v-btn>
                     <v-pagination
                         v-model="currentPage"
                         :length="renderedSteps.length"
@@ -98,6 +101,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useCopyCode } from 'markdown-it-copy-code'
 import { parseDSL, TutorialCompileError } from '@/utils/compiler'
+import { parseTimestampToMs } from '@/utils/time'
 
 interface RenderedStep {
     order: number
@@ -105,12 +109,20 @@ interface RenderedStep {
     htmlContent: string
     briefHtmlContent: string | null
     metaRaw: string
+    timeStartMs: number | null
+    timeEndMs: number | null
 }
 
 type HighlightMode = 'none' | 'page' | 'paragraph'
 
 const props = defineProps<{
     source: string
+    currentStepIndex?: number
+}>()
+
+const emit = defineEmits<{
+    'page-change': [stepIndex: number]
+    'seek-step': [step: RenderedStep]
 }>()
 
 const rootRef = ref<HTMLElement | null>(null)
@@ -120,6 +132,22 @@ const highlightMode = ref<HighlightMode>('none')
 const isBriefMode = ref<boolean>(false)
 const renderedSteps = ref<RenderedStep[]>([])
 const compileError = ref<TutorialCompileError | null>(null)
+
+function extractStepTimes(metaRaw: string): { timeStartMs: number | null; timeEndMs: number | null } {
+    const matched = /^\s*(\d{2}:\d{2}:\d{2}\.\d{3})\s*-\s*(\d{2}:\d{2}:\d{2}\.\d{3})\s*$/m.exec(metaRaw)
+    if (!matched?.[1] || !matched[2]) {
+        return { timeStartMs: null, timeEndMs: null }
+    }
+
+    try {
+        return {
+            timeStartMs: parseTimestampToMs(matched[1]),
+            timeEndMs: parseTimestampToMs(matched[2]),
+        }
+    } catch {
+        return { timeStartMs: null, timeEndMs: null }
+    }
+}
 
 const currentStepData = computed<RenderedStep | null>(() => {
     if (renderedSteps.value.length === 0) {
@@ -165,13 +193,18 @@ watch(
     (source) => {
         try {
             const nodes = parseDSL(source)
-            renderedSteps.value = nodes.map((node, index) => ({
-                order: index + 1,
-                title: node.title,
-                htmlContent: node.htmlContent,
-                briefHtmlContent: node.briefHtmlContent,
-                metaRaw: node.metaRaw,
-            }))
+            renderedSteps.value = nodes.map((node, index) => {
+                const times = extractStepTimes(node.metaRaw)
+                return {
+                    order: index + 1,
+                    title: node.title,
+                    htmlContent: node.htmlContent,
+                    briefHtmlContent: node.briefHtmlContent,
+                    metaRaw: node.metaRaw,
+                    timeStartMs: typeof node.startMs === 'number' ? node.startMs : times.timeStartMs,
+                    timeEndMs: typeof node.endMs === 'number' ? node.endMs : times.timeEndMs,
+                }
+            })
             compileError.value = null
             resetHighlight()
             isBriefMode.value = false
@@ -216,6 +249,16 @@ watch(currentPage, () => {
     })
 })
 
+watch(
+    () => props.currentStepIndex,
+    (index) => {
+        if (typeof index !== 'number') {
+            return
+        }
+        goToStep(index)
+    },
+)
+
 function toggleBriefMode(): void {
     if (!currentStepData.value?.briefHtmlContent) {
         isBriefMode.value = false
@@ -231,6 +274,7 @@ function toggleBriefMode(): void {
 function onPageChange(page: number): void {
     currentPage.value = page
     resetHighlight()
+    emit('page-change', page - 1)
 }
 
 function goPrevPage(): void {
@@ -239,6 +283,7 @@ function goPrevPage(): void {
     }
     currentPage.value -= 1
     resetHighlight()
+    emit('page-change', currentPage.value - 1)
 }
 
 function goNextPage(): void {
@@ -247,6 +292,27 @@ function goNextPage(): void {
     }
     currentPage.value += 1
     resetHighlight()
+    emit('page-change', currentPage.value - 1)
+}
+
+function goToStep(stepIndex: number): void {
+    const nextPage = stepIndex + 1
+    if (nextPage < 1 || nextPage > renderedSteps.value.length) {
+        return
+    }
+    currentPage.value = nextPage
+    resetHighlight()
+}
+
+function getCurrentStep(): RenderedStep | null {
+    return currentStepData.value
+}
+
+function seekCurrentStep(): void {
+    if (!currentStepData.value) {
+        return
+    }
+    emit('seek-step', currentStepData.value)
 }
 
 async function highlightStep(stepNumber: number, paraNumber?: number): Promise<void> {
@@ -331,6 +397,11 @@ function onDelegatedClick(event: MouseEvent): void {
 onMounted(() => {
     useCopyCode()
     applyActiveParagraphClass()
+})
+
+defineExpose({
+    goToStep,
+    getCurrentStep,
 })
 </script>
 
