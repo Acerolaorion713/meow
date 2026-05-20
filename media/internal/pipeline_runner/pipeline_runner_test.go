@@ -165,4 +165,16 @@ func TestPipelineRunnerContextCancellationMarksCanceled(t *testing.T) {
 	if pipeline.Status != pipeline_model.PIPELINE_STATUS_CANCELED {
 		t.Fatalf("pipeline status = %s", pipeline.Status)
 	}
+	stages, err := store.ListStages(plan.PipelineID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index, stage := range stages {
+		if stage.Status != pipeline_model.STAGE_STATUS_CANCELED {
+			t.Fatalf("stage[%d] status = %s, want CANCELED", index, stage.Status)
+		}
+		if stage.Status == pipeline_model.STAGE_STATUS_FAILED {
+			t.Fatalf("stage[%d] was incorrectly FAILED", index)
+		}
+	}
 }

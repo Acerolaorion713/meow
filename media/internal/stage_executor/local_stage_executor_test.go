@@ -1,11 +1,15 @@
 package stage_executor
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/Aromatic05/Meow/media/internal/config"
+	"github.com/Aromatic05/Meow/media/internal/ffmpeg_executor"
 	"github.com/Aromatic05/Meow/media/internal/media_storage"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
 )
@@ -119,4 +123,65 @@ type failingStageExecutor struct{}
 
 func (f failingStageExecutor) RunStage(stage pipeline_model.PipelineStage) error {
 	return os.ErrPermission
+}
+
+type cancellationStageStore struct {
+	statusByStageID map[string]pipeline_model.StageStatus
+}
+
+func (s *cancellationStageStore) UpdateStageStatus(stageID string, status pipeline_model.StageStatus) error {
+	s.statusByStageID[stageID] = status
+	return nil
+}
+
+func (s *cancellationStageStore) UpdateStageStatusWithError(stageID string, status pipeline_model.StageStatus, errorMessage string) error {
+	s.statusByStageID[stageID] = status
+	return nil
+}
+
+func TestLocalStageExecutorCancellationDoesNotMarkFailed(t *testing.T) {
+	store := &cancellationStageStore{statusByStageID: map[string]pipeline_model.StageStatus{}}
+	reporter := &memoryStageReporter{}
+	limiter := ffmpeg_executor.NewFfmpegProcessLimiter(1)
+	if err := limiter.Acquire(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	defer limiter.Release()
+
+	executor := NewLocalStageExecutor(store, reporter, LocalStageExecutorConfig{
+		Paths:   media_storage.MediaWorkspacePaths{},
+		Limiter: limiter,
+	})
+	stage := pipeline_model.PipelineStage{
+		StageID:    "stage-cancel",
+		PipelineID: "pipeline-cancel",
+		Type:       pipeline_model.STAGE_TYPE_TRANSCODE_HLS_720P,
+		Status:     pipeline_model.STAGE_STATUS_PENDING,
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- executor.RunStage(ctx, stage)
+	}()
+
+	deadline := time.After(2 * time.Second)
+	for {
+		if store.statusByStageID[stage.StageID] == pipeline_model.STAGE_STATUS_RUNNING {
+			break
+		}
+		select {
+		case <-deadline:
+			t.Fatal("stage never entered RUNNING")
+		default:
+		}
+	}
+	cancel()
+	err := <-done
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("RunStage() error = %v, want context.Canceled", err)
+	}
+	if store.statusByStageID[stage.StageID] == pipeline_model.STAGE_STATUS_FAILED {
+		t.Fatal("stage was incorrectly marked FAILED on cancellation")
+	}
 }
