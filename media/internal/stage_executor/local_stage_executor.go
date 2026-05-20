@@ -19,6 +19,7 @@ type LocalStageExecutor struct {
 	paths      media_storage.MediaWorkspacePaths
 	ffprobe    *ffmpeg_executor.FfprobeExecutor
 	ffmpeg     *ffmpeg_executor.FfmpegExecutor
+	limiter    *ffmpeg_executor.FfmpegProcessLimiter
 	probeInfo  ffmpeg_executor.ProbeInfo
 }
 
@@ -26,6 +27,7 @@ type LocalStageExecutorConfig struct {
 	Paths   media_storage.MediaWorkspacePaths
 	Ffprobe *ffmpeg_executor.FfprobeExecutor
 	Ffmpeg  *ffmpeg_executor.FfmpegExecutor
+	Limiter *ffmpeg_executor.FfmpegProcessLimiter
 }
 
 func NewLocalStageExecutor(stageStore StageStore, reporter StageProgressReporter, config LocalStageExecutorConfig) *LocalStageExecutor {
@@ -35,10 +37,14 @@ func NewLocalStageExecutor(stageStore StageStore, reporter StageProgressReporter
 		paths:      config.Paths,
 		ffprobe:    config.Ffprobe,
 		ffmpeg:     config.Ffmpeg,
+		limiter:    config.Limiter,
 	}
 }
 
-func (e *LocalStageExecutor) RunStage(stage pipeline_model.PipelineStage) error {
+func (e *LocalStageExecutor) RunStage(ctx context.Context, stage pipeline_model.PipelineStage) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := e.markStageRunning(stage); err != nil {
 		return err
 	}
@@ -46,11 +52,11 @@ func (e *LocalStageExecutor) RunStage(stage pipeline_model.PipelineStage) error 
 	var err error
 	switch stage.Type {
 	case pipeline_model.STAGE_TYPE_PROBE_SOURCE:
-		err = e.probeSource(stage)
+		err = e.probeSource(ctx, stage)
 	case pipeline_model.STAGE_TYPE_PREPARE_WORKSPACE:
 		err = PrepareWorkspace(e.paths)
 	case pipeline_model.STAGE_TYPE_TRANSCODE_HLS_720P:
-		err = e.transcodeHls720p(stage)
+		err = e.transcodeHls720p(ctx, stage)
 	case pipeline_model.STAGE_TYPE_VERIFY_MEDIA_OUTPUTS:
 		err = VerifyMediaOutputs(e.paths)
 	case pipeline_model.STAGE_TYPE_PUBLISH_MEDIA_VERSION:
@@ -104,11 +110,17 @@ func (e *LocalStageExecutor) markStageFailed(stage pipeline_model.PipelineStage,
 	return stageErr
 }
 
-func (e *LocalStageExecutor) probeSource(stage pipeline_model.PipelineStage) error {
+func (e *LocalStageExecutor) probeSource(ctx context.Context, stage pipeline_model.PipelineStage) error {
 	if _, err := os.Stat(e.paths.InputSourcePath); err != nil {
 		return err
 	}
-	info, err := e.ffprobe.Probe(context.Background(), e.paths.InputSourcePath, e.paths.ProbeOutputPath)
+	if e.limiter != nil {
+		if err := e.limiter.Acquire(ctx); err != nil {
+			return err
+		}
+		defer e.limiter.Release()
+	}
+	info, err := e.ffprobe.Probe(ctx, e.paths.InputSourcePath, e.paths.ProbeOutputPath)
 	if err != nil {
 		return err
 	}
@@ -116,9 +128,15 @@ func (e *LocalStageExecutor) probeSource(stage pipeline_model.PipelineStage) err
 	return e.reporter.ReportStageMessage(stage.PipelineID, stage.StageID, fmt.Sprintf("source %dx%d %s", info.Width, info.Height, info.CodecName))
 }
 
-func (e *LocalStageExecutor) transcodeHls720p(stage pipeline_model.PipelineStage) error {
+func (e *LocalStageExecutor) transcodeHls720p(ctx context.Context, stage pipeline_model.PipelineStage) error {
+	if e.limiter != nil {
+		if err := e.limiter.Acquire(ctx); err != nil {
+			return err
+		}
+		defer e.limiter.Release()
+	}
 	return e.ffmpeg.TranscodeHls720p(
-		context.Background(),
+		ctx,
 		ffmpeg_executor.TranscodeHlsRequest{
 			InputPath:       e.paths.WorkspaceSourcePath,
 			PlaylistPath:    e.paths.WorkspacePlaylistPath,

@@ -1,6 +1,7 @@
 package stage_executor
 
 import (
+	"context"
 	"time"
 
 	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
@@ -17,7 +18,7 @@ type StageProgressReporter interface {
 }
 
 type StageExecutor interface {
-	RunStage(stage pipeline_model.PipelineStage) error
+	RunStage(ctx context.Context, stage pipeline_model.PipelineStage) error
 }
 
 type MockStageExecutor struct {
@@ -41,7 +42,10 @@ func NewMockStageExecutor(stageStore StageStore, reporter StageProgressReporter,
 	}
 }
 
-func (e *MockStageExecutor) RunStage(stage pipeline_model.PipelineStage) error {
+func (e *MockStageExecutor) RunStage(ctx context.Context, stage pipeline_model.PipelineStage) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := e.stageStore.UpdateStageStatus(stage.StageID, pipeline_model.STAGE_STATUS_RUNNING); err != nil {
 		return err
 	}
@@ -52,7 +56,11 @@ func (e *MockStageExecutor) RunStage(stage pipeline_model.PipelineStage) error {
 		return err
 	}
 	if e.stepDelay > 0 {
-		time.Sleep(e.stepDelay)
+		select {
+		case <-time.After(e.stepDelay):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
 	}
 
 	if e.failStageType == stage.Type {
