@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strings"
@@ -76,7 +77,7 @@ func runMockPipeline() error {
 	})
 	runner := pipeline_runner.NewPipelineRunner(store, scheduler, executor, reporter)
 
-	pipeline, err := runner.RunPipeline(plan)
+	pipeline, err := runner.RunPipeline(context.Background(), plan)
 	if err != nil {
 		return err
 	}
@@ -126,7 +127,7 @@ func runLocalHlsPipeline(videoID string, mediaVersion string) error {
 	})
 	runner := pipeline_runner.NewPipelineRunner(store, scheduler, executor, reporter)
 
-	pipeline, err := runner.RunPipeline(plan)
+	pipeline, err := runner.RunPipeline(context.Background(), plan)
 	if err != nil && pipeline.PipelineID == "" {
 		return err
 	}
