@@ -102,6 +102,7 @@ status=PIPELINE_STATUS_FAILED
 
 - 新增 `cancel_pipeline`，支持取消 `QUEUED` / `RUNNING` pipeline。
 - `RUNNING` 取消先进入 `PIPELINE_STATUS_CANCELING`，最终进入 `PIPELINE_STATUS_CANCELED`。
+- `context` 取消按取消语义处理：stage/pipeline 进入 `CANCELED`，不会记录为 `FAILED`。
 - 默认并发限制：`max_running_pipelines=1`，`max_ffmpeg_processes=1`。
 - 仍不包含 OSS 接入、backend 接入、`resume_pipeline`、服务重启后的 queued 自动重放。
 
