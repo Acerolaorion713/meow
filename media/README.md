@@ -43,6 +43,8 @@ media/.runtime/
 - `MEOW_MEDIA_HOME`: runtime 根目录，默认 `./.runtime`。
 - `MEOW_MEDIA_SOCKET_PATH`: socket 路径，默认 `./.runtime/sockets/media.sock`。
 - `MEOW_MEDIA_STATE_PATH`: SQLite 状态文件路径，默认 `./.runtime/state/media.db`。
+- `MEOW_MEDIA_MAX_RUNNING_PIPELINES`: pipeline 并发上限，默认 `1`。
+- `MEOW_MEDIA_MAX_FFMPEG_PROCESSES`: ffmpeg/ffprobe 并发上限，默认 `1`。
 
 ## 启动服务
 
@@ -59,17 +61,20 @@ go run ./cmd/media_client submit_local_hls video_001 v1
 go run ./cmd/media_client submit_pipeline video_001 v1 local-inputs videos/video_001/source.mp4 local-objects videos/video_001/media/v1/
 go run ./cmd/media_client get_pipeline_status <pipeline_id>
 go run ./cmd/media_client list_pipeline_events <pipeline_id>
+go run ./cmd/media_client cancel_pipeline <pipeline_id>
 ```
 
 `submit_local_hls` 是 debug/dev helper，会构造本地 HLS 的标准 pipeline plan 并异步提交执行。
 
 `submit_pipeline` 是正式接入入口，直接提交标准 PipelinePlan（含 `source_object` / `output_object` / `stages`）。
 
-当前 P2 是异步提交：submit 成功后立即返回 `PIPELINE_STATUS_QUEUED`，后台 worker 再执行 pipeline。
+当前 submit 仍是异步提交：成功后立即返回 `PIPELINE_STATUS_QUEUED`，后台 dispatcher/worker 再执行 pipeline。
 
 后续状态通过 `get_pipeline_status` 和 `list_pipeline_events` 观察。
 
-当前仍不包含 `cancel_pipeline`、OSS 接入和 backend 接入。
+`cancel_pipeline` 支持取消 `QUEUED`/`RUNNING`；终态（`SUCCEEDED`/`FAILED`/`CANCELED`）不可取消。
+
+当前仍不包含 OSS 接入、backend 接入、`resume_pipeline` 和重启后 queued 自动重放。
 
 ## 开发命令
 

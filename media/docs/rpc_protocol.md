@@ -57,10 +57,10 @@ media/internal/media_proto/media_service.pb.go
 - `get_pipeline_status`
 - `list_pipeline_events`
 - `recover_pipelines`
+- `cancel_pipeline`
 
 当前不支持：
 
-- `cancel_pipeline`
 - HTTP
 - gRPC
 - TCP
@@ -92,11 +92,18 @@ status=PIPELINE_STATUS_FAILED
 - 两个入口共享同一条内部提交流程，状态写入与事件记录逻辑一致，因此 `get_pipeline_status` / `list_pipeline_events` 对两者行为一致。
 - 两个 submit 入口成功时都会立即返回 `PIPELINE_STATUS_QUEUED`，不会等待 FFprobe/FFmpeg 完成。
 
-## P1 Scope
+## P2 Scope
 
 - P2 使用单机内存队列和单 worker 异步执行。
 - P2 不包含 `cancel_pipeline`、OSS 接入、backend 接入。
 - P2 仍不引入 HTTP/gRPC/TCP 或外部消息中间件。
+
+## P3 Scope
+
+- 新增 `cancel_pipeline`，支持取消 `QUEUED` / `RUNNING` pipeline。
+- `RUNNING` 取消先进入 `PIPELINE_STATUS_CANCELING`，最终进入 `PIPELINE_STATUS_CANCELED`。
+- 默认并发限制：`max_running_pipelines=1`，`max_ffmpeg_processes=1`。
+- 仍不包含 OSS 接入、backend 接入、`resume_pipeline`、服务重启后的 queued 自动重放。
 
 ## Future Backend Integration
 
