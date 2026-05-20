@@ -31,7 +31,7 @@ const moved = ref(false)
 let startPointer = { x: 0, y: 0 }
 let startPosition = { x: 0, y: 0 }
 
-const widgetItems: Array<{ key: CanvasWidgetKey; label: string; icon: string }> = [
+const widgetItems: { key: CanvasWidgetKey; label: string; icon: string }[] = [
     { key: 'player', label: 'Video', icon: 'mdi-video' },
     { key: 'tutorial', label: 'Tutorial', icon: 'mdi-file-document-outline' },
     { key: 'info', label: 'Info', icon: 'mdi-information-outline' },
@@ -39,7 +39,7 @@ const widgetItems: Array<{ key: CanvasWidgetKey; label: string; icon: string }> 
     { key: 'comments', label: 'Comments', icon: 'mdi-message-text-outline' },
 ]
 
-const presetItems: Array<{ key: CanvasPresetKey; label: string; icon: string }> = [
+const presetItems: { key: CanvasPresetKey; label: string; icon: string }[] = [
     { key: 'immersive', label: 'Immersive', icon: 'mdi-fullscreen' },
     { key: 'follow', label: 'Follow', icon: 'mdi-dock-left' },
     { key: 'doing', label: 'Doing', icon: 'mdi-view-grid-outline' },
@@ -72,7 +72,7 @@ const items = computed<HubItem[]>(() => {
         ...widgetItems.map((item) => ({
             ...item,
             active: props.openWidgets.includes(item.key),
-            action: () => emit('toggle', item.key),
+            action: () => { emit('toggle', item.key) },
         })),
         {
             key: 'presets',
@@ -99,7 +99,7 @@ function onPointerDown(event: PointerEvent): void {
     startPosition = { ...props.position }
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
-    ;(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId)
+    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
 }
 
 function onPointerMove(event: PointerEvent): void {
@@ -126,7 +126,7 @@ function itemStyle(index: number): Record<string, string> {
     const radius = 82
     const angle = index * ((Math.PI * 2) / items.value.length) - Math.PI / 2
     return {
-        transform: `translate(${Math.cos(angle) * radius}px, ${Math.sin(angle) * radius}px)`,
+        transform: `translate(${String(Math.cos(angle) * radius)}px, ${String(Math.sin(angle) * radius)}px)`,
     }
 }
 </script>

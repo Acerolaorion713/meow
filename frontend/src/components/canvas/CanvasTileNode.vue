@@ -76,16 +76,14 @@ function endDrag(): void {
 }
 
 function sourceId(event: DragEvent): string {
-    return (
-        event.dataTransfer?.getData('application/x-meow-canvas-pane') ||
-        event.dataTransfer?.getData('text/plain') ||
-        ''
-    )
+    const data = event.dataTransfer
+    if (!data) return ''
+    return data.getData('application/x-meow-canvas-pane') || data.getData('text/plain')
 }
 
 function dragOver(event: DragEvent, edge: CanvasDropEdge): void {
     if (props.node.type !== 'window') return
-    const source = props.draggingNodeId || sourceId(event)
+    const source = props.draggingNodeId ?? sourceId(event)
     if (!source || source === props.node.id) return
     hoveredEdge.value = edge
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
@@ -93,7 +91,7 @@ function dragOver(event: DragEvent, edge: CanvasDropEdge): void {
 
 function dropOnEdge(event: DragEvent, edge: CanvasDropEdge): void {
     if (props.node.type !== 'window') return
-    const source = props.draggingNodeId || sourceId(event)
+    const source = props.draggingNodeId ?? sourceId(event)
     hoveredEdge.value = null
     if (!source || source === props.node.id) return
     emit('drop', { sourceNodeId: source, targetNodeId: props.node.id, edge })
@@ -236,17 +234,17 @@ onBeforeUnmount(onResizePointerUp)
             <slot :name="node.windowId" />
         </div>
 
-        <div
-            v-for="edge in edges"
-            v-if="draggingNodeId && draggingNodeId !== node.id"
-            :key="edge"
-            class="canvas-drop-zone"
-            :class="[`canvas-drop-zone--${edge}`, { 'canvas-drop-zone--active': hoveredEdge === edge }]"
-            @dragenter.prevent="hoveredEdge = edge"
-            @dragover.prevent="dragOver($event, edge)"
-            @dragleave="hoveredEdge = null"
-            @drop.prevent="dropOnEdge($event, edge)"
-        />
+        <template v-for="edge in edges" :key="edge">
+            <div
+                v-if="draggingNodeId && draggingNodeId !== node.id"
+                class="canvas-drop-zone"
+                :class="[`canvas-drop-zone--${edge}`, { 'canvas-drop-zone--active': hoveredEdge === edge }]"
+                @dragenter.prevent="hoveredEdge = edge"
+                @dragover.prevent="dragOver($event, edge)"
+                @dragleave="hoveredEdge = null"
+                @drop.prevent="dropOnEdge($event, edge)"
+            />
+        </template>
     </div>
 </template>
 
