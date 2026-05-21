@@ -1,0 +1,62 @@
+stages:
+  - test
+  - package
+  - e2e
+
+variables:
+  POSTGRES_USER: postgres
+  POSTGRES_PASSWORD: postgres
+  POSTGRES_DB: postgres
+
+media:test:
+  stage: test
+  image: golang:1.24
+  before_script:
+    - cd media
+  script:
+    - go test ./...
+
+media:package:
+  stage: package
+  image: golang:1.24
+  needs:
+    - media:test
+  before_script:
+    - cd media
+  script:
+    - go build ./cmd/media_service
+    - go build ./cmd/media_client
+  artifacts:
+    name: "meow-media-bin-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - media/media_service
+      - media/media_client
+    expire_in: 14 days
+
+media:e2e:
+  stage: e2e
+  image: python:3.12-bookworm
+  services:
+    - name: postgres:16
+      alias: postgres
+  needs:
+    - media:test
+  variables:
+    PGHOST: postgres
+    PGPORT: "5432"
+    PGPASSWORD: postgres
+  before_script:
+    - apt-get update
+    - apt-get install -y openjdk-17-jdk postgresql-client ffmpeg
+    - cd backend
+    - chmod +x ./mvnw
+    - cd ..
+    - python -m pip install --upgrade pip
+    - pip install -r media/e2e/requirements.txt
+  script:
+    - python media/e2e/media_oss_e2e.py --pg-host postgres --pg-port 5432 --pg-user postgres --pg-password postgres --timeout-seconds 300
+  timeout: 40m
+  rules:
+    # e2e 不自动跑，需要人工批准/点击后运行
+    - when: manual
+      allow_failure: true
