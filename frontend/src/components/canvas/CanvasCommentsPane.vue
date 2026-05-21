@@ -1,46 +1,129 @@
 <script setup lang="ts">
-const comments = [
-    {
-        user: 'DevMaster',
-        time: '2h',
-        text: 'This modular widget setup is exactly what I was looking for. Brilliant approach!',
-    },
-    {
-        user: 'ReactNewbie',
-        time: '5h',
-        text: 'I got stuck on Chapter 2, but the auto-highlighting helped me sync back up.',
-    },
-    {
-        user: 'CodeNinja',
-        time: '1d',
-        text: 'Can we get a follow-up on deployment? Would love to see the production build steps.',
-    },
-]
+import { computed, ref } from 'vue'
+import type { CanvasCommentItem, CanvasCommentPage } from '@/types/canvas'
+
+const props = defineProps<{
+    comments: CanvasCommentPage | null
+    loading?: boolean
+    posting?: boolean
+    error?: string | null
+}>()
+
+const emit = defineEmits<{
+    createComment: [content: string, parentId?: string | number | null, rootId?: string | number | null]
+}>()
+
+const draft = ref('')
+const replyDraft = ref('')
+const replyingTo = ref<CanvasCommentItem | null>(null)
+
+const items = computed(() => props.comments?.items ?? [])
+const total = computed(() => props.comments?.total ?? 0)
+
+function authorInitial(comment: CanvasCommentItem): string {
+    return comment.author.nickname[0] ?? '?'
+}
+
+function formatTime(value: string): string {
+    return new Intl.DateTimeFormat('zh-CN', {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+    }).format(new Date(value))
+}
+
+function submitRoot(): void {
+    const content = draft.value.trim()
+    if (!content) return
+    emit('createComment', content, null, null)
+    draft.value = ''
+}
+
+function submitReply(): void {
+    const target = replyingTo.value
+    const content = replyDraft.value.trim()
+    if (!target || !content) return
+    emit('createComment', content, target.id, target.rootId ?? target.parentId ?? target.id)
+    replyDraft.value = ''
+    replyingTo.value = null
+}
 </script>
 
 <template>
     <div class="canvas-comments">
+        <v-alert v-if="error" type="warning" variant="tonal" density="compact" class="canvas-comments__alert">
+            {{ error }}
+        </v-alert>
+
         <div class="canvas-comments__header">
-            <span>342 Comments</span>
+            <span>{{ total }} Comments</span>
             <v-chip size="x-small" class="canvas-comments__sort">Top</v-chip>
         </div>
 
         <div class="canvas-comments__list">
-            <div v-for="comment in comments" :key="comment.user" class="canvas-comments__item">
-                <div class="canvas-comments__avatar">{{ comment.user[0] }}</div>
-                <div class="canvas-comments__body">
-                    <p class="canvas-comments__user">
-                        {{ comment.user }}
-                        <span>{{ comment.time }}</span>
-                    </p>
-                    <p class="canvas-comments__text">{{ comment.text }}</p>
+            <div v-if="loading" class="canvas-comments__state">正在加载评论</div>
+            <div v-else-if="items.length === 0" class="canvas-comments__state">暂无评论</div>
+
+            <template v-else>
+                <div v-for="comment in items" :key="comment.id" class="canvas-comments__thread">
+                    <div class="canvas-comments__item">
+                        <div class="canvas-comments__avatar">{{ authorInitial(comment) }}</div>
+                        <div class="canvas-comments__body">
+                            <p class="canvas-comments__user">
+                                {{ comment.author.nickname }}
+                                <span>{{ formatTime(comment.createdAt) }}</span>
+                            </p>
+                            <p class="canvas-comments__text">{{ comment.content }}</p>
+                            <div class="canvas-comments__actions">
+                                <span>{{ comment.likeCount }} likes</span>
+                                <button type="button" @click="replyingTo = comment">Reply</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-if="comment.replies?.length" class="canvas-comments__replies">
+                        <div v-for="reply in comment.replies" :key="reply.id" class="canvas-comments__item canvas-comments__item--reply">
+                            <div class="canvas-comments__avatar">{{ authorInitial(reply) }}</div>
+                            <div class="canvas-comments__body">
+                                <p class="canvas-comments__user">
+                                    {{ reply.author.nickname }}
+                                    <span>{{ formatTime(reply.createdAt) }}</span>
+                                </p>
+                                <p class="canvas-comments__text">{{ reply.content }}</p>
+                                <div class="canvas-comments__actions">
+                                    <span>{{ reply.likeCount }} likes</span>
+                                    <button type="button" @click="replyingTo = reply">Reply</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-if="replyingTo && (replyingTo.id === comment.id || replyingTo.rootId === comment.id)" class="canvas-comments__reply-row">
+                        <input
+                            v-model="replyDraft"
+                            class="canvas-comments__input"
+                            type="text"
+                            :placeholder="`Reply to ${replyingTo.author.nickname}`"
+                            @keyup.enter="submitReply"
+                        />
+                        <v-btn size="x-small" variant="tonal" :loading="posting" @click="submitReply">Send</v-btn>
+                        <v-btn size="x-small" variant="text" @click="replyingTo = null">Cancel</v-btn>
+                    </div>
                 </div>
-            </div>
+            </template>
         </div>
 
         <div class="canvas-comments__input-row">
-            <div class="canvas-comments__avatar canvas-comments__avatar--self">Y</div>
-            <input class="canvas-comments__input" type="text" placeholder="Add a comment..." />
+            <div class="canvas-comments__avatar canvas-comments__avatar--self">我</div>
+            <input
+                v-model="draft"
+                class="canvas-comments__input"
+                type="text"
+                placeholder="Add a comment..."
+                @keyup.enter="submitRoot"
+            />
+            <v-btn size="x-small" variant="tonal" :loading="posting" @click="submitRoot">Send</v-btn>
         </div>
     </div>
 </template>
@@ -52,6 +135,10 @@ const comments = [
     height: 100%;
     padding: 16px;
     background: rgb(var(--v-theme-surface));
+}
+
+.canvas-comments__alert {
+    margin-bottom: 10px;
 }
 
 .canvas-comments__header {
@@ -89,9 +176,28 @@ const comments = [
     display: none;
 }
 
+.canvas-comments__thread {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
 .canvas-comments__item {
     display: flex;
     gap: 10px;
+}
+
+.canvas-comments__item--reply {
+    padding: 10px;
+    border-radius: 8px;
+    background: rgba(var(--v-theme-on-surface), 0.035);
+}
+
+.canvas-comments__replies {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-left: 38px;
 }
 
 .canvas-comments__avatar {
@@ -140,7 +246,26 @@ const comments = [
     line-height: 1.45;
 }
 
-.canvas-comments__input-row {
+.canvas-comments__actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 6px;
+    color: rgba(var(--v-theme-on-surface), 0.48);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.canvas-comments__actions button {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: rgb(var(--v-theme-primary));
+    cursor: pointer;
+    font: inherit;
+}
+
+.canvas-comments__input-row,
+.canvas-comments__reply-row {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -148,6 +273,12 @@ const comments = [
     padding-top: 12px;
     border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);
     flex-shrink: 0;
+}
+
+.canvas-comments__reply-row {
+    margin-left: 38px;
+    padding-top: 0;
+    border-top: 0;
 }
 
 .canvas-comments__input {
@@ -166,5 +297,15 @@ const comments = [
 .canvas-comments__input:focus {
     border-color: rgb(var(--v-theme-primary));
     background: rgb(var(--v-theme-surface));
+}
+
+.canvas-comments__state {
+    display: flex;
+    min-height: 120px;
+    align-items: center;
+    justify-content: center;
+    color: rgba(var(--v-theme-on-surface), 0.52);
+    font-size: 13px;
+    font-weight: 700;
 }
 </style>

@@ -1,54 +1,95 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import type { Video } from '@/data/videos'
+import type { CanvasAuthorSummary, CanvasTutorialSummary, CanvasViewerState } from '@/types/canvas'
 
-defineProps<{ video: Video }>()
+defineProps<{
+    tutorial: CanvasTutorialSummary | null
+    author: CanvasAuthorSummary | null
+    viewerState: CanvasViewerState | null
+}>()
 
-const liked = ref(false)
+const emit = defineEmits<{
+    toggleLike: []
+    toggleFavorite: []
+    toggleSubscribe: []
+}>()
+
+function formatCount(value = 0): string {
+    if (value >= 10000) return `${(value / 10000).toFixed(value >= 100000 ? 0 : 1)}万`
+    return String(value)
+}
+
+function formatDate(value?: string): string {
+    if (!value) return ''
+    return new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(value))
+}
 </script>
 
 <template>
     <div class="canvas-info">
-        <div class="canvas-info__author">
-            <v-avatar size="36" class="canvas-info__avatar">
-                <v-img :src="video.channel.avatar" :alt="video.channel.name" />
-            </v-avatar>
+        <template v-if="tutorial && author">
+            <div class="canvas-info__author">
+                <v-avatar size="36" class="canvas-info__avatar">
+                    <v-img v-if="author.avatarUrl" :src="author.avatarUrl" :alt="author.nickname" />
+                    <span v-else>{{ author.nickname[0] }}</span>
+                </v-avatar>
 
-            <div class="canvas-info__channel">
-                <div class="canvas-info__name">
-                    <span>{{ video.channel.name }}</span>
-                    <v-icon icon="mdi-check-circle" size="14" color="primary" />
+                <div class="canvas-info__channel">
+                    <div class="canvas-info__name">
+                        <span>{{ author.nickname }}</span>
+                        <v-icon icon="mdi-check-circle" size="14" color="primary" />
+                    </div>
+                    <p>{{ formatCount(author.subscriberCount) }} subscribers</p>
                 </div>
-                <p>1.2M subscribers</p>
+
+                <v-btn class="canvas-info__subscribe" variant="flat" size="small" rounded="pill" @click="emit('toggleSubscribe')">
+                    {{ author.subscribed || viewerState?.subscribed ? 'Subscribed' : 'Subscribe' }}
+                </v-btn>
             </div>
 
-            <v-btn class="canvas-info__subscribe" variant="flat" size="small" rounded="pill">
-                Subscribe
-            </v-btn>
-        </div>
+            <h1 class="canvas-info__title">{{ tutorial.title }}</h1>
+            <p class="canvas-info__meta">
+                {{ formatCount(tutorial.stats.viewCount) }} views
+                <span v-if="tutorial.publishedAt"> · {{ formatDate(tutorial.publishedAt) }}</span>
+            </p>
 
-        <h1 class="canvas-info__title">{{ video.title }}</h1>
-        <p class="canvas-info__meta">{{ video.views }} views · {{ video.publishedAt }}</p>
+            <div class="canvas-info__actions">
+                <v-btn
+                    class="canvas-info__action"
+                    :class="{ 'canvas-info__action--liked': viewerState?.liked }"
+                    variant="outlined"
+                    rounded="pill"
+                    size="small"
+                    @click="emit('toggleLike')"
+                >
+                    <v-icon :icon="viewerState?.liked ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="15" />
+                    <span>{{ formatCount(tutorial.stats.likeCount) }}</span>
+                </v-btn>
+                <v-btn
+                    class="canvas-info__action"
+                    :class="{ 'canvas-info__action--liked': viewerState?.favorited }"
+                    variant="outlined"
+                    rounded="pill"
+                    size="small"
+                    @click="emit('toggleFavorite')"
+                >
+                    <v-icon :icon="viewerState?.favorited ? 'mdi-star' : 'mdi-star-outline'" size="15" />
+                    <span>{{ formatCount(tutorial.stats.favoriteCount) }}</span>
+                </v-btn>
+                <v-btn class="canvas-info__action" variant="outlined" rounded="pill" size="small">
+                    <v-icon icon="mdi-comment-outline" size="15" />
+                    <span>{{ formatCount(tutorial.stats.commentCount) }}</span>
+                </v-btn>
+                <v-btn class="canvas-info__action" variant="outlined" rounded="pill" size="small">
+                    <v-icon icon="mdi-share-variant-outline" size="15" />
+                    <span>{{ formatCount(tutorial.stats.shareCount) }}</span>
+                </v-btn>
+            </div>
 
-        <div class="canvas-info__actions">
-            <v-btn
-                class="canvas-info__action"
-                :class="{ 'canvas-info__action--liked': liked }"
-                variant="outlined"
-                rounded="pill"
-                size="small"
-                @click="liked = !liked"
-            >
-                <v-icon :icon="liked ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="15" />
-                <span>{{ liked ? '24.1K' : '24K' }}</span>
-            </v-btn>
-            <v-btn class="canvas-info__action" variant="outlined" rounded="pill" size="small">
-                <v-icon icon="mdi-share-variant-outline" size="15" />
-                <span>Share</span>
-            </v-btn>
-        </div>
+            <p class="canvas-info__description">{{ tutorial.summary }}</p>
+            <p v-if="author.bio" class="canvas-info__description canvas-info__description--bio">{{ author.bio }}</p>
+        </template>
 
-        <p class="canvas-info__description">{{ video.description }}</p>
+        <div v-else class="canvas-info__state">正在加载视频简介</div>
     </div>
 </template>
 
@@ -156,5 +197,21 @@ const liked = ref(false)
     color: rgba(var(--v-theme-on-surface), 0.72);
     font-size: 14px;
     line-height: 1.65;
+}
+
+.canvas-info__description--bio {
+    margin-top: 12px;
+    color: rgba(var(--v-theme-on-surface), 0.58);
+    font-size: 13px;
+}
+
+.canvas-info__state {
+    display: flex;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    color: rgba(var(--v-theme-on-surface), 0.52);
+    font-size: 13px;
+    font-weight: 700;
 }
 </style>

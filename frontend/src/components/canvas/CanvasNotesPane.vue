@@ -1,17 +1,61 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { renderToHtml } from '@/utils/compiler'
+import type { CanvasNote } from '@/types/canvas'
+
+const props = defineProps<{
+    note: CanvasNote | null
+    loading?: boolean
+    saving?: boolean
+    error?: string | null
+}>()
+
+const emit = defineEmits<{
+    save: [content: string]
+}>()
 
 const mode = ref<'edit' | 'preview'>('edit')
-const content = ref(
-    '# My Notes\n\nWrite your notes about this video here.\n\n## Key Takeaways\n- \n- \n- \n\n## Code Snippets\n```js\n// paste code here\n```\n',
+const content = ref('')
+const savedContent = ref('')
+const saveState = ref<'idle' | 'dirty' | 'saved'>('idle')
+
+watch(
+    () => props.note,
+    (note) => {
+        content.value = note?.content ?? ''
+        savedContent.value = note?.content ?? ''
+        saveState.value = note ? 'saved' : 'idle'
+    },
+    { immediate: true },
 )
 
+watch(content, (next) => {
+    saveState.value = next === savedContent.value ? 'saved' : 'dirty'
+})
+
 const renderedHtml = computed(() => renderToHtml(content.value))
+const statusText = computed(() => {
+    if (props.loading) return 'Loading'
+    if (props.saving) return 'Saving'
+    if (props.error) return 'Failed'
+    if (saveState.value === 'dirty') return 'Unsaved'
+    if (saveState.value === 'saved') return 'Saved'
+    return `${content.value.length} chars`
+})
+
+async function save(): Promise<void> {
+    emit('save', content.value)
+    savedContent.value = content.value
+    saveState.value = 'saved'
+}
 </script>
 
 <template>
     <div class="canvas-notes">
+        <v-alert v-if="error" type="warning" variant="tonal" density="compact" class="canvas-notes__alert">
+            {{ error }}
+        </v-alert>
+
         <div class="canvas-notes__toolbar">
             <v-btn-toggle v-model="mode" mandatory density="compact" class="canvas-notes__toggle">
                 <v-btn value="edit" size="small">
@@ -23,7 +67,19 @@ const renderedHtml = computed(() => renderToHtml(content.value))
                     Preview
                 </v-btn>
             </v-btn-toggle>
-            <span>{{ content.length }} chars</span>
+            <div class="canvas-notes__status">
+                <span>{{ statusText }}</span>
+                <v-btn
+                    class="canvas-notes__save"
+                    variant="tonal"
+                    size="x-small"
+                    :loading="saving"
+                    :disabled="loading || saving || saveState !== 'dirty'"
+                    @click="save"
+                >
+                    Save
+                </v-btn>
+            </div>
         </div>
 
         <textarea
@@ -50,10 +106,15 @@ const renderedHtml = computed(() => renderToHtml(content.value))
     background: rgb(var(--v-theme-surface));
 }
 
+.canvas-notes__alert {
+    margin: 8px 8px 0;
+}
+
 .canvas-notes__toolbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     padding: 8px;
     border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
     background: rgba(var(--v-theme-on-surface), 0.025);
@@ -84,12 +145,23 @@ const renderedHtml = computed(() => renderToHtml(content.value))
     gap: 6px;
 }
 
-.canvas-notes__toolbar span {
+.canvas-notes__status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.canvas-notes__status span {
     color: rgba(var(--v-theme-on-surface), 0.48);
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
+}
+
+.canvas-notes__save {
+    font-size: 11px;
+    font-weight: 800;
 }
 
 .canvas-notes__editor {
