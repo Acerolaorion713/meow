@@ -64,7 +64,9 @@ StorageService.runGarbageCollector()
 5. internal 数据面使用 Media internal JWT。
 6. Media internal JWT 由 Media 专用私钥签发，OSS 通过 `meow.storage.internal-auth.jwks-url` 提供的 Media JWKS 验签。
 7. `/file/**` 公开数据面逻辑保持不变。
-8. 后续可在该模型上继续扩展 UDS 传输层；当前仅实现 internal token 访问模型。
+8. internal 数据面不接受 `X-Write-Token` 代替 Bearer token。
+9. internal 数据面不接受 private read sign（`expires + sign`）代替 Bearer token。
+10. 后续可在该模型上继续扩展 UDS 传输层；当前仅实现 internal token 访问模型。
 
 ## Write Token 验签
 

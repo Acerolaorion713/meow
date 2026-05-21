@@ -280,19 +280,23 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
 
     @Test
     fun shouldAllowInternalMediaTokenAccessForPutGetAndHead() {
-        val key = "videos/1/media/v1/.tmp/a.txt"
-        val token = createMediaInternalToken("private", key, "oss:PutObject")
+        val key = "videos/1111/hls/master.m3u8"
+        val token = createMediaInternalToken("public", key, "oss:PutObject")
+        val payload = jsonTestUtil.readTree(String(Base64.getUrlDecoder().decode(token.split('.')[1])))
+        org.assertj.core.api.Assertions.assertThat(payload.path("action").asText()).isEqualTo("oss:PutObject")
+        org.assertj.core.api.Assertions.assertThat(payload.path("bucket").asText()).isEqualTo("public")
+        org.assertj.core.api.Assertions.assertThat(payload.path("key").asText()).isEqualTo(key)
 
         mockMvc.perform(
-            put("/internal/file/private/$key")
+            put("/internal/file/public/$key")
                 .contentType(MediaType.TEXT_PLAIN)
                 .content("internal-media")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(token)),
         ).andExpect(status().isOk)
 
-        val getToken = createMediaInternalToken("private", key, "oss:GetObject")
+        val getToken = createMediaInternalToken("public", key, "oss:GetObject")
         val getResult = mockMvc.perform(
-            get("/internal/file/private/$key")
+            get("/internal/file/public/$key")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(getToken)),
         ).andExpect(request().asyncStarted()).andReturn()
 
@@ -301,14 +305,14 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
             .andExpect(content().string("internal-media"))
 
         mockMvc.perform(
-            head("/internal/file/private/$key")
+            head("/internal/file/public/$key")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(getToken)),
         ).andExpect(status().isOk)
     }
 
     @Test
     fun shouldRejectInternalAccessWhenAuthorizationMissingOrInvalid() {
-        val key = "videos/1/media/v1/.tmp/missing.txt"
+        val key = "videos/1111/hls/missing.m3u8"
 
         mockMvc.perform(
             get("/internal/file/private/$key"),
@@ -324,20 +328,20 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
 
     @Test
     fun shouldRejectInternalAccessWhenActionOrScopeDoesNotMatch() {
-        val key = "videos/1/media/v1/.tmp/scope.txt"
-        val putToken = createMediaInternalToken("private", key, "oss:PutObject")
-        val getToken = createMediaInternalToken("private", key, "oss:GetObject")
-        val wrongBucket = createMediaInternalToken("public", key, "oss:GetObject")
-        val wrongKey = createMediaInternalToken("private", "videos/1/media/v1/.tmp/other.txt", "oss:GetObject")
+        val key = "videos/1111/hls/master.m3u8"
+        val putToken = createMediaInternalToken("public", key, "oss:PutObject")
+        val getToken = createMediaInternalToken("public", key, "oss:GetObject")
+        val wrongBucket = createMediaInternalToken("private", key, "oss:GetObject")
+        val wrongKey = createMediaInternalToken("public", "videos/1111/hls/other.m3u8", "oss:GetObject")
 
         mockMvc.perform(
-            get("/internal/file/private/$key")
+            get("/internal/file/public/$key")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(putToken)),
         ).andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
 
         mockMvc.perform(
-            put("/internal/file/private/$key")
+            put("/internal/file/public/$key")
                 .contentType(MediaType.TEXT_PLAIN)
                 .content("scope")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(getToken)),
@@ -345,15 +349,58 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
             .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
 
         mockMvc.perform(
-            get("/internal/file/private/$key")
+            get("/internal/file/public/$key")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(wrongBucket)),
         ).andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
 
         mockMvc.perform(
-            get("/internal/file/private/$key")
+            get("/internal/file/public/$key")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(wrongKey)),
         ).andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+    }
+
+    @Test
+    fun shouldRejectInternalAccessWhenUsingWriteTokenOrReadSignInsteadOfBearer() {
+        val key = "videos/1111/hls/master.m3u8"
+
+        mockMvc.perform(
+            put("/internal/file/public/$key")
+                .contentType(MediaType.TEXT_PLAIN)
+                .content("x")
+                .header("X-Write-Token", "some-token"),
+        ).andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+
+        mockMvc.perform(
+            get("/internal/file/public/$key")
+                .param("expires", "9999999999")
+                .param("sign", "not-used"),
+        ).andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+    }
+
+    @Test
+    fun shouldAllowPublicReadWithoutSignature() {
+        val accessToken = createAccessToken("storage_user_public_read")
+        val key = "videos/1111/hls/master.m3u8"
+        val writeToken = createWriteToken(accessToken, "public", key)
+        val uploadFile = MockMultipartFile("file", "master.m3u8", MediaType.TEXT_PLAIN_VALUE, "#EXTM3U".toByteArray())
+
+        mockMvc.perform(
+            multipart("/file/public/$key")
+                .file(uploadFile)
+                .with { request -> request.method = "PUT"; request }
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
+                .header("X-Write-Token", writeToken),
+        ).andExpect(status().isOk)
+
+        val result = mockMvc.perform(get("/file/public/$key"))
+            .andExpect(request().asyncStarted())
+            .andReturn()
+        mockMvc.perform(asyncDispatch(result))
+            .andExpect(status().isOk)
+            .andExpect(content().string("#EXTM3U"))
     }
 }
