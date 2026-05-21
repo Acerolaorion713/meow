@@ -10,7 +10,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
-var allowedActions = []string{"oss:GetObject", "oss:PutObject", "oss:HeadObject", "oss:DeleteObject"}
+var allowedActions = []string{"oss:GetObject", "oss:PutObject", "oss:DeleteObject"}
 
 type MediaInternalTokenClaims struct {
 	Action string `json:"action"`

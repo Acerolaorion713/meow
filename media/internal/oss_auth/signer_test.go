@@ -81,6 +81,49 @@ func TestSignerActionAllowlist(t *testing.T) {
 	}
 }
 
+func TestSignerUsesExpectedActionsForPrivateReadAndPublicWrite(t *testing.T) {
+	key := generateKey(t)
+	now := time.Date(2026, 5, 20, 11, 0, 0, 0, time.UTC)
+	signer, err := NewMediaInternalTokenSigner(MediaInternalTokenSignerConfig{
+		Issuer: "meow-media", Audience: "meow-oss-internal", KeyID: "kid-1111", TTL: 120 * time.Second, PrivateKey: key,
+		Now: func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	getToken, err := signer.SignToken(context.Background(), "oss:GetObject", "private", "videos/1111/raw/source.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	putToken, err := signer.SignToken(context.Background(), "oss:PutObject", "public", "videos/1111/hls/master.m3u8")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		token  string
+		action string
+		bucket string
+		key    string
+	}{
+		{getToken, "oss:GetObject", "private", "videos/1111/raw/source.mp4"},
+		{putToken, "oss:PutObject", "public", "videos/1111/hls/master.m3u8"},
+	} {
+		claims := &MediaInternalTokenClaims{}
+		parsed, parseErr := jwt.ParseWithClaims(tc.token, claims, func(token *jwt.Token) (interface{}, error) {
+			return &key.PublicKey, nil
+		}, jwt.WithTimeFunc(func() time.Time { return now }))
+		if parseErr != nil || !parsed.Valid {
+			t.Fatalf("parse token failed: %v", parseErr)
+		}
+		if claims.Action != tc.action || claims.Bucket != tc.bucket || claims.Key != tc.key {
+			t.Fatalf("claims mismatch: %+v", claims)
+		}
+		if claims.ExpiresAt.Time.Sub(claims.IssuedAt.Time) > 5*time.Minute {
+			t.Fatalf("token ttl too long: %s", claims.ExpiresAt.Time.Sub(claims.IssuedAt.Time))
+		}
+	}
+}
+
 func TestLoadPrivateKeyFromPEMAndFileViaConfig(t *testing.T) {
 	key := generateKey(t)
 	pemData := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
