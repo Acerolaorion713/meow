@@ -12,6 +12,7 @@ import (
 	"github.com/Aromatic05/Meow/media/internal/ffmpeg_executor"
 	"github.com/Aromatic05/Meow/media/internal/media_storage"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
+	"github.com/Aromatic05/Meow/media/internal/subtitle_parser"
 )
 
 type cancellationStageStore struct {
@@ -29,12 +30,26 @@ func (s *cancellationStageStore) UpdateStageStatusWithError(stageID string, stat
 }
 
 type fakeLocalFfmpeg struct {
-	request ffmpeg_executor.TranscodeHlsRequest
-	err     error
+	request        ffmpeg_executor.TranscodeHlsRequest
+	err            error
+	coverDuration  float64
+	framesDuration float64
+	coverCalled    bool
+	framesCalled   bool
 }
 
 func (f *fakeLocalFfmpeg) TranscodeHls720p(_ context.Context, request ffmpeg_executor.TranscodeHlsRequest, _ func(int) error) error {
 	f.request = request
+	return f.err
+}
+func (f *fakeLocalFfmpeg) ExtractDefaultCover(_ context.Context, _ string, _ string, durationSeconds float64) error {
+	f.coverCalled = true
+	f.coverDuration = durationSeconds
+	return f.err
+}
+func (f *fakeLocalFfmpeg) ExtractTimelineFrames(_ context.Context, _ string, _ string, durationSeconds float64, _ int) error {
+	f.framesCalled = true
+	f.framesDuration = durationSeconds
 	return f.err
 }
 
@@ -45,6 +60,63 @@ type fakeMediaStorage struct {
 	publishCalled       bool
 	readProbeInfoCalled bool
 	errByCall           map[string]error
+}
+
+func TestLocalStageExecutorExtractStagesCallFfmpeg(t *testing.T) {
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-extract", "video_001", "v1")
+	storage := &fakeMediaStorage{
+		probeInfo: ffmpeg_executor.ProbeInfo{Duration: 8.0},
+		errByCall: map[string]error{},
+	}
+	ffmpeg := &fakeLocalFfmpeg{}
+	executor := NewLocalStageExecutor(&memoryStageStore{statusByStageID: map[string]pipeline_model.StageStatus{}}, &memoryStageReporter{}, LocalStageExecutorConfig{
+		Plan:    plan,
+		Storage: storage,
+		Ffmpeg:  ffmpeg,
+	})
+	cover := pipeline_model.PipelineStage{StageID: "stage-cover", PipelineID: plan.PipelineID, Type: pipeline_model.STAGE_TYPE_EXTRACT_DEFAULT_COVER}
+	frames := pipeline_model.PipelineStage{StageID: "stage-frames", PipelineID: plan.PipelineID, Type: pipeline_model.STAGE_TYPE_EXTRACT_TIMELINE_FRAMES}
+	if err := executor.RunStage(context.Background(), cover); err != nil {
+		t.Fatal(err)
+	}
+	if err := executor.RunStage(context.Background(), frames); err != nil {
+		t.Fatal(err)
+	}
+	if !ffmpeg.coverCalled || !ffmpeg.framesCalled {
+		t.Fatalf("coverCalled=%v framesCalled=%v", ffmpeg.coverCalled, ffmpeg.framesCalled)
+	}
+}
+
+func TestLocalStageExecutorParseSubtitle(t *testing.T) {
+	root := t.TempDir()
+	subtitlePath := filepath.Join(root, "input.srt")
+	if err := os.WriteFile(subtitlePath, []byte("1\n00:00:00,000 --> 00:00:01,000\nhello\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-sub", "video_001", "v1")
+	paths := media_storage.NewMediaWorkspacePaths(config.StorageConfig{
+		InputsPath: filepath.Join(root, "inputs"), WorkspacesPath: filepath.Join(root, "workspaces"), ObjectsPath: filepath.Join(root, "objects"),
+	}, plan.PipelineID, plan.VideoID, plan.MediaVersion)
+	if err := os.MkdirAll(paths.WorkspaceSubtitlesPath, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	executor := NewLocalStageExecutor(&memoryStageStore{statusByStageID: map[string]pipeline_model.StageStatus{}}, &memoryStageReporter{}, LocalStageExecutorConfig{
+		Plan: plan, Paths: paths, SubtitleParser: subtitle_parser.NewSubtitleParser(),
+	})
+	stage := pipeline_model.PipelineStage{
+		StageID: "stage-subtitle", PipelineID: plan.PipelineID, Type: pipeline_model.STAGE_TYPE_PARSE_SUBTITLE,
+		Config: map[string]string{"subtitle_source_path": subtitlePath, "subtitle_language": "zh"},
+	}
+	if err := executor.RunStage(context.Background(), stage); err != nil {
+		t.Fatal(err)
+	}
+	out, err := os.ReadFile(paths.WorkspaceSubtitleVttPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(out[:6]) != "WEBVTT" {
+		t.Fatalf("subtitle output should start with WEBVTT: %q", string(out))
+	}
 }
 
 func (s *fakeMediaStorage) PrepareWorkspace(ctx context.Context, plan pipeline_model.PipelinePlan) (media_storage.MediaWorkspacePaths, error) {

@@ -264,7 +264,9 @@ func localHlsProtoPlan(pipelineID string, videoID string, mediaVersion string) *
 			{StageId: pipelineID + "-prepare_workspace", StageType: string(pipeline_model.STAGE_TYPE_PREPARE_WORKSPACE), Config: &media_proto.StageConfig{Fields: map[string]string{}}},
 			{StageId: pipelineID + "-probe_source", StageType: string(pipeline_model.STAGE_TYPE_PROBE_SOURCE), DependsOn: []string{pipelineID + "-prepare_workspace"}, Config: &media_proto.StageConfig{Fields: map[string]string{"probe_mode": "quick"}}},
 			{StageId: pipelineID + "-transcode_hls_720p", StageType: string(pipeline_model.STAGE_TYPE_TRANSCODE_HLS_720P), DependsOn: []string{pipelineID + "-probe_source"}, Config: &media_proto.StageConfig{Fields: map[string]string{"bitrate": "1800k"}}},
-			{StageId: pipelineID + "-verify_media_outputs", StageType: string(pipeline_model.STAGE_TYPE_VERIFY_MEDIA_OUTPUTS), DependsOn: []string{pipelineID + "-transcode_hls_720p"}, Config: &media_proto.StageConfig{Fields: map[string]string{}}},
+			{StageId: pipelineID + "-extract_default_cover", StageType: string(pipeline_model.STAGE_TYPE_EXTRACT_DEFAULT_COVER), DependsOn: []string{pipelineID + "-probe_source"}, Config: &media_proto.StageConfig{Fields: map[string]string{}}},
+			{StageId: pipelineID + "-extract_timeline_frames", StageType: string(pipeline_model.STAGE_TYPE_EXTRACT_TIMELINE_FRAMES), DependsOn: []string{pipelineID + "-probe_source"}, Config: &media_proto.StageConfig{Fields: map[string]string{}}},
+			{StageId: pipelineID + "-verify_media_outputs", StageType: string(pipeline_model.STAGE_TYPE_VERIFY_MEDIA_OUTPUTS), DependsOn: []string{pipelineID + "-transcode_hls_720p", pipelineID + "-extract_default_cover", pipelineID + "-extract_timeline_frames"}, Config: &media_proto.StageConfig{Fields: map[string]string{}}},
 			{StageId: pipelineID + "-publish_media_version", StageType: string(pipeline_model.STAGE_TYPE_PUBLISH_MEDIA_VERSION), DependsOn: []string{pipelineID + "-verify_media_outputs"}, Config: &media_proto.StageConfig{Fields: map[string]string{}}},
 		},
 	}

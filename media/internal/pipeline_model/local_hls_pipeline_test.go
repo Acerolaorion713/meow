@@ -18,6 +18,8 @@ func TestNewLocalHlsPipelinePlanUsesFixedStageOrder(t *testing.T) {
 		STAGE_TYPE_PREPARE_WORKSPACE,
 		STAGE_TYPE_PROBE_SOURCE,
 		STAGE_TYPE_TRANSCODE_HLS_720P,
+		STAGE_TYPE_EXTRACT_DEFAULT_COVER,
+		STAGE_TYPE_EXTRACT_TIMELINE_FRAMES,
 		STAGE_TYPE_VERIFY_MEDIA_OUTPUTS,
 		STAGE_TYPE_PUBLISH_MEDIA_VERSION,
 	}
@@ -25,7 +27,9 @@ func TestNewLocalHlsPipelinePlanUsesFixedStageOrder(t *testing.T) {
 		nil,
 		{"pipeline-local-prepare_workspace"},
 		{"pipeline-local-probe_source"},
-		{"pipeline-local-transcode_hls_720p"},
+		{"pipeline-local-probe_source"},
+		{"pipeline-local-probe_source"},
+		{"pipeline-local-transcode_hls_720p", "pipeline-local-extract_default_cover", "pipeline-local-extract_timeline_frames"},
 		{"pipeline-local-verify_media_outputs"},
 	}
 
@@ -46,5 +50,28 @@ func TestNewLocalHlsPipelinePlanUsesFixedStageOrder(t *testing.T) {
 				t.Fatalf("plan.Stages[%d].DependsOn = %#v, want %#v", index, gotDepends, want)
 			}
 		}
+	}
+	for _, stage := range plan.Stages {
+		if stage.Type == STAGE_TYPE_PARSE_SUBTITLE {
+			t.Fatal("default local hls plan should not include parse_subtitle")
+		}
+	}
+}
+
+func TestNewLocalHlsPipelinePlanWithOptionsIncludesParseSubtitle(t *testing.T) {
+	plan := NewLocalHlsPipelinePlanWithOptions("pipeline-local-sub", "video_001", "v1", LocalHlsPipelinePlanOptions{IncludeParseSubtitle: true})
+	foundSubtitle := false
+	for _, stage := range plan.Stages {
+		if stage.Type == STAGE_TYPE_PARSE_SUBTITLE {
+			foundSubtitle = true
+		}
+		if stage.Type == STAGE_TYPE_VERIFY_MEDIA_OUTPUTS {
+			if len(stage.DependsOn) != 4 {
+				t.Fatalf("verify depends_on len = %d", len(stage.DependsOn))
+			}
+		}
+	}
+	if !foundSubtitle {
+		t.Fatal("expected parse_subtitle stage")
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/Aromatic05/Meow/media/internal/ffmpeg_executor"
 	"github.com/Aromatic05/Meow/media/internal/media_storage"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
+	"github.com/Aromatic05/Meow/media/internal/subtitle_parser"
 )
 
 type localFfprobe interface {
@@ -16,38 +17,43 @@ type localFfprobe interface {
 
 type localFfmpeg interface {
 	TranscodeHls720p(ctx context.Context, request ffmpeg_executor.TranscodeHlsRequest, onProgress func(int) error) error
+	ExtractDefaultCover(ctx context.Context, inputPath string, coverPath string, durationSeconds float64) error
+	ExtractTimelineFrames(ctx context.Context, inputPath string, framePatternPath string, durationSeconds float64, frameCount int) error
 }
 
 type LocalStageExecutor struct {
-	stageStore StageStore
-	reporter   StageProgressReporter
-	plan       pipeline_model.PipelinePlan
-	paths      media_storage.MediaWorkspacePaths
-	storage    media_storage.MediaStorage
-	ffprobe    localFfprobe
-	ffmpeg     localFfmpeg
-	limiter    *ffmpeg_executor.FfmpegProcessLimiter
+	stageStore     StageStore
+	reporter       StageProgressReporter
+	plan           pipeline_model.PipelinePlan
+	paths          media_storage.MediaWorkspacePaths
+	storage        media_storage.MediaStorage
+	ffprobe        localFfprobe
+	ffmpeg         localFfmpeg
+	subtitleParser *subtitle_parser.SubtitleParser
+	limiter        *ffmpeg_executor.FfmpegProcessLimiter
 }
 
 type LocalStageExecutorConfig struct {
-	Plan    pipeline_model.PipelinePlan
-	Paths   media_storage.MediaWorkspacePaths
-	Storage media_storage.MediaStorage
-	Ffprobe localFfprobe
-	Ffmpeg  localFfmpeg
-	Limiter *ffmpeg_executor.FfmpegProcessLimiter
+	Plan           pipeline_model.PipelinePlan
+	Paths          media_storage.MediaWorkspacePaths
+	Storage        media_storage.MediaStorage
+	Ffprobe        localFfprobe
+	Ffmpeg         localFfmpeg
+	SubtitleParser *subtitle_parser.SubtitleParser
+	Limiter        *ffmpeg_executor.FfmpegProcessLimiter
 }
 
 func NewLocalStageExecutor(stageStore StageStore, reporter StageProgressReporter, config LocalStageExecutorConfig) *LocalStageExecutor {
 	return &LocalStageExecutor{
-		stageStore: stageStore,
-		reporter:   reporter,
-		plan:       config.Plan,
-		paths:      config.Paths,
-		storage:    config.Storage,
-		ffprobe:    config.Ffprobe,
-		ffmpeg:     config.Ffmpeg,
-		limiter:    config.Limiter,
+		stageStore:     stageStore,
+		reporter:       reporter,
+		plan:           config.Plan,
+		paths:          config.Paths,
+		storage:        config.Storage,
+		ffprobe:        config.Ffprobe,
+		ffmpeg:         config.Ffmpeg,
+		subtitleParser: config.SubtitleParser,
+		limiter:        config.Limiter,
 	}
 }
 
@@ -83,6 +89,12 @@ func (e *LocalStageExecutor) RunStage(ctx context.Context, stage pipeline_model.
 			break
 		}
 		err = e.storage.PublishMediaVersion(ctx, e.plan)
+	case pipeline_model.STAGE_TYPE_EXTRACT_DEFAULT_COVER:
+		err = e.extractDefaultCover(ctx)
+	case pipeline_model.STAGE_TYPE_EXTRACT_TIMELINE_FRAMES:
+		err = e.extractTimelineFrames(ctx)
+	case pipeline_model.STAGE_TYPE_PARSE_SUBTITLE:
+		err = e.parseSubtitle(stage)
 	default:
 		err = fmt.Errorf("unsupported stage type %s", stage.Type)
 	}
@@ -94,6 +106,60 @@ func (e *LocalStageExecutor) RunStage(ctx context.Context, stage pipeline_model.
 	}
 
 	return e.markStageSucceeded(stage)
+}
+
+func (e *LocalStageExecutor) extractDefaultCover(ctx context.Context) error {
+	if e.storage == nil {
+		return fmt.Errorf("media storage is required")
+	}
+	if e.ffmpeg == nil {
+		return fmt.Errorf("ffmpeg executor is required")
+	}
+	probeInfo, err := e.storage.ReadProbeInfo(ctx, e.plan)
+	if err != nil {
+		return err
+	}
+	if e.limiter != nil {
+		if err := e.limiter.Acquire(ctx); err != nil {
+			return err
+		}
+		defer e.limiter.Release()
+	}
+	return e.ffmpeg.ExtractDefaultCover(ctx, e.paths.WorkspaceSourcePath, e.paths.WorkspaceCoverPath, probeInfo.Duration)
+}
+
+func (e *LocalStageExecutor) extractTimelineFrames(ctx context.Context) error {
+	if e.storage == nil {
+		return fmt.Errorf("media storage is required")
+	}
+	if e.ffmpeg == nil {
+		return fmt.Errorf("ffmpeg executor is required")
+	}
+	probeInfo, err := e.storage.ReadProbeInfo(ctx, e.plan)
+	if err != nil {
+		return err
+	}
+	if e.limiter != nil {
+		if err := e.limiter.Acquire(ctx); err != nil {
+			return err
+		}
+		defer e.limiter.Release()
+	}
+	return e.ffmpeg.ExtractTimelineFrames(ctx, e.paths.WorkspaceSourcePath, e.paths.WorkspaceFramePattern, probeInfo.Duration, 5)
+}
+
+func (e *LocalStageExecutor) parseSubtitle(stage pipeline_model.PipelineStage) error {
+	if e.subtitleParser == nil {
+		return fmt.Errorf("subtitle parser is required")
+	}
+	sourcePath := stage.Config["subtitle_source_path"]
+	if sourcePath == "" {
+		return fmt.Errorf("parse_subtitle requires subtitle_source_path")
+	}
+	if stage.Config["subtitle_language"] == "" {
+		return fmt.Errorf("parse_subtitle requires subtitle_language")
+	}
+	return e.subtitleParser.ParseToWebVTT(sourcePath, e.paths.WorkspaceSubtitleVttPath)
 }
 
 func (e *LocalStageExecutor) markStageRunning(stage pipeline_model.PipelineStage) error {

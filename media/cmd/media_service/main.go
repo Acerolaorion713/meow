@@ -23,6 +23,7 @@ import (
 	"github.com/Aromatic05/Meow/media/internal/progress_reporter"
 	"github.com/Aromatic05/Meow/media/internal/stage_executor"
 	"github.com/Aromatic05/Meow/media/internal/stage_scheduler"
+	"github.com/Aromatic05/Meow/media/internal/subtitle_parser"
 )
 
 func main() {
@@ -77,12 +78,13 @@ func run() error {
 		storage,
 		func(plan pipeline_model.PipelinePlan, paths media_storage.MediaWorkspacePaths) media_rpc.QueuedPipelineRunner {
 			executor := stage_executor.NewLocalStageExecutor(store, reporter, stage_executor.LocalStageExecutorConfig{
-				Plan:    plan,
-				Paths:   paths,
-				Storage: storage,
-				Ffprobe: ffmpeg_executor.NewFfprobeExecutor("ffprobe"),
-				Ffmpeg:  ffmpeg_executor.NewFfmpegExecutor("ffmpeg"),
-				Limiter: ffmpegLimiter,
+				Plan:           plan,
+				Paths:          paths,
+				Storage:        storage,
+				Ffprobe:        ffmpeg_executor.NewFfprobeExecutor("ffprobe"),
+				Ffmpeg:         ffmpeg_executor.NewFfmpegExecutor("ffmpeg"),
+				SubtitleParser: subtitle_parser.NewSubtitleParser(),
+				Limiter:        ffmpegLimiter,
 			})
 			return pipeline_runner.NewPipelineRunner(store, stage_scheduler.NewStageScheduler(), executor, reporter)
 		},

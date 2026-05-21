@@ -17,6 +17,7 @@ import (
 	"github.com/Aromatic05/Meow/media/internal/progress_reporter"
 	"github.com/Aromatic05/Meow/media/internal/stage_executor"
 	"github.com/Aromatic05/Meow/media/internal/stage_scheduler"
+	"github.com/Aromatic05/Meow/media/internal/subtitle_parser"
 )
 
 func main() {
@@ -121,9 +122,10 @@ func runLocalHlsPipeline(videoID string, mediaVersion string) error {
 	reporter := progress_reporter.NewProgressReporter(store)
 	scheduler := stage_scheduler.NewStageScheduler()
 	executor := stage_executor.NewLocalStageExecutor(store, reporter, stage_executor.LocalStageExecutorConfig{
-		Paths:   paths,
-		Ffprobe: ffmpeg_executor.NewFfprobeExecutor("ffprobe"),
-		Ffmpeg:  ffmpeg_executor.NewFfmpegExecutor("ffmpeg"),
+		Paths:          paths,
+		Ffprobe:        ffmpeg_executor.NewFfprobeExecutor("ffprobe"),
+		Ffmpeg:         ffmpeg_executor.NewFfmpegExecutor("ffmpeg"),
+		SubtitleParser: subtitle_parser.NewSubtitleParser(),
 	})
 	runner := pipeline_runner.NewPipelineRunner(store, scheduler, executor, reporter)
 
