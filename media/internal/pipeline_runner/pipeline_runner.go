@@ -28,23 +28,6 @@ func NewPipelineRunner(
 	return &DefaultPipelineRunner{store: store, scheduler: scheduler, executor: executor, reporter: reporter}
 }
 
-func (r *DefaultPipelineRunner) RunPipeline(ctx context.Context, plan pipeline_model.PipelinePlan) (pipeline_model.Pipeline, error) {
-	pipeline, err := r.store.SavePipeline(plan)
-	if err != nil {
-		return pipeline_model.Pipeline{}, err
-	}
-	if err := r.reporter.ReportPipelineStatus(pipeline.PipelineID, pipeline_model.PIPELINE_STATUS_CREATED); err != nil {
-		return pipeline_model.Pipeline{}, err
-	}
-	if err := r.store.UpdatePipelineStatus(pipeline.PipelineID, pipeline_model.PIPELINE_STATUS_QUEUED); err != nil {
-		return pipeline_model.Pipeline{}, err
-	}
-	if err := r.reporter.ReportPipelineStatus(pipeline.PipelineID, pipeline_model.PIPELINE_STATUS_QUEUED); err != nil {
-		return pipeline_model.Pipeline{}, err
-	}
-	return r.RunQueuedPipeline(ctx, pipeline.PipelineID)
-}
-
 func (r *DefaultPipelineRunner) RunQueuedPipeline(ctx context.Context, pipelineID string) (pipeline_model.Pipeline, error) {
 	if err := r.store.UpdatePipelineStatus(pipelineID, pipeline_model.PIPELINE_STATUS_RUNNING); err != nil {
 		return pipeline_model.Pipeline{}, err
