@@ -112,6 +112,34 @@ func TestHttpOssObjectClientNotFoundAndCancel(t *testing.T) {
 	}
 }
 
+func TestHttpOssObjectClientValidatesObjectRef(t *testing.T) {
+	key := generateKey(t)
+	signer, _ := oss_auth.NewMediaInternalTokenSigner(oss_auth.MediaInternalTokenSignerConfig{Issuer: "iss", Audience: "aud", KeyID: "kid", TTL: time.Minute, PrivateKey: key})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	client, _ := NewHttpOssObjectClient(server.URL, server.Client(), signer)
+	targetPath := filepath.Join(t.TempDir(), "target")
+
+	tests := []struct {
+		bucket string
+		key    string
+	}{
+		{"", "ok/path.mp4"},
+		{"bucket", ""},
+		{"bucket", "/leading/path.mp4"},
+		{"bucket", "a//b.mp4"},
+		{"bucket", "a/./b.mp4"},
+		{"bucket", "a/../b.mp4"},
+	}
+	for _, tc := range tests {
+		if err := client.GetObject(context.Background(), tc.bucket, tc.key, targetPath); err == nil {
+			t.Fatalf("expected validation error for %q/%q", tc.bucket, tc.key)
+		}
+	}
+}
+
 func assertAuthAndExtract(t *testing.T, key *rsa.PrivateKey, r *http.Request) (string, string, string) {
 	t.Helper()
 	auth := r.Header.Get("Authorization")

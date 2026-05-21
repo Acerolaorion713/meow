@@ -43,6 +43,9 @@ func NewHttpOssObjectClient(baseURL string, httpClient *http.Client, signer *oss
 }
 
 func (c *HttpOssObjectClient) GetObject(ctx context.Context, bucket string, key string, targetPath string) error {
+	if err := validateObjectRef(bucket, key); err != nil {
+		return err
+	}
 	tmpPath := targetPath + ".tmp"
 	if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
 		return err
@@ -58,6 +61,9 @@ func (c *HttpOssObjectClient) GetObject(ctx context.Context, bucket string, key 
 }
 
 func (c *HttpOssObjectClient) PutObject(ctx context.Context, bucket string, key string, sourcePath string) error {
+	if err := validateObjectRef(bucket, key); err != nil {
+		return err
+	}
 	file, err := os.Open(sourcePath)
 	if err != nil {
 		return err
@@ -67,10 +73,16 @@ func (c *HttpOssObjectClient) PutObject(ctx context.Context, bucket string, key 
 }
 
 func (c *HttpOssObjectClient) HeadObject(ctx context.Context, bucket string, key string) error {
+	if err := validateObjectRef(bucket, key); err != nil {
+		return err
+	}
 	return c.doRequestWithFile(ctx, http.MethodHead, "oss:HeadObject", bucket, key, nil, "")
 }
 
 func (c *HttpOssObjectClient) DeleteObject(ctx context.Context, bucket string, key string) error {
+	if err := validateObjectRef(bucket, key); err != nil {
+		return err
+	}
 	return c.doRequestWithFile(ctx, http.MethodDelete, "oss:DeleteObject", bucket, key, nil, "")
 }
 
@@ -137,4 +149,26 @@ func (c *HttpOssObjectClient) objectURL(bucket string, key string) string {
 		escaped = append(escaped, url.PathEscape(segment))
 	}
 	return c.baseURL + "/internal/file/" + url.PathEscape(bucket) + "/" + strings.Join(escaped, "/")
+}
+
+func validateObjectRef(bucket string, key string) error {
+	if strings.TrimSpace(bucket) == "" {
+		return fmt.Errorf("bucket is required")
+	}
+	if strings.TrimSpace(key) == "" {
+		return fmt.Errorf("key is required")
+	}
+	if strings.HasPrefix(key, "/") {
+		return fmt.Errorf("key must not start with '/'")
+	}
+	segments := strings.Split(key, "/")
+	for _, segment := range segments {
+		if segment == "" {
+			return fmt.Errorf("key must not contain empty segments")
+		}
+		if segment == "." || segment == ".." {
+			return fmt.Errorf("key segment must not be '.' or '..'")
+		}
+	}
+	return nil
 }

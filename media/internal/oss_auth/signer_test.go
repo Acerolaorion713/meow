@@ -33,7 +33,7 @@ func TestSignerSignsRS256WithExpectedClaimsAndHeader(t *testing.T) {
 
 	parsed, err := jwt.ParseWithClaims(tokenString, &MediaInternalTokenClaims{}, func(token *jwt.Token) (interface{}, error) {
 		return &key.PublicKey, nil
-	})
+	}, jwt.WithTimeFunc(func() time.Time { return now }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,6 +65,19 @@ func TestSignerConfigValidation(t *testing.T) {
 	}
 	if _, err := NewMediaInternalTokenSigner(MediaInternalTokenSignerConfig{Issuer: "i", Audience: "a", KeyID: "k", TTL: 15 * time.Minute}); err == nil {
 		t.Fatal("expected private key validation error")
+	}
+}
+
+func TestSignerActionAllowlist(t *testing.T) {
+	key := generateKey(t)
+	signer, err := NewMediaInternalTokenSigner(MediaInternalTokenSignerConfig{
+		Issuer: "meow-media", Audience: "meow-oss-internal", KeyID: "kid-123", TTL: time.Minute, PrivateKey: key,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := signer.SignToken(context.Background(), "oss:ListObjects", "bucket-a", "videos/a.mp4"); err == nil {
+		t.Fatal("expected action allowlist error")
 	}
 }
 

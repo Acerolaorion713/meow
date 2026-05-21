@@ -4,10 +4,13 @@ import (
 	"context"
 	"crypto/rsa"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 )
+
+var allowedActions = []string{"oss:GetObject", "oss:PutObject", "oss:HeadObject", "oss:DeleteObject"}
 
 type MediaInternalTokenClaims struct {
 	Action string `json:"action"`
@@ -67,6 +70,9 @@ func (s *MediaInternalTokenSigner) SignToken(ctx context.Context, action string,
 	}
 	if action == "" || bucket == "" || key == "" {
 		return "", fmt.Errorf("action, bucket, and key are required")
+	}
+	if !slices.Contains(allowedActions, action) {
+		return "", fmt.Errorf("action %q is not allowed", action)
 	}
 	now := s.now()
 	claims := MediaInternalTokenClaims{
