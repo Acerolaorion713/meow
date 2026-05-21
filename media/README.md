@@ -96,3 +96,44 @@ go run ./cmd/media_client cancel_pipeline <pipeline_id>
 go test ./...
 ./scripts/media_smoke_test.sh
 ```
+
+## Media OSS E2E
+
+Media OSS E2E 驱动位于 `media/e2e/media_oss_e2e.py`，它会真实启动 backend(e2e profile) 与 media(oss backend)，通过 OSS HTTP 写入输入，通过 UDS + Protobuf Frame RPC 提交 pipeline，并校验 public 产物。
+
+安装依赖：
+
+```bash
+python -m pip install -r media/e2e/requirements.txt
+```
+
+本地运行：
+
+```bash
+python media/e2e/media_oss_e2e.py \
+  --pg-host localhost \
+  --pg-port 5432 \
+  --pg-user postgres \
+  --pg-password <password> \
+  --backend-port 18080 \
+  --timeout-seconds 300
+```
+
+CI 参数：
+
+- `--pg-host`
+- `--pg-port`
+- `--pg-user`
+- `--pg-password`
+- `--backend-port`
+- `--timeout-seconds`
+
+环境保留：
+
+- 默认会停止进程、drop 新建数据库、删除临时目录。
+- 设置 `MEOW_MEDIA_E2E_KEEP_ENV=1` 时保留现场并打印 `tmp_root`。
+
+OSS key 约束：
+
+- 不向 OSS key 注入测试前缀。
+- 输入/输出 key 固定按 `videos/{id}/...` 契约生成。
