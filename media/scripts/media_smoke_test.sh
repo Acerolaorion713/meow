@@ -62,15 +62,17 @@ wait_for_socket() {
     exit 1
 }
 
-run_recover_with_retry() {
-    for _ in {1..20}; do
-        if go run ./cmd/media_client recover_pipelines; then
-            return
+run_client_with_retry() {
+    local output=""
+    for _ in {1..30}; do
+        if output="$("$@" 2>&1)"; then
+            printf '%s\n' "${output}"
+            return 0
         fi
         sleep 0.1
     done
-    echo "[media-smoke] recover_pipelines failed after retries" >&2
-    exit 1
+    printf '%s\n' "${output}" >&2
+    return 1
 }
 
 parse_args "$@"
@@ -79,7 +81,10 @@ trap cleanup EXIT
 cd "${MEDIA_ROOT}"
 
 SOCKET_PATH="${MEOW_MEDIA_SOCKET_PATH:-./.runtime/sockets/media.sock}"
+STATE_PATH="${MEOW_MEDIA_STATE_PATH:-./.runtime/state/media.db}"
 SERVICE_LOG="$(mktemp "${TMPDIR:-/tmp}/media-service.XXXXXX.log")"
+
+rm -f "${STATE_PATH}"
 
 echo "[media-smoke] running go test"
 go test ./...
@@ -89,8 +94,23 @@ go run ./cmd/media_service >"${SERVICE_LOG}" 2>&1 &
 SERVICE_PID="$!"
 wait_for_socket "${SOCKET_PATH}"
 
-echo "[media-smoke] running recover_pipelines"
-run_recover_with_retry
+echo "[media-smoke] submit local pipeline"
+SUBMIT_OUTPUT="$(run_client_with_retry go run ./cmd/media_client submit_local_hls 1111)"
+echo "${SUBMIT_OUTPUT}"
+PIPELINE_ID="$(printf '%s\n' "${SUBMIT_OUTPUT}" | awk -F': ' '/^pipeline id:/ {print $2}')"
+if [[ -z "${PIPELINE_ID}" ]]; then
+    echo "[media-smoke] missing pipeline id in submit output" >&2
+    exit 1
+fi
+
+echo "[media-smoke] query pipeline status"
+run_client_with_retry go run ./cmd/media_client get_pipeline_status "${PIPELINE_ID}"
+
+echo "[media-smoke] query pipeline events"
+run_client_with_retry go run ./cmd/media_client list_pipeline_events "${PIPELINE_ID}"
+
+echo "[media-smoke] cancel pipeline"
+run_client_with_retry go run ./cmd/media_client cancel_pipeline "${PIPELINE_ID}" || true
 
 if [[ "${RUN_HLS}" -eq 1 ]]; then
     INPUT_PATH=".runtime/inputs/videos/${HLS_VIDEO_ID}/source.mp4"

@@ -11,7 +11,6 @@ import (
 	"github.com/Aromatic05/Meow/media/internal/ffmpeg_executor"
 	"github.com/Aromatic05/Meow/media/internal/media_storage"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
-	"github.com/Aromatic05/Meow/media/internal/pipeline_recovery"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_runner"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_store"
 	"github.com/Aromatic05/Meow/media/internal/progress_reporter"
@@ -26,11 +25,6 @@ func main() {
 	}
 
 	switch os.Args[1] {
-	case "run_mock_pipeline":
-		if err := runMockPipeline(); err != nil {
-			fmt.Fprintf(os.Stderr, "%v\n", err)
-			os.Exit(1)
-		}
 	case "list_pipeline_events":
 		if len(os.Args) != 3 {
 			exitWithUsage()
@@ -47,61 +41,9 @@ func main() {
 			fmt.Fprintf(os.Stderr, "%v\n", err)
 			os.Exit(1)
 		}
-	case "recover_pipelines":
-		if err := recoverPipelines(); err != nil {
-			fmt.Fprintf(os.Stderr, "%v\n", err)
-			os.Exit(1)
-		}
 	default:
 		exitWithUsage()
 	}
-}
-
-func runMockPipeline() error {
-	mediaConfig := config.Load()
-	if _, err := media_storage.Initialize(mediaConfig.Storage); err != nil {
-		return err
-	}
-
-	store, err := pipeline_store.OpenPipelineStore(mediaConfig.Runner.StatePath)
-	if err != nil {
-		return err
-	}
-	defer store.Close()
-
-	pipelineID := fmt.Sprintf("mock-%d", time.Now().UTC().UnixNano())
-	plan := pipeline_model.NewMockPipelinePlan(pipelineID)
-	reporter := progress_reporter.NewProgressReporter(store)
-	scheduler := stage_scheduler.NewStageScheduler()
-	executor := stage_executor.NewMockStageExecutor(store, reporter, stage_executor.MockStageExecutorConfig{
-		StepDelay: 10 * time.Millisecond,
-	})
-	runner := pipeline_runner.NewPipelineRunner(store, scheduler, executor, reporter)
-
-	pipeline, err := runner.RunPipeline(context.Background(), plan)
-	if err != nil {
-		return err
-	}
-
-	fmt.Printf("pipeline id: %s\n", pipeline.PipelineID)
-	events, err := store.ListPipelineEvents(pipeline.PipelineID)
-	if err != nil {
-		return err
-	}
-	for _, event := range events {
-		line := eventLine(event)
-		if line != "" {
-			fmt.Println(line)
-		}
-	}
-
-	if pipeline.Status == pipeline_model.PIPELINE_STATUS_SUCCEEDED {
-		fmt.Println("pipeline succeeded")
-	} else {
-		fmt.Println("pipeline failed")
-	}
-
-	return nil
 }
 
 func runLocalHlsPipeline(videoID string) error {
@@ -125,7 +67,20 @@ func runLocalHlsPipeline(videoID string) error {
 	executor := stage_executor.NewLocalStageExecutor(store, reporter, buildLocalHlsExecutorConfig(plan, paths, storage, nil))
 	runner := pipeline_runner.NewPipelineRunner(store, scheduler, executor, reporter)
 
-	pipeline, err := runner.RunPipeline(context.Background(), plan)
+	pipeline, err := store.SavePipeline(plan)
+	if err != nil {
+		return err
+	}
+	if err := reporter.ReportPipelineStatus(pipeline.PipelineID, pipeline_model.PIPELINE_STATUS_CREATED); err != nil {
+		return err
+	}
+	if err := store.UpdatePipelineStatus(pipeline.PipelineID, pipeline_model.PIPELINE_STATUS_QUEUED); err != nil {
+		return err
+	}
+	if err := reporter.ReportPipelineStatus(pipeline.PipelineID, pipeline_model.PIPELINE_STATUS_QUEUED); err != nil {
+		return err
+	}
+	pipeline, err = runner.RunQueuedPipeline(context.Background(), pipeline.PipelineID)
 	if err != nil && pipeline.PipelineID == "" {
 		return err
 	}
@@ -169,29 +124,6 @@ func buildLocalHlsExecutorConfig(
 		SubtitleParser: subtitle_parser.NewSubtitleParser(),
 		Limiter:        limiter,
 	}
-}
-
-func recoverPipelines() error {
-	mediaConfig := config.Load()
-	if _, err := media_storage.Initialize(mediaConfig.Storage); err != nil {
-		return err
-	}
-
-	store, err := pipeline_store.OpenPipelineStore(mediaConfig.Runner.StatePath)
-	if err != nil {
-		return err
-	}
-	defer store.Close()
-
-	reporter := progress_reporter.NewProgressReporter(store)
-	result, err := pipeline_recovery.RecoverInterrupted(store, reporter)
-	if err != nil {
-		return err
-	}
-
-	fmt.Printf("recovered pipelines: %d\n", result.PipelineCount)
-	fmt.Printf("recovered stages: %d\n", result.StageCount)
-	return nil
 }
 
 func listPipelineEvents(pipelineID string) error {
@@ -278,12 +210,12 @@ func stageStatusWord(message string) string {
 
 func stageNameFromID(stageID string) string {
 	for _, stageType := range []pipeline_model.StageType{
-		pipeline_model.STAGE_TYPE_PROBE_SOURCE,
-		pipeline_model.STAGE_TYPE_TRANSCODE_HLS,
-		pipeline_model.STAGE_TYPE_VERIFY_OUTPUTS,
-		pipeline_model.STAGE_TYPE_PUBLISH_OUTPUTS,
 		pipeline_model.STAGE_TYPE_PREPARE_WORKSPACE,
+		pipeline_model.STAGE_TYPE_PROBE_SOURCE,
 		pipeline_model.STAGE_TYPE_TRANSCODE_HLS_720P,
+		pipeline_model.STAGE_TYPE_EXTRACT_DEFAULT_COVER,
+		pipeline_model.STAGE_TYPE_EXTRACT_TIMELINE_FRAMES,
+		pipeline_model.STAGE_TYPE_PARSE_SUBTITLE,
 		pipeline_model.STAGE_TYPE_VERIFY_MEDIA_OUTPUTS,
 		pipeline_model.STAGE_TYPE_PUBLISH_OUTPUTS,
 	} {
@@ -297,9 +229,7 @@ func stageNameFromID(stageID string) string {
 
 func exitWithUsage() {
 	fmt.Fprintln(os.Stderr, "usage:")
-	fmt.Fprintln(os.Stderr, "  go run ./cmd/media_dev run_mock_pipeline")
 	fmt.Fprintln(os.Stderr, "  go run ./cmd/media_dev list_pipeline_events <pipeline_id>")
 	fmt.Fprintln(os.Stderr, "  go run ./cmd/media_dev run_local_hls_pipeline <video_id>")
-	fmt.Fprintln(os.Stderr, "  go run ./cmd/media_dev recover_pipelines")
 	os.Exit(2)
 }
