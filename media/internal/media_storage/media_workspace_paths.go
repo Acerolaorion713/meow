@@ -29,16 +29,17 @@ type MediaWorkspacePaths struct {
 }
 
 func NewMediaWorkspacePaths(storageConfig config.StorageConfig, pipelineID string, videoID string, mediaVersion string) MediaWorkspacePaths {
-	inputSourcePath := filepath.Join(storageConfig.InputsPath, "videos", videoID, "source.mp4")
+	_ = mediaVersion
+	inputSourcePath := filepath.Join(storageConfig.InputsPath, "videos", videoID, "raw", "source.mp4")
 	workspacePath := filepath.Join(storageConfig.WorkspacesPath, pipelineID)
 	workspaceHlsPath := filepath.Join(workspacePath, "output", "hls")
 	workspacePosterPath := filepath.Join(workspacePath, "output", "poster")
 	workspaceFramesPath := filepath.Join(workspacePath, "output", "frames")
 	workspaceSubtitlesPath := filepath.Join(workspacePath, "output", "subtitles")
-	publishHlsPath := filepath.Join(storageConfig.ObjectsPath, "videos", videoID, "media", mediaVersion, "hls")
-	publishPosterPath := filepath.Join(storageConfig.ObjectsPath, "videos", videoID, "media", mediaVersion, "poster")
-	publishFramesPath := filepath.Join(storageConfig.ObjectsPath, "videos", videoID, "media", mediaVersion, "frames")
-	publishSubtitlesPath := filepath.Join(storageConfig.ObjectsPath, "videos", videoID, "media", mediaVersion, "subtitles")
+	publishHlsPath := filepath.Join(storageConfig.ObjectsPath, "videos", videoID, "hls")
+	publishPosterPath := filepath.Join(storageConfig.ObjectsPath, "videos", videoID, "poster")
+	publishFramesPath := filepath.Join(storageConfig.ObjectsPath, "videos", videoID, "frames")
+	publishSubtitlesPath := filepath.Join(storageConfig.ObjectsPath, "videos", videoID, "subtitles")
 
 	return MediaWorkspacePaths{
 		InputSourcePath:          inputSourcePath,

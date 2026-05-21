@@ -230,6 +230,6 @@ func newLocalStoragePlan(t *testing.T, pipelineID string) (*LocalMediaStorage, p
 	if err != nil {
 		t.Fatal(err)
 	}
-	plan := pipeline_model.NewLocalHlsPipelinePlan(pipelineID, "video_001", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan(pipelineID, "1111", "v1")
 	return storage, plan, storage.GetWorkspacePaths(plan)
 }

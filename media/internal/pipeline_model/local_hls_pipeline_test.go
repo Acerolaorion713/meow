@@ -3,7 +3,7 @@ package pipeline_model
 import "testing"
 
 func TestNewLocalHlsPipelinePlanUsesFixedStageOrder(t *testing.T) {
-	plan := NewLocalHlsPipelinePlan("pipeline-local", "video_001", "v1")
+	plan := NewLocalHlsPipelinePlan("pipeline-local", "1111", "v1")
 	if plan.MediaVersion != "v1" {
 		t.Fatalf("plan.MediaVersion = %q, want v1", plan.MediaVersion)
 	}
@@ -12,6 +12,12 @@ func TestNewLocalHlsPipelinePlanUsesFixedStageOrder(t *testing.T) {
 	}
 	if plan.OutputObject.Bucket == "" || plan.OutputObject.Prefix == "" {
 		t.Fatalf("output object is empty: %+v", plan.OutputObject)
+	}
+	if plan.SourceObject.Bucket != "private" || plan.SourceObject.Key != "videos/1111/raw/source.mp4" {
+		t.Fatalf("source object = %+v", plan.SourceObject)
+	}
+	if plan.OutputObject.Bucket != "public" || plan.OutputObject.Prefix != "videos/1111/" {
+		t.Fatalf("output object = %+v", plan.OutputObject)
 	}
 
 	wantTypes := []StageType{
@@ -59,7 +65,7 @@ func TestNewLocalHlsPipelinePlanUsesFixedStageOrder(t *testing.T) {
 }
 
 func TestNewLocalHlsPipelinePlanWithOptionsIncludesParseSubtitle(t *testing.T) {
-	plan := NewLocalHlsPipelinePlanWithOptions("pipeline-local-sub", "video_001", "v1", LocalHlsPipelinePlanOptions{IncludeParseSubtitle: true})
+	plan := NewLocalHlsPipelinePlanWithOptions("pipeline-local-sub", "1111", "v1", LocalHlsPipelinePlanOptions{IncludeParseSubtitle: true})
 	foundSubtitle := false
 	for _, stage := range plan.Stages {
 		if stage.Type == STAGE_TYPE_PARSE_SUBTITLE {

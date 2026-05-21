@@ -221,12 +221,12 @@ func NewLocalHlsPipelinePlanWithOptions(pipelineID string, videoID string, media
 		VideoID:      videoID,
 		MediaVersion: mediaVersion,
 		SourceObject: ObjectRef{
-			Bucket: "local-inputs",
-			Key:    "videos/" + videoID + "/source.mp4",
+			Bucket: "private",
+			Key:    "videos/" + videoID + "/raw/source.mp4",
 		},
 		OutputObject: ObjectRef{
-			Bucket: "local-objects",
-			Prefix: "videos/" + videoID + "/media/" + mediaVersion + "/",
+			Bucket: "public",
+			Prefix: "videos/" + videoID + "/",
 		},
 		Stages: stages,
 	}

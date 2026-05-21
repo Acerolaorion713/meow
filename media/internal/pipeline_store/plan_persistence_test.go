@@ -14,9 +14,9 @@ func TestSaveAndGetPipelinePlanPersistsMetadata(t *testing.T) {
 	}
 	defer store.Close()
 
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-plan-1", "video_001", "v1")
-	plan.SourceObject = pipeline_model.ObjectRef{Bucket: "source-bucket", Key: "videos/video_001/source.mp4"}
-	plan.OutputObject = pipeline_model.ObjectRef{Bucket: "output-bucket", Prefix: "videos/video_001/media/v1/"}
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-plan-1", "1111", "v1")
+	plan.SourceObject = pipeline_model.ObjectRef{Bucket: "private", Key: "videos/1111/raw/source.mp4"}
+	plan.OutputObject = pipeline_model.ObjectRef{Bucket: "public", Prefix: "videos/1111/"}
 	plan.Stages[0].Config = map[string]string{"probe_mode": "quick"}
 
 	if _, err := store.SavePipeline(plan); err != nil {
@@ -30,10 +30,10 @@ func TestSaveAndGetPipelinePlanPersistsMetadata(t *testing.T) {
 	if restored.VideoID != plan.VideoID || restored.MediaVersion != plan.MediaVersion {
 		t.Fatalf("restored identity mismatch: %+v", restored)
 	}
-	if restored.SourceObject.Bucket != "source-bucket" || restored.SourceObject.Key != "videos/video_001/source.mp4" {
+	if restored.SourceObject.Bucket != "private" || restored.SourceObject.Key != "videos/1111/raw/source.mp4" {
 		t.Fatalf("restored source object mismatch: %+v", restored.SourceObject)
 	}
-	if restored.OutputObject.Bucket != "output-bucket" || restored.OutputObject.Prefix != "videos/video_001/media/v1/" {
+	if restored.OutputObject.Bucket != "public" || restored.OutputObject.Prefix != "videos/1111/" {
 		t.Fatalf("restored output object mismatch: %+v", restored.OutputObject)
 	}
 	if restored.Stages[0].Config["probe_mode"] != "quick" {

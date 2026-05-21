@@ -63,7 +63,7 @@ type fakeMediaStorage struct {
 }
 
 func TestLocalStageExecutorExtractStagesCallFfmpeg(t *testing.T) {
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-extract", "video_001", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-extract", "1111", "v1")
 	storage := &fakeMediaStorage{
 		probeInfo: ffmpeg_executor.ProbeInfo{Duration: 8.0},
 		errByCall: map[string]error{},
@@ -93,7 +93,7 @@ func TestLocalStageExecutorParseSubtitle(t *testing.T) {
 	if err := os.WriteFile(subtitlePath, []byte("1\n00:00:00,000 --> 00:00:01,000\nhello\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-sub", "video_001", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-sub", "1111", "v1")
 	paths := media_storage.NewMediaWorkspacePaths(config.StorageConfig{
 		InputsPath: filepath.Join(root, "inputs"), WorkspacesPath: filepath.Join(root, "workspaces"), ObjectsPath: filepath.Join(root, "objects"),
 	}, plan.PipelineID, plan.VideoID, plan.MediaVersion)
@@ -177,7 +177,7 @@ func TestLocalStageExecutorCancellationDoesNotMarkFailed(t *testing.T) {
 	defer limiter.Release()
 
 	executor := NewLocalStageExecutor(store, reporter, LocalStageExecutorConfig{
-		Plan: pipeline_model.NewLocalHlsPipelinePlan("pipeline-cancel", "video_001", "v1"),
+		Plan: pipeline_model.NewLocalHlsPipelinePlan("pipeline-cancel", "1111", "v1"),
 		Storage: &fakeMediaStorage{
 			probeInfo: ffmpeg_executor.ProbeInfo{Duration: 1},
 			errByCall: map[string]error{},
@@ -221,7 +221,7 @@ func TestLocalStageExecutorCancellationDoesNotMarkFailed(t *testing.T) {
 
 func TestLocalStageExecutorTranscodeReadsProbeFromStorage(t *testing.T) {
 	root := t.TempDir()
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-probe-storage", "video_001", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-probe-storage", "1111", "v1")
 	paths := media_storage.NewMediaWorkspacePaths(config.StorageConfig{
 		InputsPath:     filepath.Join(root, "inputs"),
 		WorkspacesPath: filepath.Join(root, "workspaces"),
@@ -257,7 +257,7 @@ func TestLocalStageExecutorTranscodeReadsProbeFromStorage(t *testing.T) {
 }
 
 func TestLocalStageExecutorVerifyAndPublishDelegatesToStorage(t *testing.T) {
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-storage-delegate", "video_001", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-storage-delegate", "1111", "v1")
 	storage := &fakeMediaStorage{errByCall: map[string]error{}}
 	executor := NewLocalStageExecutor(&memoryStageStore{statusByStageID: map[string]pipeline_model.StageStatus{}}, &memoryStageReporter{}, LocalStageExecutorConfig{
 		Plan:    plan,
@@ -278,7 +278,7 @@ func TestLocalStageExecutorVerifyAndPublishDelegatesToStorage(t *testing.T) {
 }
 
 func TestLocalStageExecutorNormalErrorMarksFailed(t *testing.T) {
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-failed-stage", "video_001", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-failed-stage", "1111", "v1")
 	storage := &fakeMediaStorage{errByCall: map[string]error{"verify": os.ErrNotExist}}
 	store := &cancellationStageStore{statusByStageID: map[string]pipeline_model.StageStatus{}}
 	executor := NewLocalStageExecutor(store, &memoryStageReporter{}, LocalStageExecutorConfig{Plan: plan, Storage: storage})

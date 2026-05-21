@@ -25,7 +25,7 @@ func (r fakeQueuedRunner) RunQueuedPipeline(ctx context.Context, pipelineID stri
 
 func TestPipelineWorkerRunsQueuedPipeline(t *testing.T) {
 	store, reporter, storage := openWorkerTestStore(t)
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-worker-success", "video_001", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-worker-success", "1111", "v1")
 	if _, err := store.SavePipeline(plan); err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestPipelineWorkerRunsQueuedPipeline(t *testing.T) {
 
 func TestPipelineWorkerMarksFailedWhenRunnerReturnsEmptyPipelineID(t *testing.T) {
 	store, reporter, storage := openWorkerTestStore(t)
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-worker-fail", "video_001", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-worker-fail", "1111", "v1")
 	if _, err := store.SavePipeline(plan); err != nil {
 		t.Fatal(err)
 	}
@@ -92,8 +92,8 @@ func TestDispatcherRespectsMaxRunningPipelines(t *testing.T) {
 	queue := NewPipelineQueue(8)
 	defer queue.Close()
 
-	plan1 := pipeline_model.NewLocalHlsPipelinePlan("pipeline-running-1", "video_001", "v1")
-	plan2 := pipeline_model.NewLocalHlsPipelinePlan("pipeline-running-2", "video_001", "v1")
+	plan1 := pipeline_model.NewLocalHlsPipelinePlan("pipeline-running-1", "1111", "v1")
+	plan2 := pipeline_model.NewLocalHlsPipelinePlan("pipeline-running-2", "1111", "v1")
 	for _, plan := range []pipeline_model.PipelinePlan{plan1, plan2} {
 		if _, err := store.SavePipeline(plan); err != nil {
 			t.Fatal(err)
@@ -159,7 +159,7 @@ func TestSubmitterReturnsQueuedWithoutWaitingWorker(t *testing.T) {
 	defer queue.Close()
 
 	submitter := NewPipelineSubmitter(store, reporter, queue)
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-submit-queued", "video_001", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-submit-queued", "1111", "v1")
 	pipeline, err := submitter.Submit(plan)
 	if err != nil {
 		t.Fatal(err)
@@ -178,7 +178,7 @@ func TestSubmitterConcurrentSubmissionsReturnQuickly(t *testing.T) {
 	var completed int32
 	done := make(chan struct{}, 2)
 	submit := func(id string) {
-		plan := pipeline_model.NewLocalHlsPipelinePlan(id, "video_001", "v1")
+		plan := pipeline_model.NewLocalHlsPipelinePlan(id, "1111", "v1")
 		if _, err := submitter.Submit(plan); err != nil {
 			t.Errorf("Submit() error = %v", err)
 		}
