@@ -132,3 +132,10 @@ go run ./cmd/media_dev recover_pipelines
 - Media RPC remains UDS + Protobuf frame. No HTTP/TCP media RPC is added.
 - Media accesses OSS internal object endpoint with RS256 internal token (minimal scope by `action/bucket/key`).
 - P5 does not connect backend `MediaRpcClient`, does not switch `active_media_version`, does not generate playback URL, does not implement `resume_pipeline`, and does not replay queued pipelines after restart.
+
+## P6 Artifact Stages
+
+- 新增 stage：`extract_default_cover`、`extract_timeline_frames`、`parse_subtitle`（可选）。
+- 默认 local HLS plan 现在生成 `hls + poster + frames`，字幕 stage 仅在显式传入时执行。
+- `LocalMediaStorage` 与 `OssMediaStorage` 都支持校验/发布新增产物（字幕存在时才发布字幕）。
+- P6 仍不接 backend `MediaRpcClient`，不切换 `active_media_version`，不生成播放 URL，不实现 `resume_pipeline`，不实现服务重启后的 queued 自动重放。

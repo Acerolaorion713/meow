@@ -91,3 +91,25 @@ export MEOW_MEDIA_OSS_TOKEN_TTL_SECONDS=900
 
 - `submit_pipeline` stays async QUEUED in both backends.
 - `submit_local_hls_pipeline` is for local backend debug path only.
+
+## P6 Pipeline Example
+
+默认 submit pipeline 示例 stage（不含字幕）：
+
+```text
+prepare_workspace
+probe_source
+transcode_hls_720p
+extract_default_cover
+extract_timeline_frames
+verify_media_outputs
+publish_media_version
+```
+
+可选字幕 stage：
+
+```text
+parse_subtitle (config: subtitle_source_path, subtitle_language)
+```
+
+如果没有字幕输入，可不提交 `parse_subtitle`，不会影响 HLS/cover/frames 发布。

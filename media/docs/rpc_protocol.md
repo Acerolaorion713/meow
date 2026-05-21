@@ -126,3 +126,17 @@ status=PIPELINE_STATUS_FAILED
 - OSS access is through backend OSS internal HTTP object endpoints with RS256 internal token (`iss/aud/sub/action/bucket/key/iat/exp`, `kid` in header).
 - Token scope is minimal per request: exact `action/bucket/key`.
 - P5 still excludes backend `MediaRpcClient`, `resume_pipeline`, active media version switch, playback URL generation, and queued auto-replay after restart.
+
+## P6 Update
+
+标准 media pipeline stage 顺序更新为：
+
+```text
+prepare_workspace -> probe_source -> transcode_hls_720p
+-> extract_default_cover -> extract_timeline_frames
+-> [optional parse_subtitle] -> verify_media_outputs -> publish_media_version
+```
+
+`parse_subtitle` 是可选 stage，由调用方显式传入；未传时不影响主链路。
+
+`submit_pipeline` / `submit_local_hls_pipeline` / `cancel_pipeline` / dispatcher / worker 的语义保持不变。P6 仍不引入 HTTP/TCP Media RPC，不引入 Redis/外部消息队列。
