@@ -122,28 +122,32 @@ func TestVerifyMediaOutputsValidation(t *testing.T) {
 
 	subtitleEmptyPlan := plan
 	subtitleEmptyPlan.PipelineID = "pipeline-verify-empty-subtitle"
+	subtitleEmptyPlan.SubtitleInputs = []pipeline_model.SubtitleInput{{Language: "zh", Bucket: "private", Key: "videos/1111/raw/subtitles/zh.srt", Format: "srt"}}
 	subtitleEmptyPaths := storage.GetWorkspacePaths(subtitleEmptyPlan)
 	createCompleteOutputs(t, subtitleEmptyPaths, false)
-	_ = os.WriteFile(subtitleEmptyPaths.WorkspaceSubtitleVttPath, []byte(""), 0o644)
+	_ = os.WriteFile(subtitleEmptyPaths.WorkspaceSubtitleVttPath("zh"), []byte(""), 0o644)
 	if err := storage.VerifyMediaOutputs(context.Background(), subtitleEmptyPlan); err == nil {
 		t.Fatal("empty subtitle should fail")
 	}
 
 	subtitleInvalidPlan := plan
 	subtitleInvalidPlan.PipelineID = "pipeline-verify-invalid-subtitle"
+	subtitleInvalidPlan.SubtitleInputs = []pipeline_model.SubtitleInput{{Language: "zh", Bucket: "private", Key: "videos/1111/raw/subtitles/zh.srt", Format: "srt"}}
 	subtitleInvalidPaths := storage.GetWorkspacePaths(subtitleInvalidPlan)
 	createCompleteOutputs(t, subtitleInvalidPaths, false)
-	_ = os.WriteFile(subtitleInvalidPaths.WorkspaceSubtitleVttPath, []byte("not vtt"), 0o644)
+	_ = os.WriteFile(subtitleInvalidPaths.WorkspaceSubtitleVttPath("zh"), []byte("not vtt"), 0o644)
 	if err := storage.VerifyMediaOutputs(context.Background(), subtitleInvalidPlan); err == nil {
 		t.Fatal("invalid subtitle should fail")
 	}
 }
 
-func TestPublishMediaVersionCopiesWorkspaceOutputs(t *testing.T) {
+func TestPublishOutputsCopiesWorkspaceOutputs(t *testing.T) {
 	storage, plan, paths := newLocalStoragePlan(t, "pipeline-publish")
+	plan.SubtitleInputs = []pipeline_model.SubtitleInput{{Language: "zh", Bucket: "private", Key: "videos/1111/raw/subtitles/zh.srt", Format: "srt"}}
+	paths = storage.GetWorkspacePaths(plan)
 	createCompleteOutputs(t, paths, true)
 
-	if err := storage.PublishMediaVersion(context.Background(), plan); err != nil {
+	if err := storage.PublishOutputs(context.Background(), plan); err != nil {
 		t.Fatal(err)
 	}
 
@@ -175,7 +179,7 @@ func createCompleteOutputs(t *testing.T, paths MediaWorkspacePaths, includeSubti
 	_ = os.WriteFile(paths.WorkspaceCoverPath, []byte("jpg"), 0o644)
 	_ = os.WriteFile(filepath.Join(paths.WorkspaceFramesPath, "frame_000001.jpg"), []byte("jpg"), 0o644)
 	if includeSubtitle {
-		_ = os.WriteFile(paths.WorkspaceSubtitleVttPath, []byte("WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nhello\n"), 0o644)
+		_ = os.WriteFile(paths.WorkspaceSubtitleVttPath("zh"), []byte("WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nhello\n"), 0o644)
 	}
 }
 
@@ -230,6 +234,6 @@ func newLocalStoragePlan(t *testing.T, pipelineID string) (*LocalMediaStorage, p
 	if err != nil {
 		t.Fatal(err)
 	}
-	plan := pipeline_model.NewLocalHlsPipelinePlan(pipelineID, "1111", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan(pipelineID, "1111")
 	return storage, plan, storage.GetWorkspacePaths(plan)
 }

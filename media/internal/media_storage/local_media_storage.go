@@ -51,7 +51,7 @@ func (s *LocalMediaStorage) createRuntimeDirs() error {
 }
 
 func (s *LocalMediaStorage) GetWorkspacePaths(plan pipeline_model.PipelinePlan) MediaWorkspacePaths {
-	return NewMediaWorkspacePaths(s.config, plan.PipelineID, plan.VideoID, plan.MediaVersion)
+	return NewMediaWorkspacePaths(s.config, plan.PipelineID, plan.VideoID)
 }
 
 func (s *LocalMediaStorage) PrepareWorkspace(ctx context.Context, plan pipeline_model.PipelinePlan) (MediaWorkspacePaths, error) {
@@ -74,6 +74,9 @@ func (s *LocalMediaStorage) PrepareWorkspace(ctx context.Context, plan pipeline_
 	if err := os.MkdirAll(paths.WorkspaceSubtitlesPath, 0o755); err != nil {
 		return MediaWorkspacePaths{}, err
 	}
+	if err := os.MkdirAll(paths.WorkspaceRawSubtitlesPath, 0o755); err != nil {
+		return MediaWorkspacePaths{}, err
+	}
 	if err := os.Remove(paths.WorkspaceSourcePath); err != nil && !os.IsNotExist(err) {
 		return MediaWorkspacePaths{}, err
 	}
@@ -86,6 +89,22 @@ func (s *LocalMediaStorage) PrepareWorkspace(ctx context.Context, plan pipeline_
 	}
 	if err := os.Symlink(sourcePath, paths.WorkspaceSourcePath); err != nil {
 		return MediaWorkspacePaths{}, err
+	}
+	for _, subtitle := range plan.SubtitleInputs {
+		if subtitle.Language == "" || subtitle.Key == "" || subtitle.Format == "" {
+			return MediaWorkspacePaths{}, fmt.Errorf("subtitle input requires language,key,format")
+		}
+		sourceSubtitlePath := filepath.Join(s.config.InputsPath, subtitle.Key)
+		if _, err := os.Stat(sourceSubtitlePath); err != nil {
+			return MediaWorkspacePaths{}, err
+		}
+		targetPath := paths.WorkspaceSubtitleSourcePath(subtitle.Language, subtitle.Format)
+		if err := os.Remove(targetPath); err != nil && !os.IsNotExist(err) {
+			return MediaWorkspacePaths{}, err
+		}
+		if err := os.Symlink(sourceSubtitlePath, targetPath); err != nil {
+			return MediaWorkspacePaths{}, err
+		}
 	}
 	return paths, nil
 }
@@ -165,23 +184,23 @@ func (s *LocalMediaStorage) VerifyMediaOutputs(ctx context.Context, plan pipelin
 	if !hasFrame {
 		return fmt.Errorf("no frame jpg outputs found in %s", paths.WorkspaceFramesPath)
 	}
-	subtitlePayload, err := os.ReadFile(paths.WorkspaceSubtitleVttPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
+	for _, subtitle := range plan.SubtitleInputs {
+		vttPath := paths.WorkspaceSubtitleVttPath(subtitle.Language)
+		subtitlePayload, err := os.ReadFile(vttPath)
+		if err != nil {
+			return err
 		}
-		return err
-	}
-	if len(strings.TrimSpace(string(subtitlePayload))) == 0 {
-		return fmt.Errorf("subtitle is empty: %s", paths.WorkspaceSubtitleVttPath)
-	}
-	if !strings.HasPrefix(string(subtitlePayload), "WEBVTT") {
-		return fmt.Errorf("subtitle must start with WEBVTT: %s", paths.WorkspaceSubtitleVttPath)
+		if len(strings.TrimSpace(string(subtitlePayload))) == 0 {
+			return fmt.Errorf("subtitle is empty: %s", vttPath)
+		}
+		if !strings.HasPrefix(string(subtitlePayload), "WEBVTT") {
+			return fmt.Errorf("subtitle must start with WEBVTT: %s", vttPath)
+		}
 	}
 	return nil
 }
 
-func (s *LocalMediaStorage) PublishMediaVersion(ctx context.Context, plan pipeline_model.PipelinePlan) error {
+func (s *LocalMediaStorage) PublishOutputs(ctx context.Context, plan pipeline_model.PipelinePlan) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -216,12 +235,16 @@ func (s *LocalMediaStorage) PublishMediaVersion(ctx context.Context, plan pipeli
 			return err
 		}
 	}
-	if _, err := os.Stat(paths.WorkspaceSubtitleVttPath); err == nil {
-		if err := copyFile(ctx, paths.WorkspaceSubtitleVttPath, filepath.Join(paths.PublishSubtitlesPath, "zh.vtt")); err != nil {
+	for _, subtitle := range plan.SubtitleInputs {
+		source := paths.WorkspaceSubtitleVttPath(subtitle.Language)
+		target := filepath.Join(paths.PublishSubtitlesPath, subtitle.Language+".vtt")
+		if _, err := os.Stat(source); err == nil {
+			if err := copyFile(ctx, source, target); err != nil {
+				return err
+			}
+		} else if !os.IsNotExist(err) {
 			return err
 		}
-	} else if !os.IsNotExist(err) {
-		return err
 	}
 	return nil
 }

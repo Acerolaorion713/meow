@@ -16,13 +16,14 @@ import (
 type OssMediaStorage struct {
 	config       config.StorageConfig
 	objectClient oss_client.OssObjectClient
+	keyBuilder   MediaObjectKeyBuilder
 }
 
 func NewOssMediaStorage(storageConfig config.StorageConfig, objectClient oss_client.OssObjectClient) (*OssMediaStorage, error) {
 	if objectClient == nil {
 		return nil, fmt.Errorf("oss object client is required")
 	}
-	s := &OssMediaStorage{config: storageConfig, objectClient: objectClient}
+	s := &OssMediaStorage{config: storageConfig, objectClient: objectClient, keyBuilder: NewMediaObjectKeyBuilder()}
 	for _, path := range []string{s.config.WorkspacesPath, s.config.StatePath, s.config.SocketsPath} {
 		if err := os.MkdirAll(path, 0o755); err != nil {
 			return nil, err
@@ -32,7 +33,7 @@ func NewOssMediaStorage(storageConfig config.StorageConfig, objectClient oss_cli
 }
 
 func (s *OssMediaStorage) GetWorkspacePaths(plan pipeline_model.PipelinePlan) MediaWorkspacePaths {
-	return NewMediaWorkspacePaths(s.config, plan.PipelineID, plan.VideoID, plan.MediaVersion)
+	return NewMediaWorkspacePaths(s.config, plan.PipelineID, plan.VideoID)
 }
 
 func (s *OssMediaStorage) PrepareWorkspace(ctx context.Context, plan pipeline_model.PipelinePlan) (MediaWorkspacePaths, error) {
@@ -55,6 +56,9 @@ func (s *OssMediaStorage) PrepareWorkspace(ctx context.Context, plan pipeline_mo
 	if err := os.MkdirAll(paths.WorkspaceSubtitlesPath, 0o755); err != nil {
 		return MediaWorkspacePaths{}, err
 	}
+	if err := os.MkdirAll(paths.WorkspaceRawSubtitlesPath, 0o755); err != nil {
+		return MediaWorkspacePaths{}, err
+	}
 	tmpPath := paths.WorkspaceSourcePath + ".tmp"
 	_ = os.Remove(tmpPath)
 	_ = os.Remove(paths.WorkspaceSourcePath)
@@ -75,6 +79,23 @@ func (s *OssMediaStorage) PrepareWorkspace(ctx context.Context, plan pipeline_mo
 		_ = os.Remove(tmpPath)
 		return MediaWorkspacePaths{}, err
 	}
+	for _, subtitle := range plan.SubtitleInputs {
+		if subtitle.Language == "" || subtitle.Bucket == "" || subtitle.Key == "" || subtitle.Format == "" {
+			return MediaWorkspacePaths{}, fmt.Errorf("subtitle input requires language,bucket,key,format")
+		}
+		rawSubtitlePath := paths.WorkspaceSubtitleSourcePath(subtitle.Language, subtitle.Format)
+		subtitleTmpPath := rawSubtitlePath + ".tmp"
+		_ = os.Remove(subtitleTmpPath)
+		_ = os.Remove(rawSubtitlePath)
+		if err := s.objectClient.GetObject(ctx, subtitle.Bucket, subtitle.Key, subtitleTmpPath); err != nil {
+			_ = os.Remove(subtitleTmpPath)
+			return MediaWorkspacePaths{}, err
+		}
+		if err := os.Rename(subtitleTmpPath, rawSubtitlePath); err != nil {
+			_ = os.Remove(subtitleTmpPath)
+			return MediaWorkspacePaths{}, err
+		}
+	}
 	return paths, nil
 }
 
@@ -88,7 +109,7 @@ func (s *OssMediaStorage) VerifyMediaOutputs(ctx context.Context, plan pipeline_
 	return local.VerifyMediaOutputs(ctx, plan)
 }
 
-func (s *OssMediaStorage) PublishMediaVersion(ctx context.Context, plan pipeline_model.PipelinePlan) error {
+func (s *OssMediaStorage) PublishOutputs(ctx context.Context, plan pipeline_model.PipelinePlan) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -99,10 +120,9 @@ func (s *OssMediaStorage) PublishMediaVersion(ctx context.Context, plan pipeline
 	if _, err := os.Stat(paths.WorkspacePlaylistPath); err != nil {
 		return err
 	}
-	normalizedPrefix := normalizePrefix(plan.OutputObject.Prefix)
-	playlistKey := normalizedPrefix + "hls/master.m3u8"
+	playlistKey := s.keyBuilder.buildHlsPlaylistKey(plan.VideoID)
 	if err := s.objectClient.PutObject(ctx, plan.OutputObject.Bucket, playlistKey, paths.WorkspacePlaylistPath); err != nil {
-		return err
+		return fmt.Errorf("stage=publish_outputs key=%s: %w", playlistKey, err)
 	}
 	entries, err := os.ReadDir(paths.WorkspaceHlsPath)
 	if err != nil {
@@ -115,13 +135,14 @@ func (s *OssMediaStorage) PublishMediaVersion(ctx context.Context, plan pipeline
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".ts") {
 			continue
 		}
-		key := normalizedPrefix + "hls/" + entry.Name()
+		key := s.keyBuilder.buildHlsSegmentKey(plan.VideoID, entry.Name())
 		if err := s.objectClient.PutObject(ctx, plan.OutputObject.Bucket, key, filepath.Join(paths.WorkspaceHlsPath, entry.Name())); err != nil {
-			return err
+			return fmt.Errorf("stage=publish_outputs key=%s: %w", key, err)
 		}
 	}
-	if err := s.objectClient.PutObject(ctx, plan.OutputObject.Bucket, normalizedPrefix+"poster/cover.jpg", paths.WorkspaceCoverPath); err != nil {
-		return err
+	posterKey := s.keyBuilder.buildPosterKey(plan.VideoID)
+	if err := s.objectClient.PutObject(ctx, plan.OutputObject.Bucket, posterKey, paths.WorkspaceCoverPath); err != nil {
+		return fmt.Errorf("stage=publish_outputs key=%s: %w", posterKey, err)
 	}
 	frameEntries, err := os.ReadDir(paths.WorkspaceFramesPath)
 	if err != nil {
@@ -134,25 +155,21 @@ func (s *OssMediaStorage) PublishMediaVersion(ctx context.Context, plan pipeline
 		if entry.IsDir() || !strings.HasPrefix(entry.Name(), "frame_") || !strings.HasSuffix(entry.Name(), ".jpg") {
 			continue
 		}
-		key := normalizedPrefix + "frames/" + entry.Name()
+		key := s.keyBuilder.buildFrameKeyFromName(plan.VideoID, entry.Name())
 		if err := s.objectClient.PutObject(ctx, plan.OutputObject.Bucket, key, filepath.Join(paths.WorkspaceFramesPath, entry.Name())); err != nil {
-			return err
+			return fmt.Errorf("stage=publish_outputs key=%s: %w", key, err)
 		}
 	}
-	if _, err := os.Stat(paths.WorkspaceSubtitleVttPath); err == nil {
-		if err := s.objectClient.PutObject(ctx, plan.OutputObject.Bucket, normalizedPrefix+"subtitles/zh.vtt", paths.WorkspaceSubtitleVttPath); err != nil {
+	for _, subtitle := range plan.SubtitleInputs {
+		vttPath := paths.WorkspaceSubtitleVttPath(subtitle.Language)
+		if _, err := os.Stat(vttPath); err == nil {
+			key := s.keyBuilder.buildSubtitleKey(plan.VideoID, subtitle.Language)
+			if err := s.objectClient.PutObject(ctx, plan.OutputObject.Bucket, key, vttPath); err != nil {
+				return fmt.Errorf("stage=publish_outputs key=%s: %w", key, err)
+			}
+		} else if !os.IsNotExist(err) {
 			return err
 		}
-	} else if !os.IsNotExist(err) {
-		return err
 	}
 	return nil
-}
-
-func normalizePrefix(prefix string) string {
-	trimmed := strings.Trim(prefix, "/")
-	if trimmed == "" {
-		return ""
-	}
-	return trimmed + "/"
 }
