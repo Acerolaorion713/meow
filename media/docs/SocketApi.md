@@ -25,7 +25,7 @@ Frame 格式：
 
 约束：
 
-- 最大 frame size: `8 MiB`（`8388608` bytes）
+- 最大 frame size: `4 MiB`（`4194304` bytes）
 - 读写顺序：先写长度，再写 payload；读取时先读长度，再读 payload
 - request payload 类型：`MediaRpcRequest`
 - response payload 类型：`MediaRpcResponse`

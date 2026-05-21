@@ -32,20 +32,30 @@ Media 支持 local 与 oss 两种 backend。
 
 ### local backend
 
-- 输入目录：`MEOW_MEDIA_INPUTS_PATH`（默认 `.runtime/inputs`）
-- 输出目录：`MEOW_MEDIA_OBJECTS_PATH`（默认 `.runtime/objects`）
+- 默认 storage backend 为 `local`。
+- local 运行目录由 `MEOW_MEDIA_HOME` 派生：
+  - `.runtime/inputs`
+  - `.runtime/workspaces`
+  - `.runtime/objects`
 - local 输入对象路径：`videos/{id}/raw/source.{ext}`
 - local 输出对象前缀：`videos/{id}/`
 
 ### oss backend
 
+- 启用方式：`MEOW_MEDIA_STORAGE_BACKEND=oss`
+- OSS 配置项：
+  - `MEOW_MEDIA_STORAGE_BACKEND`
+  - `MEOW_MEDIA_OSS_ENDPOINT`
+  - `MEOW_MEDIA_OSS_INTERNAL_BASE_URL`
+  - `MEOW_MEDIA_OSS_TOKEN_ISSUER`
+  - `MEOW_MEDIA_OSS_TOKEN_AUDIENCE`
+  - `MEOW_MEDIA_OSS_PRIVATE_KEY_PEM`
+  - `MEOW_MEDIA_OSS_PRIVATE_KEY_FILE`
+  - `MEOW_MEDIA_OSS_KEY_ID`
+  - `MEOW_MEDIA_OSS_TOKEN_TTL_SECONDS`
+- 私钥来源：`MEOW_MEDIA_OSS_PRIVATE_KEY_PEM` 或 `MEOW_MEDIA_OSS_PRIVATE_KEY_FILE` 二选一。
 - 原始输入对象：`private/videos/{id}/raw/source.{ext}`
 - 发布输出对象前缀：`public/videos/{id}/`
-- OSS internal token 需要完整配置：
-  - `MEOW_OSS_INTERNAL_TOKEN_ISSUER`
-  - `MEOW_OSS_INTERNAL_TOKEN_AUDIENCE`
-  - `MEOW_OSS_INTERNAL_TOKEN_SECRET`
-  - `MEOW_OSS_INTERNAL_TOKEN_EXPIRES_SECONDS`
 
 ## media_client 调试
 
