@@ -41,6 +41,7 @@ func (e *FfmpegExecutor) TranscodeHls720p(ctx context.Context, request Transcode
 		"-c:a", "aac",
 		"-hls_time", "4",
 		"-hls_playlist_type", "vod",
+		"-start_number", "1",
 		"-hls_segment_filename", request.SegmentPath,
 		"-progress", "pipe:1",
 		request.PlaylistPath,

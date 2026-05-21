@@ -50,7 +50,7 @@ func NewMediaWorkspacePaths(storageConfig config.StorageConfig, pipelineID strin
 		ProbeOutputPath:                 filepath.Join(workspacePath, "probe.json"),
 		WorkspaceHlsPath:                workspaceHlsPath,
 		WorkspacePlaylistPath:           filepath.Join(workspaceHlsPath, "master.m3u8"),
-		WorkspaceSegmentPath:            filepath.Join(workspaceHlsPath, "segment_%03d.ts"),
+		WorkspaceSegmentPath:            filepath.Join(workspaceHlsPath, "segment_%06d.ts"),
 		WorkspacePosterPath:             workspacePosterPath,
 		WorkspaceCoverPath:              filepath.Join(workspacePosterPath, "cover.jpg"),
 		WorkspaceFramesPath:             workspaceFramesPath,
