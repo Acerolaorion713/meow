@@ -1,0 +1,237 @@
+from __future__ import annotations
+
+import os
+import shutil
+import signal
+import socket
+import subprocess
+import time
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+
+from e2e_keys import KeyMaterial, create_keypair
+
+
+@dataclass(frozen=True)
+class PgArgs:
+    host: str
+    port: int
+    user: str
+    password: str
+
+
+@dataclass
+class RuntimeEnv:
+    run_id: str
+    tmp_root: Path
+    backend_port: int
+    main_db: str
+    storage_db: str
+    backend_stdout: Path
+    backend_stderr: Path
+    media_stdout: Path
+    media_stderr: Path
+    credential_key: KeyMaterial
+    media_internal_key: KeyMaterial
+    credential_passphrase: str
+    media_socket_path: Path
+
+
+class EnvironmentManager:
+    def __init__(self, repo_root: Path, pg: PgArgs, backend_port: int):
+        self.repo_root = repo_root
+        self.pg = pg
+        self.backend_port = backend_port
+        self.backend_proc: subprocess.Popen | None = None
+        self.media_proc: subprocess.Popen | None = None
+
+    def create(self) -> RuntimeEnv:
+        run_id = uuid.uuid4().hex[:12]
+        tmp_root = Path(f"/tmp/meow-media-oss-e2e/{run_id}")
+        tmp_root.mkdir(parents=True, exist_ok=True)
+        for p in ["keys", "logs", "fixtures", "backend/storage", "backend/temp", "media/sockets", "media/state"]:
+            (tmp_root / p).mkdir(parents=True, exist_ok=True)
+
+        credential_passphrase = f"pass-{uuid.uuid4().hex}"
+        credential_key = create_keypair(tmp_root / "keys", "credential", "e2e-credential-key-1", "meow-credential-e2e", credential_passphrase)
+        media_internal_key = create_keypair(tmp_root / "keys", "media-internal", "e2e-media-internal-key-1", "meow-media-e2e", None)
+
+        env = RuntimeEnv(
+            run_id=run_id,
+            tmp_root=tmp_root,
+            backend_port=self.backend_port,
+            main_db=f"meow_media_oss_e2e_{run_id}",
+            storage_db=f"meow_media_oss_storage_e2e_{run_id}",
+            backend_stdout=tmp_root / "logs/backend.out.log",
+            backend_stderr=tmp_root / "logs/backend.err.log",
+            media_stdout=tmp_root / "logs/media.out.log",
+            media_stderr=tmp_root / "logs/media.err.log",
+            credential_key=credential_key,
+            media_internal_key=media_internal_key,
+            credential_passphrase=credential_passphrase,
+            media_socket_path=tmp_root / "media/sockets/media.sock",
+        )
+        self._safety_check(env)
+        return env
+
+    def _safety_check(self, env: RuntimeEnv) -> None:
+        main_ok = "media_oss_e2e" in env.main_db
+        storage_ok = ("media_oss_e2e" in env.storage_db) or ("media_oss_storage_e2e" in env.storage_db)
+        if not main_ok or not storage_ok:
+            raise RuntimeError("unsafe db name")
+        if not str((env.tmp_root / "backend/storage").resolve()).startswith(str(env.tmp_root.resolve())):
+            raise RuntimeError("storage path must be inside tmp_root")
+        if not str((env.tmp_root / "media").resolve()).startswith(str(env.tmp_root.resolve())):
+            raise RuntimeError("media runtime path must be inside tmp_root")
+
+    def _run_psql(self, database: str, sql: str) -> None:
+        env = os.environ.copy()
+        env["PGPASSWORD"] = self.pg.password
+        subprocess.run(
+            [
+                "psql",
+                "-h",
+                self.pg.host,
+                "-p",
+                str(self.pg.port),
+                "-U",
+                self.pg.user,
+                "-d",
+                database,
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-c",
+                sql,
+            ],
+            check=True,
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+    def _apply_sql_file(self, database: str, path: Path) -> None:
+        env = os.environ.copy()
+        env["PGPASSWORD"] = self.pg.password
+        subprocess.run(
+            ["psql", "-h", self.pg.host, "-p", str(self.pg.port), "-U", self.pg.user, "-d", database, "-v", "ON_ERROR_STOP=1", "-f", str(path)],
+            check=True,
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+    def prepare_databases(self, env: RuntimeEnv) -> None:
+        self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.main_db} WITH (FORCE)")
+        self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.storage_db} WITH (FORCE)")
+        self._run_psql("postgres", f"CREATE DATABASE {env.main_db}")
+        self._run_psql("postgres", f"CREATE DATABASE {env.storage_db}")
+        self._apply_sql_file(env.main_db, self.repo_root / "backend/src/main/resources/sql/schema.sql")
+        self._apply_sql_file(env.storage_db, self.repo_root / "backend/src/main/resources/sql/schema-storage.sql")
+
+    def start_backend(self, env: RuntimeEnv) -> None:
+        backend_dir = self.repo_root / "backend"
+        out = env.backend_stdout.open("wb")
+        err = env.backend_stderr.open("wb")
+        e = os.environ.copy()
+        e.update(
+            {
+                "SPRING_PROFILES_ACTIVE": "e2e",
+                "MEOW_E2E_SERVER_PORT": str(env.backend_port),
+                "MEOW_E2E_DB_URL": f"jdbc:postgresql://{self.pg.host}:{self.pg.port}/{env.main_db}",
+                "MEOW_E2E_DB_USERNAME": self.pg.user,
+                "MEOW_E2E_DB_PASSWORD": self.pg.password,
+                "MEOW_E2E_STORAGE_DB_URL": f"jdbc:postgresql://{self.pg.host}:{self.pg.port}/{env.storage_db}",
+                "MEOW_E2E_STORAGE_DB_USERNAME": self.pg.user,
+                "MEOW_E2E_STORAGE_DB_PASSWORD": self.pg.password,
+                "MEOW_E2E_STORAGE_BASE_PATH": str((env.tmp_root / "backend/storage").resolve()),
+                "MEOW_E2E_STORAGE_TEMP_PATH": str((env.tmp_root / "backend/temp").resolve()),
+                "MEOW_E2E_CREDENTIAL_ISSUER": "meow-credential-e2e",
+                "MEOW_E2E_CREDENTIAL_KEY_ID": "e2e-credential-key-1",
+                "MEOW_E2E_CREDENTIAL_PRIVATE_KEY_PEM": f"file:{env.credential_key.private_key_path}",
+                "MEOW_E2E_CREDENTIAL_PRIVATE_KEY_PASSPHRASE": env.credential_passphrase,
+                "MEOW_E2E_OSS_WRITE_TOKEN_ISSUER": "meow-credential-e2e",
+                "MEOW_E2E_OSS_WRITE_TOKEN_JWKS_URL": f"file:{env.credential_key.jwks_path}",
+                "MEOW_OSS_INTERNAL_TOKEN_ISSUER": "meow-media-e2e",
+                "MEOW_OSS_INTERNAL_TOKEN_AUDIENCE": "meow-oss-internal",
+                "MEOW_OSS_INTERNAL_TOKEN_JWKS_URL": f"file:{env.media_internal_key.jwks_path}",
+                "MEOW_OSS_INTERNAL_TOKEN_JWKS_CACHE_SECONDS": "5",
+                "MEOW_E2E_JWT_ISSUER": "meow-server-e2e",
+                "MEOW_E2E_JWT_SECRET": "TestSecretKeyForJwtNeedsAtLeast32Chars123456",
+            }
+        )
+        self.backend_proc = subprocess.Popen(
+            [str(backend_dir / "mvnw"), "spring-boot:run", "-Dspring-boot.run.profiles=e2e"],
+            cwd=backend_dir,
+            env=e,
+            stdout=out,
+            stderr=err,
+            preexec_fn=os.setsid,
+        )
+        deadline = time.time() + 120
+        while time.time() < deadline:
+            if self.backend_proc.poll() is not None:
+                raise RuntimeError("backend exited early")
+            try:
+                with socket.create_connection(("127.0.0.1", env.backend_port), timeout=1):
+                    return
+            except OSError:
+                time.sleep(1)
+        raise TimeoutError("backend not ready")
+
+    def start_media(self, env: RuntimeEnv) -> None:
+        media_dir = self.repo_root / "media"
+        out = env.media_stdout.open("wb")
+        err = env.media_stderr.open("wb")
+        e = os.environ.copy()
+        e.update(
+            {
+                "MEOW_MEDIA_HOME": str((env.tmp_root / "media").resolve()),
+                "MEOW_MEDIA_SOCKET_PATH": str(env.media_socket_path.resolve()),
+                "MEOW_MEDIA_STATE_PATH": str((env.tmp_root / "media/state/media.db").resolve()),
+                "MEOW_MEDIA_STORAGE_BACKEND": "oss",
+                "MEOW_MEDIA_OSS_ENDPOINT": f"http://127.0.0.1:{env.backend_port}",
+                "MEOW_MEDIA_OSS_INTERNAL_BASE_URL": f"http://127.0.0.1:{env.backend_port}/internal/file",
+                "MEOW_MEDIA_OSS_TOKEN_ISSUER": "meow-media-e2e",
+                "MEOW_MEDIA_OSS_TOKEN_AUDIENCE": "meow-oss-internal",
+                "MEOW_MEDIA_OSS_PRIVATE_KEY_FILE": str(env.media_internal_key.private_key_path.resolve()),
+                "MEOW_MEDIA_OSS_KEY_ID": "e2e-media-internal-key-1",
+                "MEOW_MEDIA_OSS_TOKEN_TTL_SECONDS": "300",
+                "MEOW_MEDIA_MAX_RUNNING_PIPELINES": "1",
+                "MEOW_MEDIA_MAX_FFMPEG_PROCESSES": "1",
+            }
+        )
+        self.media_proc = subprocess.Popen(
+            ["go", "run", "./cmd/media_service"],
+            cwd=media_dir,
+            env=e,
+            stdout=out,
+            stderr=err,
+            preexec_fn=os.setsid,
+        )
+        deadline = time.time() + 60
+        while time.time() < deadline:
+            if self.media_proc.poll() is not None:
+                raise RuntimeError("media exited early")
+            if env.media_socket_path.exists():
+                return
+            time.sleep(0.2)
+        raise TimeoutError("media socket not ready")
+
+    def cleanup(self, env: RuntimeEnv, keep_env: bool) -> None:
+        for p in [self.media_proc, self.backend_proc]:
+            if p is None or p.poll() is not None:
+                continue
+            try:
+                os.killpg(os.getpgid(p.pid), signal.SIGTERM)
+                p.wait(timeout=10)
+            except Exception:
+                try:
+                    os.killpg(os.getpgid(p.pid), signal.SIGKILL)
+                except Exception:
+                    pass
+
+        if not keep_env:
+            self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.main_db} WITH (FORCE)")
+            self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.storage_db} WITH (FORCE)")
+            shutil.rmtree(env.tmp_root, ignore_errors=True)

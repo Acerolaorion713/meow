@@ -46,3 +46,26 @@ frontend:
         - .gitlab-ci.yml
 
     - when: never
+
+media:
+  stage: trigger
+  trigger:
+    include:
+      - local: .gitlab/media.yml
+    strategy: depend
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - media/**/*
+        - backend/**/*
+        - .gitlab/media.yml
+        - .gitlab-ci.yml
+
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - media/**/*
+        - backend/**/*
+        - .gitlab/media.yml
+        - .gitlab-ci.yml
+
+    - when: never

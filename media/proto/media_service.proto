@@ -1,0 +1,133 @@
+syntax = "proto3";
+
+package media_service;
+
+option go_package = "github.com/Aromatic05/Meow/media/internal/media_proto";
+
+message MediaRpcRequest {
+  string request_id = 1;
+  string operation = 2;
+  SubmitLocalHlsPipelineRequest submit_local_hls_pipeline = 3;
+  GetPipelineStatusRequest get_pipeline_status = 4;
+  ListPipelineEventsRequest list_pipeline_events = 5;
+  SubmitPipelineRequest submit_pipeline = 6;
+  CancelPipelineRequest cancel_pipeline = 7;
+}
+
+message MediaRpcResponse {
+  string request_id = 1;
+  bool ok = 2;
+  string error_message = 3;
+  SubmitLocalHlsPipelineResponse submit_local_hls_pipeline = 4;
+  GetPipelineStatusResponse get_pipeline_status = 5;
+  ListPipelineEventsResponse list_pipeline_events = 6;
+  SubmitPipelineResponse submit_pipeline = 7;
+  CancelPipelineResponse cancel_pipeline = 8;
+}
+
+message SubmitLocalHlsPipelineRequest {
+  string video_id = 1;
+}
+
+message SubmitLocalHlsPipelineResponse {
+  string pipeline_id = 1;
+  string status = 2;
+}
+
+message SubmitPipelineRequest {
+  PipelinePlan plan = 1;
+}
+
+message SubmitPipelineResponse {
+  string pipeline_id = 1;
+  string status = 2;
+}
+
+message PipelinePlan {
+  string pipeline_id = 1;
+  string video_id = 2;
+  ObjectRef source_object = 3;
+  ObjectRef output_object = 4;
+  repeated PipelineStagePlan stages = 5;
+  repeated SubtitleInput subtitle_inputs = 6;
+}
+
+message PipelineStagePlan {
+  string stage_id = 1;
+  string stage_type = 2;
+  repeated string depends_on = 3;
+  StageConfig config = 4;
+}
+
+message ObjectRef {
+  string bucket = 1;
+  string key = 2;
+  string prefix = 3;
+}
+
+message StageConfig {
+  map<string, string> fields = 1;
+}
+
+message SubtitleInput {
+  string language = 1;
+  string bucket = 2;
+  string key = 3;
+  string format = 4;
+}
+
+message GetPipelineStatusRequest {
+  string pipeline_id = 1;
+}
+
+message GetPipelineStatusResponse {
+  string pipeline_id = 1;
+  string status = 2;
+  string error_message = 3;
+  string created_at = 4;
+  string updated_at = 5;
+  string started_at = 6;
+  string finished_at = 7;
+  repeated PipelineStageInfo stages = 8;
+}
+
+message PipelineStageInfo {
+  string stage_id = 1;
+  string stage_type = 2;
+  string status = 3;
+  string error_message = 4;
+  int32 attempt_count = 5;
+  string created_at = 6;
+  string updated_at = 7;
+  string started_at = 8;
+  string finished_at = 9;
+}
+
+message ListPipelineEventsRequest {
+  string pipeline_id = 1;
+}
+
+message ListPipelineEventsResponse {
+  repeated PipelineEventInfo events = 1;
+}
+
+message PipelineEventInfo {
+  string event_id = 1;
+  string pipeline_id = 2;
+  string stage_id = 3;
+  string event_type = 4;
+  string message = 5;
+  int32 progress = 6;
+  string created_at = 7;
+}
+
+message CancelPipelineRequest {
+  string pipeline_id = 1;
+}
+
+message CancelPipelineResponse {
+  string pipeline_id = 1;
+  string status = 2;
+  bool accepted = 3;
+  string message = 4;
+}

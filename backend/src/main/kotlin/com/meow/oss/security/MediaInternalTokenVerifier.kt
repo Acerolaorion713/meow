@@ -12,6 +12,7 @@ import io.jsonwebtoken.MalformedJwtException
 import io.jsonwebtoken.UnsupportedJwtException
 import io.jsonwebtoken.io.Decoders
 import io.jsonwebtoken.security.SignatureException
+import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 
 @Component
@@ -20,6 +21,7 @@ class MediaInternalTokenVerifier(
     private val mediaJwksKeyProvider: MediaJwksKeyProvider,
     private val objectMapper: ObjectMapper,
 ) {
+    private val logger = LoggerFactory.getLogger(MediaInternalTokenVerifier::class.java)
 
     fun verifyToken(bucket: String, key: String, token: String, expectedAction: String) {
         val kid = extractKid(token)
@@ -28,7 +30,20 @@ class MediaInternalTokenVerifier(
         val action = claims["action", String::class.java]
         val tokenBucket = claims["bucket", String::class.java]
         val tokenKey = claims["key", String::class.java]
+        val rawAudience = claims["aud"]?.toString()
         if (action != expectedAction || tokenBucket != bucket || tokenKey != key) {
+            logger.warn(
+                "Media internal token scope mismatch: kid={} expectedAction={} tokenAction={} expectedBucket={} tokenBucket={} expectedKey={} tokenKey={} iss={} aud={}",
+                kid,
+                expectedAction,
+                action,
+                bucket,
+                tokenBucket,
+                key,
+                tokenKey,
+                claims.issuer,
+                rawAudience,
+            )
             throw BusinessException(ErrorCode.TOKEN_INVALID, "Media internal token scope does not match")
         }
     }
@@ -50,17 +65,23 @@ class MediaInternalTokenVerifier(
         return try {
             parser.parseClaimsJws(token).body
         } catch (ex: SignatureException) {
+            logger.warn("Media internal token signature mismatch, refreshing JWKS and retrying: kid={}", kid)
             val refreshed = mediaJwksKeyProvider.getKey(kid, forceRefresh = true)
             parseClaimsWithKey(token, refreshed)
         } catch (_: ExpiredJwtException) {
+            logger.warn("Media internal token expired: kid={}", kid)
             throw BusinessException(ErrorCode.TOKEN_EXPIRED)
         } catch (_: UnsupportedJwtException) {
+            logger.warn("Media internal token unsupported: kid={}", kid)
             throw BusinessException(ErrorCode.TOKEN_INVALID)
         } catch (_: MalformedJwtException) {
+            logger.warn("Media internal token malformed: kid={}", kid)
             throw BusinessException(ErrorCode.TOKEN_INVALID)
-        } catch (_: JwtException) {
+        } catch (ex: JwtException) {
+            logger.warn("Media internal token jwt exception: kid={} detail={}", kid, ex.message)
             throw BusinessException(ErrorCode.TOKEN_INVALID)
         } catch (_: IllegalArgumentException) {
+            logger.warn("Media internal token illegal argument: kid={}", kid)
             throw BusinessException(ErrorCode.TOKEN_INVALID)
         }
     }
