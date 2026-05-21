@@ -81,7 +81,7 @@ func TestOssMediaStoragePublishOutputs(t *testing.T) {
 	_ = os.MkdirAll(paths.WorkspaceFramesPath, 0o755)
 	_ = os.MkdirAll(paths.WorkspaceSubtitlesPath, 0o755)
 	_ = os.WriteFile(paths.WorkspacePlaylistPath, []byte("#EXTM3U"), 0o644)
-	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "segment_000.ts"), []byte("ts"), 0o644)
+	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "segment_000001.ts"), []byte("ts"), 0o644)
 	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "note.txt"), []byte("ignore"), 0o644)
 	_ = os.WriteFile(paths.WorkspaceCoverPath, []byte("jpg"), 0o644)
 	_ = os.WriteFile(filepath.Join(paths.WorkspaceFramesPath, "frame_000001.jpg"), []byte("jpg"), 0o644)
@@ -94,7 +94,7 @@ func TestOssMediaStoragePublishOutputs(t *testing.T) {
 	}
 	expected := map[string]bool{
 		"public:videos/1111/hls/master.m3u8":         true,
-		"public:videos/1111/hls/segment_000.ts":      true,
+		"public:videos/1111/hls/segment_000001.ts":   true,
 		"public:videos/1111/poster/cover.jpg":        true,
 		"public:videos/1111/frames/frame_000001.jpg": true,
 		"public:videos/1111/subtitles/zh.vtt":        true,
@@ -123,7 +123,7 @@ func TestOssMediaStoragePublishValidationAndCancel(t *testing.T) {
 	_ = os.MkdirAll(paths.WorkspacePosterPath, 0o755)
 	_ = os.MkdirAll(paths.WorkspaceFramesPath, 0o755)
 	_ = os.WriteFile(paths.WorkspacePlaylistPath, []byte("#EXTM3U"), 0o644)
-	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "segment_000.ts"), []byte("ts"), 0o644)
+	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "segment_000001.ts"), []byte("ts"), 0o644)
 	_ = os.WriteFile(paths.WorkspaceCoverPath, []byte("jpg"), 0o644)
 	_ = os.WriteFile(filepath.Join(paths.WorkspaceFramesPath, "frame_000001.jpg"), []byte("jpg"), 0o644)
 	storage.objectClient = &fakeObjectClient{put: func(ctx context.Context, bucket string, key string, sourcePath string) error {
@@ -159,7 +159,7 @@ func TestOssMediaStorageReadProbeInfoAndVerifyOutputs(t *testing.T) {
 	_ = os.MkdirAll(paths.WorkspaceFramesPath, 0o755)
 	_ = os.MkdirAll(paths.WorkspaceSubtitlesPath, 0o755)
 	_ = os.WriteFile(paths.WorkspacePlaylistPath, []byte("#EXTM3U"), 0o644)
-	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "segment_000.ts"), []byte("ts"), 0o644)
+	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "segment_000001.ts"), []byte("ts"), 0o644)
 	_ = os.WriteFile(paths.WorkspaceCoverPath, []byte("jpg"), 0o644)
 	_ = os.WriteFile(filepath.Join(paths.WorkspaceFramesPath, "frame_000001.jpg"), []byte("jpg"), 0o644)
 	_ = os.WriteFile(paths.WorkspaceSubtitleVttPath("zh"), []byte("WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nhi\n"), 0o644)
@@ -195,7 +195,7 @@ func newOssStoragePlan(t *testing.T) (*OssMediaStorage, pipeline_model.PipelineP
 	}
 	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-oss", "1111")
 	plan.SourceObject = pipeline_model.ObjectRef{Bucket: "private", Key: "videos/1111/raw/source.mp4"}
-	plan.OutputObject = pipeline_model.ObjectRef{Bucket: "public", Prefix: "videos/1111//"}
+	plan.OutputObject = pipeline_model.ObjectRef{Bucket: "public", Prefix: "videos/1111/"}
 	plan.SubtitleInputs = []pipeline_model.SubtitleInput{
 		{Language: "zh", Bucket: "private", Key: "videos/1111/raw/subtitles/zh.srt", Format: "srt"},
 	}

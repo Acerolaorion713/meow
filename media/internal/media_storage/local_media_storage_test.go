@@ -97,7 +97,7 @@ func TestVerifyMediaOutputsValidation(t *testing.T) {
 	missingSegmentPlan.PipelineID = "pipeline-verify-missing-segment"
 	missingSegmentPaths := storage.GetWorkspacePaths(missingSegmentPlan)
 	createCompleteOutputs(t, missingSegmentPaths, false)
-	_ = os.Remove(filepath.Join(missingSegmentPaths.WorkspaceHlsPath, "segment_000.ts"))
+	_ = os.Remove(filepath.Join(missingSegmentPaths.WorkspaceHlsPath, "segment_000001.ts"))
 	if err := storage.VerifyMediaOutputs(context.Background(), missingSegmentPlan); err == nil {
 		t.Fatal("missing segment should fail")
 	}
@@ -154,7 +154,7 @@ func TestPublishOutputsCopiesWorkspaceOutputs(t *testing.T) {
 	if _, err := os.Stat(paths.PublishPlaylistPath); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(paths.PublishHlsPath, "segment_000.ts")); err != nil {
+	if _, err := os.Stat(filepath.Join(paths.PublishHlsPath, "segment_000001.ts")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(paths.PublishCoverPath); err != nil {
@@ -175,7 +175,7 @@ func createCompleteOutputs(t *testing.T, paths MediaWorkspacePaths, includeSubti
 	_ = os.MkdirAll(paths.WorkspaceFramesPath, 0o755)
 	_ = os.MkdirAll(paths.WorkspaceSubtitlesPath, 0o755)
 	_ = os.WriteFile(paths.WorkspacePlaylistPath, []byte("#EXTM3U"), 0o644)
-	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "segment_000.ts"), []byte("ts"), 0o644)
+	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "segment_000001.ts"), []byte("ts"), 0o644)
 	_ = os.WriteFile(paths.WorkspaceCoverPath, []byte("jpg"), 0o644)
 	_ = os.WriteFile(filepath.Join(paths.WorkspaceFramesPath, "frame_000001.jpg"), []byte("jpg"), 0o644)
 	if includeSubtitle {
