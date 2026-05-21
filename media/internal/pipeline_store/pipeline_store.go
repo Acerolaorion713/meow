@@ -80,14 +80,23 @@ func (s *SQLitePipelineStore) SavePipeline(plan pipeline_model.PipelinePlan) (pi
 	if err != nil {
 		return pipeline_model.Pipeline{}, err
 	}
+	subtitleInputs := plan.SubtitleInputs
+	if subtitleInputs == nil {
+		subtitleInputs = make([]pipeline_model.SubtitleInput, 0)
+	}
+	subtitleInputsJSON, err := marshalJSON(subtitleInputs)
+	if err != nil {
+		return pipeline_model.Pipeline{}, err
+	}
 
 	_, err = tx.Exec(
-		`INSERT INTO pipelines (pipeline_id, status, video_id, source_object, output_object, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO pipelines (pipeline_id, status, video_id, source_object, output_object, subtitle_inputs, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		pipeline.PipelineID,
 		pipeline.Status,
 		plan.VideoID,
 		sourceObjectJSON,
 		outputObjectJSON,
+		subtitleInputsJSON,
 		formatTime(pipeline.CreatedAt),
 		formatTime(pipeline.UpdatedAt),
 	)
@@ -145,7 +154,7 @@ func (s *SQLitePipelineStore) SavePipeline(plan pipeline_model.PipelinePlan) (pi
 
 func (s *SQLitePipelineStore) GetPipelinePlan(pipelineID string) (pipeline_model.PipelinePlan, error) {
 	row := s.db.QueryRow(
-		`SELECT pipeline_id, video_id, source_object, output_object
+		`SELECT pipeline_id, video_id, source_object, output_object, subtitle_inputs
 		 FROM pipelines
 		 WHERE pipeline_id = ?`,
 		pipelineID,
@@ -154,11 +163,13 @@ func (s *SQLitePipelineStore) GetPipelinePlan(pipelineID string) (pipeline_model
 	var plan pipeline_model.PipelinePlan
 	var sourceObjectJSON string
 	var outputObjectJSON string
+	var subtitleInputsJSON string
 	if err := row.Scan(
 		&plan.PipelineID,
 		&plan.VideoID,
 		&sourceObjectJSON,
 		&outputObjectJSON,
+		&subtitleInputsJSON,
 	); err != nil {
 		return pipeline_model.PipelinePlan{}, err
 	}
@@ -168,6 +179,15 @@ func (s *SQLitePipelineStore) GetPipelinePlan(pipelineID string) (pipeline_model
 	}
 	if err := json.Unmarshal([]byte(outputObjectJSON), &plan.OutputObject); err != nil {
 		return pipeline_model.PipelinePlan{}, err
+	}
+	if subtitleInputsJSON == "" {
+		subtitleInputsJSON = "[]"
+	}
+	if err := json.Unmarshal([]byte(subtitleInputsJSON), &plan.SubtitleInputs); err != nil {
+		return pipeline_model.PipelinePlan{}, err
+	}
+	if plan.SubtitleInputs == nil {
+		plan.SubtitleInputs = []pipeline_model.SubtitleInput{}
 	}
 
 	stages, err := s.ListStages(pipelineID)
@@ -469,6 +489,7 @@ func (s *SQLitePipelineStore) createTables() error {
 			video_id TEXT NOT NULL DEFAULT '',
 			source_object TEXT NOT NULL DEFAULT '{}',
 			output_object TEXT NOT NULL DEFAULT '{}',
+			subtitle_inputs TEXT NOT NULL DEFAULT '[]',
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL,
 			started_at TEXT,
@@ -509,12 +530,13 @@ func (s *SQLitePipelineStore) createTables() error {
 
 func (s *SQLitePipelineStore) ensureSchemaColumns() error {
 	pipelineColumns := map[string]string{
-		"video_id":      "TEXT NOT NULL DEFAULT ''",
-		"source_object": "TEXT NOT NULL DEFAULT '{}'",
-		"output_object": "TEXT NOT NULL DEFAULT '{}'",
-		"started_at":    "TEXT",
-		"finished_at":   "TEXT",
-		"error_message": "TEXT",
+		"video_id":        "TEXT NOT NULL DEFAULT ''",
+		"source_object":   "TEXT NOT NULL DEFAULT '{}'",
+		"output_object":   "TEXT NOT NULL DEFAULT '{}'",
+		"subtitle_inputs": "TEXT NOT NULL DEFAULT '[]'",
+		"started_at":      "TEXT",
+		"finished_at":     "TEXT",
+		"error_message":   "TEXT",
 	}
 	stageColumns := map[string]string{
 		"config":        "TEXT NOT NULL DEFAULT '{}'",
