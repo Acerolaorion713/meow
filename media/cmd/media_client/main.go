@@ -246,8 +246,8 @@ func printResponse(response *media_proto.MediaRpcResponse) error {
 
 func usage() error {
 	return fmt.Errorf(`usage:
- go run ./cmd/media_client submit_local_hls video_001 v1
-  go run ./cmd/media_client submit_pipeline video_001 v1 local-inputs videos/video_001/source.mp4 local-objects videos/video_001/media/v1/
+ go run ./cmd/media_client submit_local_hls 1111 v1
+  go run ./cmd/media_client submit_pipeline 1111 v1 private videos/1111/raw/source.mp4 public videos/1111/
   go run ./cmd/media_client get_pipeline_status <pipeline_id>
   go run ./cmd/media_client list_pipeline_events <pipeline_id>
   go run ./cmd/media_client recover_pipelines

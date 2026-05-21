@@ -123,10 +123,6 @@ func (h *Handler) handleSubmitLocalHlsPipeline(response *media_proto.MediaRpcRes
 	if request.GetVideoId() == "" {
 		return fail(response, "video_id is required")
 	}
-	if request.GetMediaVersion() == "" {
-		return fail(response, "media_version is required")
-	}
-
 	pipelineID := fmt.Sprintf("local-hls-%d", h.now().UnixNano())
 	plan := pipeline_model.NewLocalHlsPipelinePlan(pipelineID, request.GetVideoId(), request.GetMediaVersion())
 	pipeline, err := h.submitPipeline(plan)
@@ -305,9 +301,6 @@ func pipelinePlanFromProto(plan *media_proto.PipelinePlan) (pipeline_model.Pipel
 	}
 	if plan.GetVideoId() == "" {
 		return pipeline_model.PipelinePlan{}, fmt.Errorf("plan.video_id is required")
-	}
-	if plan.GetMediaVersion() == "" {
-		return pipeline_model.PipelinePlan{}, fmt.Errorf("plan.media_version is required")
 	}
 	sourceObject := plan.GetSourceObject()
 	if sourceObject == nil {
