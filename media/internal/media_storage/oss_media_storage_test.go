@@ -115,6 +115,8 @@ func TestOssMediaStoragePublishValidationAndCancel(t *testing.T) {
 	plan.OutputObject.Prefix = ""
 	if err := storage.PublishOutputs(context.Background(), plan); err == nil {
 		t.Fatal("expected output object validation error")
+	} else if !strings.Contains(err.Error(), "output_object.bucket and output_object.prefix are required") {
+		t.Fatalf("unexpected error: %v", err)
 	}
 	plan.OutputObject.Prefix = "videos/1111/"
 	_ = os.MkdirAll(paths.WorkspaceHlsPath, 0o755)
@@ -130,6 +132,14 @@ func TestOssMediaStoragePublishValidationAndCancel(t *testing.T) {
 	if err := storage.PublishOutputs(context.Background(), plan); err == nil {
 		t.Fatal("expected put error")
 	}
+
+	plan.OutputObject.Prefix = "videos/2222/"
+	if err := storage.PublishOutputs(context.Background(), plan); err == nil {
+		t.Fatal("expected output_object.prefix mismatch")
+	} else if !strings.Contains(err.Error(), "output_object.prefix mismatch") || !strings.Contains(err.Error(), "expected=videos/1111/") || !strings.Contains(err.Error(), "actual=videos/2222/") {
+		t.Fatalf("unexpected prefix mismatch error: %v", err)
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if err := storage.PublishOutputs(ctx, plan); !errors.Is(err, context.Canceled) {
