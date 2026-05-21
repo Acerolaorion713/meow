@@ -8,13 +8,13 @@ import (
 
 func TestFindRunnableStagesUsesSucceededDependencies(t *testing.T) {
 	scheduler := NewStageScheduler()
-	plan := pipeline_model.NewMockPipelinePlan("pipeline-scheduler")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-scheduler", "1111")
 
 	runnableStages := scheduler.FindRunnableStages(plan.Stages)
 	if len(runnableStages) != 1 {
 		t.Fatalf("len(runnableStages) = %d, want 1", len(runnableStages))
 	}
-	if runnableStages[0].Type != pipeline_model.STAGE_TYPE_PROBE_SOURCE {
+	if runnableStages[0].Type != pipeline_model.STAGE_TYPE_PREPARE_WORKSPACE {
 		t.Fatalf("runnable type = %q", runnableStages[0].Type)
 	}
 
@@ -23,14 +23,14 @@ func TestFindRunnableStagesUsesSucceededDependencies(t *testing.T) {
 	if len(runnableStages) != 1 {
 		t.Fatalf("len(runnableStages) = %d, want 1", len(runnableStages))
 	}
-	if runnableStages[0].Type != pipeline_model.STAGE_TYPE_TRANSCODE_HLS {
+	if runnableStages[0].Type != pipeline_model.STAGE_TYPE_PROBE_SOURCE {
 		t.Fatalf("runnable type = %q", runnableStages[0].Type)
 	}
 }
 
 func TestFailedAndSucceededStageChecks(t *testing.T) {
 	scheduler := NewStageScheduler()
-	plan := pipeline_model.NewMockPipelinePlan("pipeline-checks")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-checks", "1111")
 
 	if scheduler.AllStagesSucceeded(plan.Stages) {
 		t.Fatal("AllStagesSucceeded() = true, want false")

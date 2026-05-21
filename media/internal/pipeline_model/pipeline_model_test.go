@@ -15,18 +15,21 @@ func TestPipelineModelStatusConstants(t *testing.T) {
 	if STAGE_STATUS_FAILED != "STAGE_STATUS_FAILED" {
 		t.Fatalf("STAGE_STATUS_FAILED = %q", STAGE_STATUS_FAILED)
 	}
-	if STAGE_TYPE_TRANSCODE_HLS != "transcode_hls" {
-		t.Fatalf("STAGE_TYPE_TRANSCODE_HLS = %q", STAGE_TYPE_TRANSCODE_HLS)
+	if STAGE_TYPE_TRANSCODE_HLS_720P != "transcode_hls_720p" {
+		t.Fatalf("STAGE_TYPE_TRANSCODE_HLS_720P = %q", STAGE_TYPE_TRANSCODE_HLS_720P)
 	}
 }
 
-func TestNewMockPipelinePlanUsesFixedStageOrder(t *testing.T) {
-	plan := NewMockPipelinePlan("pipeline-test")
+func TestNewLocalHlsPipelinePlanUsesFixedStageOrderFromModelTest(t *testing.T) {
+	plan := NewLocalHlsPipelinePlan("pipeline-test", "1111")
 
 	wantTypes := []StageType{
+		STAGE_TYPE_PREPARE_WORKSPACE,
 		STAGE_TYPE_PROBE_SOURCE,
-		STAGE_TYPE_TRANSCODE_HLS,
-		STAGE_TYPE_VERIFY_OUTPUTS,
+		STAGE_TYPE_TRANSCODE_HLS_720P,
+		STAGE_TYPE_EXTRACT_DEFAULT_COVER,
+		STAGE_TYPE_EXTRACT_TIMELINE_FRAMES,
+		STAGE_TYPE_VERIFY_MEDIA_OUTPUTS,
 		STAGE_TYPE_PUBLISH_OUTPUTS,
 	}
 	if len(plan.Stages) != len(wantTypes) {
