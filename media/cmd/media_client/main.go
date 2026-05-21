@@ -106,9 +106,21 @@ func buildRequest(args []string) (*media_proto.MediaRpcRequest, error) {
 						Config:    &media_proto.StageConfig{Fields: map[string]string{}},
 					},
 					{
+						StageId:   pipelineID + "-extract_default_cover",
+						StageType: "extract_default_cover",
+						DependsOn: []string{pipelineID + "-probe_source"},
+						Config:    &media_proto.StageConfig{Fields: map[string]string{}},
+					},
+					{
+						StageId:   pipelineID + "-extract_timeline_frames",
+						StageType: "extract_timeline_frames",
+						DependsOn: []string{pipelineID + "-probe_source"},
+						Config:    &media_proto.StageConfig{Fields: map[string]string{}},
+					},
+					{
 						StageId:   pipelineID + "-verify_media_outputs",
 						StageType: "verify_media_outputs",
-						DependsOn: []string{pipelineID + "-transcode_hls_720p"},
+						DependsOn: []string{pipelineID + "-transcode_hls_720p", pipelineID + "-extract_default_cover", pipelineID + "-extract_timeline_frames"},
 						Config:    &media_proto.StageConfig{Fields: map[string]string{}},
 					},
 					{
