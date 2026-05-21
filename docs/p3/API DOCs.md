@@ -333,27 +333,6 @@ PUT /api/tutorials/{tutorialId}/source
 
 ---
 
-可以。你现在的原则应当明确写成：
-
-```text
-同一个 HTTP 语义只保留一个通用错误码。
-如果 URL 已经表达了资源类型，错误码不再重复表达模块类型。
-```
-
-所以：
-
-```text
-GET /api/tutorials/101/workspace -> 40400 NOT_FOUND
-GET /api/resources/9001 -> 40400 NOT_FOUND
-GET /api/tutorials/101/comments/5001 -> 40400 NOT_FOUND
-GET /api/not-exists -> 40400 NOT_FOUND
-```
-
-都统一是 `40400 NOT_FOUND`。路径本身已经告诉前端“你请求的是哪个资源”。你给的原第三部分里确实有大量 `USER_NOT_FOUND / STORAGE_OBJECT_NOT_FOUND / TUTORIAL_NOT_FOUND / RESOURCE_NOT_FOUND / COMMENT_NOT_FOUND` 这种重复设计，需要合并。
-
-下面是重写后的 **第 3 部分：错误码设计**，可以直接替换原文档。
-
----
 
 # 3. 错误码设计
 
@@ -1252,7 +1231,9 @@ GET /api/tutorials/{tutorialId}/workspace
           "kind": "subtitles",
           "label": "中文",
           "srclang": "zh-CN",
-          "url": "/file/meow-media/tutorials/101/subtitles/zh.vtt?expires=1760000000&sign=..."
+          "url": "/file/meow-media/tutorials/101/subtitles/zh.vtt?expires=1760000000&sign=...",
+          "format": "VTT",
+          "default": true
         }
       ]
     },
@@ -1286,6 +1267,17 @@ GET /api/tutorials/{tutorialId}/workspace
 7. author.followed 是当前登录用户是否关注该作者，字段扁平放在 author 内，不额外引入 author.viewerState。
 8. 匿名用户的 author.followed 默认为 false。
 9. 匿名用户 viewerState 可返回默认值，或由前端按 null 兼容；推荐返回默认值。
+```
+
+video.tracks 字段说明：
+
+```text
+1. tracks 表示视频字幕 / 文本轨道。
+2. kind 当前阶段主要使用 subtitles。
+3. url 为 API 主服务返回的 OSS 可访问 URL，前端不得自行拼接。
+4. format 表示字幕文件格式，当前推荐 VTT，后续可支持 SRT。
+5. default 表示播放器默认启用的字幕轨道。
+6. 前端初始化播放器时，将 tracks[].url 映射为 HTML track 的 src。
 ```
 
 ---
@@ -1334,6 +1326,10 @@ GET /api/tutorials/{tutorialId}/workspace
 5. 播放进度以外的复杂学习记录
 6. 创作者 Timeline 编辑
 ```
+
+当前阶段播放页"我的笔记"组件仅由前端 mock/localStorage 支撑，不纳入后端 API 契约；后续如需服务端同步，再新增 my-note API 与对应记录表。
+
+当前阶段分享为前端本地功能，不纳入后端 API 契约。前端可通过复制链接或浏览器 Web Share API 实现分享入口；后端不记录分享行为，不维护 shareCount，不提供 share API。
 
 ---
 
@@ -1385,9 +1381,9 @@ Authorization: Bearer <accessToken>
 
 ```text
 40070 PROGRESS_PAYLOAD_INVALID
-40970 PROGRESS_STATE_INVALID
-40420 TUTORIAL_NOT_FOUND
-40320 TUTORIAL_ACCESS_DENIED
+40970 STATE_INVALID
+40400 NOT_FOUND
+40300 FORBIDDEN
 ```
 
 ---
@@ -1461,6 +1457,8 @@ GET /api/tutorials/{tutorialId}/comments?page=1&size=20
 6. replyCount 表示完整回复数。
 ```
 
+当前阶段评论区只实现顶层评论分页。列表接口可在每条顶层评论中内嵌前 2-3 条 replies 作为预览，并通过 replyCount 表示完整回复数。当前阶段不提供单独的"展开更多回复"接口。
+
 ---
 
 ## 8.2 发布评论 / 回复评论
@@ -1513,9 +1511,9 @@ Authorization: Bearer <accessToken>
 错误：
 
 ```text
-40420 TUTORIAL_NOT_FOUND
-40043 COMMENT_PARENT_INVALID
-40040 COMMENT_CONTENT_INVALID
+40400 NOT_FOUND
+40041 INVALID_PARENT
+40040 CONTENT_INVALID
 ```
 
 ---
