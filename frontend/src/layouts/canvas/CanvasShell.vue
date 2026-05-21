@@ -41,7 +41,7 @@ function toggleDrawer(): void {
 </template>
 
 <style scoped>
-.watch-main {
+.canvas-main {
     padding-top: var(--v-layout-top);
     overflow: hidden;
     height: 100vh;

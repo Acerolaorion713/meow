@@ -1,50 +1,30 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { request } from '@/utils/api'
-
-export interface UserProfile {
-    id: number
-    username: string
-    nickname: string
-    email: string
-    avatarUrl?: string | null
-    role: string
-    status: string
-    level: number
-    createdAt: string
-}
-
-interface LoginResponse {
-    accessToken: string
-    refreshToken: string
-    tokenType: string
-    expiresIn: number
-    user: UserProfile
-}
-
-interface RegisterPayload {
-    username: string
-    nickname: string
-    email: string
-    password: string
-}
-
-interface LoginPayload {
-    account: string
-    password: string
-}
+import { loginApi, logoutApi, registerApi } from '@/api/auth'
+import type { AuthState, LoginPayload, LoginResponse, RegisterPayload, UserProfile } from '@/types/auth'
 
 const STORAGE_KEY = 'meow-auth'
 
-function loadAuthState(): LoginResponse | null {
+function isAuthState(value: unknown): value is AuthState {
+    if (!value || typeof value !== 'object') {
+        return false
+    }
+
+    const candidate = value as Partial<AuthState>
+    return Boolean(candidate.accessToken && candidate.refreshToken && candidate.user)
+}
+
+function loadAuthState(): AuthState | null {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) {
         return null
     }
 
     try {
-        return JSON.parse(raw) as LoginResponse
+        const parsed = JSON.parse(raw) as unknown
+        return isAuthState(parsed) ? parsed : null
     } catch {
+        localStorage.removeItem(STORAGE_KEY)
         return null
     }
 }
@@ -59,26 +39,33 @@ export const useAuthStore = defineStore('auth', () => {
 
     const isAuthenticated = computed(() => Boolean(accessToken.value && user.value))
 
-    function persistAuth(next: LoginResponse | null): void {
-        if (!next) {
-            localStorage.removeItem(STORAGE_KEY)
-            return
-        }
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    function persistAuthState(next: LoginResponse): void {
+        localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+                accessToken: next.accessToken,
+                refreshToken: next.refreshToken,
+                user: next.user,
+            }),
+        )
+    }
+
+    function clearAuthState(): void {
+        accessToken.value = null
+        refreshToken.value = null
+        user.value = null
+        localStorage.removeItem(STORAGE_KEY)
     }
 
     async function login(payload: LoginPayload): Promise<void> {
         isLoading.value = true
         errorMessage.value = null
         try {
-            const response = await request<LoginResponse>('/api/auth/login', {
-                method: 'POST',
-                data: payload,
-            })
+            const response = await loginApi(payload)
             accessToken.value = response.accessToken
             refreshToken.value = response.refreshToken
             user.value = response.user
-            persistAuth(response)
+            persistAuthState(response)
         } catch (error) {
             errorMessage.value = error instanceof Error ? error.message : 'Login failed'
             throw error
@@ -91,10 +78,7 @@ export const useAuthStore = defineStore('auth', () => {
         isLoading.value = true
         errorMessage.value = null
         try {
-            await request<null>('/api/auth/register', {
-                method: 'POST',
-                data: payload,
-            })
+            await registerApi(payload)
         } catch (error) {
             errorMessage.value = error instanceof Error ? error.message : 'Register failed'
             throw error
@@ -105,22 +89,14 @@ export const useAuthStore = defineStore('auth', () => {
 
     async function logout(): Promise<void> {
         if (!refreshToken.value) {
-            accessToken.value = null
-            user.value = null
-            persistAuth(null)
+            clearAuthState()
             return
         }
 
         try {
-            await request<null>('/api/auth/logout', {
-                method: 'POST',
-                data: { refreshToken: refreshToken.value },
-            })
+            await logoutApi(refreshToken.value)
         } finally {
-            accessToken.value = null
-            refreshToken.value = null
-            user.value = null
-            persistAuth(null)
+            clearAuthState()
         }
     }
 

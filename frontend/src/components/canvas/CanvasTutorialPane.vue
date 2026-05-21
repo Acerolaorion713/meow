@@ -1,0 +1,464 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useCopyCode } from 'markdown-it-copy-code'
+import { parseDSL, TutorialCompileError } from '@/utils/compiler'
+import { parseTimestampToMs } from '@/utils/time'
+
+interface RenderedStep {
+    order: number
+    title: string
+    htmlContent: string
+    briefHtmlContent: string | null
+    metaRaw: string
+    timeStartMs: number
+    timeEndMs: number
+}
+
+type HighlightMode = 'none' | 'page' | 'paragraph'
+
+const props = defineProps<{
+    source: string
+    currentTime: number
+    activePage: number
+    tldrMode: boolean
+}>()
+
+const emit = defineEmits<{
+    'update:activePage': [page: number]
+    'update:tldrMode': [value: boolean]
+    'seek-step': [step: RenderedStep]
+    'back-to-current-step': []
+}>()
+
+const rootRef = ref<HTMLElement | null>(null)
+const steps = ref<RenderedStep[]>([])
+const compileError = ref<TutorialCompileError | null>(null)
+const activePara = ref<number | null>(null)
+const highlightMode = ref<HighlightMode>('none')
+const stepHint = ref<string | null>(null)
+
+function metaTimes(metaRaw: string): {
+    timeStartMs: number
+    timeEndMs: number
+    paraRanges: { startMs: number; endMs: number }[]
+} {
+    const paraRanges: { startMs: number; endMs: number }[] = []
+    let timeStartMs = 0
+    let timeEndMs = 0
+
+    for (const line of metaRaw.split(/\r?\n/)) {
+        const range = /^(\d{2}:\d{2}:\d{2}\.\d{3})\s*-\s*(\d{2}:\d{2}:\d{2}\.\d{3})$/.exec(line.trim())
+        if (range?.[1] && range[2]) {
+            timeStartMs = parseTimestampToMs(range[1])
+            timeEndMs = parseTimestampToMs(range[2])
+        }
+
+        const para = /\[\[(\d{2}:\d{2}:\d{2}\.\d{3})\s*-\s*(\d{2}:\d{2}:\d{2}\.\d{3})\]\]/.exec(line)
+        if (para?.[1] && para[2]) {
+            paraRanges.push({
+                startMs: parseTimestampToMs(para[1]),
+                endMs: parseTimestampToMs(para[2]),
+            })
+        }
+    }
+
+    return { timeStartMs, timeEndMs, paraRanges }
+}
+
+const currentStep = computed(() => {
+    return steps.value.find((step) => step.order === props.activePage) ?? steps.value[0] ?? null
+})
+
+const pageDots = computed(() => steps.value.map((step) => step.order))
+
+function applyHighlight(): void {
+    const body = rootRef.value?.querySelector<HTMLElement>('.canvas-tutorial__body')
+    if (!body) return
+    body.classList.remove('canvas-tutorial__body--page-highlight')
+    body.querySelectorAll('[data-para]').forEach((node) => {
+        node.classList.remove('canvas-tutorial__para--active')
+    })
+    if (highlightMode.value === 'page') {
+        body.classList.add('canvas-tutorial__body--page-highlight')
+        return
+    }
+    if (highlightMode.value !== 'paragraph' || activePara.value === null) return
+    body.querySelector(`[data-para="${String(activePara.value)}"]`)?.classList.add('canvas-tutorial__para--active')
+}
+
+function scrollToActiveHighlight(): void {
+    const body = rootRef.value?.querySelector<HTMLElement>('.canvas-tutorial__body')
+    if (!body) return
+
+    if (highlightMode.value === 'paragraph' && activePara.value !== null) {
+        body.querySelector<HTMLElement>(`[data-para="${String(activePara.value)}"]`)?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'center',
+        })
+        return
+    }
+
+    body.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+watch(
+    () => props.source,
+    (source) => {
+        try {
+            steps.value = parseDSL(source).map((step, index) => {
+                const times = metaTimes(step.metaRaw)
+                return {
+                    order: index + 1,
+                    title: step.title,
+                    htmlContent: step.htmlContent,
+                    briefHtmlContent: step.briefHtmlContent,
+                    metaRaw: step.metaRaw,
+                    timeStartMs: times.timeStartMs,
+                    timeEndMs: times.timeEndMs,
+                }
+            })
+            compileError.value = null
+            highlightMode.value = 'none'
+            activePara.value = null
+        } catch (error) {
+            steps.value = []
+            compileError.value =
+                error instanceof TutorialCompileError
+                    ? error
+                    : new TutorialCompileError(error instanceof Error ? error.message : 'Unknown compile error.', 0)
+        }
+    },
+    { immediate: true },
+)
+
+watch(currentStep, () => {
+    void nextTick(applyHighlight)
+})
+
+function setPage(page: number): void {
+    emit('update:activePage', page)
+    emit('update:tldrMode', false)
+    highlightMode.value = 'none'
+    activePara.value = null
+    stepHint.value = null
+}
+
+function go(delta: number): void {
+    setPage(Math.min(Math.max(props.activePage + delta, 1), steps.value.length))
+}
+
+function seekCurrentStep(): void {
+    if (!currentStep.value || currentStep.value.timeEndMs <= currentStep.value.timeStartMs) {
+        stepHint.value = '当前步骤没有绑定视频时间'
+        return
+    }
+
+    stepHint.value = null
+    emit('seek-step', currentStep.value)
+}
+
+function onActionClick(event: MouseEvent): void {
+    const anchor = (event.target as HTMLElement | null)?.closest('a[href]') as HTMLAnchorElement | null
+    const href = anchor?.getAttribute('href') ?? ''
+    if (!href.startsWith('action://')) return
+
+    event.preventDefault()
+    const url = new URL(href)
+    const step = Number.parseInt(url.searchParams.get('step') ?? '', 10)
+    const para = Number.parseInt(url.searchParams.get('para') ?? '', 10)
+    if (Number.isNaN(step)) return
+
+    emit('update:activePage', step)
+    emit('update:tldrMode', false)
+    activePara.value = Number.isNaN(para) || para <= 0 ? null : para
+    highlightMode.value = activePara.value === null ? 'page' : 'paragraph'
+    void nextTick(() => {
+        applyHighlight()
+        scrollToActiveHighlight()
+    })
+}
+
+onMounted(() => {
+    useCopyCode()
+})
+</script>
+
+<template>
+    <div ref="rootRef" class="canvas-tutorial" @click="onActionClick">
+        <div v-if="compileError" class="canvas-tutorial__state">
+            <v-icon icon="mdi-alert-circle-outline" color="error" />
+            <span>Line {{ compileError.lineNumber }}: {{ compileError.message }}</span>
+        </div>
+
+        <div v-else-if="steps.length === 0" class="canvas-tutorial__state">
+            <v-icon icon="mdi-book-open-page-variant-outline" />
+            <span>No tutorial content available</span>
+        </div>
+
+        <template v-else-if="currentStep">
+            <div class="canvas-tutorial__header">
+                <h3>{{ currentStep.title }}</h3>
+                <div class="canvas-tutorial__actions">
+                    <v-btn
+                        v-if="currentStep.briefHtmlContent"
+                        class="canvas-tutorial__tldr"
+                        :class="{ 'canvas-tutorial__tldr--active': tldrMode }"
+                        variant="outlined"
+                        rounded="pill"
+                        size="x-small"
+                        @click="emit('update:tldrMode', !tldrMode)"
+                    >
+                        TL;DR
+                    </v-btn>
+                    <v-btn
+                        class="canvas-tutorial__action"
+                        variant="tonal"
+                        size="x-small"
+                        @click="seekCurrentStep"
+                    >
+                        跳转到本步骤视频
+                    </v-btn>
+                    <v-btn
+                        class="canvas-tutorial__action"
+                        variant="text"
+                        size="x-small"
+                        @click="emit('back-to-current-step')"
+                    >
+                        回到当前播放步骤
+                    </v-btn>
+                </div>
+            </div>
+            <v-alert
+                v-if="stepHint"
+                class="canvas-tutorial__hint"
+                type="warning"
+                variant="tonal"
+                density="compact"
+            >
+                {{ stepHint }}
+            </v-alert>
+
+            <div class="canvas-tutorial__body markdown-body no-border">
+                <div
+                    v-if="tldrMode && currentStep.briefHtmlContent"
+                    class="canvas-tutorial__summary"
+                >
+                    <span>Summary</span>
+                    <!-- eslint-disable-next-line vue/no-v-html -->
+                    <div v-html="currentStep.briefHtmlContent" />
+                </div>
+
+                <!-- eslint-disable-next-line vue/no-v-html -->
+                <div v-else v-html="currentStep.htmlContent" />
+            </div>
+
+            <div class="canvas-tutorial__footer">
+                <v-btn
+                    icon="mdi-chevron-left"
+                    variant="outlined"
+                    density="compact"
+                    size="small"
+                    :disabled="activePage <= 1"
+                    @click="go(-1)"
+                />
+                <div class="canvas-tutorial__dots">
+                    <button
+                        v-for="page in pageDots"
+                        :key="page"
+                        :class="{ 'canvas-tutorial__dot--active': page === activePage }"
+                        @click="setPage(page)"
+                    />
+                </div>
+                <v-btn
+                    icon="mdi-chevron-right"
+                    variant="outlined"
+                    density="compact"
+                    size="small"
+                    :disabled="activePage >= steps.length"
+                    @click="go(1)"
+                />
+            </div>
+        </template>
+    </div>
+</template>
+
+<style scoped>
+@import '@/styles/markdown-theme.scss';
+
+.canvas-tutorial {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 20px;
+    background: rgb(var(--v-theme-surface));
+}
+
+.canvas-tutorial__state {
+    display: flex;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: rgba(var(--v-theme-on-surface), 0.52);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.canvas-tutorial__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-shrink: 0;
+}
+
+.canvas-tutorial__header h3 {
+    margin: 0;
+    color: rgb(var(--v-theme-on-surface));
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1.4;
+}
+
+.canvas-tutorial__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.canvas-tutorial__tldr {
+    border-color: rgba(var(--v-theme-on-surface), 0.12) !important;
+    color: rgba(var(--v-theme-on-surface), 0.72) !important;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+}
+
+.canvas-tutorial__tldr--active {
+    border-color: rgb(var(--v-theme-primary)) !important;
+    background: rgb(var(--v-theme-primary)) !important;
+    color: rgb(var(--v-theme-on-primary)) !important;
+}
+
+.canvas-tutorial__action {
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.canvas-tutorial__hint {
+    margin-bottom: 12px;
+}
+
+.canvas-tutorial__body {
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    color: rgba(var(--v-theme-on-surface), 0.78);
+    font-size: 14px;
+    line-height: 1.65;
+    scrollbar-width: none;
+}
+
+.canvas-tutorial__body::-webkit-scrollbar {
+    display: none;
+}
+
+.canvas-tutorial__summary {
+    border: 1px solid rgba(var(--v-theme-primary), 0.28);
+    border-radius: 12px;
+    background: rgba(var(--v-theme-primary), 0.08);
+    padding: 18px;
+    color: rgb(var(--v-theme-on-surface));
+}
+
+.canvas-tutorial__summary > span {
+    display: block;
+    margin-bottom: 8px;
+    color: rgb(var(--v-theme-primary));
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.canvas-tutorial__body :deep([data-para].canvas-tutorial__para--active) {
+    position: relative;
+    display: block;
+    border: 1px solid rgba(var(--v-theme-primary), 0.28);
+    border-radius: 12px;
+    background: rgba(var(--v-theme-primary), 0.08);
+    color: rgb(var(--v-theme-primary)) !important;
+    padding: 12px 14px 12px 18px;
+}
+
+.canvas-tutorial__body--page-highlight :deep(p),
+.canvas-tutorial__body--page-highlight :deep(li),
+.canvas-tutorial__body--page-highlight :deep(h1),
+.canvas-tutorial__body--page-highlight :deep(h2),
+.canvas-tutorial__body--page-highlight :deep(h3),
+.canvas-tutorial__body--page-highlight :deep(h4),
+.canvas-tutorial__body--page-highlight :deep(h5),
+.canvas-tutorial__body--page-highlight :deep(h6),
+.canvas-tutorial__body--page-highlight :deep(blockquote),
+.canvas-tutorial__body--page-highlight :deep(a),
+.canvas-tutorial__body--page-highlight :deep(strong),
+.canvas-tutorial__body--page-highlight :deep(em),
+.canvas-tutorial__body--page-highlight :deep(mark),
+.canvas-tutorial__body--page-highlight :deep(pre),
+.canvas-tutorial__body--page-highlight :deep(code),
+.canvas-tutorial__body--page-highlight :deep(table),
+.canvas-tutorial__body--page-highlight :deep(.katex) {
+    color: rgb(var(--v-theme-primary)) !important;
+}
+
+.canvas-tutorial__body :deep([data-para].canvas-tutorial__para--active::before) {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 5px;
+    border-radius: 12px 0 0 12px;
+    background: rgb(var(--v-theme-primary));
+}
+
+.canvas-tutorial__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+    flex-shrink: 0;
+}
+
+.canvas-tutorial__footer :deep(.v-btn) {
+    border-color: rgba(var(--v-theme-on-surface), 0.12) !important;
+    color: rgba(var(--v-theme-on-surface), 0.72) !important;
+}
+
+.canvas-tutorial__dots {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.canvas-tutorial__dots button {
+    width: 8px;
+    height: 6px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(var(--v-theme-on-surface), 0.14);
+    cursor: pointer;
+    transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.canvas-tutorial__dots .canvas-tutorial__dot--active {
+    width: 24px;
+    background: rgb(var(--v-theme-primary));
+}
+</style>

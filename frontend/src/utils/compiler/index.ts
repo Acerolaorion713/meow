@@ -1,7 +1,7 @@
 import { CompilerError } from './errors'
 import { lexSource } from './lexer'
-import { parseContentChunk, parseMetaChunk } from './parser'
-import type { StepNode, Paragraph, TutorialStep } from './types'
+import { parseContentChunk, parseMetaChunk, timestampToMilliseconds } from './parser'
+import type { MetaNode, StepNode, Paragraph, TutorialStep } from './types'
 import { renderContent } from './renderer'
 
 export * from './errors'
@@ -76,6 +76,31 @@ function flattenContentToMarkdown(content: { paragraphs: Paragraph[] }): string 
 const SECTION_REGEX =
     /---\r?\n([\s\S]*?)\r?\n---\r?\n+##\s+([^\r\n]+)\r?\n([\s\S]*?)(?=\r?\n---\r?\n|$)/g
 const BRIEF_REGEX = />-([\s\S]*?)<-/
+const META_TIME_RANGE_RE = /^\s*(\d{2}:\d{2}:\d{2}\.\d{3})\s*-\s*(\d{2}:\d{2}:\d{2}\.\d{3})\s*$/m
+
+function extractTimeRangeMs(metaRaw: string): { startMs?: number; endMs?: number } {
+    const matched = META_TIME_RANGE_RE.exec(metaRaw)
+    if (!matched?.[1] || !matched[2]) {
+        return {}
+    }
+
+    try {
+        return {
+            startMs: timestampToMilliseconds(matched[1]),
+            endMs: timestampToMilliseconds(matched[2]),
+        }
+    } catch {
+        return {}
+    }
+}
+
+function metaToRaw(meta: MetaNode): string {
+    const lines = [`${meta.timeRange.start} - ${meta.timeRange.end}`]
+    if (meta.fastTrack) {
+        lines.push(`>- ${meta.fastTrack} <-`)
+    }
+    return lines.join('\n')
+}
 
 function parseBySectionRegex(rawMarkdown: string): TutorialStep[] {
     const sections = Array.from(rawMarkdown.matchAll(SECTION_REGEX))
@@ -83,19 +108,23 @@ function parseBySectionRegex(rawMarkdown: string): TutorialStep[] {
         return []
     }
 
-    return sections.map((section) => {
+    return sections.map((section, index) => {
         const metaRaw = (section[1] ?? '').trim()
         const title = (section[2] ?? '').trim()
         const content = (section[3] ?? '').trim()
         const briefRaw = section[1]?.match(BRIEF_REGEX)?.[1]?.trim() ?? ''
+        const times = extractTimeRangeMs(metaRaw)
 
         return {
+            id: `step-${String(index + 1)}`,
             title,
             meta: {},
             content,
             htmlContent: renderToHtml(content),
             briefHtmlContent: briefRaw ? renderToHtml(briefRaw) : null,
             metaRaw,
+            startMs: times.startMs,
+            endMs: times.endMs,
         }
     })
 }
@@ -110,12 +139,15 @@ export function parseDSL(rawMarkdown: string): TutorialStep[] {
         const steps = compileSteps(rawMarkdown)
 
         return steps.map((step) => ({
+            id: step.id,
             title: step.content.title,
             meta: step.meta,
             content: flattenContentToMarkdown(step.content),
             htmlContent: renderToHtml(flattenContentToMarkdown(step.content)),
             briefHtmlContent: step.meta.fastTrack ? renderToHtml(step.meta.fastTrack) : null,
-            metaRaw: '',
+            metaRaw: metaToRaw(step.meta),
+            startMs: timestampToMilliseconds(step.meta.timeRange.start),
+            endMs: timestampToMilliseconds(step.meta.timeRange.end),
         }))
     } catch (error: unknown) {
         if (error instanceof CompilerError) {

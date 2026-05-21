@@ -1,444 +1,1058 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { videos } from '@/data/videos'
-import { useWidgetLayoutStore, type GhostZone, type WidgetKey } from '@/stores/widgetLayout'
-import tutorialSource from '@/assets/testMd.md?raw'
-import FloatingWidget from '@/components/canvas/FloatingWidget.vue'
-import TilingNode from '@/components/canvas/TilingNode.vue'
-import WidgetHub from '@/components/canvas/WidgetHub.vue'
-import CanvasVideoPlayer from '@/components/canvas/CanvasVideoPlayer.vue'
-import CanvasTutorial from '@/components/canvas/CanvasTutorial.vue'
-import CanvasInfo from '@/components/canvas/CanvasInfo.vue'
-import CanvasComments from '@/components/canvas/CanvasComments.vue'
-import CanvasNotes from '@/components/canvas/CanvasNotes.vue'
+import CanvasTileNode from '@/components/canvas/CanvasTileNode.vue'
+import VideoPlayerPane from '@/components/player/VideoPlayerPane.vue'
+import CanvasTutorialPane from '@/components/canvas/CanvasTutorialPane.vue'
+import CanvasInfoPane from '@/components/canvas/CanvasInfoPane.vue'
+import CanvasNotesPane from '@/components/canvas/CanvasNotesPane.vue'
+import CanvasCommentsPane from '@/components/canvas/CanvasCommentsPane.vue'
+import CanvasFloatingHub from '@/components/canvas/CanvasFloatingHub.vue'
+import FloatingLayer from '@/components/canvas/FloatingLayer.vue'
+import { useCanvasStore } from '@/stores/canvasStore'
+import { usePlayerStore } from '@/stores/player'
+import { useTutorialPlayerStore } from '@/stores/tutorialPlayer'
+import { findStepByTimeMs } from '@/utils/time'
+import type {
+    CanvasDropEdge,
+    CanvasFloatingRect,
+    CanvasLayoutNode,
+    CanvasPaneState,
+    CanvasPresetKey,
+    CanvasWidgetKey,
+} from '@/components/canvas/canvasTypes'
+import { canvasPaneMeta, canvasWidgetKeys } from '@/components/canvas/canvasTypes'
 
 const route = useRoute()
-const videoId = computed(() => (route.params.id as string | undefined) ?? 'v1')
-const fallbackVideo = videos[0] ?? {
-  id: '',
-  title: '',
-  thumbnail: '',
-  channel: { name: '', avatar: '' },
-  views: '',
-  publishedAt: '',
-  duration: '',
-  description: '',
-  steps: [],
-}
-const video = computed(() => videos.find((v) => v.id === videoId.value) ?? fallbackVideo)
+const canvasStore = useCanvasStore()
+const playerStore = usePlayerStore()
+const tutorialStore = useTutorialPlayerStore()
+const tutorialId = computed(() => (route.params.id as string | undefined) ?? 101)
+const workspace = computed(() => canvasStore.workspace)
 
-const layoutStore = useWidgetLayoutStore()
-const widgets = layoutStore.widgets
+const generateId = (): string => Math.random().toString(36).slice(2, 9)
+const CANVAS_LAYOUT_STORAGE_KEY = 'meow-canvas-layout'
+const CANVAS_PANES_STORAGE_KEY = 'meow-canvas-pane-states'
+const CANVAS_HUB_STORAGE_KEY = 'meow-canvas-hub-position'
+const FLOATING_BASE_Z_INDEX = 1000
+const FLOATING_MIN_VISIBLE_WIDTH = 72
+const FLOATING_HEADER_HEIGHT = 38
 
-const workspaceRef = ref<HTMLElement | null>(null)
-const topZ = ref(20)
-
-const WIDGET_KEYS: WidgetKey[] = ['player', 'tutorial', 'info', 'comments', 'notes']
-
-const WIDGET_TITLES: Record<WidgetKey, string> = {
-  player: 'Video Player',
-  tutorial: 'Interactive Tutorial',
-  info: 'Video Information',
-  comments: 'Discussion',
-  notes: 'My Notes',
+function canvasWindow(key: CanvasWidgetKey): CanvasLayoutNode {
+    return { type: 'window', id: generateId(), windowId: key }
 }
 
-const WIDGET_ICONS: Record<WidgetKey, string> = {
-  player: 'mdi-video',
-  tutorial: 'mdi-file-document',
-  info: 'mdi-information',
-  comments: 'mdi-message-text',
-  notes: 'mdi-notebook-edit',
+const initialLayout: CanvasLayoutNode = {
+    type: 'split',
+    id: 'root-h',
+    direction: 'horizontal',
+    children: [
+        {
+            type: 'split',
+            id: 'left-col-v',
+            direction: 'vertical',
+            children: [
+                { type: 'window', id: 'player-win', windowId: 'player' },
+                {
+                    type: 'split',
+                    id: 'bottom-row-h',
+                    direction: 'horizontal',
+                    children: [
+                        { type: 'window', id: 'info-win', windowId: 'info' },
+                        { type: 'window', id: 'notes-win', windowId: 'notes' },
+                        { type: 'window', id: 'comments-win', windowId: 'comments' },
+                    ],
+                },
+            ],
+        },
+        { type: 'window', id: 'tutorial-win', windowId: 'tutorial' },
+    ],
 }
 
-// Ghost zone state — emitted from FloatingWidget during drag
-const ghostZone = ref<GhostZone>(null)
+function createPresetLayout(preset: CanvasPresetKey): CanvasLayoutNode {
+    if (preset === 'immersive') return canvasWindow('player')
 
-// ---- Floating widget helpers ----
-
-function isFloating(key: WidgetKey): boolean {
-  return widgets[key].isOpen && !layoutStore.checkTiled(key)
-}
-
-// ---- Z-index ----
-
-function focusWidget(key: WidgetKey): void {
-  topZ.value += 1
-  widgets[key].z = topZ.value
-}
-
-function toggleWidget(key: WidgetKey): void {
-  if (layoutStore.checkTiled(key)) {
-    layoutStore.tearOff(key)
-  }
-  const w = widgets[key]
-  if (!w.isOpen) {
-    topZ.value += 1
-    w.z = topZ.value
-  }
-  w.isOpen = !w.isOpen
-}
-
-// ---- Snap handler ----
-
-function handleSnapToTiling(key: WidgetKey, zone: GhostZone): void {
-  if (!zone) return
-  layoutStore.snapToTiling(key, zone)
-}
-
-const tearOffDragSeq = ref(0)
-const tearOffDragKey = ref<WidgetKey | null>(null)
-const tearOffDragClientPos = ref({ x: 0, y: 0 })
-
-function handleTearOff(widgetName: string, clientX: number, clientY: number): void {
-  layoutStore.tearOff(widgetName)
-  const key = widgetName as WidgetKey
-  if (workspaceRef.value) {
-    const rect = workspaceRef.value.getBoundingClientRect()
-    const w = widgets[key]
-    w.pos = {
-      x: Math.max(0, clientX - rect.left - w.size.width / 2),
-      y: Math.max(0, clientY - rect.top - 22),
+    if (preset === 'follow') {
+        return {
+            type: 'split',
+            id: generateId(),
+            direction: 'horizontal',
+            sizes: [58, 42],
+            children: [
+                {
+                    type: 'split',
+                    id: generateId(),
+                    direction: 'vertical',
+                    sizes: [68, 32],
+                    children: [canvasWindow('player'), canvasWindow('info')],
+                },
+                canvasWindow('tutorial'),
+            ],
+        }
     }
-  }
-  tearOffDragKey.value = key
-  tearOffDragClientPos.value = { x: clientX, y: clientY }
-  tearOffDragSeq.value += 1
+
+    if (preset === 'doing') {
+        return {
+            type: 'split',
+            id: generateId(),
+            direction: 'horizontal',
+            sizes: [52, 48],
+            children: [
+                {
+                    type: 'split',
+                    id: generateId(),
+                    direction: 'vertical',
+                    sizes: [58, 42],
+                    children: [canvasWindow('player'), canvasWindow('info')],
+                },
+                {
+                    type: 'split',
+                    id: generateId(),
+                    direction: 'vertical',
+                    sizes: [50, 50],
+                    children: [canvasWindow('tutorial'), canvasWindow('notes')],
+                },
+            ],
+        }
+    }
+
+    return {
+        type: 'split',
+        id: generateId(),
+        direction: 'horizontal',
+        sizes: [52, 48],
+        children: [
+            canvasWindow('tutorial'),
+            {
+                type: 'split',
+                id: generateId(),
+                direction: 'vertical',
+                sizes: [62, 38],
+                children: [canvasWindow('notes'), canvasWindow('player')],
+            },
+        ],
+    }
 }
 
-function clampToWorkspace(x: number, y: number, size: { width: number; height: number }): { x: number; y: number } {
-  const rect = workspaceRef.value?.getBoundingClientRect()
-  if (!rect) return { x: Math.max(0, x), y: Math.max(0, y) }
-  return {
-    x: Math.max(0, Math.min(x, rect.width - size.width)),
-    y: Math.max(0, Math.min(y, rect.height - size.height)),
-  }
+function cloneLayout(node: CanvasLayoutNode): CanvasLayoutNode {
+    return node.type === 'window'
+        ? { ...node }
+        : {
+              ...node,
+              sizes: node.sizes ? [...node.sizes] : undefined,
+              children: node.children.map(cloneLayout),
+          }
 }
 
-function resetWidgetsToCenter(): void {
-  const rect = workspaceRef.value?.getBoundingClientRect()
-  const W = rect?.width ?? window.innerWidth
-  const H = rect?.height ?? window.innerHeight - 64
-
-  const pad = 16
-  const gap = 16
-  const stackGap = 12
-  const innerW = Math.max(0, W - pad * 2)
-  const innerH = Math.max(0, H - pad * 2)
-
-  const rightW = Math.min(420, Math.max(320, Math.floor(innerW * 0.32)))
-  const leftW = Math.max(360, innerW - rightW - gap)
-
-  const playerW = Math.max(520, Math.min(leftW, Math.floor(leftW)))
-  let playerH = Math.round(playerW * 9 / 16) + 44
-  const playerMaxH = Math.floor(innerH * 0.62)
-  if (playerH > playerMaxH) {
-    playerH = Math.max(240, Math.min(playerMaxH, playerH))
-  }
-
-  const infoH = Math.max(200, Math.min(240, innerH - playerH - gap))
-
-  const tutorialH = Math.max(300, Math.min(Math.floor(innerH * 0.55), innerH - gap - 280))
-  const bottomH = Math.max(280, innerH - tutorialH - gap)
-  const commentsH = Math.max(280, Math.min(Math.floor((bottomH - stackGap) * 0.5), 360))
-  const notesH = Math.max(260, bottomH - stackGap - commentsH)
-
-  const leftX = pad
-  const rightX = leftX + leftW + gap
-  const topY = pad
-  const infoY = topY + playerH + gap
-  const commentsY = topY + tutorialH + gap
-  const notesY = commentsY + commentsH + stackGap
-
-  layoutStore.tilingTree.root = null
-
-  const layout = {
-    player: { x: leftX, y: topY, width: playerW, height: playerH },
-    tutorial: { x: rightX, y: topY, width: rightW, height: tutorialH },
-    info: { x: leftX, y: infoY, width: leftW, height: infoH },
-    comments: { x: rightX, y: commentsY, width: rightW, height: commentsH },
-    notes: { x: rightX, y: notesY, width: rightW, height: notesH },
-  } satisfies Record<WidgetKey, { x: number; y: number; width: number; height: number }>
-
-  for (const key of WIDGET_KEYS) {
-    const size = { width: layout[key].width, height: layout[key].height }
-    const pos = clampToWorkspace(layout[key].x, layout[key].y, size)
-
-    widgets[key].isOpen = true
-    widgets[key].size = size
-    widgets[key].pos = pos
-    topZ.value += 1
-    widgets[key].z = topZ.value
-  }
+function isWidgetKey(value: unknown): value is CanvasWidgetKey {
+    return canvasWidgetKeys.includes(value as CanvasWidgetKey)
 }
 
-// ---- Computed defaults ----
+function isLayoutNode(value: unknown): value is CanvasLayoutNode {
+    if (!value || typeof value !== 'object') return false
+    const node = value as Partial<CanvasLayoutNode>
+    if (typeof node.id !== 'string') return false
+    if (node.type === 'window') return isWidgetKey(node.windowId)
+    if (node.type !== 'split') return false
+    return (
+        (node.direction === 'horizontal' || node.direction === 'vertical') &&
+        Array.isArray(node.children) &&
+        node.children.length > 0 &&
+        node.children.every(isLayoutNode) &&
+        (node.sizes === undefined ||
+            (Array.isArray(node.sizes) && node.sizes.every((size) => typeof size === 'number')))
+    )
+}
 
-function calcDefaultWidgets() {
-  const vw = window.innerWidth
-  const vh = window.innerHeight - 64
-  const M = 8
-  const G = 8
-  const TUT_W = 360
+function loadStoredLayout(): CanvasLayoutNode | null {
+    const raw = localStorage.getItem(CANVAS_LAYOUT_STORAGE_KEY)
+    if (!raw) return cloneLayout(initialLayout)
+    try {
+        const parsed: unknown = JSON.parse(raw)
+        if (parsed === null) {
+            return cloneLayout(initialLayout)
+        }
+        return isLayoutNode(parsed) ? parsed : cloneLayout(initialLayout)
+    } catch {
+        return cloneLayout(initialLayout)
+    }
+}
 
-  const availW = vw - TUT_W - G - M * 2
-  const playerW = Math.max(400, Math.round(availW * 0.78))
-  const playerH = Math.round(playerW * 9) / 16 + 44
-  const playerY = Math.max(M, Math.round((vh - playerH) / 2))
-  const tutH = Math.min(playerH, Math.round(vh * 0.82))
+const defaultFloatingRects: Record<CanvasWidgetKey, CanvasFloatingRect> = {
+    player: {
+        x: 96,
+        y: 96,
+        width: 640,
+        height: 360,
+        zIndex: FLOATING_BASE_Z_INDEX + 1,
+        isMaximized: false,
+        restoreRect: null,
+        restoreMode: null,
+    },
+    tutorial: {
+        x: 132,
+        y: 88,
+        width: 520,
+        height: 640,
+        zIndex: FLOATING_BASE_Z_INDEX + 2,
+        isMaximized: false,
+        restoreRect: null,
+        restoreMode: null,
+    },
+    notes: {
+        x: 180,
+        y: 124,
+        width: 420,
+        height: 520,
+        zIndex: FLOATING_BASE_Z_INDEX + 3,
+        isMaximized: false,
+        restoreRect: null,
+        restoreMode: null,
+    },
+    comments: {
+        x: 228,
+        y: 156,
+        width: 420,
+        height: 520,
+        zIndex: FLOATING_BASE_Z_INDEX + 4,
+        isMaximized: false,
+        restoreRect: null,
+        restoreMode: null,
+    },
+    info: {
+        x: 260,
+        y: 108,
+        width: 420,
+        height: 280,
+        zIndex: FLOATING_BASE_Z_INDEX + 5,
+        isMaximized: false,
+        restoreRect: null,
+        restoreMode: null,
+    },
+}
 
-  const notesW = Math.min(680, vw - 16)
-  const notesH = Math.min(380, vh - 16)
-  const notesX = Math.max(0, Math.floor((vw - notesW) / 2))
-  const notesY = Math.max(0, Math.floor((vh - notesH) / 2))
+function defaultPaneStates(): Record<CanvasWidgetKey, CanvasPaneState> {
+    return Object.fromEntries(
+        canvasWidgetKeys.map((key) => [
+            key,
+            {
+                id: key,
+                visible: true,
+                mode: 'pinned',
+                floating: { ...defaultFloatingRects[key] },
+            },
+        ]),
+    ) as Record<CanvasWidgetKey, CanvasPaneState>
+}
 
-  return {
-    player: { isOpen: true, z: 10, pos: { x: M, y: playerY }, size: { width: playerW, height: playerH } },
-    tutorial: { isOpen: true, z: 11, pos: { x: M + playerW + G, y: M }, size: { width: TUT_W, height: tutH } },
-    info: { isOpen: false, z: 10, pos: { x: M, y: Math.min(playerY + playerH + G, vh - 300) }, size: { width: playerW, height: 300 } },
-    comments: { isOpen: false, z: 10, pos: { x: M + playerW + G, y: Math.min(M + tutH + G, vh - 400) }, size: { width: TUT_W, height: 400 } },
-    notes: { isOpen: false, z: 10, pos: { x: notesX, y: notesY }, size: { width: notesW, height: notesH } },
-  }
+type StoredFloatingRect = Pick<CanvasFloatingRect, 'x' | 'y' | 'width' | 'height' | 'zIndex'> &
+    Partial<Omit<CanvasFloatingRect, 'x' | 'y' | 'width' | 'height' | 'zIndex'>>
+
+function isFloatingRect(value: unknown): value is StoredFloatingRect {
+    if (!value || typeof value !== 'object') return false
+    const rect = value as Partial<CanvasFloatingRect>
+    return ['x', 'y', 'width', 'height', 'zIndex'].every((key) => typeof rect[key as keyof CanvasFloatingRect] === 'number')
+}
+
+function mergeFloatingRect(key: CanvasWidgetKey, value: unknown): CanvasFloatingRect {
+    const fallback = defaultFloatingRects[key]
+    if (!isFloatingRect(value)) return { ...fallback }
+    const rect = value
+    const restore = rect.restoreRect
+    const hasRestore =
+        restore &&
+        typeof restore === 'object' &&
+        typeof restore.x === 'number' &&
+        typeof restore.y === 'number' &&
+        typeof restore.width === 'number' &&
+        typeof restore.height === 'number'
+
+    return {
+        x: rect.x,
+        y: rect.y,
+        width: rect.width,
+        height: rect.height,
+        zIndex: rect.zIndex,
+        isMaximized: rect.isMaximized === true,
+        restoreRect: hasRestore
+            ? {
+                  x: restore.x,
+                  y: restore.y,
+                  width: restore.width,
+                  height: restore.height,
+              }
+            : null,
+        restoreMode: rect.restoreMode === 'pinned' || rect.restoreMode === 'floating' ? rect.restoreMode : null,
+    }
+}
+
+function loadPaneStates(): Record<CanvasWidgetKey, CanvasPaneState> {
+    const fallback = defaultPaneStates()
+    const raw = localStorage.getItem(CANVAS_PANES_STORAGE_KEY)
+    if (!raw) return fallback
+
+    try {
+        const parsed: unknown = JSON.parse(raw)
+        if (!parsed || typeof parsed !== 'object') return fallback
+        const source = parsed as Record<string, Partial<CanvasPaneState>>
+        for (const key of canvasWidgetKeys) {
+            const stored = source[key]
+            if (!stored) continue
+            fallback[key] = {
+                id: key,
+                visible: typeof stored.visible === 'boolean' ? stored.visible : fallback[key].visible,
+                mode: stored.mode === 'floating' ? 'floating' : 'pinned',
+                floating: mergeFloatingRect(key, stored.floating),
+            }
+        }
+    } catch {
+        return fallback
+    }
+
+    return fallback
+}
+
+function loadHubPosition(): { x: number; y: number } {
+    const fallback = { x: Math.max(24, window.innerWidth - 112), y: Math.max(24, window.innerHeight - 160) }
+    const raw = localStorage.getItem(CANVAS_HUB_STORAGE_KEY)
+    if (!raw) return fallback
+    try {
+        const parsed: unknown = JSON.parse(raw)
+        if (
+            parsed &&
+            typeof parsed === 'object' &&
+            typeof (parsed as { x?: unknown }).x === 'number' &&
+            typeof (parsed as { y?: unknown }).y === 'number'
+        ) {
+            return parsed as { x: number; y: number }
+        }
+    } catch {
+        return fallback
+    }
+    return fallback
+}
+
+const layout = ref<CanvasLayoutNode | null>(loadStoredLayout())
+const paneStates = ref<Record<CanvasWidgetKey, CanvasPaneState>>(loadPaneStates())
+const floatingBounds = ref({ left: 8, top: 80, right: window.innerWidth - 8, bottom: window.innerHeight - 8 })
+const floatingZIndexCounter = ref(
+    Math.max(FLOATING_BASE_Z_INDEX, ...canvasWidgetKeys.map((key) => paneStates.value[key].floating.zIndex)),
+)
+const activePane = ref<CanvasWidgetKey>('player')
+const draggingNodeId = ref<string | null>(null)
+const hubPosition = ref(loadHubPosition())
+const activePage = ref(1)
+const tldrMode = ref(false)
+const tutorialHint = ref<string | null>(null)
+
+function collectWidgets(node: CanvasLayoutNode | null, result = new Set<CanvasWidgetKey>()): Set<CanvasWidgetKey> {
+    if (!node) return result
+    if (node.type === 'window') {
+        result.add(node.windowId)
+        return result
+    }
+    node.children.forEach((child) => collectWidgets(child, result))
+    return result
+}
+
+const openWidgetList = computed(() => canvasWidgetKeys.filter((key) => paneStates.value[key].visible))
+const floatingPanes = computed(() =>
+    canvasWidgetKeys
+        .map((key) => paneStates.value[key])
+        .filter((pane) => pane.visible && pane.mode === 'floating'),
+)
+const hasWorkspace = computed(() => layout.value !== null)
+
+function findNode(node: CanvasLayoutNode | null, nodeId: string): CanvasLayoutNode | null {
+    if (!node) return null
+    if (node.id === nodeId) return node
+    if (node.type === 'window') return null
+    for (const child of node.children) {
+        const found = findNode(child, nodeId)
+        if (found) return found
+    }
+    return null
+}
+
+function findWidgetNode(node: CanvasLayoutNode | null, key: CanvasWidgetKey): CanvasLayoutNode | null {
+    if (!node) return null
+    if (node.type === 'window') return node.windowId === key ? node : null
+    for (const child of node.children) {
+        const found = findWidgetNode(child, key)
+        if (found) return found
+    }
+    return null
+}
+
+function cloneWithId(node: CanvasLayoutNode, id: string): CanvasLayoutNode {
+    return node.type === 'window' ? { ...node, id } : { ...node, id }
+}
+
+function removeNode(node: CanvasLayoutNode, nodeId: string): CanvasLayoutNode | null {
+    if (node.id === nodeId) return null
+    if (node.type === 'window') return node
+
+    const children = node.children
+        .map((child) => removeNode(child, nodeId))
+        .filter((child): child is CanvasLayoutNode => Boolean(child))
+
+    if (children.length === 0) return null
+    if (children.length === 1) {
+        const onlyChild = children[0]
+        return onlyChild ?? null
+    }
+    return { ...node, children }
+}
+
+function splitDirectionForEdge(edge: CanvasDropEdge): 'horizontal' | 'vertical' {
+    return edge === 'left' || edge === 'right' ? 'horizontal' : 'vertical'
+}
+
+function normalizeLayout(node: CanvasLayoutNode): CanvasLayoutNode {
+    if (node.type === 'window') return node
+
+    const children = node.children.map(normalizeLayout).flatMap((child) => {
+        if (child.type === 'split' && child.direction === node.direction) {
+            return child.children
+        }
+        return [child]
+    })
+
+    if (children.length === 1) {
+        const onlyChild = children[0]
+        return onlyChild ?? node
+    }
+    const sizes =
+        node.sizes?.length === children.length
+            ? node.sizes
+            : Array.from({ length: children.length }, () => 100 / children.length)
+    return { ...node, sizes, children }
+}
+
+function insertNode(
+    node: CanvasLayoutNode,
+    targetId: string,
+    newNode: CanvasLayoutNode,
+    edge: CanvasDropEdge,
+): CanvasLayoutNode {
+    if (node.id === targetId) {
+        const direction = splitDirectionForEdge(edge)
+        const newFirst = edge === 'top' || edge === 'left'
+        const source = cloneWithId(newNode, generateId())
+        const target = cloneWithId(node, generateId())
+        return {
+            type: 'split',
+            id: generateId(),
+            direction,
+            sizes: [50, 50],
+            children: newFirst ? [source, target] : [target, source],
+        }
+    }
+
+    if (node.type === 'window') return node
+
+    const directIndex = node.children.findIndex((child) => child.id === targetId)
+    if (directIndex >= 0 && node.direction === splitDirectionForEdge(edge)) {
+        const nextChildren = [...node.children]
+        const source = cloneWithId(newNode, generateId())
+        const insertIndex = edge === 'top' || edge === 'left' ? directIndex : directIndex + 1
+        nextChildren.splice(insertIndex, 0, source)
+        return {
+            ...node,
+            sizes: Array.from({ length: nextChildren.length }, () => 100 / nextChildren.length),
+            children: nextChildren,
+        }
+    }
+
+    return {
+        ...node,
+        children: node.children.map((child) => insertNode(child, targetId, newNode, edge)),
+    }
+}
+
+function toggleWidget(key: CanvasWidgetKey): void {
+    if (paneStates.value[key].visible) {
+        closePane(key)
+        return
+    }
+
+    openPane(key)
+}
+
+function insertPaneToDefaultArea(key: CanvasWidgetKey): void {
+    if (findWidgetNode(layout.value, key)) return
+    const newNode: CanvasLayoutNode = { type: 'window', id: generateId(), windowId: key }
+    layout.value = layout.value
+        ? {
+              type: 'split',
+              id: generateId(),
+              direction: 'horizontal',
+              sizes: [75, 25],
+              children: [layout.value, newNode],
+          }
+        : newNode
+    activePane.value = key
+}
+
+function openPane(key: CanvasWidgetKey): void {
+    paneStates.value[key].visible = true
+    if (paneStates.value[key].mode === 'floating') {
+        bringToFront(key)
+        return
+    }
+    insertPaneToDefaultArea(key)
+}
+
+function closePane(key: CanvasWidgetKey): void {
+    paneStates.value[key].visible = false
+    const existing = findWidgetNode(layout.value, key)
+    if (existing && layout.value) {
+        layout.value = removeNode(layout.value, existing.id)
+    }
+    const nextActive = [...collectWidgets(layout.value)][0]
+    if (activePane.value === key && nextActive) activePane.value = nextActive
+}
+
+function bringToFront(key: CanvasWidgetKey): void {
+    floatingZIndexCounter.value += 1
+    paneStates.value[key].floating.zIndex = floatingZIndexCounter.value
+}
+
+function clamp(value: number, min: number, max: number): number {
+    return Math.min(Math.max(value, min), Math.max(min, max))
+}
+
+function clampFloatingRect(key: CanvasWidgetKey, rect: CanvasFloatingRect): CanvasFloatingRect {
+    const meta = canvasPaneMeta[key]
+    const availableWidth = Math.max(meta.minWidth, floatingBounds.value.right - floatingBounds.value.left)
+    const availableHeight = Math.max(meta.minHeight, floatingBounds.value.bottom - floatingBounds.value.top)
+    const width = clamp(rect.width, Math.min(meta.minWidth, availableWidth), availableWidth)
+    const height = clamp(rect.height, Math.min(meta.minHeight, availableHeight), availableHeight)
+    const x = clamp(
+        rect.x,
+        floatingBounds.value.left - width + FLOATING_MIN_VISIBLE_WIDTH,
+        floatingBounds.value.right - FLOATING_MIN_VISIBLE_WIDTH,
+    )
+    const y = clamp(rect.y, floatingBounds.value.top, floatingBounds.value.bottom - FLOATING_HEADER_HEIGHT)
+    return { ...rect, x, y, width, height }
+}
+
+function updateFloatingRect(key: CanvasWidgetKey, rect: Partial<CanvasFloatingRect>): void {
+    paneStates.value[key].floating = clampFloatingRect(key, {
+        ...paneStates.value[key].floating,
+        ...rect,
+        isMaximized: false,
+        restoreRect: null,
+        restoreMode: null,
+    })
+}
+
+function unpinPane(key: CanvasWidgetKey): void {
+    const existing = findWidgetNode(layout.value, key)
+    if (existing && layout.value) {
+        layout.value = removeNode(layout.value, existing.id)
+    }
+    paneStates.value[key].visible = true
+    paneStates.value[key].mode = 'floating'
+    paneStates.value[key].floating = clampFloatingRect(key, paneStates.value[key].floating)
+    bringToFront(key)
+}
+
+function pinPane(key: CanvasWidgetKey): void {
+    paneStates.value[key].visible = true
+    paneStates.value[key].mode = 'pinned'
+    insertPaneToDefaultArea(key)
+}
+
+function maximizePane(key: CanvasWidgetKey): void {
+    const pane = paneStates.value[key]
+    if (pane.floating.isMaximized) {
+        const restoreRect = pane.floating.restoreRect
+        const restoreMode = pane.floating.restoreMode
+        pane.floating = clampFloatingRect(key, {
+            ...pane.floating,
+            ...(restoreRect ?? defaultFloatingRects[key]),
+            isMaximized: false,
+            restoreRect: null,
+            restoreMode: null,
+        })
+        if (restoreMode === 'pinned') {
+            pane.mode = 'pinned'
+            pane.visible = true
+            insertPaneToDefaultArea(key)
+            return
+        }
+        pane.mode = 'floating'
+        pane.visible = true
+        bringToFront(key)
+        return
+    }
+
+    const existing = findWidgetNode(layout.value, key)
+    if (existing && layout.value) {
+        layout.value = removeNode(layout.value, existing.id)
+    }
+
+    pane.visible = true
+    pane.mode = 'floating'
+    pane.floating = {
+        ...pane.floating,
+        x: floatingBounds.value.left,
+        y: floatingBounds.value.top,
+        width: floatingBounds.value.right - floatingBounds.value.left,
+        height: floatingBounds.value.bottom - floatingBounds.value.top,
+        isMaximized: true,
+        restoreRect: {
+            x: pane.floating.x,
+            y: pane.floating.y,
+            width: pane.floating.width,
+            height: pane.floating.height,
+        },
+        restoreMode: existing ? 'pinned' : 'floating',
+    }
+    bringToFront(key)
+}
+
+function handleDrop(payload: {
+    sourceNodeId: string
+    targetNodeId: string
+    edge: CanvasDropEdge
+}): void {
+    if (!layout.value || payload.sourceNodeId === payload.targetNodeId) return
+
+    const source = findNode(layout.value, payload.sourceNodeId)
+    if (source?.type !== 'window') return
+
+    const withoutSource = removeNode(layout.value, payload.sourceNodeId)
+    if (!withoutSource) {
+        layout.value = source
+        return
+    }
+
+    if (!findNode(withoutSource, payload.targetNodeId)) return
+    layout.value = normalizeLayout(insertNode(withoutSource, payload.targetNodeId, source, payload.edge))
+    activePane.value = source.windowId
+    draggingNodeId.value = null
+}
+
+function applyNodeSizes(
+    node: CanvasLayoutNode,
+    nodeId: string,
+    sizes: number[],
+): CanvasLayoutNode {
+    if (node.type === 'window') return node
+    if (node.id === nodeId) return { ...node, sizes: [...sizes] }
+    return {
+        ...node,
+        children: node.children.map((child) => applyNodeSizes(child, nodeId, sizes)),
+    }
+}
+
+function handleResize(payload: { nodeId: string; sizes: number[] }): void {
+    if (!layout.value) return
+    layout.value = applyNodeSizes(layout.value, payload.nodeId, payload.sizes)
+}
+
+function existingWindowIds(node: CanvasLayoutNode | null, result = new Map<CanvasWidgetKey, string>()): Map<CanvasWidgetKey, string> {
+    if (!node) return result
+    if (node.type === 'window') {
+        result.set(node.windowId, node.id)
+        return result
+    }
+    node.children.forEach((child) => existingWindowIds(child, result))
+    return result
+}
+
+function injectExistingWindowIds(node: CanvasLayoutNode, ids: Map<CanvasWidgetKey, string>): CanvasLayoutNode {
+    if (node.type === 'window') {
+        return { ...node, id: ids.get(node.windowId) ?? node.id }
+    }
+    return { ...node, children: node.children.map((child) => injectExistingWindowIds(child, ids)) }
+}
+
+function applyPreset(key: CanvasPresetKey): void {
+    const ids = existingWindowIds(layout.value)
+    layout.value = injectExistingWindowIds(createPresetLayout(key), ids)
+    for (const widgetKey of collectWidgets(layout.value)) {
+        paneStates.value[widgetKey].visible = true
+        paneStates.value[widgetKey].mode = 'pinned'
+    }
+    const first = [...collectWidgets(layout.value)][0]
+    if (first) activePane.value = first
+}
+
+function updateFloatingBounds(): void {
+    const appBarBottom = document.querySelector<HTMLElement>('.app-topbar')?.getBoundingClientRect().bottom
+    const topVar = getComputedStyle(document.documentElement).getPropertyValue('--v-layout-top')
+    const fallbackTop = Number.parseFloat(topVar) || 72
+    const top = typeof appBarBottom === 'number' && appBarBottom > 0 ? appBarBottom : fallbackTop
+    floatingBounds.value = {
+        left: 8,
+        top,
+        right: window.innerWidth - 8,
+        bottom: window.innerHeight - 8,
+    }
+
+    for (const key of canvasWidgetKeys) {
+        paneStates.value[key].floating = clampFloatingRect(key, paneStates.value[key].floating)
+    }
+}
+
+watch(
+    layout,
+    (next) => {
+        localStorage.setItem(CANVAS_LAYOUT_STORAGE_KEY, JSON.stringify(next))
+    },
+    { deep: true },
+)
+
+watch(
+    paneStates,
+    (next) => {
+        localStorage.setItem(CANVAS_PANES_STORAGE_KEY, JSON.stringify(next))
+    },
+    { deep: true },
+)
+
+watch(hubPosition, (position) => {
+    localStorage.setItem(CANVAS_HUB_STORAGE_KEY, JSON.stringify(position))
+})
+
+watch(
+    () => tutorialStore.currentStepIndex,
+    (index) => {
+        activePage.value = index + 1
+        tldrMode.value = false
+    },
+)
+
+watch(
+    () => playerStore.currentTimeMs,
+    (currentTimeMs) => {
+        if (!tutorialStore.tutorialReady || !playerStore.playing || playerStore.lastSeekSource) return
+        tutorialStore.goToStepByTime(currentTimeMs)
+    },
+)
+
+function setActivePage(page: number): void {
+    activePage.value = page
+    tutorialStore.currentStepIndex = page - 1
+}
+
+function seekTutorialStep(step: { order: number; timeStartMs: number | null }): void {
+    if (typeof step.timeStartMs !== 'number') {
+        tutorialHint.value = '当前步骤没有绑定视频时间'
+        return
+    }
+
+    tutorialHint.value = null
+    playerStore.requestSeek(step.timeStartMs, 'tutorial')
+    tutorialStore.goToStepIndex(step.order - 1)
+}
+
+function backToCurrentPlaybackStep(): void {
+    const step = findStepByTimeMs(tutorialStore.stepsForPlayer, playerStore.currentTimeMs)
+    if (!step) {
+        tutorialHint.value = '当前播放时间未匹配到步骤'
+        return
+    }
+
+    tutorialHint.value = null
+    tutorialStore.goToStepIndex(step.index)
+}
+
+async function loadCanvasData(): Promise<void> {
+    await canvasStore.loadCanvasWorkspace(tutorialId.value)
+    if (canvasStore.workspace) {
+        tutorialStore.loadWorkspace(canvasStore.workspace)
+    }
+    await Promise.all([
+        canvasStore.loadCanvasComments(tutorialId.value),
+        canvasStore.loadCanvasMyNote(tutorialId.value),
+    ])
 }
 
 onMounted(() => {
-  if (!localStorage.getItem('meow-widget-layout')) {
-    Object.assign(widgets, calcDefaultWidgets())
-  }
+    updateFloatingBounds()
+    window.addEventListener('resize', updateFloatingBounds)
+    void loadCanvasData()
 })
 
-// ---- Playback state ----
-const currentTime = ref(0)
-const isPlaying = ref(false)
-const duration = ref(0)
-const activePage = ref(1)
-const tldrMode = ref(false)
+watch(tutorialId, () => {
+    void loadCanvasData()
+})
 
-function seekTo(time: number): void { currentTime.value = time }
-function startPlaying(): void { isPlaying.value = true }
-
-// ---- Ghost preview style ----
-const ghostStyle = computed(() => {
-  if (!ghostZone.value || !workspaceRef.value) return null
-  const rect = workspaceRef.value.getBoundingClientRect()
-  const W = rect.width
-  const H = rect.height
-
-  const map: Record<string, { left: string; top: string; width: string; height: string }> = {
-    left: { left: '0', top: '0', width: `${String(W / 2)}px`, height: `${String(H)}px` },
-    right: { left: `${String(W / 2)}px`, top: '0', width: `${String(W / 2)}px`, height: `${String(H)}px` },
-    top: { left: '0', top: '0', width: `${String(W)}px`, height: `${String(H)}px` },
-    'left-top': { left: '0', top: '0', width: `${String(W / 2)}px`, height: `${String(H / 2)}px` },
-    'left-bottom': {
-      left: '0',
-      top: `${String(H / 2)}px`,
-      width: `${String(W / 2)}px`,
-      height: `${String(H / 2)}px`,
-    },
-    'right-top': {
-      left: `${String(W / 2)}px`,
-      top: '0',
-      width: `${String(W / 2)}px`,
-      height: `${String(H / 2)}px`,
-    },
-    'right-bottom': {
-      left: `${String(W / 2)}px`,
-      top: `${String(H / 2)}px`,
-      width: `${String(W / 2)}px`,
-      height: `${String(H / 2)}px`,
-    },
-  }
-
-  return map[ghostZone.value] ?? null
+onBeforeUnmount(() => {
+    window.removeEventListener('resize', updateFloatingBounds)
 })
 </script>
 
 <template>
-  <div ref="workspaceRef" class="canvas-workspace">
-    <!-- ====== Layer 1: Tiling Layer (lower z-index, splitpanes grid) ====== -->
-    <div v-if="layoutStore.tilingTree.root" class="tiling-layer">
-      <TilingNode :node="layoutStore.tilingTree.root" @tear-off="handleTearOff">
-        <template #player>
-          <CanvasVideoPlayer
-:current-time="currentTime" :is-playing="isPlaying" :duration="duration"
-            @update:current-time="currentTime = $event" @update:is-playing="isPlaying = $event"
-            @update:duration="duration = $event" />
-        </template>
-        <template #tutorial>
-          <CanvasTutorial
-:source="tutorialSource" :current-time="currentTime" :is-playing="isPlaying"
-            :active-page="activePage" :tldr-mode="tldrMode" @update:active-page="activePage = $event"
-            @update:tldr-mode="tldrMode = $event" @seek="seekTo" @play="startPlaying" />
-        </template>
-        <template #info>
-          <CanvasInfo :video="video" />
-        </template>
-        <template #comments>
-          <CanvasComments />
-        </template>
-        <template #notes>
-          <CanvasNotes />
-        </template>
-      </TilingNode>
+    <div class="canvas-workspace">
+        <main class="canvas-stage">
+            <div v-if="canvasStore.error" class="canvas-error">
+                <v-icon icon="mdi-alert-circle-outline" color="error" />
+                <span>{{ canvasStore.error }}</span>
+            </div>
+
+            <div v-else-if="hasWorkspace && layout" class="canvas-layout">
+                <CanvasTileNode
+                    :node="layout"
+                    :active-pane="activePane"
+                    :dragging-node-id="draggingNodeId"
+                    @focus="activePane = $event"
+                    @close="closePane"
+                    @unpin="unpinPane"
+                    @maximize="maximizePane"
+                    @drag-start="draggingNodeId = $event"
+                    @drag-end="draggingNodeId = null"
+                    @drop="handleDrop"
+                    @resize="handleResize"
+                >
+                    <template #player>
+                        <VideoPlayerPane />
+                    </template>
+
+                    <template #tutorial>
+                        <v-alert
+                            v-if="tutorialStore.compileError"
+                            type="error"
+                            variant="tonal"
+                            density="compact"
+                            class="canvas-tutorial-alert"
+                        >
+                            Line {{ tutorialStore.compileError.lineNumber }}:
+                            {{ tutorialStore.compileError.message }}
+                        </v-alert>
+                        <v-alert
+                            v-else-if="tutorialStore.stepTimeWarnings.length > 0"
+                            type="warning"
+                            variant="tonal"
+                            density="compact"
+                            class="canvas-tutorial-alert"
+                        >
+                            {{ tutorialStore.stepTimeWarnings[0] }}
+                        </v-alert>
+                        <v-alert
+                            v-if="tutorialHint"
+                            type="info"
+                            variant="tonal"
+                            density="compact"
+                            class="canvas-tutorial-alert"
+                        >
+                            {{ tutorialHint }}
+                        </v-alert>
+                        <CanvasTutorialPane
+                            :source="tutorialStore.rawMarkdown"
+                            :current-time="playerStore.currentTimeMs / 1000"
+                            :active-page="activePage"
+                            :tldr-mode="tldrMode"
+                            @update:active-page="setActivePage"
+                            @update:tldr-mode="tldrMode = $event"
+                            @seek-step="seekTutorialStep"
+                            @back-to-current-step="backToCurrentPlaybackStep"
+                        />
+                    </template>
+
+                    <template #info>
+                        <CanvasInfoPane
+                            :tutorial="workspace?.tutorial ?? null"
+                            :author="workspace?.author ?? null"
+                            :viewer-state="workspace?.viewerState ?? null"
+                            @toggle-like="canvasStore.toggleLike"
+                            @toggle-favorite="canvasStore.toggleFavorite"
+                            @toggle-subscribe="canvasStore.toggleSubscribe"
+                        />
+                    </template>
+
+                    <template #notes>
+                        <CanvasNotesPane
+                            :note="canvasStore.myNote"
+                            :loading="canvasStore.noteLoading"
+                            :saving="canvasStore.savingNote"
+                            :error="canvasStore.noteError"
+                            @save="canvasStore.saveMyNote"
+                        />
+                    </template>
+
+                    <template #comments>
+                        <CanvasCommentsPane
+                            :comments="canvasStore.comments"
+                            :loading="canvasStore.commentsLoading"
+                            :posting="canvasStore.postingComment"
+                            :error="canvasStore.commentsError"
+                            @create-comment="canvasStore.createComment"
+                        />
+                    </template>
+                </CanvasTileNode>
+            </div>
+
+            <div v-else class="canvas-empty">
+                所有组件当前均为浮窗或已收起
+            </div>
+        </main>
+
+        <FloatingLayer
+            :panes="floatingPanes"
+            :bounds="floatingBounds"
+            @pin="pinPane"
+            @close="closePane"
+            @focus="bringToFront"
+            @maximize="maximizePane"
+            @update-rect="updateFloatingRect"
+        >
+            <template #player>
+                <VideoPlayerPane />
+            </template>
+
+            <template #tutorial>
+                <v-alert
+                    v-if="tutorialStore.compileError"
+                    type="error"
+                    variant="tonal"
+                    density="compact"
+                    class="canvas-tutorial-alert"
+                >
+                    Line {{ tutorialStore.compileError.lineNumber }}:
+                    {{ tutorialStore.compileError.message }}
+                </v-alert>
+                <v-alert
+                    v-else-if="tutorialStore.stepTimeWarnings.length > 0"
+                    type="warning"
+                    variant="tonal"
+                    density="compact"
+                    class="canvas-tutorial-alert"
+                >
+                    {{ tutorialStore.stepTimeWarnings[0] }}
+                </v-alert>
+                <v-alert
+                    v-if="tutorialHint"
+                    type="info"
+                    variant="tonal"
+                    density="compact"
+                    class="canvas-tutorial-alert"
+                >
+                    {{ tutorialHint }}
+                </v-alert>
+                <CanvasTutorialPane
+                    :source="tutorialStore.rawMarkdown"
+                    :current-time="playerStore.currentTimeMs / 1000"
+                    :active-page="activePage"
+                    :tldr-mode="tldrMode"
+                    @update:active-page="setActivePage"
+                    @update:tldr-mode="tldrMode = $event"
+                    @seek-step="seekTutorialStep"
+                    @back-to-current-step="backToCurrentPlaybackStep"
+                />
+            </template>
+
+            <template #info>
+                <CanvasInfoPane
+                    :tutorial="workspace?.tutorial ?? null"
+                    :author="workspace?.author ?? null"
+                    :viewer-state="workspace?.viewerState ?? null"
+                    @toggle-like="canvasStore.toggleLike"
+                    @toggle-favorite="canvasStore.toggleFavorite"
+                    @toggle-subscribe="canvasStore.toggleSubscribe"
+                />
+            </template>
+
+            <template #notes>
+                <CanvasNotesPane
+                    :note="canvasStore.myNote"
+                    :loading="canvasStore.noteLoading"
+                    :saving="canvasStore.savingNote"
+                    :error="canvasStore.noteError"
+                    @save="canvasStore.saveMyNote"
+                />
+            </template>
+
+            <template #comments>
+                <CanvasCommentsPane
+                    :comments="canvasStore.comments"
+                    :loading="canvasStore.commentsLoading"
+                    :posting="canvasStore.postingComment"
+                    :error="canvasStore.commentsError"
+                    @create-comment="canvasStore.createComment"
+                />
+            </template>
+        </FloatingLayer>
+
+        <CanvasFloatingHub
+            v-model:position="hubPosition"
+            :open-widgets="openWidgetList"
+            @toggle="toggleWidget"
+            @preset="applyPreset"
+        />
     </div>
-
-    <!-- ====== Layer 2: Floating Layer (higher z-index, absolute positioning) ====== -->
-    <FloatingWidget
-v-for="key in WIDGET_KEYS" v-show="isFloating(key)" :key="key" :position="widgets[key].pos"
-      :size="widgets[key].size" :z-index="widgets[key].z" :title="WIDGET_TITLES[key]" :icon="WIDGET_ICONS[key]"
-      :dark-header="key === 'player'"
-      :min-width="{ player: 360, tutorial: 320, info: 340, comments: 320, notes: 320 }[key]"
-      :min-height="{ player: 240, tutorial: 300, info: 200, comments: 280, notes: 260 }[key]"
-      :container-el="workspaceRef" :widget-key="key" :tear-off-drag-key="tearOffDragKey"
-      :tear-off-drag-seq="tearOffDragSeq" :tear-off-drag-pos="tearOffDragClientPos"
-      @update:position="widgets[key].pos = $event" @update:size="widgets[key].size = $event" @focus="focusWidget(key)"
-      @close="toggleWidget(key)" @ghost-zone="ghostZone = $event" @snap-to-tiling="handleSnapToTiling(key, $event)">
-      <CanvasVideoPlayer
-v-if="key === 'player'" :current-time="currentTime" :is-playing="isPlaying"
-        :duration="duration" @update:current-time="currentTime = $event" @update:is-playing="isPlaying = $event"
-        @update:duration="duration = $event" />
-      <CanvasTutorial
-v-else-if="key === 'tutorial'" :source="tutorialSource" :current-time="currentTime"
-        :is-playing="isPlaying" :active-page="activePage" :tldr-mode="tldrMode"
-        @update:active-page="activePage = $event" @update:tldr-mode="tldrMode = $event" @seek="seekTo"
-        @play="startPlaying" />
-      <CanvasInfo v-else-if="key === 'info'" :video="video" />
-      <CanvasComments v-else-if="key === 'comments'" />
-      <CanvasNotes v-else-if="key === 'notes'" />
-    </FloatingWidget>
-
-    <!-- Ghost zone preview overlay -->
-    <div
-v-if="ghostStyle" class="ghost-zone-overlay" :style="{
-      left: ghostStyle.left,
-      top: ghostStyle.top,
-      width: ghostStyle.width,
-      height: ghostStyle.height,
-    }" />
-
-    <!-- Widget Hub -->
-    <WidgetHub
-:widgets="widgets" :container-el="workspaceRef" :hub-pos="layoutStore.widgets.hubPos"
-      @toggle-widget="toggleWidget($event as WidgetKey)" @reset-widgets="resetWidgetsToCenter"
-      @update:hub-pos="layoutStore.widgets.hubPos = $event" />
-  </div>
 </template>
 
 <style scoped>
 .canvas-workspace {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background-color: rgb(var(--v-theme-background));
-  background-image: radial-gradient(rgba(var(--v-theme-on-surface), 0.12) 1px, transparent 1px);
-  background-size: 28px 28px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - var(--v-layout-top));
+    overflow: hidden;
+    background: rgb(var(--v-theme-background));
+    color: rgb(var(--v-theme-on-background));
 }
 
-/* ---- Tiling layer ---- */
-.tiling-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
+.canvas-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    padding: 12px;
+    overflow: hidden;
+    background-image: radial-gradient(
+        rgba(var(--v-theme-on-surface), 0.12) 1.5px,
+        transparent 1.5px
+    );
+    background-size: 24px 24px;
 }
 
-/* ---- Ghost zone preview ---- */
-.ghost-zone-overlay {
-  position: absolute;
-  z-index: 50;
-  background: rgba(var(--v-theme-primary), 0.08);
-  border: 2px dashed rgba(var(--v-theme-primary), 0.3);
-  border-radius: 12px;
-  pointer-events: none;
-  animation: ghost-zone-pulse 0.8s ease-in-out infinite alternate;
+.canvas-layout {
+    width: 100%;
+    height: 100%;
 }
 
-@keyframes ghost-zone-pulse {
-  from {
-    opacity: 0.6;
-  }
-
-  to {
-    opacity: 1;
-  }
+.canvas-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(var(--v-theme-on-surface), 0.48);
+    font-size: 14px;
+    font-weight: 800;
 }
 
-/* ---- Splitpanes theme overrides ---- */
-
-/* Base splitter: wider invisible hit area, thinner visible indicator */
-:deep(.splitpanes.default-theme .splitpanes__splitter) {
-  background-color: transparent;
-  border: none;
-  position: relative;
-  transition: background-color 0.15s;
+.canvas-empty::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    width: 360px;
+    height: 88px;
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+    border-radius: 999px;
+    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 72%, transparent);
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
 }
 
-:deep(.splitpanes.default-theme .splitpanes__splitter:hover) {
-  background-color: rgba(var(--v-theme-primary), 0.18);
+.canvas-error {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: rgba(var(--v-theme-on-surface), 0.72);
+    font-size: 14px;
+    font-weight: 800;
 }
 
-/* When actively dragging the splitter — deeper color */
-:deep(.splitpanes.default-theme .splitpanes--resizing > .splitpanes__splitter) {
-  background-color: rgba(var(--v-theme-primary), 0.35);
+.canvas-tutorial-alert {
+    margin: 10px 10px 0;
 }
 
-/* Visible indicator (thin bar in the center of the wide hit area) */
-:deep(.splitpanes.default-theme .splitpanes__splitter::after) {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  border-radius: 4px;
-  background: rgba(var(--v-theme-on-surface), 0.12);
-  transition: background 0.15s, opacity 0.15s;
-  opacity: 1;
-}
-
-:deep(.splitpanes.default-theme .splitpanes__splitter:hover::after) {
-  background: rgba(var(--v-theme-primary), 0.6);
-}
-
-:deep(.splitpanes.default-theme .splitpanes--resizing > .splitpanes__splitter::after) {
-  background: rgb(var(--v-theme-primary));
-  opacity: 1;
-}
-
-/* Vertical splitter: 8px hit area, 2px visible line */
-:deep(.splitpanes.default-theme .splitpanes--vertical > .splitpanes__splitter) {
-  width: 8px;
-  margin-left: -4px;
-  border-left: none;
-}
-
-:deep(.splitpanes.default-theme .splitpanes--vertical > .splitpanes__splitter::after) {
-  width: 2px;
-  height: 36px;
-}
-
-/* Horizontal splitter: 8px hit area, 2px visible line */
-:deep(.splitpanes.default-theme .splitpanes--horizontal > .splitpanes__splitter) {
-  height: 8px;
-  margin-top: -4px;
-  border-top: none;
-}
-
-:deep(.splitpanes.default-theme .splitpanes--horizontal > .splitpanes__splitter::after) {
-  height: 2px;
-  width: 36px;
-}
-
-/* Prevent video iframes from eating mouse events during resize */
-:deep(.splitpanes--resizing .splitpanes__pane) {
-  pointer-events: none;
-}
-
-/* Extra: Plyr-specific overrides — video and its wrappers must not capture pointer */
-:deep(.splitpanes--resizing .plyr),
-:deep(.splitpanes--resizing .plyr__video-wrapper),
-:deep(.splitpanes--resizing .plyr video),
-:deep(.splitpanes--resizing .plyr iframe) {
-  pointer-events: none !important;
-}
 </style>
