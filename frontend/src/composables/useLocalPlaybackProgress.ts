@@ -14,7 +14,7 @@ function resolveTutorialId(tutorialId: TutorialIdSource): string {
 }
 
 function storageKey(tutorialId: TutorialIdSource): string {
-    return `tutorial-player-progress:${resolveTutorialId(tutorialId)}`
+    return `meow:canvas:progress:${resolveTutorialId(tutorialId)}`
 }
 
 export function useLocalPlaybackProgress(tutorialId: TutorialIdSource) {

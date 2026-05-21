@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { videos, type Video } from '@/data/videos'
 import CanvasTileNode from '@/components/canvas/CanvasTileNode.vue'
 import VideoPlayerPane from '@/components/player/VideoPlayerPane.vue'
 import CanvasTutorialPane from '@/components/canvas/CanvasTutorialPane.vue'
@@ -10,6 +9,7 @@ import CanvasNotesPane from '@/components/canvas/CanvasNotesPane.vue'
 import CanvasCommentsPane from '@/components/canvas/CanvasCommentsPane.vue'
 import CanvasFloatingHub from '@/components/canvas/CanvasFloatingHub.vue'
 import FloatingLayer from '@/components/canvas/FloatingLayer.vue'
+import { useCanvasStore } from '@/stores/canvasStore'
 import { usePlayerStore } from '@/stores/player'
 import { useTutorialPlayerStore } from '@/stores/tutorialPlayer'
 import { findStepByTimeMs } from '@/utils/time'
@@ -24,21 +24,11 @@ import type {
 import { canvasPaneMeta, canvasWidgetKeys } from '@/components/canvas/canvasTypes'
 
 const route = useRoute()
+const canvasStore = useCanvasStore()
 const playerStore = usePlayerStore()
 const tutorialStore = useTutorialPlayerStore()
-const videoId = computed(() => (route.params.id as string | undefined) ?? 'v1')
-const fallbackVideo: Video = videos[0] ?? {
-    id: '',
-    title: '',
-    thumbnail: '',
-    channel: { name: '', avatar: '' },
-    views: '',
-    publishedAt: '',
-    duration: '',
-    description: '',
-    steps: [],
-}
-const video = computed(() => videos.find((item) => item.id === videoId.value) ?? fallbackVideo)
+const tutorialId = computed(() => (route.params.id as string | undefined) ?? 101)
+const workspace = computed(() => canvasStore.workspace)
 
 const generateId = (): string => Math.random().toString(36).slice(2, 9)
 const CANVAS_LAYOUT_STORAGE_KEY = 'meow-canvas-layout'
@@ -771,10 +761,25 @@ function backToCurrentPlaybackStep(): void {
     tutorialStore.goToStepIndex(step.index)
 }
 
+async function loadCanvasData(): Promise<void> {
+    await canvasStore.loadCanvasWorkspace(tutorialId.value)
+    if (canvasStore.workspace) {
+        tutorialStore.loadWorkspace(canvasStore.workspace)
+    }
+    await Promise.all([
+        canvasStore.loadCanvasComments(tutorialId.value),
+        canvasStore.loadCanvasMyNote(tutorialId.value),
+    ])
+}
+
 onMounted(() => {
     updateFloatingBounds()
     window.addEventListener('resize', updateFloatingBounds)
-    void tutorialStore.loadMock()
+    void loadCanvasData()
+})
+
+watch(tutorialId, () => {
+    void loadCanvasData()
 })
 
 onBeforeUnmount(() => {
@@ -785,7 +790,12 @@ onBeforeUnmount(() => {
 <template>
     <div class="canvas-workspace">
         <main class="canvas-stage">
-            <div v-if="hasWorkspace && layout" class="canvas-layout">
+            <div v-if="canvasStore.error" class="canvas-error">
+                <v-icon icon="mdi-alert-circle-outline" color="error" />
+                <span>{{ canvasStore.error }}</span>
+            </div>
+
+            <div v-else-if="hasWorkspace && layout" class="canvas-layout">
                 <CanvasTileNode
                     :node="layout"
                     :active-pane="activePane"
@@ -845,15 +855,34 @@ onBeforeUnmount(() => {
                     </template>
 
                     <template #info>
-                        <CanvasInfoPane :video="video" />
+                        <CanvasInfoPane
+                            :tutorial="workspace?.tutorial ?? null"
+                            :author="workspace?.author ?? null"
+                            :viewer-state="workspace?.viewerState ?? null"
+                            @toggle-like="canvasStore.toggleLike"
+                            @toggle-favorite="canvasStore.toggleFavorite"
+                            @toggle-subscribe="canvasStore.toggleSubscribe"
+                        />
                     </template>
 
                     <template #notes>
-                        <CanvasNotesPane />
+                        <CanvasNotesPane
+                            :note="canvasStore.myNote"
+                            :loading="canvasStore.noteLoading"
+                            :saving="canvasStore.savingNote"
+                            :error="canvasStore.noteError"
+                            @save="canvasStore.saveMyNote"
+                        />
                     </template>
 
                     <template #comments>
-                        <CanvasCommentsPane />
+                        <CanvasCommentsPane
+                            :comments="canvasStore.comments"
+                            :loading="canvasStore.commentsLoading"
+                            :posting="canvasStore.postingComment"
+                            :error="canvasStore.commentsError"
+                            @create-comment="canvasStore.createComment"
+                        />
                     </template>
                 </CanvasTileNode>
             </div>
@@ -918,15 +947,34 @@ onBeforeUnmount(() => {
             </template>
 
             <template #info>
-                <CanvasInfoPane :video="video" />
+                <CanvasInfoPane
+                    :tutorial="workspace?.tutorial ?? null"
+                    :author="workspace?.author ?? null"
+                    :viewer-state="workspace?.viewerState ?? null"
+                    @toggle-like="canvasStore.toggleLike"
+                    @toggle-favorite="canvasStore.toggleFavorite"
+                    @toggle-subscribe="canvasStore.toggleSubscribe"
+                />
             </template>
 
             <template #notes>
-                <CanvasNotesPane />
+                <CanvasNotesPane
+                    :note="canvasStore.myNote"
+                    :loading="canvasStore.noteLoading"
+                    :saving="canvasStore.savingNote"
+                    :error="canvasStore.noteError"
+                    @save="canvasStore.saveMyNote"
+                />
             </template>
 
             <template #comments>
-                <CanvasCommentsPane />
+                <CanvasCommentsPane
+                    :comments="canvasStore.comments"
+                    :loading="canvasStore.commentsLoading"
+                    :posting="canvasStore.postingComment"
+                    :error="canvasStore.commentsError"
+                    @create-comment="canvasStore.createComment"
+                />
             </template>
         </FloatingLayer>
 
@@ -989,6 +1037,18 @@ onBeforeUnmount(() => {
     border-radius: 999px;
     background: color-mix(in srgb, rgb(var(--v-theme-surface)) 72%, transparent);
     box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+
+.canvas-error {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: rgba(var(--v-theme-on-surface), 0.72);
+    font-size: 14px;
+    font-weight: 800;
 }
 
 .canvas-tutorial-alert {
