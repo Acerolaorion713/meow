@@ -40,10 +40,10 @@ const statusText = computed(() => {
     if (props.error) return 'Failed'
     if (saveState.value === 'dirty') return 'Unsaved'
     if (saveState.value === 'saved') return 'Saved'
-    return `${content.value.length} chars`
+    return `${String(content.value.length)} chars`
 })
 
-async function save(): Promise<void> {
+function save(): void {
     emit('save', content.value)
     savedContent.value = content.value
     saveState.value = 'saved'

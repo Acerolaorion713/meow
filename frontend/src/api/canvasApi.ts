@@ -89,13 +89,16 @@ export function createCanvasComment(
             content: input.content,
             parentId: input.parentId ?? null,
         },
-    }).then(
-        (comment) =>
-            adaptCanvasCommentPage(
-                { items: [comment], page: 1, size: 1, total: 1, hasNext: false },
-                tutorialId,
-            ).items[0]!,
-    )
+    }).then((comment) => {
+        const [item] = adaptCanvasCommentPage(
+            { items: [comment], page: 1, size: 1, total: 1, hasNext: false },
+            tutorialId,
+        ).items
+        if (!item) {
+            throw new Error('Comment response is empty')
+        }
+        return item
+    })
 }
 
 export function likeCanvasTutorial(

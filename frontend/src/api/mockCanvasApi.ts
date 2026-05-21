@@ -68,16 +68,16 @@ async function fetchText(url: string): Promise<string> {
     return response.text()
 }
 
-function readStorage<T>(key: string): T | null {
+function readStorage(key: string): unknown {
     try {
         const raw = localStorage.getItem(key)
-        return raw ? (JSON.parse(raw) as T) : null
+        return raw ? JSON.parse(raw) : null
     } catch {
         return null
     }
 }
 
-function writeStorage<T>(key: string, value: T): void {
+function writeStorage(key: string, value: unknown): void {
     localStorage.setItem(key, JSON.stringify(value))
 }
 
@@ -89,8 +89,8 @@ function mergeViewerState(
     tutorialId: string | number,
     base: CanvasViewerStateDTO | null,
 ): CanvasViewerStateDTO | null {
-    const stored = readStorage<Partial<CanvasViewerStateDTO>>(viewerStateKey(tutorialId))
-    const storedProgress = readStorage<Partial<CanvasProgressDTO>>(progressKey(tutorialId))
+    const stored = readStorage(viewerStateKey(tutorialId)) as Partial<CanvasViewerStateDTO> | null
+    const storedProgress = readStorage(progressKey(tutorialId)) as Partial<CanvasProgressDTO> | null
     if (!base && !stored && !storedProgress) return null
 
     return {
@@ -108,9 +108,10 @@ function mergeWorkspaceState(
     workspace: CanvasWorkspaceDTO,
 ): CanvasWorkspaceDTO {
     const viewerState = mergeViewerState(tutorialId, workspace.viewerState)
-    const authorState = readStorage<Pick<CanvasAuthorSummary, 'followed' | 'followerCount'>>(
-        authorStateKey(workspace.author.id),
-    )
+    const authorState = readStorage(authorStateKey(workspace.author.id)) as Pick<
+        CanvasAuthorSummary,
+        'followed' | 'followerCount'
+    > | null
 
     return {
         ...workspace,
@@ -124,7 +125,7 @@ function mergeWorkspaceState(
 }
 
 function updateCommentReplyCounts(comment: CanvasCommentDTO): CanvasCommentDTO {
-    const replies = (comment.replies ?? []).map(updateCommentReplyCounts)
+    const replies = comment.replies.map(updateCommentReplyCounts)
     return {
         ...comment,
         replies,
@@ -135,7 +136,7 @@ function updateCommentReplyCounts(comment: CanvasCommentDTO): CanvasCommentDTO {
 function findRootId(items: CanvasCommentItem[], parentId: string | number): string | number | null {
     for (const item of items) {
         if (String(item.id) === String(parentId)) return item.id
-        for (const reply of item.replies ?? []) {
+        for (const reply of item.replies) {
             if (String(reply.id) === String(parentId)) return reply.rootId ?? item.id
         }
     }
@@ -151,8 +152,8 @@ function appendReply(
         if (String(item.id) !== String(rootId)) return item
         return {
             ...item,
-            replies: [...(item.replies ?? []), reply],
-            replyCount: (item.replies ?? []).length + 1,
+            replies: [...item.replies, reply],
+            replyCount: item.replies.length + 1,
         }
     })
 }
@@ -172,7 +173,7 @@ export async function getMockCanvasComments(
 ): Promise<CanvasCommentPage> {
     const resolvedTutorialId = resolveMockTutorialId(tutorialId)
     const base = await fetchJson<PageResponse<CanvasCommentDTO>>(`${MOCK_ROOT}/comments.json`)
-    const localItems = readStorage<CanvasCommentDTO[]>(commentsKey(resolvedTutorialId)) ?? []
+    const localItems = (readStorage(commentsKey(resolvedTutorialId)) as CanvasCommentDTO[] | null) ?? []
     const normalizedBase = base.items.map(updateCommentReplyCounts)
     const dtoPage: PageResponse<CanvasCommentDTO> = {
         ...base,
@@ -199,7 +200,7 @@ export async function getMockCanvasComments(
 }
 
 export async function getMockCanvasMyNote(tutorialId: string | number): Promise<CanvasNote | null> {
-    const stored = readStorage<CanvasNote>(noteKey(resolveMockTutorialId(tutorialId)))
+    const stored = readStorage(noteKey(resolveMockTutorialId(tutorialId))) as CanvasNote | null
     if (stored) return stored
 
     try {
@@ -209,7 +210,7 @@ export async function getMockCanvasMyNote(tutorialId: string | number): Promise<
     }
 }
 
-export async function saveMockCanvasMyNote(
+export function saveMockCanvasMyNote(
     tutorialId: string | number,
     input: { content: string; contentType: CanvasNoteContentType },
 ): Promise<CanvasNote> {
@@ -221,7 +222,7 @@ export async function saveMockCanvasMyNote(
         updatedAt: new Date().toISOString(),
     }
     writeStorage(noteKey(resolveMockTutorialId(tutorialId)), note)
-    return note
+    return Promise.resolve(note)
 }
 
 export async function createMockCanvasComment(
@@ -240,16 +241,19 @@ export async function createMockCanvasComment(
         replyCount: 0,
         replies: [],
     }
-    const item = adaptCanvasCommentPage(
+    const [item] = adaptCanvasCommentPage(
         { items: [dto], page: 1, size: 1, total: 1, hasNext: false },
         resolveMockTutorialId(tutorialId),
-    ).items[0]!
-    const localItems = readStorage<CanvasCommentDTO[]>(commentsKey(resolveMockTutorialId(tutorialId))) ?? []
+    ).items
+    if (!item) {
+        throw new Error('Comment response is empty')
+    }
+    const localItems = (readStorage(commentsKey(resolveMockTutorialId(tutorialId))) as CanvasCommentDTO[] | null) ?? []
     writeStorage(commentsKey(resolveMockTutorialId(tutorialId)), [{ ...dto, parentId: input.parentId ?? null }, ...localItems])
     return { ...item, rootId }
 }
 
-export async function reportMockCanvasProgress(
+export function reportMockCanvasProgress(
     tutorialId: string | number,
     input: { lastPositionMs: number; progressPercent: number; currentStepIndex?: number | null },
 ): Promise<CanvasProgressDTO> {
@@ -261,7 +265,7 @@ export async function reportMockCanvasProgress(
         updatedAt: new Date().toISOString(),
     }
     writeStorage(progressKey(resolveMockTutorialId(tutorialId)), progress)
-    return progress
+    return Promise.resolve(progress)
 }
 
 export async function likeMockCanvasTutorial(
