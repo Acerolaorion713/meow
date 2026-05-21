@@ -1,0 +1,119 @@
+import { defineStore } from 'pinia'
+import {
+    createCanvasComment,
+    getCanvasComments,
+    getCanvasMyNote,
+    getCanvasWorkspace,
+    saveCanvasMyNote,
+    toggleCanvasFavorite,
+    toggleCanvasLike,
+    toggleCanvasSubscribe,
+} from '@/api/canvasApi'
+import type { CanvasCommentPage, CanvasNote, CanvasWorkspaceData } from '@/types/canvas'
+
+export const useCanvasStore = defineStore('canvas', {
+    state: () => ({
+        tutorialId: 101 as string | number,
+        loading: false,
+        commentsLoading: false,
+        noteLoading: false,
+        savingNote: false,
+        postingComment: false,
+        error: null as string | null,
+        commentsError: null as string | null,
+        noteError: null as string | null,
+        workspace: null as CanvasWorkspaceData | null,
+        comments: null as CanvasCommentPage | null,
+        myNote: null as CanvasNote | null,
+    }),
+    actions: {
+        async loadCanvasWorkspace(tutorialId: string | number) {
+            this.tutorialId = tutorialId
+            this.loading = true
+            this.error = null
+            try {
+                this.workspace = await getCanvasWorkspace(tutorialId)
+            } catch (error) {
+                this.workspace = null
+                this.error = error instanceof Error ? error.message : '播放页数据加载失败'
+            } finally {
+                this.loading = false
+            }
+        },
+        async loadCanvasComments(tutorialId?: string | number, page = 1, size = 20) {
+            const targetTutorialId = tutorialId ?? this.tutorialId
+            this.commentsLoading = true
+            this.commentsError = null
+            try {
+                this.comments = await getCanvasComments(targetTutorialId, page, size)
+            } catch (error) {
+                this.commentsError = error instanceof Error ? error.message : '评论加载失败'
+            } finally {
+                this.commentsLoading = false
+            }
+        },
+        async loadCanvasMyNote(tutorialId?: string | number) {
+            const targetTutorialId = tutorialId ?? this.tutorialId
+            this.noteLoading = true
+            this.noteError = null
+            try {
+                this.myNote = await getCanvasMyNote(targetTutorialId)
+            } catch (error) {
+                this.myNote = null
+                this.noteError = error instanceof Error ? error.message : '笔记加载失败'
+            } finally {
+                this.noteLoading = false
+            }
+        },
+        async saveMyNote(content: string) {
+            this.savingNote = true
+            this.noteError = null
+            try {
+                this.myNote = await saveCanvasMyNote(this.tutorialId, {
+                    content,
+                    contentType: 'MARKDOWN',
+                })
+            } catch (error) {
+                this.noteError = error instanceof Error ? error.message : '笔记保存失败'
+                throw error
+            } finally {
+                this.savingNote = false
+            }
+        },
+        async createComment(content: string, parentId?: string | number | null, rootId?: string | number | null) {
+            this.postingComment = true
+            this.commentsError = null
+            try {
+                await createCanvasComment(this.tutorialId, { content, parentId, rootId })
+                await this.loadCanvasComments(this.tutorialId, this.comments?.page ?? 1, this.comments?.size ?? 20)
+            } catch (error) {
+                this.commentsError = error instanceof Error ? error.message : '评论发布失败'
+                throw error
+            } finally {
+                this.postingComment = false
+            }
+        },
+        async toggleLike() {
+            if (!this.workspace?.viewerState) return
+            const nextLiked = !this.workspace.viewerState.liked
+            const result = await toggleCanvasLike(this.tutorialId, nextLiked)
+            this.workspace.viewerState.liked = result.liked
+            this.workspace.tutorial.stats.likeCount = result.likeCount
+        },
+        async toggleFavorite() {
+            if (!this.workspace?.viewerState) return
+            const nextFavorited = !this.workspace.viewerState.favorited
+            const result = await toggleCanvasFavorite(this.tutorialId, nextFavorited)
+            this.workspace.viewerState.favorited = result.favorited
+            this.workspace.tutorial.stats.favoriteCount = result.favoriteCount
+        },
+        async toggleSubscribe() {
+            if (!this.workspace) return
+            const current = this.workspace.author.subscribed ?? this.workspace.viewerState?.subscribed ?? false
+            const result = await toggleCanvasSubscribe(this.workspace.author.id, !current)
+            this.workspace.author.subscribed = result.subscribed
+            this.workspace.author.subscriberCount = result.subscriberCount
+            if (this.workspace.viewerState) this.workspace.viewerState.subscribed = result.subscribed
+        },
+    },
+})
