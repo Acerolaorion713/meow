@@ -1,7 +1,7 @@
 # Media Artifact Layout
 
 ## Private 输入路径
-- `videos/{id}/raw/source.{ext}`
+- `videos/{id}/raw/source.mp4`
 - `videos/{id}/raw/subtitles/{lang}.{ext}`
 
 示例：
@@ -9,7 +9,7 @@
 - `videos/1111/raw/subtitles/zh.srt`
 
 ## Workspace 临时路径
-- `.runtime/workspaces/{pipeline_id}/source.{ext}`
+- `.runtime/workspaces/{pipeline_id}/source.mp4`
 - `.runtime/workspaces/{pipeline_id}/probe.json`
 - `.runtime/workspaces/{pipeline_id}/output/hls/master.m3u8`
 - `.runtime/workspaces/{pipeline_id}/output/hls/segment_000001.ts`

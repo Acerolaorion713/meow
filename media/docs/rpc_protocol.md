@@ -36,6 +36,8 @@ Media RPC 使用 UDS + Protobuf Frame，不使用 HTTP/gRPC/TCP。
 - `bucket = private`
 - `key = videos/1111/raw/source.mp4`
 
+说明：当前首期只支持 `source.mp4` 作为视频输入对象名。
+
 `output_object`:
 - `bucket = public`
 - `prefix = videos/1111/`

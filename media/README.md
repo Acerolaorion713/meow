@@ -8,6 +8,7 @@ Media 是 Meow 的独立 Go 服务，负责执行视频处理 Pipeline。
 - Media 仅在本地 workspace 生成临时产物。
 - `verify_media_outputs` 仅校验本地产物。
 - `publish_outputs` 仅上传校验通过的正式产物到 OSS `public` bucket。
+- 当前首期视频输入对象名固定为 `videos/{id}/raw/source.mp4`。
 
 ## 约束
 - Media 不监听 TCP，仅使用 UDS。
