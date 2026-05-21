@@ -76,7 +76,9 @@ class EnvironmentManager:
         return env
 
     def _safety_check(self, env: RuntimeEnv) -> None:
-        if "media_oss_e2e" not in env.main_db or "media_oss_e2e" not in env.storage_db:
+        main_ok = "media_oss_e2e" in env.main_db
+        storage_ok = ("media_oss_e2e" in env.storage_db) or ("media_oss_storage_e2e" in env.storage_db)
+        if not main_ok or not storage_ok:
             raise RuntimeError("unsafe db name")
         if not str((env.tmp_root / "backend/storage").resolve()).startswith(str(env.tmp_root.resolve())):
             raise RuntimeError("storage path must be inside tmp_root")
