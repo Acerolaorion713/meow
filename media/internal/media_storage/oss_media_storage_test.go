@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Aromatic05/Meow/media/internal/config"
@@ -89,15 +90,18 @@ func TestOssMediaStoragePublishMediaVersion(t *testing.T) {
 		t.Fatalf("uploaded=%v", uploaded)
 	}
 	expected := map[string]bool{
-		"dst:videos/video_001/media/v1/hls/master.m3u8":         true,
-		"dst:videos/video_001/media/v1/hls/segment_000.ts":      true,
-		"dst:videos/video_001/media/v1/poster/cover.jpg":        true,
-		"dst:videos/video_001/media/v1/frames/frame_000001.jpg": true,
-		"dst:videos/video_001/media/v1/subtitles/zh.vtt":        true,
+		"public:videos/1111/hls/master.m3u8":         true,
+		"public:videos/1111/hls/segment_000.ts":      true,
+		"public:videos/1111/poster/cover.jpg":        true,
+		"public:videos/1111/frames/frame_000001.jpg": true,
+		"public:videos/1111/subtitles/zh.vtt":        true,
 	}
 	for _, item := range uploaded {
 		if !expected[item] {
 			t.Fatalf("unexpected uploaded object: %s", item)
+		}
+		if strings.Contains(item, "/media/") || strings.Contains(item, "/.tmp/") || strings.Contains(item, "video_001") {
+			t.Fatalf("unexpected legacy path in uploaded object: %s", item)
 		}
 	}
 }
@@ -108,7 +112,7 @@ func TestOssMediaStoragePublishValidationAndCancel(t *testing.T) {
 	if err := storage.PublishMediaVersion(context.Background(), plan); err == nil {
 		t.Fatal("expected output object validation error")
 	}
-	plan.OutputObject.Prefix = "videos/video_001/media/v1/"
+	plan.OutputObject.Prefix = "videos/1111/"
 	_ = os.MkdirAll(paths.WorkspaceHlsPath, 0o755)
 	_ = os.MkdirAll(paths.WorkspacePosterPath, 0o755)
 	_ = os.MkdirAll(paths.WorkspaceFramesPath, 0o755)
@@ -173,9 +177,9 @@ func newOssStoragePlan(t *testing.T) (*OssMediaStorage, pipeline_model.PipelineP
 	if err != nil {
 		t.Fatal(err)
 	}
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-oss", "video_001", "v1")
-	plan.SourceObject = pipeline_model.ObjectRef{Bucket: "src", Key: "videos/video_001/source.mp4"}
-	plan.OutputObject = pipeline_model.ObjectRef{Bucket: "dst", Prefix: "videos/video_001/media/v1//"}
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-oss", "1111", "v1")
+	plan.SourceObject = pipeline_model.ObjectRef{Bucket: "private", Key: "videos/1111/raw/source.mp4"}
+	plan.OutputObject = pipeline_model.ObjectRef{Bucket: "public", Prefix: "videos/1111//"}
 	return storage, plan, storage.GetWorkspacePaths(plan)
 }
 
