@@ -1,3 +1,7 @@
+<script lang="ts">
+let panePlaybackSnapshot: { currentTimeMs: number; playing: boolean } | null = null
+</script>
+
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import PlyrPlayer, { type PlayerStepMarker } from '@/components/player/PlyrPlayer.vue'
@@ -8,9 +12,11 @@ import { formatMs } from '@/utils/time'
 
 const playerStore = usePlayerStore()
 const tutorialStore = useTutorialPlayerStore()
+const playerRef = ref<{ play: () => void } | null>(null)
 const restoredMessage = ref<string | null>(null)
 const hasRestored = ref(false)
 let restoredMessageTimer: ReturnType<typeof window.setTimeout> | null = null
+
 
 const manifest = computed(() => tutorialStore.manifest)
 const playerReady = computed(() => Boolean(manifest.value) && tutorialStore.tutorialReady)
@@ -48,6 +54,19 @@ function handleSeeking(): void {
 }
 
 function handleLoadedMetadata(): void {
+    if (panePlaybackSnapshot && panePlaybackSnapshot.currentTimeMs > 0) {
+        const snapshot = panePlaybackSnapshot
+        panePlaybackSnapshot = null
+        hasRestored.value = true
+        playerStore.requestSeek(snapshot.currentTimeMs, 'restore')
+        if (snapshot.playing) {
+            window.setTimeout(() => {
+                playerRef.value?.play()
+            }, 0)
+        }
+        return
+    }
+
     if (hasRestored.value) {
         return
     }
@@ -89,6 +108,10 @@ watch(restoredMessage, (message) => {
 })
 
 onBeforeUnmount(() => {
+    panePlaybackSnapshot = {
+        currentTimeMs: playerStore.currentTimeMs,
+        playing: playerStore.playing,
+    }
     if (restoredMessageTimer) {
         window.clearTimeout(restoredMessageTimer)
     }
@@ -118,6 +141,7 @@ onBeforeUnmount(() => {
         <div class="video-player-pane__player">
             <PlyrPlayer
                 v-if="playerReady"
+                ref="playerRef"
                 :src="manifest?.video.src ?? ''"
                 :type="manifest?.video.type ?? ''"
                 :poster="manifest?.video.poster"

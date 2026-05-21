@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { canvasPaneMeta } from './canvasTypes'
 import type { CanvasDropEdge, CanvasLayoutNode, CanvasWidgetKey } from './canvasTypes'
 
 const props = defineProps<{
@@ -11,19 +12,15 @@ const props = defineProps<{
 const emit = defineEmits<{
     focus: [key: CanvasWidgetKey]
     close: [key: CanvasWidgetKey]
+    unpin: [key: CanvasWidgetKey]
+    maximize: [key: CanvasWidgetKey]
     'drag-start': [nodeId: string]
     'drag-end': []
     drop: [payload: { sourceNodeId: string; targetNodeId: string; edge: CanvasDropEdge }]
     resize: [payload: { nodeId: string; sizes: number[] }]
 }>()
 
-const paneMeta: Record<CanvasWidgetKey, { title: string; icon: string; dark?: boolean }> = {
-    player: { title: 'Video Player', icon: 'mdi-video', dark: true },
-    tutorial: { title: 'Interactive Tutorial', icon: 'mdi-file-document-outline' },
-    info: { title: 'Video Info', icon: 'mdi-information-outline' },
-    notes: { title: 'My Notes', icon: 'mdi-notebook-edit-outline' },
-    comments: { title: 'Comments', icon: 'mdi-message-text-outline' },
-}
+const paneMeta = canvasPaneMeta
 
 const edges: CanvasDropEdge[] = ['top', 'bottom', 'left', 'right']
 const hoveredEdge = ref<CanvasDropEdge | null>(null)
@@ -174,6 +171,8 @@ onBeforeUnmount(onResizePointerUp)
                     :dragging-node-id="draggingNodeId"
                     @focus="emit('focus', $event)"
                     @close="emit('close', $event)"
+                    @unpin="emit('unpin', $event)"
+                    @maximize="emit('maximize', $event)"
                     @drag-start="emit('drag-start', $event)"
                     @drag-end="emit('drag-end')"
                     @drop="emit('drop', $event)"
@@ -215,19 +214,54 @@ onBeforeUnmount(onResizePointerUp)
             draggable="true"
             @dragstart="startDrag($event, node.id)"
             @dragend="endDrag"
+            @dblclick="emit('maximize', node.windowId)"
         >
             <div class="canvas-pane__title">
                 <v-icon :icon="paneMeta[node.windowId].icon" size="14" />
                 <span>{{ paneMeta[node.windowId].title }}</span>
             </div>
-            <v-btn
-                icon="mdi-close"
-                variant="text"
-                density="compact"
-                size="x-small"
-                @pointerdown.stop
-                @click.stop="emit('close', node.windowId)"
-            />
+            <div class="canvas-pane__actions">
+                <v-tooltip text="取消固定，浮窗显示" location="bottom">
+                    <template #activator="{ props: tooltipProps }">
+                        <v-btn
+                            v-bind="tooltipProps"
+                            class="canvas-pane__action"
+                            icon="mdi-pin-off-outline"
+                            variant="text"
+                            density="compact"
+                            size="x-small"
+                            aria-label="取消固定，浮窗显示"
+                            @pointerdown.stop
+                            @click.stop="emit('unpin', node.windowId)"
+                        />
+                    </template>
+                </v-tooltip>
+                <v-tooltip text="全屏显示" location="bottom">
+                    <template #activator="{ props: tooltipProps }">
+                        <v-btn
+                            v-bind="tooltipProps"
+                            class="canvas-pane__action"
+                            icon="mdi-fullscreen"
+                            variant="text"
+                            density="compact"
+                            size="x-small"
+                            aria-label="全屏显示"
+                            @pointerdown.stop
+                            @click.stop="emit('maximize', node.windowId)"
+                        />
+                    </template>
+                </v-tooltip>
+                <v-btn
+                    class="canvas-pane__action"
+                    icon="mdi-close"
+                    variant="text"
+                    density="compact"
+                    size="x-small"
+                    aria-label="关闭组件"
+                    @pointerdown.stop
+                    @click.stop="emit('close', node.windowId)"
+                />
+            </div>
         </div>
 
         <div class="canvas-pane__body">
@@ -395,6 +429,30 @@ onBeforeUnmount(onResizePointerUp)
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.canvas-pane__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+}
+
+.canvas-pane__action {
+    width: 26px !important;
+    height: 26px !important;
+    min-width: 26px !important;
+    border-radius: 8px !important;
+    color: rgba(var(--v-theme-on-surface), 0.56) !important;
+}
+
+.canvas-pane__action:hover {
+    color: rgb(var(--v-theme-on-surface)) !important;
+    background: rgba(var(--v-theme-on-surface), 0.06) !important;
+}
+
+.canvas-pane__bar--dark .canvas-pane__action {
+    color: rgba(255, 255, 255, 0.62) !important;
 }
 
 .canvas-pane__body {

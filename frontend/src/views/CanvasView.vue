@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { videos, type Video } from '@/data/videos'
 import CanvasTileNode from '@/components/canvas/CanvasTileNode.vue'
@@ -9,15 +9,19 @@ import CanvasInfoPane from '@/components/canvas/CanvasInfoPane.vue'
 import CanvasNotesPane from '@/components/canvas/CanvasNotesPane.vue'
 import CanvasCommentsPane from '@/components/canvas/CanvasCommentsPane.vue'
 import CanvasFloatingHub from '@/components/canvas/CanvasFloatingHub.vue'
+import FloatingLayer from '@/components/canvas/FloatingLayer.vue'
 import { usePlayerStore } from '@/stores/player'
 import { useTutorialPlayerStore } from '@/stores/tutorialPlayer'
 import { findStepByTimeMs } from '@/utils/time'
 import type {
     CanvasDropEdge,
+    CanvasFloatingRect,
     CanvasLayoutNode,
+    CanvasPaneState,
     CanvasPresetKey,
     CanvasWidgetKey,
 } from '@/components/canvas/canvasTypes'
+import { canvasPaneMeta, canvasWidgetKeys } from '@/components/canvas/canvasTypes'
 
 const route = useRoute()
 const playerStore = usePlayerStore()
@@ -38,7 +42,11 @@ const video = computed(() => videos.find((item) => item.id === videoId.value) ??
 
 const generateId = (): string => Math.random().toString(36).slice(2, 9)
 const CANVAS_LAYOUT_STORAGE_KEY = 'meow-canvas-layout'
+const CANVAS_PANES_STORAGE_KEY = 'meow-canvas-pane-states'
 const CANVAS_HUB_STORAGE_KEY = 'meow-canvas-hub-position'
+const FLOATING_BASE_Z_INDEX = 1000
+const FLOATING_MIN_VISIBLE_WIDTH = 72
+const FLOATING_HEADER_HEIGHT = 38
 
 function canvasWindow(key: CanvasWidgetKey): CanvasLayoutNode {
     return { type: 'window', id: generateId(), windowId: key }
@@ -147,7 +155,7 @@ function cloneLayout(node: CanvasLayoutNode): CanvasLayoutNode {
 }
 
 function isWidgetKey(value: unknown): value is CanvasWidgetKey {
-    return ['player', 'tutorial', 'info', 'notes', 'comments'].includes(String(value))
+    return canvasWidgetKeys.includes(value as CanvasWidgetKey)
 }
 
 function isLayoutNode(value: unknown): value is CanvasLayoutNode {
@@ -180,6 +188,140 @@ function loadStoredLayout(): CanvasLayoutNode | null {
     }
 }
 
+const defaultFloatingRects: Record<CanvasWidgetKey, CanvasFloatingRect> = {
+    player: {
+        x: 96,
+        y: 96,
+        width: 640,
+        height: 360,
+        zIndex: FLOATING_BASE_Z_INDEX + 1,
+        isMaximized: false,
+        restoreRect: null,
+        restoreMode: null,
+    },
+    tutorial: {
+        x: 132,
+        y: 88,
+        width: 520,
+        height: 640,
+        zIndex: FLOATING_BASE_Z_INDEX + 2,
+        isMaximized: false,
+        restoreRect: null,
+        restoreMode: null,
+    },
+    notes: {
+        x: 180,
+        y: 124,
+        width: 420,
+        height: 520,
+        zIndex: FLOATING_BASE_Z_INDEX + 3,
+        isMaximized: false,
+        restoreRect: null,
+        restoreMode: null,
+    },
+    comments: {
+        x: 228,
+        y: 156,
+        width: 420,
+        height: 520,
+        zIndex: FLOATING_BASE_Z_INDEX + 4,
+        isMaximized: false,
+        restoreRect: null,
+        restoreMode: null,
+    },
+    info: {
+        x: 260,
+        y: 108,
+        width: 420,
+        height: 280,
+        zIndex: FLOATING_BASE_Z_INDEX + 5,
+        isMaximized: false,
+        restoreRect: null,
+        restoreMode: null,
+    },
+}
+
+function defaultPaneStates(): Record<CanvasWidgetKey, CanvasPaneState> {
+    return Object.fromEntries(
+        canvasWidgetKeys.map((key) => [
+            key,
+            {
+                id: key,
+                visible: true,
+                mode: 'pinned',
+                floating: { ...defaultFloatingRects[key] },
+            },
+        ]),
+    ) as Record<CanvasWidgetKey, CanvasPaneState>
+}
+
+type StoredFloatingRect = Pick<CanvasFloatingRect, 'x' | 'y' | 'width' | 'height' | 'zIndex'> &
+    Partial<Omit<CanvasFloatingRect, 'x' | 'y' | 'width' | 'height' | 'zIndex'>>
+
+function isFloatingRect(value: unknown): value is StoredFloatingRect {
+    if (!value || typeof value !== 'object') return false
+    const rect = value as Partial<CanvasFloatingRect>
+    return ['x', 'y', 'width', 'height', 'zIndex'].every((key) => typeof rect[key as keyof CanvasFloatingRect] === 'number')
+}
+
+function mergeFloatingRect(key: CanvasWidgetKey, value: unknown): CanvasFloatingRect {
+    const fallback = defaultFloatingRects[key]
+    if (!isFloatingRect(value)) return { ...fallback }
+    const rect = value
+    const restore = rect.restoreRect
+    const hasRestore =
+        restore &&
+        typeof restore === 'object' &&
+        typeof restore.x === 'number' &&
+        typeof restore.y === 'number' &&
+        typeof restore.width === 'number' &&
+        typeof restore.height === 'number'
+
+    return {
+        x: rect.x,
+        y: rect.y,
+        width: rect.width,
+        height: rect.height,
+        zIndex: rect.zIndex,
+        isMaximized: rect.isMaximized === true,
+        restoreRect: hasRestore
+            ? {
+                  x: restore.x,
+                  y: restore.y,
+                  width: restore.width,
+                  height: restore.height,
+              }
+            : null,
+        restoreMode: rect.restoreMode === 'pinned' || rect.restoreMode === 'floating' ? rect.restoreMode : null,
+    }
+}
+
+function loadPaneStates(): Record<CanvasWidgetKey, CanvasPaneState> {
+    const fallback = defaultPaneStates()
+    const raw = localStorage.getItem(CANVAS_PANES_STORAGE_KEY)
+    if (!raw) return fallback
+
+    try {
+        const parsed: unknown = JSON.parse(raw)
+        if (!parsed || typeof parsed !== 'object') return fallback
+        const source = parsed as Record<string, Partial<CanvasPaneState>>
+        for (const key of canvasWidgetKeys) {
+            const stored = source[key]
+            if (!stored) continue
+            fallback[key] = {
+                id: key,
+                visible: typeof stored.visible === 'boolean' ? stored.visible : fallback[key].visible,
+                mode: stored.mode === 'floating' ? 'floating' : 'pinned',
+                floating: mergeFloatingRect(key, stored.floating),
+            }
+        }
+    } catch {
+        return fallback
+    }
+
+    return fallback
+}
+
 function loadHubPosition(): { x: number; y: number } {
     const fallback = { x: Math.max(24, window.innerWidth - 112), y: Math.max(24, window.innerHeight - 160) }
     const raw = localStorage.getItem(CANVAS_HUB_STORAGE_KEY)
@@ -201,6 +343,11 @@ function loadHubPosition(): { x: number; y: number } {
 }
 
 const layout = ref<CanvasLayoutNode | null>(loadStoredLayout())
+const paneStates = ref<Record<CanvasWidgetKey, CanvasPaneState>>(loadPaneStates())
+const floatingBounds = ref({ left: 8, top: 80, right: window.innerWidth - 8, bottom: window.innerHeight - 8 })
+const floatingZIndexCounter = ref(
+    Math.max(FLOATING_BASE_Z_INDEX, ...canvasWidgetKeys.map((key) => paneStates.value[key].floating.zIndex)),
+)
 const activePane = ref<CanvasWidgetKey>('player')
 const draggingNodeId = ref<string | null>(null)
 const hubPosition = ref(loadHubPosition())
@@ -218,8 +365,12 @@ function collectWidgets(node: CanvasLayoutNode | null, result = new Set<CanvasWi
     return result
 }
 
-const openWidgets = computed(() => collectWidgets(layout.value))
-const openWidgetList = computed(() => [...openWidgets.value])
+const openWidgetList = computed(() => canvasWidgetKeys.filter((key) => paneStates.value[key].visible))
+const floatingPanes = computed(() =>
+    canvasWidgetKeys
+        .map((key) => paneStates.value[key])
+        .filter((pane) => pane.visible && pane.mode === 'floating'),
+)
 const hasWorkspace = computed(() => layout.value !== null)
 
 function findNode(node: CanvasLayoutNode | null, nodeId: string): CanvasLayoutNode | null {
@@ -330,14 +481,16 @@ function insertNode(
 }
 
 function toggleWidget(key: CanvasWidgetKey): void {
-    const existing = findWidgetNode(layout.value, key)
-    if (existing && layout.value) {
-        layout.value = removeNode(layout.value, existing.id)
-        const nextActive = [...collectWidgets(layout.value)][0]
-        if (activePane.value === key && nextActive) activePane.value = nextActive
+    if (paneStates.value[key].visible) {
+        closePane(key)
         return
     }
 
+    openPane(key)
+}
+
+function insertPaneToDefaultArea(key: CanvasWidgetKey): void {
+    if (findWidgetNode(layout.value, key)) return
     const newNode: CanvasLayoutNode = { type: 'window', id: generateId(), windowId: key }
     layout.value = layout.value
         ? {
@@ -349,6 +502,125 @@ function toggleWidget(key: CanvasWidgetKey): void {
           }
         : newNode
     activePane.value = key
+}
+
+function openPane(key: CanvasWidgetKey): void {
+    paneStates.value[key].visible = true
+    if (paneStates.value[key].mode === 'floating') {
+        bringToFront(key)
+        return
+    }
+    insertPaneToDefaultArea(key)
+}
+
+function closePane(key: CanvasWidgetKey): void {
+    paneStates.value[key].visible = false
+    const existing = findWidgetNode(layout.value, key)
+    if (existing && layout.value) {
+        layout.value = removeNode(layout.value, existing.id)
+    }
+    const nextActive = [...collectWidgets(layout.value)][0]
+    if (activePane.value === key && nextActive) activePane.value = nextActive
+}
+
+function bringToFront(key: CanvasWidgetKey): void {
+    floatingZIndexCounter.value += 1
+    paneStates.value[key].floating.zIndex = floatingZIndexCounter.value
+}
+
+function clamp(value: number, min: number, max: number): number {
+    return Math.min(Math.max(value, min), Math.max(min, max))
+}
+
+function clampFloatingRect(key: CanvasWidgetKey, rect: CanvasFloatingRect): CanvasFloatingRect {
+    const meta = canvasPaneMeta[key]
+    const availableWidth = Math.max(meta.minWidth, floatingBounds.value.right - floatingBounds.value.left)
+    const availableHeight = Math.max(meta.minHeight, floatingBounds.value.bottom - floatingBounds.value.top)
+    const width = clamp(rect.width, Math.min(meta.minWidth, availableWidth), availableWidth)
+    const height = clamp(rect.height, Math.min(meta.minHeight, availableHeight), availableHeight)
+    const x = clamp(
+        rect.x,
+        floatingBounds.value.left - width + FLOATING_MIN_VISIBLE_WIDTH,
+        floatingBounds.value.right - FLOATING_MIN_VISIBLE_WIDTH,
+    )
+    const y = clamp(rect.y, floatingBounds.value.top, floatingBounds.value.bottom - FLOATING_HEADER_HEIGHT)
+    return { ...rect, x, y, width, height }
+}
+
+function updateFloatingRect(key: CanvasWidgetKey, rect: Partial<CanvasFloatingRect>): void {
+    paneStates.value[key].floating = clampFloatingRect(key, {
+        ...paneStates.value[key].floating,
+        ...rect,
+        isMaximized: false,
+        restoreRect: null,
+        restoreMode: null,
+    })
+}
+
+function unpinPane(key: CanvasWidgetKey): void {
+    const existing = findWidgetNode(layout.value, key)
+    if (existing && layout.value) {
+        layout.value = removeNode(layout.value, existing.id)
+    }
+    paneStates.value[key].visible = true
+    paneStates.value[key].mode = 'floating'
+    paneStates.value[key].floating = clampFloatingRect(key, paneStates.value[key].floating)
+    bringToFront(key)
+}
+
+function pinPane(key: CanvasWidgetKey): void {
+    paneStates.value[key].visible = true
+    paneStates.value[key].mode = 'pinned'
+    insertPaneToDefaultArea(key)
+}
+
+function maximizePane(key: CanvasWidgetKey): void {
+    const pane = paneStates.value[key]
+    if (pane.floating.isMaximized) {
+        const restoreRect = pane.floating.restoreRect
+        const restoreMode = pane.floating.restoreMode
+        pane.floating = clampFloatingRect(key, {
+            ...pane.floating,
+            ...(restoreRect ?? defaultFloatingRects[key]),
+            isMaximized: false,
+            restoreRect: null,
+            restoreMode: null,
+        })
+        if (restoreMode === 'pinned') {
+            pane.mode = 'pinned'
+            pane.visible = true
+            insertPaneToDefaultArea(key)
+            return
+        }
+        pane.mode = 'floating'
+        pane.visible = true
+        bringToFront(key)
+        return
+    }
+
+    const existing = findWidgetNode(layout.value, key)
+    if (existing && layout.value) {
+        layout.value = removeNode(layout.value, existing.id)
+    }
+
+    pane.visible = true
+    pane.mode = 'floating'
+    pane.floating = {
+        ...pane.floating,
+        x: floatingBounds.value.left,
+        y: floatingBounds.value.top,
+        width: floatingBounds.value.right - floatingBounds.value.left,
+        height: floatingBounds.value.bottom - floatingBounds.value.top,
+        isMaximized: true,
+        restoreRect: {
+            x: pane.floating.x,
+            y: pane.floating.y,
+            width: pane.floating.width,
+            height: pane.floating.height,
+        },
+        restoreMode: existing ? 'pinned' : 'floating',
+    }
+    bringToFront(key)
 }
 
 function handleDrop(payload: {
@@ -411,14 +683,43 @@ function injectExistingWindowIds(node: CanvasLayoutNode, ids: Map<CanvasWidgetKe
 function applyPreset(key: CanvasPresetKey): void {
     const ids = existingWindowIds(layout.value)
     layout.value = injectExistingWindowIds(createPresetLayout(key), ids)
+    for (const widgetKey of collectWidgets(layout.value)) {
+        paneStates.value[widgetKey].visible = true
+        paneStates.value[widgetKey].mode = 'pinned'
+    }
     const first = [...collectWidgets(layout.value)][0]
     if (first) activePane.value = first
+}
+
+function updateFloatingBounds(): void {
+    const appBarBottom = document.querySelector<HTMLElement>('.app-topbar')?.getBoundingClientRect().bottom
+    const topVar = getComputedStyle(document.documentElement).getPropertyValue('--v-layout-top')
+    const fallbackTop = Number.parseFloat(topVar) || 72
+    const top = typeof appBarBottom === 'number' && appBarBottom > 0 ? appBarBottom : fallbackTop
+    floatingBounds.value = {
+        left: 8,
+        top,
+        right: window.innerWidth - 8,
+        bottom: window.innerHeight - 8,
+    }
+
+    for (const key of canvasWidgetKeys) {
+        paneStates.value[key].floating = clampFloatingRect(key, paneStates.value[key].floating)
+    }
 }
 
 watch(
     layout,
     (next) => {
         localStorage.setItem(CANVAS_LAYOUT_STORAGE_KEY, JSON.stringify(next))
+    },
+    { deep: true },
+)
+
+watch(
+    paneStates,
+    (next) => {
+        localStorage.setItem(CANVAS_PANES_STORAGE_KEY, JSON.stringify(next))
     },
     { deep: true },
 )
@@ -463,7 +764,13 @@ function backToCurrentPlaybackStep(): void {
 }
 
 onMounted(() => {
+    updateFloatingBounds()
+    window.addEventListener('resize', updateFloatingBounds)
     void tutorialStore.loadMock()
+})
+
+onBeforeUnmount(() => {
+    window.removeEventListener('resize', updateFloatingBounds)
 })
 </script>
 
@@ -476,7 +783,9 @@ onMounted(() => {
                     :active-pane="activePane"
                     :dragging-node-id="draggingNodeId"
                     @focus="activePane = $event"
-                    @close="toggleWidget"
+                    @close="closePane"
+                    @unpin="unpinPane"
+                    @maximize="maximizePane"
                     @drag-start="draggingNodeId = $event"
                     @drag-end="draggingNodeId = null"
                     @drop="handleDrop"
@@ -542,9 +851,76 @@ onMounted(() => {
             </div>
 
             <div v-else class="canvas-empty">
-                Workspace is empty. Open a widget from the floating hub.
+                所有组件当前均为浮窗或已收起
             </div>
         </main>
+
+        <FloatingLayer
+            :panes="floatingPanes"
+            :bounds="floatingBounds"
+            @pin="pinPane"
+            @close="closePane"
+            @focus="bringToFront"
+            @maximize="maximizePane"
+            @update-rect="updateFloatingRect"
+        >
+            <template #player>
+                <VideoPlayerPane />
+            </template>
+
+            <template #tutorial>
+                <v-alert
+                    v-if="tutorialStore.compileError"
+                    type="error"
+                    variant="tonal"
+                    density="compact"
+                    class="canvas-tutorial-alert"
+                >
+                    Line {{ tutorialStore.compileError.lineNumber }}:
+                    {{ tutorialStore.compileError.message }}
+                </v-alert>
+                <v-alert
+                    v-else-if="tutorialStore.stepTimeWarnings.length > 0"
+                    type="warning"
+                    variant="tonal"
+                    density="compact"
+                    class="canvas-tutorial-alert"
+                >
+                    {{ tutorialStore.stepTimeWarnings[0] }}
+                </v-alert>
+                <v-alert
+                    v-if="tutorialHint"
+                    type="info"
+                    variant="tonal"
+                    density="compact"
+                    class="canvas-tutorial-alert"
+                >
+                    {{ tutorialHint }}
+                </v-alert>
+                <CanvasTutorialPane
+                    :source="tutorialStore.rawMarkdown"
+                    :current-time="playerStore.currentTimeMs / 1000"
+                    :active-page="activePage"
+                    :tldr-mode="tldrMode"
+                    @update:active-page="setActivePage"
+                    @update:tldr-mode="tldrMode = $event"
+                    @seek-step="seekTutorialStep"
+                    @back-to-current-step="backToCurrentPlaybackStep"
+                />
+            </template>
+
+            <template #info>
+                <CanvasInfoPane :video="video" />
+            </template>
+
+            <template #notes>
+                <CanvasNotesPane />
+            </template>
+
+            <template #comments>
+                <CanvasCommentsPane />
+            </template>
+        </FloatingLayer>
 
         <CanvasFloatingHub
             v-model:position="hubPosition"

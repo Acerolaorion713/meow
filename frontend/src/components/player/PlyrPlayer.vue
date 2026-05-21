@@ -73,6 +73,10 @@ function seekToMs(ms: number): void {
     video.currentTime = normalizeMs(ms) / 1000
 }
 
+function play(): void {
+    void videoRef.value?.play()
+}
+
 function destroyPlayer(resetRetry = true, resetSource = false): void {
     videoEventController?.abort()
     videoEventController = null
@@ -302,6 +306,7 @@ onBeforeUnmount(() => {
 
 defineExpose({
     seekToMs,
+    play,
 })
 </script>
 
