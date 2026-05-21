@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
@@ -15,9 +14,7 @@ type PipelineStore interface {
 	SavePipeline(plan pipeline_model.PipelinePlan) (pipeline_model.Pipeline, error)
 	GetPipelinePlan(pipelineID string) (pipeline_model.PipelinePlan, error)
 	GetPipeline(pipelineID string) (pipeline_model.Pipeline, error)
-	ListPipelinesByStatus(status pipeline_model.PipelineStatus) ([]pipeline_model.Pipeline, error)
 	ListStages(pipelineID string) ([]pipeline_model.PipelineStage, error)
-	ListStagesByStatus(status pipeline_model.StageStatus) ([]pipeline_model.PipelineStage, error)
 	UpdatePipelineStatus(pipelineID string, status pipeline_model.PipelineStatus) error
 	UpdatePipelineStatusWithError(pipelineID string, status pipeline_model.PipelineStatus, errorMessage string) error
 	UpdateStageStatus(stageID string, status pipeline_model.StageStatus) error
@@ -42,10 +39,6 @@ func OpenPipelineStore(statePath string) (*SQLitePipelineStore, error) {
 
 	store := &SQLitePipelineStore{db: db}
 	if err := store.createTables(); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err := store.ensureSchemaColumns(); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -206,30 +199,6 @@ func (s *SQLitePipelineStore) GetPipeline(pipelineID string) (pipeline_model.Pip
 	return scanPipeline(row)
 }
 
-func (s *SQLitePipelineStore) ListPipelinesByStatus(status pipeline_model.PipelineStatus) ([]pipeline_model.Pipeline, error) {
-	rows, err := s.db.Query(
-		`SELECT pipeline_id, status, error_message, created_at, updated_at, started_at, finished_at
-		 FROM pipelines
-		 WHERE status = ?
-		 ORDER BY created_at, pipeline_id`,
-		status,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var pipelines []pipeline_model.Pipeline
-	for rows.Next() {
-		pipeline, err := scanPipeline(rows)
-		if err != nil {
-			return nil, err
-		}
-		pipelines = append(pipelines, pipeline)
-	}
-	return pipelines, rows.Err()
-}
-
 func (s *SQLitePipelineStore) ListStages(pipelineID string) ([]pipeline_model.PipelineStage, error) {
 	rows, err := s.db.Query(
 		`SELECT stage_id, pipeline_id, stage_type, status, depends_on, config, error_message, attempt_count, created_at, updated_at, started_at, finished_at
@@ -237,21 +206,6 @@ func (s *SQLitePipelineStore) ListStages(pipelineID string) ([]pipeline_model.Pi
 		 WHERE pipeline_id = ?
 		 ORDER BY stage_order`,
 		pipelineID,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return scanStages(rows)
-}
-
-func (s *SQLitePipelineStore) ListStagesByStatus(status pipeline_model.StageStatus) ([]pipeline_model.PipelineStage, error) {
-	rows, err := s.db.Query(
-		`SELECT stage_id, pipeline_id, stage_type, status, depends_on, config, error_message, attempt_count, created_at, updated_at, started_at, finished_at
-		 FROM pipeline_stages
-		 WHERE status = ?
-		 ORDER BY pipeline_id, stage_order`,
-		status,
 	)
 	if err != nil {
 		return nil, err
@@ -526,73 +480,6 @@ func (s *SQLitePipelineStore) createTables() error {
 		);
 	`)
 	return err
-}
-
-func (s *SQLitePipelineStore) ensureSchemaColumns() error {
-	pipelineColumns := map[string]string{
-		"video_id":        "TEXT NOT NULL DEFAULT ''",
-		"source_object":   "TEXT NOT NULL DEFAULT '{}'",
-		"output_object":   "TEXT NOT NULL DEFAULT '{}'",
-		"subtitle_inputs": "TEXT NOT NULL DEFAULT '[]'",
-		"started_at":      "TEXT",
-		"finished_at":     "TEXT",
-		"error_message":   "TEXT",
-	}
-	stageColumns := map[string]string{
-		"config":        "TEXT NOT NULL DEFAULT '{}'",
-		"started_at":    "TEXT",
-		"finished_at":   "TEXT",
-		"error_message": "TEXT",
-		"attempt_count": "INTEGER NOT NULL DEFAULT 0",
-	}
-
-	if err := s.ensureColumns("pipelines", pipelineColumns); err != nil {
-		return err
-	}
-	return s.ensureColumns("pipeline_stages", stageColumns)
-}
-
-func (s *SQLitePipelineStore) ensureColumns(tableName string, columns map[string]string) error {
-	existingColumns, err := s.listColumns(tableName)
-	if err != nil {
-		return err
-	}
-	for columnName, columnType := range columns {
-		if existingColumns[columnName] {
-			continue
-		}
-		query := fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", tableName, columnName, columnType)
-		if _, err := s.db.Exec(query); err != nil {
-			if strings.Contains(strings.ToLower(err.Error()), "duplicate column") {
-				continue
-			}
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *SQLitePipelineStore) listColumns(tableName string) (map[string]bool, error) {
-	rows, err := s.db.Query("PRAGMA table_info(" + tableName + ")")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	columns := map[string]bool{}
-	for rows.Next() {
-		var cid int
-		var name string
-		var columnType string
-		var notNull int
-		var defaultValue sql.NullString
-		var primaryKey int
-		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
-			return nil, err
-		}
-		columns[name] = true
-	}
-	return columns, rows.Err()
 }
 
 func (s *SQLitePipelineStore) getStage(stageID string) (pipeline_model.PipelineStage, error) {
