@@ -119,14 +119,10 @@ func runLocalHlsPipeline(videoID string) error {
 	pipelineID := fmt.Sprintf("local-hls-%d", time.Now().UTC().UnixNano())
 	plan := pipeline_model.NewLocalHlsPipelinePlan(pipelineID, videoID)
 	paths := media_storage.NewMediaWorkspacePaths(mediaConfig.Storage, pipelineID, videoID)
+	storage := media_storage.NewLocalMediaStorage(mediaConfig.Storage)
 	reporter := progress_reporter.NewProgressReporter(store)
 	scheduler := stage_scheduler.NewStageScheduler()
-	executor := stage_executor.NewLocalStageExecutor(store, reporter, stage_executor.LocalStageExecutorConfig{
-		Paths:          paths,
-		Ffprobe:        ffmpeg_executor.NewFfprobeExecutor("ffprobe"),
-		Ffmpeg:         ffmpeg_executor.NewFfmpegExecutor("ffmpeg"),
-		SubtitleParser: subtitle_parser.NewSubtitleParser(),
-	})
+	executor := stage_executor.NewLocalStageExecutor(store, reporter, buildLocalHlsExecutorConfig(plan, paths, storage, nil))
 	runner := pipeline_runner.NewPipelineRunner(store, scheduler, executor, reporter)
 
 	pipeline, err := runner.RunPipeline(context.Background(), plan)
@@ -156,6 +152,23 @@ func runLocalHlsPipeline(videoID string) error {
 	}
 
 	return nil
+}
+
+func buildLocalHlsExecutorConfig(
+	plan pipeline_model.PipelinePlan,
+	paths media_storage.MediaWorkspacePaths,
+	storage media_storage.MediaStorage,
+	limiter *ffmpeg_executor.FfmpegProcessLimiter,
+) stage_executor.LocalStageExecutorConfig {
+	return stage_executor.LocalStageExecutorConfig{
+		Plan:           plan,
+		Paths:          paths,
+		Storage:        storage,
+		Ffprobe:        ffmpeg_executor.NewFfprobeExecutor("ffprobe"),
+		Ffmpeg:         ffmpeg_executor.NewFfmpegExecutor("ffmpeg"),
+		SubtitleParser: subtitle_parser.NewSubtitleParser(),
+		Limiter:        limiter,
+	}
 }
 
 func recoverPipelines() error {
