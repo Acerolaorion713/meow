@@ -1,54 +1,81 @@
 import { request } from '@/utils/api'
 import {
     createMockCanvasComment,
+    followMockCanvasAuthor,
     getMockCanvasComments,
     getMockCanvasMyNote,
     getMockCanvasWorkspace,
+    likeMockCanvasTutorial,
+    reportMockCanvasProgress,
     saveMockCanvasMyNote,
-    toggleMockCanvasFavorite,
-    toggleMockCanvasLike,
-    toggleMockCanvasSubscribe,
+    saveMockCanvasTutorial,
+    unfollowMockCanvasAuthor,
+    unlikeMockCanvasTutorial,
+    unsaveMockCanvasTutorial,
 } from '@/api/mockCanvasApi'
+import { adaptCanvasCommentPage, adaptCanvasWorkspace } from '@/api/canvasAdapter'
 import type {
+    CanvasCommentDTO,
     CanvasCommentItem,
     CanvasCommentPage,
     CanvasNote,
     CanvasNoteContentType,
-    CanvasWorkspaceData,
+    CanvasProgressDTO,
+    CanvasWorkspaceDTO,
+    CanvasWorkspaceViewModel,
+    PageResponse,
 } from '@/types/canvas'
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false'
 
-export function getCanvasWorkspace(tutorialId: string | number): Promise<CanvasWorkspaceData> {
-    if (USE_MOCK) return getMockCanvasWorkspace(tutorialId)
-    return request<CanvasWorkspaceData>(`/api/tutorials/${String(tutorialId)}/workspace`)
+async function fetchText(url: string): Promise<string> {
+    const response = await fetch(url)
+    if (!response.ok) {
+        throw new Error(`${url} load failed (${String(response.status)})`)
+    }
+    return response.text()
 }
 
-export function getCanvasComments(
+export async function getCanvasWorkspace(tutorialId: string | number): Promise<CanvasWorkspaceViewModel> {
+    if (USE_MOCK) return getMockCanvasWorkspace(tutorialId)
+
+    const workspace = await request<CanvasWorkspaceDTO>(`/api/tutorials/${String(tutorialId)}/workspace`)
+    const tutorialSource = await fetchText(workspace.source.url)
+    return adaptCanvasWorkspace(workspace, tutorialSource)
+}
+
+export async function reportCanvasProgress(
+    tutorialId: string | number,
+    input: {
+        lastPositionMs: number
+        progressPercent: number
+        currentStepIndex?: number | null
+    },
+): Promise<CanvasProgressDTO> {
+    if (USE_MOCK) return reportMockCanvasProgress(tutorialId, input)
+    return request<CanvasProgressDTO>(`/api/tutorials/${String(tutorialId)}/progress`, {
+        method: 'PATCH',
+        data: {
+            lastPositionMs: input.lastPositionMs,
+            progressPercent: input.progressPercent,
+            currentStepIndex: input.currentStepIndex ?? null,
+        },
+    })
+}
+
+export async function getCanvasComments(
     tutorialId: string | number,
     page = 1,
     size = 20,
 ): Promise<CanvasCommentPage> {
     if (USE_MOCK) return getMockCanvasComments(tutorialId, page, size)
-    return request<CanvasCommentPage>(`/api/tutorials/${String(tutorialId)}/comments`, {
-        params: { page, size },
-    })
-}
-
-export function getCanvasMyNote(tutorialId: string | number): Promise<CanvasNote | null> {
-    if (USE_MOCK) return getMockCanvasMyNote(tutorialId)
-    return request<CanvasNote | null>(`/api/tutorials/${String(tutorialId)}/my-note`)
-}
-
-export function saveCanvasMyNote(
-    tutorialId: string | number,
-    input: { content: string; contentType: CanvasNoteContentType },
-): Promise<CanvasNote> {
-    if (USE_MOCK) return saveMockCanvasMyNote(tutorialId, input)
-    return request<CanvasNote>(`/api/tutorials/${String(tutorialId)}/my-note`, {
-        method: 'PUT',
-        data: input,
-    })
+    const response = await request<PageResponse<CanvasCommentDTO>>(
+        `/api/tutorials/${String(tutorialId)}/comments`,
+        {
+            params: { page, size },
+        },
+    )
+    return adaptCanvasCommentPage(response, tutorialId)
 }
 
 export function createCanvasComment(
@@ -56,38 +83,121 @@ export function createCanvasComment(
     input: { content: string; parentId?: string | number | null; rootId?: string | number | null },
 ): Promise<CanvasCommentItem> {
     if (USE_MOCK) return createMockCanvasComment(tutorialId, input)
-    return request<CanvasCommentItem>(`/api/tutorials/${String(tutorialId)}/comments`, {
+    return request<CanvasCommentDTO>(`/api/tutorials/${String(tutorialId)}/comments`, {
         method: 'POST',
-        data: input,
-    })
+        data: {
+            content: input.content,
+            parentId: input.parentId ?? null,
+        },
+    }).then(
+        (comment) =>
+            adaptCanvasCommentPage(
+                { items: [comment], page: 1, size: 1, total: 1, hasNext: false },
+                tutorialId,
+            ).items[0]!,
+    )
 }
 
-export function toggleCanvasLike(
+export function likeCanvasTutorial(
+    tutorialId: string | number,
+): Promise<{ tutorialId: string | number; liked: true; likeCount: number }> {
+    if (USE_MOCK) return likeMockCanvasTutorial(tutorialId)
+    return request<{ tutorialId: string | number; liked: true; likeCount: number }>(
+        `/api/tutorials/${String(tutorialId)}/like`,
+        { method: 'POST' },
+    )
+}
+
+export function unlikeCanvasTutorial(
+    tutorialId: string | number,
+): Promise<{ tutorialId: string | number; liked: false; likeCount: number }> {
+    if (USE_MOCK) return unlikeMockCanvasTutorial(tutorialId)
+    return request<{ tutorialId: string | number; liked: false; likeCount: number }>(
+        `/api/tutorials/${String(tutorialId)}/like`,
+        { method: 'DELETE' },
+    )
+}
+
+export function saveCanvasTutorial(
+    tutorialId: string | number,
+): Promise<{ tutorialId: string | number; saved: true; saveCount: number }> {
+    if (USE_MOCK) return saveMockCanvasTutorial(tutorialId)
+    return request<{ tutorialId: string | number; saved: true; saveCount: number }>(
+        `/api/tutorials/${String(tutorialId)}/save`,
+        { method: 'POST' },
+    )
+}
+
+export function unsaveCanvasTutorial(
+    tutorialId: string | number,
+): Promise<{ tutorialId: string | number; saved: false; saveCount: number }> {
+    if (USE_MOCK) return unsaveMockCanvasTutorial(tutorialId)
+    return request<{ tutorialId: string | number; saved: false; saveCount: number }>(
+        `/api/tutorials/${String(tutorialId)}/save`,
+        { method: 'DELETE' },
+    )
+}
+
+export function followCanvasAuthor(
+    userId: string | number,
+): Promise<{ userId: string | number; followed: true; followerCount: number }> {
+    if (USE_MOCK) return followMockCanvasAuthor(userId)
+    return request<{ userId: string | number; followed: true; followerCount: number }>(
+        `/api/users/${String(userId)}/follow`,
+        { method: 'POST' },
+    )
+}
+
+export function unfollowCanvasAuthor(
+    userId: string | number,
+): Promise<{ userId: string | number; followed: false; followerCount: number }> {
+    if (USE_MOCK) return unfollowMockCanvasAuthor(userId)
+    return request<{ userId: string | number; followed: false; followerCount: number }>(
+        `/api/users/${String(userId)}/follow`,
+        { method: 'DELETE' },
+    )
+}
+
+export function getCanvasMyNote(tutorialId: string | number): Promise<CanvasNote | null> {
+    if (USE_MOCK) return getMockCanvasMyNote(tutorialId)
+    return Promise.resolve(null)
+}
+
+export function saveCanvasMyNote(
+    tutorialId: string | number,
+    input: { content: string; contentType: CanvasNoteContentType },
+): Promise<CanvasNote> {
+    if (USE_MOCK) return saveMockCanvasMyNote(tutorialId, input)
+    const note: CanvasNote = {
+        id: `local-note-${String(tutorialId)}`,
+        tutorialId,
+        content: input.content,
+        contentType: input.contentType,
+        updatedAt: new Date().toISOString(),
+    }
+    localStorage.setItem(`meow:canvas:note:${String(tutorialId)}`, JSON.stringify(note))
+    return Promise.resolve(note)
+}
+
+export async function toggleCanvasLike(
     tutorialId: string | number,
     liked: boolean,
 ): Promise<{ liked: boolean; likeCount: number }> {
-    if (USE_MOCK) return toggleMockCanvasLike(tutorialId, liked)
-    return request<{ liked: boolean; likeCount: number }>(`/api/tutorials/${String(tutorialId)}/like`, {
-        method: liked ? 'POST' : 'DELETE',
-    })
+    return liked ? likeCanvasTutorial(tutorialId) : unlikeCanvasTutorial(tutorialId)
 }
 
-export function toggleCanvasFavorite(
+export async function toggleCanvasFavorite(
     tutorialId: string | number,
     favorited: boolean,
 ): Promise<{ favorited: boolean; favoriteCount: number }> {
-    if (USE_MOCK) return toggleMockCanvasFavorite(tutorialId, favorited)
-    return request<{ favorited: boolean; favoriteCount: number }>(`/api/tutorials/${String(tutorialId)}/favorite`, {
-        method: favorited ? 'POST' : 'DELETE',
-    })
+    const result = favorited ? await saveCanvasTutorial(tutorialId) : await unsaveCanvasTutorial(tutorialId)
+    return { favorited: result.saved, favoriteCount: result.saveCount }
 }
 
-export function toggleCanvasSubscribe(
+export async function toggleCanvasSubscribe(
     authorId: string | number,
     subscribed: boolean,
 ): Promise<{ subscribed: boolean; subscriberCount: number }> {
-    if (USE_MOCK) return toggleMockCanvasSubscribe(authorId, subscribed)
-    return request<{ subscribed: boolean; subscriberCount: number }>(`/api/authors/${String(authorId)}/subscribe`, {
-        method: subscribed ? 'POST' : 'DELETE',
-    })
+    const result = subscribed ? await followCanvasAuthor(authorId) : await unfollowCanvasAuthor(authorId)
+    return { subscribed: result.followed, subscriberCount: result.followerCount }
 }

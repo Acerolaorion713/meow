@@ -6,16 +6,19 @@ let panePlaybackSnapshot: { currentTimeMs: number; playing: boolean } | null = n
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import PlyrPlayer, { type PlayerStepMarker } from '@/components/player/PlyrPlayer.vue'
 import { useLocalPlaybackProgress } from '@/composables/useLocalPlaybackProgress'
+import { useCanvasStore } from '@/stores/canvasStore'
 import { usePlayerStore } from '@/stores/player'
 import { useTutorialPlayerStore } from '@/stores/tutorialPlayer'
 import { formatMs } from '@/utils/time'
 
+const canvasStore = useCanvasStore()
 const playerStore = usePlayerStore()
 const tutorialStore = useTutorialPlayerStore()
 const playerRef = ref<{ play: () => void } | null>(null)
 const restoredMessage = ref<string | null>(null)
 const hasRestored = ref(false)
 let restoredMessageTimer: ReturnType<typeof window.setTimeout> | null = null
+let lastProgressReportAt = 0
 
 
 const manifest = computed(() => tutorialStore.manifest)
@@ -71,6 +74,14 @@ function handleLoadedMetadata(): void {
         return
     }
 
+    const apiProgress = canvasStore.workspace?.viewerState
+    if (apiProgress && apiProgress.lastPositionMs > 0) {
+        hasRestored.value = true
+        restoredMessage.value = `已恢复上次播放进度 ${formatMs(apiProgress.lastPositionMs)}`
+        playerStore.requestSeek(apiProgress.lastPositionMs, 'restore')
+        return
+    }
+
     const saved = progress.load(playerStore.durationMs)
     if (!saved || saved.currentTimeMs <= 0) {
         hasRestored.value = true
@@ -87,6 +98,16 @@ watch(
     (currentTimeMs) => {
         if (playerStore.playing) {
             progress.saveThrottled(currentTimeMs)
+            const now = Date.now()
+            if (now - lastProgressReportAt >= 5000) {
+                lastProgressReportAt = now
+                void canvasStore.reportProgress({
+                    lastPositionMs: currentTimeMs,
+                    progressPercent:
+                        playerStore.durationMs > 0 ? currentTimeMs / playerStore.durationMs : 0,
+                    currentStepIndex: tutorialStore.currentStepIndex,
+                })
+            }
         }
     },
 )

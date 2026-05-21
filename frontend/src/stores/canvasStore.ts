@@ -4,6 +4,7 @@ import {
     getCanvasComments,
     getCanvasMyNote,
     getCanvasWorkspace,
+    reportCanvasProgress,
     saveCanvasMyNote,
     toggleCanvasFavorite,
     toggleCanvasLike,
@@ -19,6 +20,7 @@ export const useCanvasStore = defineStore('canvas', {
         noteLoading: false,
         savingNote: false,
         postingComment: false,
+        reportingProgress: false,
         error: null as string | null,
         commentsError: null as string | null,
         noteError: null as string | null,
@@ -27,7 +29,7 @@ export const useCanvasStore = defineStore('canvas', {
         myNote: null as CanvasNote | null,
     }),
     actions: {
-        async loadCanvasWorkspace(tutorialId: string | number) {
+        async loadWorkspace(tutorialId: string | number) {
             this.tutorialId = tutorialId
             this.loading = true
             this.error = null
@@ -38,6 +40,38 @@ export const useCanvasStore = defineStore('canvas', {
                 this.error = error instanceof Error ? error.message : '播放页数据加载失败'
             } finally {
                 this.loading = false
+            }
+        },
+        async loadCanvasWorkspace(tutorialId: string | number) {
+            await this.loadWorkspace(tutorialId)
+        },
+        async reportProgress(input: {
+            lastPositionMs: number
+            progressPercent: number
+            currentStepIndex?: number | null
+        }) {
+            this.reportingProgress = true
+            try {
+                const progress = await reportCanvasProgress(this.tutorialId, input)
+                if (this.workspace?.viewerState) {
+                    this.workspace.viewerState.lastPositionMs = progress.lastPositionMs
+                    this.workspace.viewerState.progressPercent = progress.progressPercent
+                    this.workspace.viewerState.currentStepIndex = progress.currentStepIndex
+                }
+                if (this.workspace) {
+                    this.workspace.progress = {
+                        lastPositionMs: progress.lastPositionMs,
+                        progressPercent: progress.progressPercent,
+                        currentStepIndex: progress.currentStepIndex,
+                        currentTimeMs: progress.lastPositionMs,
+                        lastStepIndex: progress.currentStepIndex ?? undefined,
+                        updatedAt: progress.updatedAt ?? null,
+                    }
+                }
+            } catch (error) {
+                console.warn('Canvas progress report failed', error)
+            } finally {
+                this.reportingProgress = false
             }
         },
         async loadCanvasComments(tutorialId?: string | number, page = 1, size = 20) {
@@ -105,14 +139,18 @@ export const useCanvasStore = defineStore('canvas', {
             const nextFavorited = !this.workspace.viewerState.favorited
             const result = await toggleCanvasFavorite(this.tutorialId, nextFavorited)
             this.workspace.viewerState.favorited = result.favorited
+            this.workspace.viewerState.saved = result.favorited
             this.workspace.tutorial.stats.favoriteCount = result.favoriteCount
+            this.workspace.tutorial.stats.saveCount = result.favoriteCount
         },
         async toggleSubscribe() {
             if (!this.workspace) return
             const current = this.workspace.author.subscribed ?? this.workspace.viewerState?.subscribed ?? false
             const result = await toggleCanvasSubscribe(this.workspace.author.id, !current)
             this.workspace.author.subscribed = result.subscribed
+            this.workspace.author.followed = result.subscribed
             this.workspace.author.subscriberCount = result.subscriberCount
+            this.workspace.author.followerCount = result.subscriberCount
             if (this.workspace.viewerState) this.workspace.viewerState.subscribed = result.subscribed
         },
     },

@@ -1,30 +1,25 @@
 import type {
+    ApiResponse,
     CanvasAuthorSummary,
+    CanvasCommentDTO,
     CanvasCommentItem,
     CanvasCommentPage,
     CanvasNote,
     CanvasNoteContentType,
-    CanvasViewerState,
-    CanvasWorkspaceData,
+    CanvasProgressDTO,
+    CanvasViewerStateDTO,
+    CanvasWorkspaceDTO,
+    CanvasWorkspaceViewModel,
+    PageResponse,
 } from '@/types/canvas'
-
-interface ApiEnvelope<T> {
-    code: number
-    message: string
-    data: T
-}
-
-type WorkspacePayload = Omit<CanvasWorkspaceData, 'tutorialSource'> & {
-    tutorialSource?: string
-    tutorialSourceUrl?: string
-}
+import { adaptCanvasCommentPage, adaptCanvasWorkspace } from '@/api/canvasAdapter'
 
 const MOCK_ROOT = '/mock/canvas'
 const DEFAULT_TUTORIAL_ID = 101
 const CURRENT_USER = {
     id: 'mock-current-user',
-    nickname: '我',
-    avatarUrl: null,
+    nickname: 'Me',
+    avatar: null,
 }
 
 function noteKey(tutorialId: string | number): string {
@@ -39,6 +34,10 @@ function viewerStateKey(tutorialId: string | number): string {
     return `meow:canvas:viewer-state:${String(tutorialId)}`
 }
 
+function progressKey(tutorialId: string | number): string {
+    return `meow:canvas:progress:${String(tutorialId)}`
+}
+
 function authorStateKey(authorId: string | number): string {
     return `meow:canvas:author-state:${String(authorId)}`
 }
@@ -46,12 +45,17 @@ function authorStateKey(authorId: string | number): string {
 async function fetchJson<T>(url: string): Promise<T> {
     const response = await fetch(url)
     if (!response.ok) {
-        throw new Error(`${url} 加载失败 (${String(response.status)})`)
+        throw new Error(`${url} load failed (${String(response.status)})`)
     }
 
-    const body = (await response.json()) as ApiEnvelope<T>
+    const body = (await response.json()) as ApiResponse<T>
     if (body.code !== 0) {
-        throw new Error(body.message || `${url} 请求失败`)
+        const error = new Error(body.message || `${url} request failed`)
+        Object.assign(error, { code: body.code })
+        throw error
+    }
+    if (body.data === null) {
+        throw new Error(`${url} returned empty data`)
     }
     return body.data
 }
@@ -59,7 +63,7 @@ async function fetchJson<T>(url: string): Promise<T> {
 async function fetchText(url: string): Promise<string> {
     const response = await fetch(url)
     if (!response.ok) {
-        throw new Error(`${url} 加载失败 (${String(response.status)})`)
+        throw new Error(`${url} load failed (${String(response.status)})`)
     }
     return response.text()
 }
@@ -77,20 +81,49 @@ function writeStorage<T>(key: string, value: T): void {
     localStorage.setItem(key, JSON.stringify(value))
 }
 
+function resolveMockTutorialId(tutorialId: string | number): string | number {
+    return tutorialId || DEFAULT_TUTORIAL_ID
+}
+
 function mergeViewerState(
     tutorialId: string | number,
-    base: CanvasViewerState | null,
-): CanvasViewerState | null {
-    const stored = readStorage<Partial<CanvasViewerState>>(viewerStateKey(tutorialId))
-    if (!base && !stored) return null
+    base: CanvasViewerStateDTO | null,
+): CanvasViewerStateDTO | null {
+    const stored = readStorage<Partial<CanvasViewerStateDTO>>(viewerStateKey(tutorialId))
+    const storedProgress = readStorage<Partial<CanvasProgressDTO>>(progressKey(tutorialId))
+    if (!base && !stored && !storedProgress) return null
+
     return {
         liked: stored?.liked ?? base?.liked ?? false,
-        favorited: stored?.favorited ?? base?.favorited ?? false,
-        subscribed: stored?.subscribed ?? base?.subscribed ?? false,
+        saved: stored?.saved ?? base?.saved ?? false,
+        lastPositionMs: storedProgress?.lastPositionMs ?? stored?.lastPositionMs ?? base?.lastPositionMs ?? 0,
+        progressPercent: storedProgress?.progressPercent ?? stored?.progressPercent ?? base?.progressPercent ?? 0,
+        currentStepIndex:
+            storedProgress?.currentStepIndex ?? stored?.currentStepIndex ?? base?.currentStepIndex ?? null,
     }
 }
 
-function updateCommentReplyCounts(comment: CanvasCommentItem): CanvasCommentItem {
+function mergeWorkspaceState(
+    tutorialId: string | number,
+    workspace: CanvasWorkspaceDTO,
+): CanvasWorkspaceDTO {
+    const viewerState = mergeViewerState(tutorialId, workspace.viewerState)
+    const authorState = readStorage<Pick<CanvasAuthorSummary, 'followed' | 'followerCount'>>(
+        authorStateKey(workspace.author.id),
+    )
+
+    return {
+        ...workspace,
+        author: {
+            ...workspace.author,
+            followed: authorState?.followed ?? workspace.author.followed,
+            followerCount: authorState?.followerCount ?? workspace.author.followerCount,
+        },
+        viewerState,
+    }
+}
+
+function updateCommentReplyCounts(comment: CanvasCommentDTO): CanvasCommentDTO {
     const replies = (comment.replies ?? []).map(updateCommentReplyCounts)
     return {
         ...comment,
@@ -116,36 +149,20 @@ function appendReply(
 ): CanvasCommentItem[] {
     return items.map((item) => {
         if (String(item.id) !== String(rootId)) return item
-        return updateCommentReplyCounts({
+        return {
             ...item,
             replies: [...(item.replies ?? []), reply],
-        })
+            replyCount: (item.replies ?? []).length + 1,
+        }
     })
 }
 
-function resolveMockTutorialId(tutorialId: string | number): string | number {
-    return tutorialId || DEFAULT_TUTORIAL_ID
-}
-
-export async function getMockCanvasWorkspace(tutorialId: string | number): Promise<CanvasWorkspaceData> {
-    const data = await fetchJson<WorkspacePayload>(`${MOCK_ROOT}/workspace.json`)
-    const tutorialSource =
-        data.tutorialSource ?? (data.tutorialSourceUrl ? await fetchText(data.tutorialSourceUrl) : '')
-    const viewerState = mergeViewerState(resolveMockTutorialId(tutorialId), data.viewerState)
-    const authorState = readStorage<Pick<CanvasAuthorSummary, 'subscribed' | 'subscriberCount'>>(
-        authorStateKey(data.author.id),
-    )
-
-    return {
-        ...data,
-        author: {
-            ...data.author,
-            subscribed: authorState?.subscribed ?? viewerState?.subscribed ?? data.author.subscribed,
-            subscriberCount: authorState?.subscriberCount ?? data.author.subscriberCount,
-        },
-        viewerState,
-        tutorialSource,
-    }
+export async function getMockCanvasWorkspace(tutorialId: string | number): Promise<CanvasWorkspaceViewModel> {
+    const resolvedTutorialId = resolveMockTutorialId(tutorialId)
+    const workspace = await fetchJson<CanvasWorkspaceDTO>(`${MOCK_ROOT}/workspace.json`)
+    const merged = mergeWorkspaceState(resolvedTutorialId, workspace)
+    const tutorialSource = await fetchText(merged.source.url)
+    return adaptCanvasWorkspace(merged, tutorialSource)
 }
 
 export async function getMockCanvasComments(
@@ -153,20 +170,30 @@ export async function getMockCanvasComments(
     page = 1,
     size = 20,
 ): Promise<CanvasCommentPage> {
-    const base = await fetchJson<CanvasCommentPage>(`${MOCK_ROOT}/comments.json`)
-    const localItems = readStorage<CanvasCommentItem[]>(commentsKey(resolveMockTutorialId(tutorialId))) ?? []
-    const localRootItems = localItems.filter((item) => !item.parentId)
-    const localReplies = localItems.filter((item) => item.parentId && item.rootId)
-    let items = [...localRootItems, ...base.items].map(updateCommentReplyCounts)
+    const resolvedTutorialId = resolveMockTutorialId(tutorialId)
+    const base = await fetchJson<PageResponse<CanvasCommentDTO>>(`${MOCK_ROOT}/comments.json`)
+    const localItems = readStorage<CanvasCommentDTO[]>(commentsKey(resolvedTutorialId)) ?? []
+    const normalizedBase = base.items.map(updateCommentReplyCounts)
+    const dtoPage: PageResponse<CanvasCommentDTO> = {
+        ...base,
+        items: [...localItems, ...normalizedBase],
+        page,
+        size,
+        total: base.total + localItems.filter((item) => !item.parentId).length,
+        hasNext: false,
+    }
+    const adapted = adaptCanvasCommentPage(dtoPage, resolvedTutorialId)
+    const localReplies = adapted.items.filter((item) => item.parentId && item.rootId)
+    let items = adapted.items.filter((item) => !item.parentId)
     for (const reply of localReplies) {
         items = appendReply(items, reply.rootId ?? reply.parentId ?? '', reply)
     }
 
     return {
+        ...adapted,
         items,
-        page,
-        size,
         total: items.length,
+        hasNext: false,
         hasMore: false,
     }
 }
@@ -175,7 +202,11 @@ export async function getMockCanvasMyNote(tutorialId: string | number): Promise<
     const stored = readStorage<CanvasNote>(noteKey(resolveMockTutorialId(tutorialId)))
     if (stored) return stored
 
-    return fetchJson<CanvasNote | null>(`${MOCK_ROOT}/my-note.json`)
+    try {
+        return await fetchJson<CanvasNote | null>('/mock/canvas/my-note.json')
+    } catch {
+        return null
+    }
 }
 
 export async function saveMockCanvasMyNote(
@@ -200,63 +231,111 @@ export async function createMockCanvasComment(
     const page = await getMockCanvasComments(tutorialId)
     const createdAt = new Date().toISOString()
     const rootId = input.parentId ? input.rootId ?? findRootId(page.items, input.parentId) ?? input.parentId : null
-    const comment: CanvasCommentItem = {
+    const dto: CanvasCommentDTO = {
         id: `local-comment-${String(Date.now())}`,
-        tutorialId: resolveMockTutorialId(tutorialId),
         parentId: input.parentId ?? null,
-        rootId,
         content: input.content,
         author: CURRENT_USER,
         createdAt,
-        updatedAt: createdAt,
-        likeCount: 0,
-        liked: false,
         replyCount: 0,
         replies: [],
     }
-
-    const localItems = readStorage<CanvasCommentItem[]>(commentsKey(resolveMockTutorialId(tutorialId))) ?? []
-    writeStorage(commentsKey(resolveMockTutorialId(tutorialId)), [comment, ...localItems])
-    return comment
+    const item = adaptCanvasCommentPage(
+        { items: [dto], page: 1, size: 1, total: 1, hasNext: false },
+        resolveMockTutorialId(tutorialId),
+    ).items[0]!
+    const localItems = readStorage<CanvasCommentDTO[]>(commentsKey(resolveMockTutorialId(tutorialId))) ?? []
+    writeStorage(commentsKey(resolveMockTutorialId(tutorialId)), [{ ...dto, parentId: input.parentId ?? null }, ...localItems])
+    return { ...item, rootId }
 }
 
-export async function toggleMockCanvasLike(
+export async function reportMockCanvasProgress(
     tutorialId: string | number,
-    liked: boolean,
-): Promise<{ liked: boolean; likeCount: number }> {
+    input: { lastPositionMs: number; progressPercent: number; currentStepIndex?: number | null },
+): Promise<CanvasProgressDTO> {
+    const progress: CanvasProgressDTO = {
+        tutorialId: resolveMockTutorialId(tutorialId),
+        lastPositionMs: Math.max(0, Math.round(input.lastPositionMs)),
+        progressPercent: Math.min(Math.max(input.progressPercent, 0), 1),
+        currentStepIndex: input.currentStepIndex ?? null,
+        updatedAt: new Date().toISOString(),
+    }
+    writeStorage(progressKey(resolveMockTutorialId(tutorialId)), progress)
+    return progress
+}
+
+export async function likeMockCanvasTutorial(
+    tutorialId: string | number,
+): Promise<{ tutorialId: string | number; liked: true; likeCount: number }> {
     const workspace = await getMockCanvasWorkspace(tutorialId)
     const baseLiked = workspace.viewerState?.liked ?? false
-    const baseCount = workspace.tutorial.stats.likeCount
-    const likeCount = Math.max(0, baseCount + (liked === baseLiked ? 0 : liked ? 1 : -1))
-    const nextState = { ...(workspace.viewerState ?? { liked: false, favorited: false, subscribed: false }), liked }
+    const likeCount = Math.max(0, workspace.tutorial.stats.likeCount + (baseLiked ? 0 : 1))
+    const nextState = { ...(workspace.viewerState ?? defaultViewerState()), liked: true }
     writeStorage(viewerStateKey(resolveMockTutorialId(tutorialId)), nextState)
-    return { liked, likeCount }
+    return { tutorialId: resolveMockTutorialId(tutorialId), liked: true, likeCount }
 }
 
-export async function toggleMockCanvasFavorite(
+export async function unlikeMockCanvasTutorial(
     tutorialId: string | number,
-    favorited: boolean,
-): Promise<{ favorited: boolean; favoriteCount: number }> {
+): Promise<{ tutorialId: string | number; liked: false; likeCount: number }> {
     const workspace = await getMockCanvasWorkspace(tutorialId)
-    const baseFavorited = workspace.viewerState?.favorited ?? false
-    const baseCount = workspace.tutorial.stats.favoriteCount
-    const favoriteCount = Math.max(0, baseCount + (favorited === baseFavorited ? 0 : favorited ? 1 : -1))
-    const nextState = {
-        ...(workspace.viewerState ?? { liked: false, favorited: false, subscribed: false }),
-        favorited,
-    }
+    const baseLiked = workspace.viewerState?.liked ?? false
+    const likeCount = Math.max(0, workspace.tutorial.stats.likeCount + (baseLiked ? -1 : 0))
+    const nextState = { ...(workspace.viewerState ?? defaultViewerState()), liked: false }
     writeStorage(viewerStateKey(resolveMockTutorialId(tutorialId)), nextState)
-    return { favorited, favoriteCount }
+    return { tutorialId: resolveMockTutorialId(tutorialId), liked: false, likeCount }
 }
 
-export async function toggleMockCanvasSubscribe(
-    authorId: string | number,
-    subscribed: boolean,
-): Promise<{ subscribed: boolean; subscriberCount: number }> {
+export async function saveMockCanvasTutorial(
+    tutorialId: string | number,
+): Promise<{ tutorialId: string | number; saved: true; saveCount: number }> {
+    const workspace = await getMockCanvasWorkspace(tutorialId)
+    const baseSaved = workspace.viewerState?.saved ?? false
+    const saveCount = Math.max(0, workspace.tutorial.stats.saveCount + (baseSaved ? 0 : 1))
+    const nextState = { ...(workspace.viewerState ?? defaultViewerState()), saved: true }
+    writeStorage(viewerStateKey(resolveMockTutorialId(tutorialId)), nextState)
+    return { tutorialId: resolveMockTutorialId(tutorialId), saved: true, saveCount }
+}
+
+export async function unsaveMockCanvasTutorial(
+    tutorialId: string | number,
+): Promise<{ tutorialId: string | number; saved: false; saveCount: number }> {
+    const workspace = await getMockCanvasWorkspace(tutorialId)
+    const baseSaved = workspace.viewerState?.saved ?? false
+    const saveCount = Math.max(0, workspace.tutorial.stats.saveCount + (baseSaved ? -1 : 0))
+    const nextState = { ...(workspace.viewerState ?? defaultViewerState()), saved: false }
+    writeStorage(viewerStateKey(resolveMockTutorialId(tutorialId)), nextState)
+    return { tutorialId: resolveMockTutorialId(tutorialId), saved: false, saveCount }
+}
+
+export async function followMockCanvasAuthor(
+    userId: string | number,
+): Promise<{ userId: string | number; followed: true; followerCount: number }> {
     const workspace = await getMockCanvasWorkspace(DEFAULT_TUTORIAL_ID)
-    const baseSubscribed = workspace.author.subscribed ?? false
-    const baseCount = workspace.author.subscriberCount ?? 0
-    const subscriberCount = Math.max(0, baseCount + (subscribed === baseSubscribed ? 0 : subscribed ? 1 : -1))
-    writeStorage(authorStateKey(authorId), { subscribed, subscriberCount })
-    return { subscribed, subscriberCount }
+    const baseFollowed = workspace.author.followed ?? false
+    const followerCount = Math.max(0, (workspace.author.followerCount ?? 0) + (baseFollowed ? 0 : 1))
+    writeStorage(authorStateKey(userId), { followed: true, followerCount })
+    return { userId, followed: true, followerCount }
+}
+
+export async function unfollowMockCanvasAuthor(
+    userId: string | number,
+): Promise<{ userId: string | number; followed: false; followerCount: number }> {
+    const workspace = await getMockCanvasWorkspace(DEFAULT_TUTORIAL_ID)
+    const baseFollowed = workspace.author.followed ?? false
+    const followerCount = Math.max(0, (workspace.author.followerCount ?? 0) + (baseFollowed ? -1 : 0))
+    writeStorage(authorStateKey(userId), { followed: false, followerCount })
+    return { userId, followed: false, followerCount }
+}
+
+function defaultViewerState() {
+    return {
+        liked: false,
+        saved: false,
+        lastPositionMs: 0,
+        progressPercent: 0,
+        currentStepIndex: null,
+        favorited: false,
+        subscribed: false,
+    }
 }
