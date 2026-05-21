@@ -736,6 +736,14 @@ watch(
     },
 )
 
+watch(
+    () => playerStore.currentTimeMs,
+    (currentTimeMs) => {
+        if (!tutorialStore.tutorialReady || !playerStore.playing || playerStore.lastSeekSource) return
+        tutorialStore.goToStepByTime(currentTimeMs)
+    },
+)
+
 function setActivePage(page: number): void {
     activePage.value = page
     tutorialStore.currentStepIndex = page - 1
