@@ -6,7 +6,6 @@ MEDIA_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 RUN_HLS=0
 HLS_VIDEO_ID=""
-HLS_MEDIA_VERSION=""
 SERVICE_PID=""
 SERVICE_LOG=""
 
@@ -14,7 +13,7 @@ usage() {
     cat <<'USAGE'
 usage:
   bash scripts/media_smoke_test.sh
-  bash scripts/media_smoke_test.sh --run-hls <video_id> <media_version>
+  bash scripts/media_smoke_test.sh --run-hls <video_id>
 USAGE
 }
 
@@ -32,10 +31,9 @@ parse_args() {
     if [[ "$#" -eq 0 ]]; then
         return
     fi
-    if [[ "$#" -eq 3 && "$1" == "--run-hls" ]]; then
+    if [[ "$#" -eq 2 && "$1" == "--run-hls" ]]; then
         RUN_HLS=1
         HLS_VIDEO_ID="$2"
-        HLS_MEDIA_VERSION="$3"
         return
     fi
     usage
@@ -100,8 +98,8 @@ if [[ "${RUN_HLS}" -eq 1 ]]; then
         echo "[media-smoke] heavy HLS input missing: ${INPUT_PATH}" >&2
         exit 1
     fi
-    echo "[media-smoke] running heavy HLS test for ${HLS_VIDEO_ID} ${HLS_MEDIA_VERSION}"
-    go run ./cmd/media_client submit_local_hls "${HLS_VIDEO_ID}" "${HLS_MEDIA_VERSION}"
+    echo "[media-smoke] running heavy HLS test for ${HLS_VIDEO_ID}"
+    go run ./cmd/media_client submit_local_hls "${HLS_VIDEO_ID}"
 fi
 
 echo "[media-smoke] ok"

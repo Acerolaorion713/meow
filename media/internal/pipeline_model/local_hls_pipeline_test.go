@@ -3,10 +3,7 @@ package pipeline_model
 import "testing"
 
 func TestNewLocalHlsPipelinePlanUsesFixedStageOrder(t *testing.T) {
-	plan := NewLocalHlsPipelinePlan("pipeline-local", "1111", "v1")
-	if plan.MediaVersion != "v1" {
-		t.Fatalf("plan.MediaVersion = %q, want v1", plan.MediaVersion)
-	}
+	plan := NewLocalHlsPipelinePlan("pipeline-local", "1111")
 	if plan.SourceObject.Bucket == "" || plan.SourceObject.Key == "" {
 		t.Fatalf("source object is empty: %+v", plan.SourceObject)
 	}
@@ -27,7 +24,7 @@ func TestNewLocalHlsPipelinePlanUsesFixedStageOrder(t *testing.T) {
 		STAGE_TYPE_EXTRACT_DEFAULT_COVER,
 		STAGE_TYPE_EXTRACT_TIMELINE_FRAMES,
 		STAGE_TYPE_VERIFY_MEDIA_OUTPUTS,
-		STAGE_TYPE_PUBLISH_MEDIA_VERSION,
+		STAGE_TYPE_PUBLISH_OUTPUTS,
 	}
 	wantDependsOn := [][]string{
 		nil,
@@ -65,7 +62,11 @@ func TestNewLocalHlsPipelinePlanUsesFixedStageOrder(t *testing.T) {
 }
 
 func TestNewLocalHlsPipelinePlanWithOptionsIncludesParseSubtitle(t *testing.T) {
-	plan := NewLocalHlsPipelinePlanWithOptions("pipeline-local-sub", "1111", "v1", LocalHlsPipelinePlanOptions{IncludeParseSubtitle: true})
+	plan := NewLocalHlsPipelinePlanWithOptions("pipeline-local-sub", "1111", LocalHlsPipelinePlanOptions{
+		SubtitleInputs: []SubtitleInput{
+			{Language: "zh", Bucket: "private", Key: "videos/1111/raw/subtitles/zh.srt", Format: "srt"},
+		},
+	})
 	foundSubtitle := false
 	for _, stage := range plan.Stages {
 		if stage.Type == STAGE_TYPE_PARSE_SUBTITLE {

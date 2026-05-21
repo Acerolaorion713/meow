@@ -40,10 +40,10 @@ func main() {
 			os.Exit(1)
 		}
 	case "run_local_hls_pipeline":
-		if len(os.Args) != 4 {
+		if len(os.Args) != 3 {
 			exitWithUsage()
 		}
-		if err := runLocalHlsPipeline(os.Args[2], os.Args[3]); err != nil {
+		if err := runLocalHlsPipeline(os.Args[2]); err != nil {
 			fmt.Fprintf(os.Stderr, "%v\n", err)
 			os.Exit(1)
 		}
@@ -104,7 +104,7 @@ func runMockPipeline() error {
 	return nil
 }
 
-func runLocalHlsPipeline(videoID string, mediaVersion string) error {
+func runLocalHlsPipeline(videoID string) error {
 	mediaConfig := config.Load()
 	if _, err := media_storage.Initialize(mediaConfig.Storage); err != nil {
 		return err
@@ -117,8 +117,8 @@ func runLocalHlsPipeline(videoID string, mediaVersion string) error {
 	defer store.Close()
 
 	pipelineID := fmt.Sprintf("local-hls-%d", time.Now().UTC().UnixNano())
-	plan := pipeline_model.NewLocalHlsPipelinePlan(pipelineID, videoID, mediaVersion)
-	paths := media_storage.NewMediaWorkspacePaths(mediaConfig.Storage, pipelineID, videoID, mediaVersion)
+	plan := pipeline_model.NewLocalHlsPipelinePlan(pipelineID, videoID)
+	paths := media_storage.NewMediaWorkspacePaths(mediaConfig.Storage, pipelineID, videoID)
 	reporter := progress_reporter.NewProgressReporter(store)
 	scheduler := stage_scheduler.NewStageScheduler()
 	executor := stage_executor.NewLocalStageExecutor(store, reporter, stage_executor.LocalStageExecutorConfig{
@@ -272,7 +272,7 @@ func stageNameFromID(stageID string) string {
 		pipeline_model.STAGE_TYPE_PREPARE_WORKSPACE,
 		pipeline_model.STAGE_TYPE_TRANSCODE_HLS_720P,
 		pipeline_model.STAGE_TYPE_VERIFY_MEDIA_OUTPUTS,
-		pipeline_model.STAGE_TYPE_PUBLISH_MEDIA_VERSION,
+		pipeline_model.STAGE_TYPE_PUBLISH_OUTPUTS,
 	} {
 		suffix := "-" + string(stageType)
 		if strings.HasSuffix(stageID, suffix) {
@@ -286,7 +286,7 @@ func exitWithUsage() {
 	fmt.Fprintln(os.Stderr, "usage:")
 	fmt.Fprintln(os.Stderr, "  go run ./cmd/media_dev run_mock_pipeline")
 	fmt.Fprintln(os.Stderr, "  go run ./cmd/media_dev list_pipeline_events <pipeline_id>")
-	fmt.Fprintln(os.Stderr, "  go run ./cmd/media_dev run_local_hls_pipeline <video_id> <media_version>")
+	fmt.Fprintln(os.Stderr, "  go run ./cmd/media_dev run_local_hls_pipeline <video_id>")
 	fmt.Fprintln(os.Stderr, "  go run ./cmd/media_dev recover_pipelines")
 	os.Exit(2)
 }

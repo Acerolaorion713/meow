@@ -14,7 +14,7 @@ func TestSaveAndGetPipelinePlanPersistsMetadata(t *testing.T) {
 	}
 	defer store.Close()
 
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-plan-1", "1111", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-plan-1", "1111")
 	plan.SourceObject = pipeline_model.ObjectRef{Bucket: "private", Key: "videos/1111/raw/source.mp4"}
 	plan.OutputObject = pipeline_model.ObjectRef{Bucket: "public", Prefix: "videos/1111/"}
 	plan.Stages[0].Config = map[string]string{"probe_mode": "quick"}
@@ -27,7 +27,7 @@ func TestSaveAndGetPipelinePlanPersistsMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetPipelinePlan() error = %v", err)
 	}
-	if restored.VideoID != plan.VideoID || restored.MediaVersion != plan.MediaVersion {
+	if restored.VideoID != plan.VideoID {
 		t.Fatalf("restored identity mismatch: %+v", restored)
 	}
 	if restored.SourceObject.Bucket != "private" || restored.SourceObject.Key != "videos/1111/raw/source.mp4" {

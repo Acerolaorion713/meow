@@ -54,31 +54,28 @@ func buildRequest(args []string) (*media_proto.MediaRpcRequest, error) {
 
 	switch args[1] {
 	case "submit_local_hls":
-		if len(args) != 4 {
+		if len(args) != 3 {
 			return nil, usage()
 		}
 		request.Operation = media_rpc.OperationSubmitLocalHlsPipeline
 		request.SubmitLocalHlsPipeline = &media_proto.SubmitLocalHlsPipelineRequest{
-			VideoId:      args[2],
-			MediaVersion: args[3],
+			VideoId: args[2],
 		}
 	case "submit_pipeline":
-		if len(args) != 8 {
+		if len(args) != 7 {
 			return nil, usage()
 		}
 		videoID := args[2]
-		mediaVersion := args[3]
-		sourceBucket := args[4]
-		sourceKey := args[5]
-		outputBucket := args[6]
-		outputPrefix := args[7]
+		sourceBucket := args[3]
+		sourceKey := args[4]
+		outputBucket := args[5]
+		outputPrefix := args[6]
 		pipelineID := fmt.Sprintf("pipeline-%d", time.Now().UTC().UnixNano())
 		request.Operation = media_rpc.OperationSubmitPipeline
 		request.SubmitPipeline = &media_proto.SubmitPipelineRequest{
 			Plan: &media_proto.PipelinePlan{
-				PipelineId:   pipelineID,
-				VideoId:      videoID,
-				MediaVersion: mediaVersion,
+				PipelineId: pipelineID,
+				VideoId:    videoID,
 				SourceObject: &media_proto.ObjectRef{
 					Bucket: sourceBucket,
 					Key:    sourceKey,
@@ -124,8 +121,8 @@ func buildRequest(args []string) (*media_proto.MediaRpcRequest, error) {
 						Config:    &media_proto.StageConfig{Fields: map[string]string{}},
 					},
 					{
-						StageId:   pipelineID + "-publish_media_version",
-						StageType: "publish_media_version",
+						StageId:   pipelineID + "-publish_outputs",
+						StageType: "publish_outputs",
 						DependsOn: []string{pipelineID + "-verify_media_outputs"},
 						Config:    &media_proto.StageConfig{Fields: map[string]string{}},
 					},
@@ -246,8 +243,8 @@ func printResponse(response *media_proto.MediaRpcResponse) error {
 
 func usage() error {
 	return fmt.Errorf(`usage:
- go run ./cmd/media_client submit_local_hls 1111 v1
-  go run ./cmd/media_client submit_pipeline 1111 v1 private videos/1111/raw/source.mp4 public videos/1111/
+ go run ./cmd/media_client submit_local_hls 1111
+  go run ./cmd/media_client submit_pipeline 1111 private videos/1111/raw/source.mp4 public videos/1111/
   go run ./cmd/media_client get_pipeline_status <pipeline_id>
   go run ./cmd/media_client list_pipeline_events <pipeline_id>
   go run ./cmd/media_client recover_pipelines

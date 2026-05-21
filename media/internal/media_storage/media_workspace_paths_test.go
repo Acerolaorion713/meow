@@ -12,7 +12,7 @@ func TestNewMediaWorkspacePathsBuildsRuntimePaths(t *testing.T) {
 		InputsPath:     filepath.Join(".runtime", "inputs"),
 		WorkspacesPath: filepath.Join(".runtime", "workspaces"),
 		ObjectsPath:    filepath.Join(".runtime", "objects"),
-	}, "pipeline-1", "1111", "v1")
+	}, "pipeline-1", "1111")
 
 	if paths.InputSourcePath != ".runtime/inputs/videos/1111/raw/source.mp4" {
 		t.Fatalf("InputSourcePath = %q", paths.InputSourcePath)
@@ -32,7 +32,7 @@ func TestNewMediaWorkspacePathsBuildsRuntimePaths(t *testing.T) {
 	if paths.WorkspaceFramePattern != ".runtime/workspaces/pipeline-1/output/frames/frame_%06d.jpg" {
 		t.Fatalf("WorkspaceFramePattern = %q", paths.WorkspaceFramePattern)
 	}
-	if paths.WorkspaceSubtitleVttPath != ".runtime/workspaces/pipeline-1/output/subtitles/zh.vtt" {
-		t.Fatalf("WorkspaceSubtitleVttPath = %q", paths.WorkspaceSubtitleVttPath)
+	if paths.WorkspaceSubtitleVttPath("zh") != ".runtime/workspaces/pipeline-1/output/subtitles/zh.vtt" {
+		t.Fatalf("WorkspaceSubtitleVttPath = %q", paths.WorkspaceSubtitleVttPath("zh"))
 	}
 }

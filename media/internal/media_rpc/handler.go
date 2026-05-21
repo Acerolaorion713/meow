@@ -124,7 +124,7 @@ func (h *Handler) handleSubmitLocalHlsPipeline(response *media_proto.MediaRpcRes
 		return fail(response, "video_id is required")
 	}
 	pipelineID := fmt.Sprintf("local-hls-%d", h.now().UnixNano())
-	plan := pipeline_model.NewLocalHlsPipelinePlan(pipelineID, request.GetVideoId(), request.GetMediaVersion())
+	plan := pipeline_model.NewLocalHlsPipelinePlan(pipelineID, request.GetVideoId())
 	pipeline, err := h.submitPipeline(plan)
 	if err != nil {
 		return fail(response, err.Error())
@@ -351,9 +351,8 @@ func pipelinePlanFromProto(plan *media_proto.PipelinePlan) (pipeline_model.Pipel
 	}
 
 	return pipeline_model.PipelinePlan{
-		PipelineID:   plan.GetPipelineId(),
-		VideoID:      plan.GetVideoId(),
-		MediaVersion: plan.GetMediaVersion(),
+		PipelineID: plan.GetPipelineId(),
+		VideoID:    plan.GetVideoId(),
 		SourceObject: pipeline_model.ObjectRef{
 			Bucket: sourceObject.GetBucket(),
 			Key:    sourceObject.GetKey(),
@@ -362,6 +361,23 @@ func pipelinePlanFromProto(plan *media_proto.PipelinePlan) (pipeline_model.Pipel
 			Bucket: outputObject.GetBucket(),
 			Prefix: outputObject.GetPrefix(),
 		},
-		Stages: stages,
+		Stages:         stages,
+		SubtitleInputs: subtitleInputsFromProto(plan.GetSubtitleInputs()),
 	}, nil
+}
+
+func subtitleInputsFromProto(protoInputs []*media_proto.SubtitleInput) []pipeline_model.SubtitleInput {
+	inputs := make([]pipeline_model.SubtitleInput, 0, len(protoInputs))
+	for _, item := range protoInputs {
+		if item == nil {
+			continue
+		}
+		inputs = append(inputs, pipeline_model.SubtitleInput{
+			Language: item.GetLanguage(),
+			Bucket:   item.GetBucket(),
+			Key:      item.GetKey(),
+			Format:   item.GetFormat(),
+		})
+	}
+	return inputs
 }

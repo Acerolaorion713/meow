@@ -39,22 +39,28 @@ const (
 	STAGE_TYPE_EXTRACT_TIMELINE_FRAMES StageType = "extract_timeline_frames"
 	STAGE_TYPE_PARSE_SUBTITLE          StageType = "parse_subtitle"
 	STAGE_TYPE_VERIFY_MEDIA_OUTPUTS    StageType = "verify_media_outputs"
-	STAGE_TYPE_PUBLISH_MEDIA_VERSION   StageType = "publish_media_version"
 )
 
 type PipelinePlan struct {
-	PipelineID   string
-	VideoID      string
-	MediaVersion string
-	SourceObject ObjectRef
-	OutputObject ObjectRef
-	Stages       []PipelineStage
+	PipelineID     string
+	VideoID        string
+	SourceObject   ObjectRef
+	OutputObject   ObjectRef
+	SubtitleInputs []SubtitleInput
+	Stages         []PipelineStage
 }
 
 type ObjectRef struct {
 	Bucket string
 	Key    string
 	Prefix string
+}
+
+type SubtitleInput struct {
+	Language string
+	Bucket   string
+	Key      string
+	Format   string
 }
 
 type Pipeline struct {
@@ -131,15 +137,15 @@ func NewMockPipelinePlan(pipelineID string) PipelinePlan {
 	}
 }
 
-func NewLocalHlsPipelinePlan(pipelineID string, videoID string, mediaVersion string) PipelinePlan {
-	return NewLocalHlsPipelinePlanWithOptions(pipelineID, videoID, mediaVersion, LocalHlsPipelinePlanOptions{})
+func NewLocalHlsPipelinePlan(pipelineID string, videoID string) PipelinePlan {
+	return NewLocalHlsPipelinePlanWithOptions(pipelineID, videoID, LocalHlsPipelinePlanOptions{})
 }
 
 type LocalHlsPipelinePlanOptions struct {
-	IncludeParseSubtitle bool
+	SubtitleInputs []SubtitleInput
 }
 
-func NewLocalHlsPipelinePlanWithOptions(pipelineID string, videoID string, mediaVersion string, options LocalHlsPipelinePlanOptions) PipelinePlan {
+func NewLocalHlsPipelinePlanWithOptions(pipelineID string, videoID string, options LocalHlsPipelinePlanOptions) PipelinePlan {
 	stages := []PipelineStage{
 		{
 			StageID:    pipelineID + "-prepare_workspace",
@@ -186,15 +192,19 @@ func NewLocalHlsPipelinePlanWithOptions(pipelineID string, videoID string, media
 		pipelineID + "-extract_default_cover",
 		pipelineID + "-extract_timeline_frames",
 	}
-	if options.IncludeParseSubtitle {
-		subtitleID := pipelineID + "-parse_subtitle"
+	subtitleInputs := make([]SubtitleInput, 0, len(options.SubtitleInputs))
+	for _, subtitle := range options.SubtitleInputs {
+		subtitleInputs = append(subtitleInputs, subtitle)
+		subtitleID := pipelineID + "-parse_subtitle-" + subtitle.Language
 		stages = append(stages, PipelineStage{
 			StageID:    subtitleID,
 			PipelineID: pipelineID,
 			Type:       STAGE_TYPE_PARSE_SUBTITLE,
 			Status:     STAGE_STATUS_PENDING,
 			DependsOn:  []string{pipelineID + "-prepare_workspace"},
-			Config:     map[string]string{},
+			Config: map[string]string{
+				"subtitle_language": subtitle.Language,
+			},
 		})
 		verifyDependsOn = append(verifyDependsOn, subtitleID)
 	}
@@ -208,18 +218,17 @@ func NewLocalHlsPipelinePlanWithOptions(pipelineID string, videoID string, media
 			Config:     map[string]string{},
 		},
 		PipelineStage{
-			StageID:    pipelineID + "-publish_media_version",
+			StageID:    pipelineID + "-publish_outputs",
 			PipelineID: pipelineID,
-			Type:       STAGE_TYPE_PUBLISH_MEDIA_VERSION,
+			Type:       STAGE_TYPE_PUBLISH_OUTPUTS,
 			Status:     STAGE_STATUS_PENDING,
 			DependsOn:  []string{pipelineID + "-verify_media_outputs"},
 			Config:     map[string]string{},
 		},
 	)
 	return PipelinePlan{
-		PipelineID:   pipelineID,
-		VideoID:      videoID,
-		MediaVersion: mediaVersion,
+		PipelineID: pipelineID,
+		VideoID:    videoID,
 		SourceObject: ObjectRef{
 			Bucket: "private",
 			Key:    "videos/" + videoID + "/raw/source.mp4",
@@ -228,6 +237,7 @@ func NewLocalHlsPipelinePlanWithOptions(pipelineID string, videoID string, media
 			Bucket: "public",
 			Prefix: "videos/" + videoID + "/",
 		},
-		Stages: stages,
+		SubtitleInputs: subtitleInputs,
+		Stages:         stages,
 	}
 }

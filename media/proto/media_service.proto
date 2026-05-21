@@ -29,7 +29,6 @@ message MediaRpcResponse {
 
 message SubmitLocalHlsPipelineRequest {
   string video_id = 1;
-  string media_version = 2;
 }
 
 message SubmitLocalHlsPipelineResponse {
@@ -49,10 +48,10 @@ message SubmitPipelineResponse {
 message PipelinePlan {
   string pipeline_id = 1;
   string video_id = 2;
-  string media_version = 3;
-  ObjectRef source_object = 4;
-  ObjectRef output_object = 5;
-  repeated PipelineStagePlan stages = 6;
+  ObjectRef source_object = 3;
+  ObjectRef output_object = 4;
+  repeated PipelineStagePlan stages = 5;
+  repeated SubtitleInput subtitle_inputs = 6;
 }
 
 message PipelineStagePlan {
@@ -70,6 +69,13 @@ message ObjectRef {
 
 message StageConfig {
   map<string, string> fields = 1;
+}
+
+message SubtitleInput {
+  string language = 1;
+  string bucket = 2;
+  string key = 3;
+  string format = 4;
 }
 
 message GetPipelineStatusRequest {

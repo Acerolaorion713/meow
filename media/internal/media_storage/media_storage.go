@@ -12,5 +12,5 @@ type MediaStorage interface {
 	GetWorkspacePaths(plan pipeline_model.PipelinePlan) MediaWorkspacePaths
 	ReadProbeInfo(ctx context.Context, plan pipeline_model.PipelinePlan) (ffmpeg_executor.ProbeInfo, error)
 	VerifyMediaOutputs(ctx context.Context, plan pipeline_model.PipelinePlan) error
-	PublishMediaVersion(ctx context.Context, plan pipeline_model.PipelinePlan) error
+	PublishOutputs(ctx context.Context, plan pipeline_model.PipelinePlan) error
 }

@@ -82,11 +82,10 @@ func (s *SQLitePipelineStore) SavePipeline(plan pipeline_model.PipelinePlan) (pi
 	}
 
 	_, err = tx.Exec(
-		`INSERT INTO pipelines (pipeline_id, status, video_id, media_version, source_object, output_object, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO pipelines (pipeline_id, status, video_id, source_object, output_object, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		pipeline.PipelineID,
 		pipeline.Status,
 		plan.VideoID,
-		plan.MediaVersion,
 		sourceObjectJSON,
 		outputObjectJSON,
 		formatTime(pipeline.CreatedAt),
@@ -146,7 +145,7 @@ func (s *SQLitePipelineStore) SavePipeline(plan pipeline_model.PipelinePlan) (pi
 
 func (s *SQLitePipelineStore) GetPipelinePlan(pipelineID string) (pipeline_model.PipelinePlan, error) {
 	row := s.db.QueryRow(
-		`SELECT pipeline_id, video_id, media_version, source_object, output_object
+		`SELECT pipeline_id, video_id, source_object, output_object
 		 FROM pipelines
 		 WHERE pipeline_id = ?`,
 		pipelineID,
@@ -158,7 +157,6 @@ func (s *SQLitePipelineStore) GetPipelinePlan(pipelineID string) (pipeline_model
 	if err := row.Scan(
 		&plan.PipelineID,
 		&plan.VideoID,
-		&plan.MediaVersion,
 		&sourceObjectJSON,
 		&outputObjectJSON,
 	); err != nil {
@@ -469,7 +467,6 @@ func (s *SQLitePipelineStore) createTables() error {
 			pipeline_id TEXT PRIMARY KEY,
 			status TEXT NOT NULL,
 			video_id TEXT NOT NULL DEFAULT '',
-			media_version TEXT NOT NULL DEFAULT '',
 			source_object TEXT NOT NULL DEFAULT '{}',
 			output_object TEXT NOT NULL DEFAULT '{}',
 			created_at TEXT NOT NULL,
@@ -513,7 +510,6 @@ func (s *SQLitePipelineStore) createTables() error {
 func (s *SQLitePipelineStore) ensureSchemaColumns() error {
 	pipelineColumns := map[string]string{
 		"video_id":      "TEXT NOT NULL DEFAULT ''",
-		"media_version": "TEXT NOT NULL DEFAULT ''",
 		"source_object": "TEXT NOT NULL DEFAULT '{}'",
 		"output_object": "TEXT NOT NULL DEFAULT '{}'",
 		"started_at":    "TEXT",

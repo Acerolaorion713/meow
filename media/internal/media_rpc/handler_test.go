@@ -37,7 +37,7 @@ func TestSubmitPipelineReturnsQueued(t *testing.T) {
 		return pipeline_model.Pipeline{PipelineID: plan.PipelineID, Status: pipeline_model.PIPELINE_STATUS_QUEUED}, nil
 	}}
 
-	response := handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-1", Operation: OperationSubmitPipeline, SubmitPipeline: &media_proto.SubmitPipelineRequest{Plan: localHlsProtoPlan("pipeline-001", "1111", "v1")}})
+	response := handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-1", Operation: OperationSubmitPipeline, SubmitPipeline: &media_proto.SubmitPipelineRequest{Plan: localHlsProtoPlan("pipeline-001", "1111")}})
 	if !response.GetOk() {
 		t.Fatalf("ok = false: %s", response.GetErrorMessage())
 	}
@@ -56,7 +56,7 @@ func TestSubmitLocalHlsReturnsQueued(t *testing.T) {
 		return pipeline_model.Pipeline{PipelineID: plan.PipelineID, Status: pipeline_model.PIPELINE_STATUS_QUEUED}, nil
 	}}
 
-	response := handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-1", Operation: OperationSubmitLocalHlsPipeline, SubmitLocalHlsPipeline: &media_proto.SubmitLocalHlsPipelineRequest{VideoId: "1111", MediaVersion: "v1"}})
+	response := handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-1", Operation: OperationSubmitLocalHlsPipeline, SubmitLocalHlsPipeline: &media_proto.SubmitLocalHlsPipelineRequest{VideoId: "1111"}})
 	if !response.GetOk() {
 		t.Fatalf("ok = false: %s", response.GetErrorMessage())
 	}
@@ -70,7 +70,7 @@ func TestSubmitLocalHlsDisabledForNonLocalBackend(t *testing.T) {
 	handler.allowSubmitLocalHls = false
 	response := handler.Handle(&media_proto.MediaRpcRequest{
 		RequestId: "request-1", Operation: OperationSubmitLocalHlsPipeline,
-		SubmitLocalHlsPipeline: &media_proto.SubmitLocalHlsPipelineRequest{VideoId: "1111", MediaVersion: "v1"},
+		SubmitLocalHlsPipeline: &media_proto.SubmitLocalHlsPipelineRequest{VideoId: "1111"},
 	})
 	if response.GetOk() || response.GetErrorMessage() == "" {
 		t.Fatalf("expected explicit submit_local_hls rejection: %+v", response)
@@ -85,11 +85,11 @@ func TestSubmitEntrypointsShareSubmitPipelineFlow(t *testing.T) {
 		return pipeline_model.Pipeline{PipelineID: plan.PipelineID, Status: pipeline_model.PIPELINE_STATUS_QUEUED}, nil
 	}}
 
-	localResponse := handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-local", Operation: OperationSubmitLocalHlsPipeline, SubmitLocalHlsPipeline: &media_proto.SubmitLocalHlsPipelineRequest{VideoId: "1111", MediaVersion: "v1"}})
+	localResponse := handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-local", Operation: OperationSubmitLocalHlsPipeline, SubmitLocalHlsPipeline: &media_proto.SubmitLocalHlsPipelineRequest{VideoId: "1111"}})
 	if !localResponse.GetOk() {
 		t.Fatalf("local submit failed: %s", localResponse.GetErrorMessage())
 	}
-	formalResponse := handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-formal", Operation: OperationSubmitPipeline, SubmitPipeline: &media_proto.SubmitPipelineRequest{Plan: localHlsProtoPlan("pipeline-formal-1", "1111", "v1")}})
+	formalResponse := handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-formal", Operation: OperationSubmitPipeline, SubmitPipeline: &media_proto.SubmitPipelineRequest{Plan: localHlsProtoPlan("pipeline-formal-1", "1111")}})
 	if !formalResponse.GetOk() {
 		t.Fatalf("formal submit failed: %s", formalResponse.GetErrorMessage())
 	}
@@ -112,11 +112,11 @@ func TestConcurrentSubmitDoesNotSerializeHandler(t *testing.T) {
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		_ = handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-1", Operation: OperationSubmitLocalHlsPipeline, SubmitLocalHlsPipeline: &media_proto.SubmitLocalHlsPipelineRequest{VideoId: "1111", MediaVersion: "v1"}})
+		_ = handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-1", Operation: OperationSubmitLocalHlsPipeline, SubmitLocalHlsPipeline: &media_proto.SubmitLocalHlsPipelineRequest{VideoId: "1111"}})
 	}()
 	go func() {
 		defer wg.Done()
-		_ = handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-2", Operation: OperationSubmitPipeline, SubmitPipeline: &media_proto.SubmitPipelineRequest{Plan: localHlsProtoPlan("pipeline-002", "1111", "v1")}})
+		_ = handler.Handle(&media_proto.MediaRpcRequest{RequestId: "request-2", Operation: OperationSubmitPipeline, SubmitPipeline: &media_proto.SubmitPipelineRequest{Plan: localHlsProtoPlan("pipeline-002", "1111")}})
 	}()
 
 	<-started
@@ -128,7 +128,7 @@ func TestConcurrentSubmitDoesNotSerializeHandler(t *testing.T) {
 func TestGetPipelineStatusAndEvents(t *testing.T) {
 	handler := newTestHandler(t)
 	pipelineID := "pipeline-events-1"
-	savePlan(t, handler.store, pipeline_model.NewLocalHlsPipelinePlan(pipelineID, "1111", "v1"))
+	savePlan(t, handler.store, pipeline_model.NewLocalHlsPipelinePlan(pipelineID, "1111"))
 	if err := handler.store.AppendPipelineEvent(pipeline_model.PipelineEvent{EventID: "event-1", PipelineID: pipelineID, StageID: pipelineID + "-probe_source", EventType: "stage_progress", Message: "progress", Progress: 42, CreatedAt: time.Date(2026, 5, 10, 1, 2, 3, 0, time.UTC)}); err != nil {
 		t.Fatalf("AppendPipelineEvent() error = %v", err)
 	}
@@ -145,7 +145,7 @@ func TestGetPipelineStatusAndEvents(t *testing.T) {
 
 func TestCancelQueuedPipeline(t *testing.T) {
 	handler := newTestHandler(t)
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-cancel-queued", "1111", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-cancel-queued", "1111")
 	if _, err := handler.store.SavePipeline(plan); err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func TestCancelQueuedPipeline(t *testing.T) {
 
 func TestCancelRunningPipelineAndRepeatedCancel(t *testing.T) {
 	handler := newTestHandler(t)
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-cancel-running", "1111", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-cancel-running", "1111")
 	if _, err := handler.store.SavePipeline(plan); err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestCancelRunningPipelineAndRepeatedCancel(t *testing.T) {
 
 func TestCancelTerminalAndUnknownPipeline(t *testing.T) {
 	handler := newTestHandler(t)
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-cancel-terminal", "1111", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-cancel-terminal", "1111")
 	if _, err := handler.store.SavePipeline(plan); err != nil {
 		t.Fatal(err)
 	}
@@ -253,11 +253,10 @@ func savePlan(t *testing.T, store pipeline_store.PipelineStore, plan pipeline_mo
 	}
 }
 
-func localHlsProtoPlan(pipelineID string, videoID string, mediaVersion string) *media_proto.PipelinePlan {
+func localHlsProtoPlan(pipelineID string, videoID string) *media_proto.PipelinePlan {
 	return &media_proto.PipelinePlan{
 		PipelineId:   pipelineID,
 		VideoId:      videoID,
-		MediaVersion: mediaVersion,
 		SourceObject: &media_proto.ObjectRef{Bucket: "private", Key: "videos/" + videoID + "/raw/source.mp4"},
 		OutputObject: &media_proto.ObjectRef{Bucket: "public", Prefix: "videos/" + videoID + "/"},
 		Stages: []*media_proto.PipelineStagePlan{
@@ -267,7 +266,7 @@ func localHlsProtoPlan(pipelineID string, videoID string, mediaVersion string) *
 			{StageId: pipelineID + "-extract_default_cover", StageType: string(pipeline_model.STAGE_TYPE_EXTRACT_DEFAULT_COVER), DependsOn: []string{pipelineID + "-probe_source"}, Config: &media_proto.StageConfig{Fields: map[string]string{}}},
 			{StageId: pipelineID + "-extract_timeline_frames", StageType: string(pipeline_model.STAGE_TYPE_EXTRACT_TIMELINE_FRAMES), DependsOn: []string{pipelineID + "-probe_source"}, Config: &media_proto.StageConfig{Fields: map[string]string{}}},
 			{StageId: pipelineID + "-verify_media_outputs", StageType: string(pipeline_model.STAGE_TYPE_VERIFY_MEDIA_OUTPUTS), DependsOn: []string{pipelineID + "-transcode_hls_720p", pipelineID + "-extract_default_cover", pipelineID + "-extract_timeline_frames"}, Config: &media_proto.StageConfig{Fields: map[string]string{}}},
-			{StageId: pipelineID + "-publish_media_version", StageType: string(pipeline_model.STAGE_TYPE_PUBLISH_MEDIA_VERSION), DependsOn: []string{pipelineID + "-verify_media_outputs"}, Config: &media_proto.StageConfig{Fields: map[string]string{}}},
+			{StageId: pipelineID + "-publish_outputs", StageType: string(pipeline_model.STAGE_TYPE_PUBLISH_OUTPUTS), DependsOn: []string{pipelineID + "-verify_media_outputs"}, Config: &media_proto.StageConfig{Fields: map[string]string{}}},
 		},
 	}
 }
