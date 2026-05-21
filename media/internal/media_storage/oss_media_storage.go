@@ -116,6 +116,11 @@ func (s *OssMediaStorage) PublishOutputs(ctx context.Context, plan pipeline_mode
 	if plan.OutputObject.Bucket == "" || plan.OutputObject.Prefix == "" {
 		return fmt.Errorf("output_object.bucket and output_object.prefix are required")
 	}
+	expectedPrefix := normalizeObjectPrefix(s.keyBuilder.buildOutputPrefix(plan.VideoID))
+	actualPrefix := normalizeObjectPrefix(plan.OutputObject.Prefix)
+	if actualPrefix == "" || actualPrefix != expectedPrefix {
+		return fmt.Errorf("output_object.prefix mismatch: expected=%s actual=%s", expectedPrefix, actualPrefix)
+	}
 	paths := s.GetWorkspacePaths(plan)
 	if _, err := os.Stat(paths.WorkspacePlaylistPath); err != nil {
 		return err
@@ -172,4 +177,23 @@ func (s *OssMediaStorage) PublishOutputs(ctx context.Context, plan pipeline_mode
 		}
 	}
 	return nil
+}
+
+func normalizeObjectPrefix(prefix string) string {
+	trimmed := strings.TrimSpace(prefix)
+	if trimmed == "" {
+		return ""
+	}
+	parts := strings.Split(trimmed, "/")
+	normalized := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if part == "" {
+			continue
+		}
+		normalized = append(normalized, part)
+	}
+	if len(normalized) == 0 {
+		return ""
+	}
+	return strings.Join(normalized, "/") + "/"
 }
