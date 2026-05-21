@@ -10,9 +10,8 @@ message MediaRpcRequest {
   SubmitLocalHlsPipelineRequest submit_local_hls_pipeline = 3;
   GetPipelineStatusRequest get_pipeline_status = 4;
   ListPipelineEventsRequest list_pipeline_events = 5;
-  RecoverPipelinesRequest recover_pipelines = 6;
-  SubmitPipelineRequest submit_pipeline = 7;
-  CancelPipelineRequest cancel_pipeline = 8;
+  SubmitPipelineRequest submit_pipeline = 6;
+  CancelPipelineRequest cancel_pipeline = 7;
 }
 
 message MediaRpcResponse {
@@ -22,9 +21,8 @@ message MediaRpcResponse {
   SubmitLocalHlsPipelineResponse submit_local_hls_pipeline = 4;
   GetPipelineStatusResponse get_pipeline_status = 5;
   ListPipelineEventsResponse list_pipeline_events = 6;
-  RecoverPipelinesResponse recover_pipelines = 7;
-  SubmitPipelineResponse submit_pipeline = 8;
-  CancelPipelineResponse cancel_pipeline = 9;
+  SubmitPipelineResponse submit_pipeline = 7;
+  CancelPipelineResponse cancel_pipeline = 8;
 }
 
 message SubmitLocalHlsPipelineRequest {
@@ -121,13 +119,6 @@ message PipelineEventInfo {
   string message = 5;
   int32 progress = 6;
   string created_at = 7;
-}
-
-message RecoverPipelinesRequest {}
-
-message RecoverPipelinesResponse {
-  int32 recovered_pipelines = 1;
-  int32 recovered_stages = 2;
 }
 
 message CancelPipelineRequest {

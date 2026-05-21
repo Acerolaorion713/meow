@@ -6,7 +6,6 @@ import (
 
 	"github.com/Aromatic05/Meow/media/internal/media_proto"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
-	"github.com/Aromatic05/Meow/media/internal/pipeline_recovery"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_store"
 	"github.com/Aromatic05/Meow/media/internal/progress_reporter"
 )
@@ -16,7 +15,6 @@ const (
 	OperationSubmitPipeline         = "submit_pipeline"
 	OperationGetPipelineStatus      = "get_pipeline_status"
 	OperationListPipelineEvents     = "list_pipeline_events"
-	OperationRecoverPipelines       = "recover_pipelines"
 	OperationCancelPipeline         = "cancel_pipeline"
 )
 
@@ -79,8 +77,6 @@ func (h *Handler) Handle(request *media_proto.MediaRpcRequest) *media_proto.Medi
 		return h.handleGetPipelineStatus(response, request.GetGetPipelineStatus())
 	case OperationListPipelineEvents:
 		return h.handleListPipelineEvents(response, request.GetListPipelineEvents())
-	case OperationRecoverPipelines:
-		return h.handleRecoverPipelines(response)
 	case OperationCancelPipeline:
 		return h.handleCancelPipeline(response, request.GetCancelPipeline())
 	default:
@@ -220,20 +216,6 @@ func (h *Handler) handleListPipelineEvents(response *media_proto.MediaRpcRespons
 	response.Ok = true
 	response.ListPipelineEvents = &media_proto.ListPipelineEventsResponse{
 		Events: eventResponses(events),
-	}
-	return response
-}
-
-func (h *Handler) handleRecoverPipelines(response *media_proto.MediaRpcResponse) *media_proto.MediaRpcResponse {
-	result, err := pipeline_recovery.RecoverInterrupted(h.store, h.reporter)
-	if err != nil {
-		return fail(response, err.Error())
-	}
-
-	response.Ok = true
-	response.RecoverPipelines = &media_proto.RecoverPipelinesResponse{
-		RecoveredPipelines: int32(result.PipelineCount),
-		RecoveredStages:    int32(result.StageCount),
 	}
 	return response
 }
