@@ -83,12 +83,12 @@ func (e *LocalStageExecutor) RunStage(ctx context.Context, stage pipeline_model.
 			break
 		}
 		err = e.storage.VerifyMediaOutputs(ctx, e.plan)
-	case pipeline_model.STAGE_TYPE_PUBLISH_MEDIA_VERSION:
+	case pipeline_model.STAGE_TYPE_PUBLISH_OUTPUTS:
 		if e.storage == nil {
 			err = fmt.Errorf("media storage is required")
 			break
 		}
-		err = e.storage.PublishMediaVersion(ctx, e.plan)
+		err = e.storage.PublishOutputs(ctx, e.plan)
 	case pipeline_model.STAGE_TYPE_EXTRACT_DEFAULT_COVER:
 		err = e.extractDefaultCover(ctx)
 	case pipeline_model.STAGE_TYPE_EXTRACT_TIMELINE_FRAMES:
@@ -152,14 +152,19 @@ func (e *LocalStageExecutor) parseSubtitle(stage pipeline_model.PipelineStage) e
 	if e.subtitleParser == nil {
 		return fmt.Errorf("subtitle parser is required")
 	}
-	sourcePath := stage.Config["subtitle_source_path"]
-	if sourcePath == "" {
-		return fmt.Errorf("parse_subtitle requires subtitle_source_path")
-	}
-	if stage.Config["subtitle_language"] == "" {
+	language := stage.Config["subtitle_language"]
+	if language == "" {
 		return fmt.Errorf("parse_subtitle requires subtitle_language")
 	}
-	return e.subtitleParser.ParseToWebVTT(sourcePath, e.paths.WorkspaceSubtitleVttPath)
+	for _, subtitle := range e.plan.SubtitleInputs {
+		if subtitle.Language != language {
+			continue
+		}
+		sourcePath := e.paths.WorkspaceSubtitleSourcePath(language, subtitle.Format)
+		targetPath := e.paths.WorkspaceSubtitleVttPath(language)
+		return e.subtitleParser.ParseToWebVTT(sourcePath, targetPath)
+	}
+	return fmt.Errorf("parse_subtitle language=%s not found in subtitle_inputs", language)
 }
 
 func (e *LocalStageExecutor) markStageRunning(stage pipeline_model.PipelineStage) error {

@@ -63,7 +63,7 @@ type fakeMediaStorage struct {
 }
 
 func TestLocalStageExecutorExtractStagesCallFfmpeg(t *testing.T) {
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-extract", "1111", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-extract", "1111")
 	storage := &fakeMediaStorage{
 		probeInfo: ffmpeg_executor.ProbeInfo{Duration: 8.0},
 		errByCall: map[string]error{},
@@ -89,15 +89,21 @@ func TestLocalStageExecutorExtractStagesCallFfmpeg(t *testing.T) {
 
 func TestLocalStageExecutorParseSubtitle(t *testing.T) {
 	root := t.TempDir()
-	subtitlePath := filepath.Join(root, "input.srt")
-	if err := os.WriteFile(subtitlePath, []byte("1\n00:00:00,000 --> 00:00:01,000\nhello\n"), 0o644); err != nil {
-		t.Fatal(err)
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-sub", "1111")
+	plan.SubtitleInputs = []pipeline_model.SubtitleInput{
+		{Language: "zh", Bucket: "private", Key: "videos/1111/raw/subtitles/zh.srt", Format: "srt"},
 	}
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-sub", "1111", "v1")
 	paths := media_storage.NewMediaWorkspacePaths(config.StorageConfig{
 		InputsPath: filepath.Join(root, "inputs"), WorkspacesPath: filepath.Join(root, "workspaces"), ObjectsPath: filepath.Join(root, "objects"),
-	}, plan.PipelineID, plan.VideoID, plan.MediaVersion)
+	}, plan.PipelineID, plan.VideoID)
 	if err := os.MkdirAll(paths.WorkspaceSubtitlesPath, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(paths.WorkspaceRawSubtitlesPath, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rawSubtitlePath := paths.WorkspaceSubtitleSourcePath("zh", "srt")
+	if err := os.WriteFile(rawSubtitlePath, []byte("1\n00:00:00,000 --> 00:00:01,000\nhello\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	executor := NewLocalStageExecutor(&memoryStageStore{statusByStageID: map[string]pipeline_model.StageStatus{}}, &memoryStageReporter{}, LocalStageExecutorConfig{
@@ -105,12 +111,12 @@ func TestLocalStageExecutorParseSubtitle(t *testing.T) {
 	})
 	stage := pipeline_model.PipelineStage{
 		StageID: "stage-subtitle", PipelineID: plan.PipelineID, Type: pipeline_model.STAGE_TYPE_PARSE_SUBTITLE,
-		Config: map[string]string{"subtitle_source_path": subtitlePath, "subtitle_language": "zh"},
+		Config: map[string]string{"subtitle_language": "zh"},
 	}
 	if err := executor.RunStage(context.Background(), stage); err != nil {
 		t.Fatal(err)
 	}
-	out, err := os.ReadFile(paths.WorkspaceSubtitleVttPath)
+	out, err := os.ReadFile(paths.WorkspaceSubtitleVttPath("zh"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +162,7 @@ func (s *fakeMediaStorage) VerifyMediaOutputs(ctx context.Context, plan pipeline
 	return nil
 }
 
-func (s *fakeMediaStorage) PublishMediaVersion(ctx context.Context, plan pipeline_model.PipelinePlan) error {
+func (s *fakeMediaStorage) PublishOutputs(ctx context.Context, plan pipeline_model.PipelinePlan) error {
 	s.publishCalled = true
 	if err := ctx.Err(); err != nil {
 		return err
@@ -177,7 +183,7 @@ func TestLocalStageExecutorCancellationDoesNotMarkFailed(t *testing.T) {
 	defer limiter.Release()
 
 	executor := NewLocalStageExecutor(store, reporter, LocalStageExecutorConfig{
-		Plan: pipeline_model.NewLocalHlsPipelinePlan("pipeline-cancel", "1111", "v1"),
+		Plan: pipeline_model.NewLocalHlsPipelinePlan("pipeline-cancel", "1111"),
 		Storage: &fakeMediaStorage{
 			probeInfo: ffmpeg_executor.ProbeInfo{Duration: 1},
 			errByCall: map[string]error{},
@@ -221,12 +227,12 @@ func TestLocalStageExecutorCancellationDoesNotMarkFailed(t *testing.T) {
 
 func TestLocalStageExecutorTranscodeReadsProbeFromStorage(t *testing.T) {
 	root := t.TempDir()
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-probe-storage", "1111", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-probe-storage", "1111")
 	paths := media_storage.NewMediaWorkspacePaths(config.StorageConfig{
 		InputsPath:     filepath.Join(root, "inputs"),
 		WorkspacesPath: filepath.Join(root, "workspaces"),
 		ObjectsPath:    filepath.Join(root, "objects"),
-	}, plan.PipelineID, plan.VideoID, plan.MediaVersion)
+	}, plan.PipelineID, plan.VideoID)
 	storage := &fakeMediaStorage{
 		probeInfo: ffmpeg_executor.ProbeInfo{Duration: 9.5, Width: 1280, Height: 720, CodecName: "h264"},
 		errByCall: map[string]error{},
@@ -257,14 +263,14 @@ func TestLocalStageExecutorTranscodeReadsProbeFromStorage(t *testing.T) {
 }
 
 func TestLocalStageExecutorVerifyAndPublishDelegatesToStorage(t *testing.T) {
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-storage-delegate", "1111", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-storage-delegate", "1111")
 	storage := &fakeMediaStorage{errByCall: map[string]error{}}
 	executor := NewLocalStageExecutor(&memoryStageStore{statusByStageID: map[string]pipeline_model.StageStatus{}}, &memoryStageReporter{}, LocalStageExecutorConfig{
 		Plan:    plan,
 		Storage: storage,
 	})
 	verifyStage := pipeline_model.PipelineStage{StageID: plan.PipelineID + "-verify", PipelineID: plan.PipelineID, Type: pipeline_model.STAGE_TYPE_VERIFY_MEDIA_OUTPUTS}
-	publishStage := pipeline_model.PipelineStage{StageID: plan.PipelineID + "-publish", PipelineID: plan.PipelineID, Type: pipeline_model.STAGE_TYPE_PUBLISH_MEDIA_VERSION}
+	publishStage := pipeline_model.PipelineStage{StageID: plan.PipelineID + "-publish", PipelineID: plan.PipelineID, Type: pipeline_model.STAGE_TYPE_PUBLISH_OUTPUTS}
 
 	if err := executor.RunStage(context.Background(), verifyStage); err != nil {
 		t.Fatal(err)
@@ -278,7 +284,7 @@ func TestLocalStageExecutorVerifyAndPublishDelegatesToStorage(t *testing.T) {
 }
 
 func TestLocalStageExecutorNormalErrorMarksFailed(t *testing.T) {
-	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-failed-stage", "1111", "v1")
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-failed-stage", "1111")
 	storage := &fakeMediaStorage{errByCall: map[string]error{"verify": os.ErrNotExist}}
 	store := &cancellationStageStore{statusByStageID: map[string]pipeline_model.StageStatus{}}
 	executor := NewLocalStageExecutor(store, &memoryStageReporter{}, LocalStageExecutorConfig{Plan: plan, Storage: storage})
