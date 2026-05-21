@@ -76,7 +76,7 @@ func (c *HttpOssObjectClient) HeadObject(ctx context.Context, bucket string, key
 	if err := validateObjectRef(bucket, key); err != nil {
 		return err
 	}
-	return c.doRequestWithFile(ctx, http.MethodHead, "oss:HeadObject", bucket, key, nil, "")
+	return c.doRequestWithFile(ctx, http.MethodHead, "oss:GetObject", bucket, key, nil, "")
 }
 
 func (c *HttpOssObjectClient) DeleteObject(ctx context.Context, bucket string, key string) error {

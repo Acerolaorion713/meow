@@ -75,7 +75,7 @@ func TestHttpOssObjectClientCRUDAndAuth(t *testing.T) {
 	want := []string{
 		"oss:GetObject|bucket-a|video/path.mp4",
 		"oss:PutObject|bucket-a|video/path.mp4",
-		"oss:HeadObject|bucket-a|video/path.mp4",
+		"oss:GetObject|bucket-a|video/path.mp4",
 		"oss:DeleteObject|bucket-a|video/path.mp4",
 	}
 	for i := range want {
@@ -142,6 +142,16 @@ func TestHttpOssObjectClientValidatesObjectRef(t *testing.T) {
 
 func assertAuthAndExtract(t *testing.T, key *rsa.PrivateKey, r *http.Request) (string, string, string) {
 	t.Helper()
+	if !strings.HasPrefix(r.URL.Path, "/internal/file/") {
+		t.Fatalf("request path must use /internal/file/**: %s", r.URL.Path)
+	}
+	if strings.HasPrefix(r.URL.Path, "/file/") {
+		t.Fatalf("request path must not use /file/**: %s", r.URL.Path)
+	}
+	query := r.URL.RawQuery
+	if strings.Contains(query, "tokenWrite=1") || strings.Contains(query, "signRead=1") {
+		t.Fatalf("request must not use tokenWrite/signRead query: %s", query)
+	}
 	auth := r.Header.Get("Authorization")
 	if auth == "" || !strings.HasPrefix(auth, "Bearer ") {
 		t.Fatalf("missing auth header")
