@@ -75,17 +75,15 @@ func (s *MediaInternalTokenSigner) SignToken(ctx context.Context, action string,
 		return "", fmt.Errorf("action %q is not allowed", action)
 	}
 	now := s.now()
-	claims := MediaInternalTokenClaims{
-		Action: action,
-		Bucket: bucket,
-		Key:    key,
-		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    s.issuer,
-			Subject:   s.subject,
-			Audience:  jwt.ClaimStrings{s.audience},
-			IssuedAt:  jwt.NewNumericDate(now),
-			ExpiresAt: jwt.NewNumericDate(now.Add(s.ttl)),
-		},
+	claims := jwt.MapClaims{
+		"iss":    s.issuer,
+		"sub":    s.subject,
+		"aud":    s.audience,
+		"iat":    now.Unix(),
+		"exp":    now.Add(s.ttl).Unix(),
+		"action": action,
+		"bucket": bucket,
+		"key":    key,
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
 	token.Header["kid"] = s.keyID

@@ -36,6 +36,8 @@ func OpenPipelineStore(statePath string) (*SQLitePipelineStore, error) {
 	if err != nil {
 		return nil, err
 	}
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
 
 	store := &SQLitePipelineStore{db: db}
 	if err := store.createTables(); err != nil {

@@ -44,7 +44,7 @@ func TestHttpOssObjectClientCRUDAndAuth(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewHttpOssObjectClient(server.URL, server.Client(), signer)
+	client, err := NewHttpOssObjectClient(server.URL+"/internal/file", server.Client(), signer)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestHttpOssObjectClientNotFoundAndCancel(t *testing.T) {
 		<-r.Context().Done()
 	}))
 	defer server.Close()
-	client, _ := NewHttpOssObjectClient(server.URL, server.Client(), signer)
+	client, _ := NewHttpOssObjectClient(server.URL+"/internal/file", server.Client(), signer)
 
 	err := client.HeadObject(context.Background(), "bucket", "missing")
 	if err == nil || !strings.Contains(err.Error(), "object not found") {
@@ -119,7 +119,7 @@ func TestHttpOssObjectClientValidatesObjectRef(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
-	client, _ := NewHttpOssObjectClient(server.URL, server.Client(), signer)
+	client, _ := NewHttpOssObjectClient(server.URL+"/internal/file", server.Client(), signer)
 	targetPath := filepath.Join(t.TempDir(), "target")
 
 	tests := []struct {

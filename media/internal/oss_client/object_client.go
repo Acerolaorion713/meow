@@ -148,7 +148,7 @@ func (c *HttpOssObjectClient) objectURL(bucket string, key string) string {
 	for _, segment := range segments {
 		escaped = append(escaped, url.PathEscape(segment))
 	}
-	return c.baseURL + "/internal/file/" + url.PathEscape(bucket) + "/" + strings.Join(escaped, "/")
+	return c.baseURL + "/" + url.PathEscape(bucket) + "/" + strings.Join(escaped, "/")
 }
 
 func validateObjectRef(bucket string, key string) error {
