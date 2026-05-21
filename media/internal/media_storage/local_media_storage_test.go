@@ -68,15 +68,7 @@ func TestPrepareWorkspaceCreatesHlsDirectoryAndSourceSymlink(t *testing.T) {
 
 func TestVerifyMediaOutputsValidation(t *testing.T) {
 	storage, plan, paths := newLocalStoragePlan(t, "pipeline-verify")
-	if err := os.MkdirAll(paths.WorkspaceHlsPath, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(paths.WorkspacePlaylistPath, []byte("#EXTM3U"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "segment_000.ts"), []byte("ts"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	createCompleteOutputs(t, paths, false)
 	if err := storage.VerifyMediaOutputs(context.Background(), plan); err != nil {
 		t.Fatalf("VerifyMediaOutputs() error = %v", err)
 	}
@@ -84,12 +76,8 @@ func TestVerifyMediaOutputsValidation(t *testing.T) {
 	missingPlaylistPlan := plan
 	missingPlaylistPlan.PipelineID = "pipeline-verify-missing-playlist"
 	missingPaths := storage.GetWorkspacePaths(missingPlaylistPlan)
-	if err := os.MkdirAll(missingPaths.WorkspaceHlsPath, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(missingPaths.WorkspaceHlsPath, "segment_000.ts"), []byte("ts"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	createCompleteOutputs(t, missingPaths, false)
+	_ = os.Remove(missingPaths.WorkspacePlaylistPath)
 	if err := storage.VerifyMediaOutputs(context.Background(), missingPlaylistPlan); err == nil {
 		t.Fatal("missing playlist should fail")
 	}
@@ -97,13 +85,8 @@ func TestVerifyMediaOutputsValidation(t *testing.T) {
 	emptyPlaylistPlan := plan
 	emptyPlaylistPlan.PipelineID = "pipeline-verify-empty-playlist"
 	emptyPaths := storage.GetWorkspacePaths(emptyPlaylistPlan)
-	if err := os.MkdirAll(emptyPaths.WorkspaceHlsPath, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	createCompleteOutputs(t, emptyPaths, false)
 	if err := os.WriteFile(emptyPaths.WorkspacePlaylistPath, []byte(""), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(emptyPaths.WorkspaceHlsPath, "segment_000.ts"), []byte("ts"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := storage.VerifyMediaOutputs(context.Background(), emptyPlaylistPlan); err == nil {
@@ -113,28 +96,52 @@ func TestVerifyMediaOutputsValidation(t *testing.T) {
 	missingSegmentPlan := plan
 	missingSegmentPlan.PipelineID = "pipeline-verify-missing-segment"
 	missingSegmentPaths := storage.GetWorkspacePaths(missingSegmentPlan)
-	if err := os.MkdirAll(missingSegmentPaths.WorkspaceHlsPath, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(missingSegmentPaths.WorkspacePlaylistPath, []byte("#EXTM3U"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	createCompleteOutputs(t, missingSegmentPaths, false)
+	_ = os.Remove(filepath.Join(missingSegmentPaths.WorkspaceHlsPath, "segment_000.ts"))
 	if err := storage.VerifyMediaOutputs(context.Background(), missingSegmentPlan); err == nil {
 		t.Fatal("missing segment should fail")
+	}
+
+	missingCoverPlan := plan
+	missingCoverPlan.PipelineID = "pipeline-verify-missing-cover"
+	missingCoverPaths := storage.GetWorkspacePaths(missingCoverPlan)
+	createCompleteOutputs(t, missingCoverPaths, false)
+	_ = os.Remove(missingCoverPaths.WorkspaceCoverPath)
+	if err := storage.VerifyMediaOutputs(context.Background(), missingCoverPlan); err == nil {
+		t.Fatal("missing cover should fail")
+	}
+
+	missingFramePlan := plan
+	missingFramePlan.PipelineID = "pipeline-verify-missing-frame"
+	missingFramePaths := storage.GetWorkspacePaths(missingFramePlan)
+	createCompleteOutputs(t, missingFramePaths, false)
+	_ = os.Remove(filepath.Join(missingFramePaths.WorkspaceFramesPath, "frame_000001.jpg"))
+	if err := storage.VerifyMediaOutputs(context.Background(), missingFramePlan); err == nil {
+		t.Fatal("missing frame should fail")
+	}
+
+	subtitleEmptyPlan := plan
+	subtitleEmptyPlan.PipelineID = "pipeline-verify-empty-subtitle"
+	subtitleEmptyPaths := storage.GetWorkspacePaths(subtitleEmptyPlan)
+	createCompleteOutputs(t, subtitleEmptyPaths, false)
+	_ = os.WriteFile(subtitleEmptyPaths.WorkspaceSubtitleVttPath, []byte(""), 0o644)
+	if err := storage.VerifyMediaOutputs(context.Background(), subtitleEmptyPlan); err == nil {
+		t.Fatal("empty subtitle should fail")
+	}
+
+	subtitleInvalidPlan := plan
+	subtitleInvalidPlan.PipelineID = "pipeline-verify-invalid-subtitle"
+	subtitleInvalidPaths := storage.GetWorkspacePaths(subtitleInvalidPlan)
+	createCompleteOutputs(t, subtitleInvalidPaths, false)
+	_ = os.WriteFile(subtitleInvalidPaths.WorkspaceSubtitleVttPath, []byte("not vtt"), 0o644)
+	if err := storage.VerifyMediaOutputs(context.Background(), subtitleInvalidPlan); err == nil {
+		t.Fatal("invalid subtitle should fail")
 	}
 }
 
 func TestPublishMediaVersionCopiesWorkspaceOutputs(t *testing.T) {
 	storage, plan, paths := newLocalStoragePlan(t, "pipeline-publish")
-	if err := os.MkdirAll(paths.WorkspaceHlsPath, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(paths.WorkspacePlaylistPath, []byte("#EXTM3U"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "segment_000.ts"), []byte("ts"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	createCompleteOutputs(t, paths, true)
 
 	if err := storage.PublishMediaVersion(context.Background(), plan); err != nil {
 		t.Fatal(err)
@@ -145,6 +152,30 @@ func TestPublishMediaVersionCopiesWorkspaceOutputs(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(paths.PublishHlsPath, "segment_000.ts")); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := os.Stat(paths.PublishCoverPath); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(paths.PublishFramesPath, "frame_000001.jpg")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(paths.PublishSubtitlesPath, "zh.vtt")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func createCompleteOutputs(t *testing.T, paths MediaWorkspacePaths, includeSubtitle bool) {
+	t.Helper()
+	_ = os.MkdirAll(paths.WorkspaceHlsPath, 0o755)
+	_ = os.MkdirAll(paths.WorkspacePosterPath, 0o755)
+	_ = os.MkdirAll(paths.WorkspaceFramesPath, 0o755)
+	_ = os.MkdirAll(paths.WorkspaceSubtitlesPath, 0o755)
+	_ = os.WriteFile(paths.WorkspacePlaylistPath, []byte("#EXTM3U"), 0o644)
+	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "segment_000.ts"), []byte("ts"), 0o644)
+	_ = os.WriteFile(paths.WorkspaceCoverPath, []byte("jpg"), 0o644)
+	_ = os.WriteFile(filepath.Join(paths.WorkspaceFramesPath, "frame_000001.jpg"), []byte("jpg"), 0o644)
+	if includeSubtitle {
+		_ = os.WriteFile(paths.WorkspaceSubtitleVttPath, []byte("WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nhello\n"), 0o644)
 	}
 }
 

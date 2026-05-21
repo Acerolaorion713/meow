@@ -26,4 +26,13 @@ func TestNewMediaWorkspacePathsBuildsRuntimePaths(t *testing.T) {
 	if paths.PublishPlaylistPath != ".runtime/objects/videos/video_001/media/v1/hls/master.m3u8" {
 		t.Fatalf("PublishPlaylistPath = %q", paths.PublishPlaylistPath)
 	}
+	if paths.WorkspaceCoverPath != ".runtime/workspaces/pipeline-1/output/poster/cover.jpg" {
+		t.Fatalf("WorkspaceCoverPath = %q", paths.WorkspaceCoverPath)
+	}
+	if paths.WorkspaceFramePattern != ".runtime/workspaces/pipeline-1/output/frames/frame_%06d.jpg" {
+		t.Fatalf("WorkspaceFramePattern = %q", paths.WorkspaceFramePattern)
+	}
+	if paths.WorkspaceSubtitleVttPath != ".runtime/workspaces/pipeline-1/output/subtitles/zh.vtt" {
+		t.Fatalf("WorkspaceSubtitleVttPath = %q", paths.WorkspaceSubtitleVttPath)
+	}
 }

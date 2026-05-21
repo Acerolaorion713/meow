@@ -46,6 +46,15 @@ func (s *OssMediaStorage) PrepareWorkspace(ctx context.Context, plan pipeline_mo
 	if err := os.MkdirAll(paths.WorkspaceHlsPath, 0o755); err != nil {
 		return MediaWorkspacePaths{}, err
 	}
+	if err := os.MkdirAll(paths.WorkspacePosterPath, 0o755); err != nil {
+		return MediaWorkspacePaths{}, err
+	}
+	if err := os.MkdirAll(paths.WorkspaceFramesPath, 0o755); err != nil {
+		return MediaWorkspacePaths{}, err
+	}
+	if err := os.MkdirAll(paths.WorkspaceSubtitlesPath, 0o755); err != nil {
+		return MediaWorkspacePaths{}, err
+	}
 	tmpPath := paths.WorkspaceSourcePath + ".tmp"
 	_ = os.Remove(tmpPath)
 	_ = os.Remove(paths.WorkspaceSourcePath)
@@ -110,6 +119,32 @@ func (s *OssMediaStorage) PublishMediaVersion(ctx context.Context, plan pipeline
 		if err := s.objectClient.PutObject(ctx, plan.OutputObject.Bucket, key, filepath.Join(paths.WorkspaceHlsPath, entry.Name())); err != nil {
 			return err
 		}
+	}
+	if err := s.objectClient.PutObject(ctx, plan.OutputObject.Bucket, normalizedPrefix+"poster/cover.jpg", paths.WorkspaceCoverPath); err != nil {
+		return err
+	}
+	frameEntries, err := os.ReadDir(paths.WorkspaceFramesPath)
+	if err != nil {
+		return err
+	}
+	for _, entry := range frameEntries {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if entry.IsDir() || !strings.HasPrefix(entry.Name(), "frame_") || !strings.HasSuffix(entry.Name(), ".jpg") {
+			continue
+		}
+		key := normalizedPrefix + "frames/" + entry.Name()
+		if err := s.objectClient.PutObject(ctx, plan.OutputObject.Bucket, key, filepath.Join(paths.WorkspaceFramesPath, entry.Name())); err != nil {
+			return err
+		}
+	}
+	if _, err := os.Stat(paths.WorkspaceSubtitleVttPath); err == nil {
+		if err := s.objectClient.PutObject(ctx, plan.OutputObject.Bucket, normalizedPrefix+"subtitles/zh.vtt", paths.WorkspaceSubtitleVttPath); err != nil {
+			return err
+		}
+	} else if !os.IsNotExist(err) {
+		return err
 	}
 	return nil
 }

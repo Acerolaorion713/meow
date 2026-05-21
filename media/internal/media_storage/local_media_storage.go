@@ -65,6 +65,15 @@ func (s *LocalMediaStorage) PrepareWorkspace(ctx context.Context, plan pipeline_
 	if err := os.MkdirAll(paths.WorkspaceHlsPath, 0o755); err != nil {
 		return MediaWorkspacePaths{}, err
 	}
+	if err := os.MkdirAll(paths.WorkspacePosterPath, 0o755); err != nil {
+		return MediaWorkspacePaths{}, err
+	}
+	if err := os.MkdirAll(paths.WorkspaceFramesPath, 0o755); err != nil {
+		return MediaWorkspacePaths{}, err
+	}
+	if err := os.MkdirAll(paths.WorkspaceSubtitlesPath, 0o755); err != nil {
+		return MediaWorkspacePaths{}, err
+	}
 	if err := os.Remove(paths.WorkspaceSourcePath); err != nil && !os.IsNotExist(err) {
 		return MediaWorkspacePaths{}, err
 	}
@@ -116,6 +125,7 @@ func (s *LocalMediaStorage) VerifyMediaOutputs(ctx context.Context, plan pipelin
 	if err != nil {
 		return err
 	}
+	hasSegment := false
 	for _, entry := range entries {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -124,10 +134,51 @@ func (s *LocalMediaStorage) VerifyMediaOutputs(ctx context.Context, plan pipelin
 			continue
 		}
 		if strings.HasSuffix(entry.Name(), ".ts") {
-			return nil
+			hasSegment = true
+			break
 		}
 	}
-	return fmt.Errorf("no hls segments found in %s", paths.WorkspaceHlsPath)
+	if !hasSegment {
+		return fmt.Errorf("no hls segments found in %s", paths.WorkspaceHlsPath)
+	}
+	coverInfo, err := os.Stat(paths.WorkspaceCoverPath)
+	if err != nil {
+		return err
+	}
+	if coverInfo.Size() == 0 {
+		return fmt.Errorf("cover is empty: %s", paths.WorkspaceCoverPath)
+	}
+	frameEntries, err := os.ReadDir(paths.WorkspaceFramesPath)
+	if err != nil {
+		return err
+	}
+	hasFrame := false
+	for _, entry := range frameEntries {
+		if entry.IsDir() {
+			continue
+		}
+		if strings.HasPrefix(entry.Name(), "frame_") && strings.HasSuffix(entry.Name(), ".jpg") {
+			hasFrame = true
+			break
+		}
+	}
+	if !hasFrame {
+		return fmt.Errorf("no frame jpg outputs found in %s", paths.WorkspaceFramesPath)
+	}
+	subtitlePayload, err := os.ReadFile(paths.WorkspaceSubtitleVttPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if len(strings.TrimSpace(string(subtitlePayload))) == 0 {
+		return fmt.Errorf("subtitle is empty: %s", paths.WorkspaceSubtitleVttPath)
+	}
+	if !strings.HasPrefix(string(subtitlePayload), "WEBVTT") {
+		return fmt.Errorf("subtitle must start with WEBVTT: %s", paths.WorkspaceSubtitleVttPath)
+	}
+	return nil
 }
 
 func (s *LocalMediaStorage) PublishMediaVersion(ctx context.Context, plan pipeline_model.PipelinePlan) error {
@@ -135,13 +186,44 @@ func (s *LocalMediaStorage) PublishMediaVersion(ctx context.Context, plan pipeli
 		return err
 	}
 	paths := s.GetWorkspacePaths(plan)
-	if err := os.RemoveAll(paths.PublishHlsPath); err != nil {
-		return err
-	}
 	if err := os.MkdirAll(paths.PublishHlsPath, 0o755); err != nil {
 		return err
 	}
-	return copyDirectory(ctx, paths.WorkspaceHlsPath, paths.PublishHlsPath)
+	if err := os.MkdirAll(paths.PublishPosterPath, 0o755); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(paths.PublishFramesPath, 0o755); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(paths.PublishSubtitlesPath, 0o755); err != nil {
+		return err
+	}
+	if err := copyDirectory(ctx, paths.WorkspaceHlsPath, paths.PublishHlsPath); err != nil {
+		return err
+	}
+	if err := copyFile(ctx, paths.WorkspaceCoverPath, paths.PublishCoverPath); err != nil {
+		return err
+	}
+	frameEntries, err := os.ReadDir(paths.WorkspaceFramesPath)
+	if err != nil {
+		return err
+	}
+	for _, entry := range frameEntries {
+		if entry.IsDir() || !strings.HasPrefix(entry.Name(), "frame_") || !strings.HasSuffix(entry.Name(), ".jpg") {
+			continue
+		}
+		if err := copyFile(ctx, filepath.Join(paths.WorkspaceFramesPath, entry.Name()), filepath.Join(paths.PublishFramesPath, entry.Name())); err != nil {
+			return err
+		}
+	}
+	if _, err := os.Stat(paths.WorkspaceSubtitleVttPath); err == nil {
+		if err := copyFile(ctx, paths.WorkspaceSubtitleVttPath, filepath.Join(paths.PublishSubtitlesPath, "zh.vtt")); err != nil {
+			return err
+		}
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	return nil
 }
 
 func copyDirectory(ctx context.Context, sourceDir string, targetDir string) error {

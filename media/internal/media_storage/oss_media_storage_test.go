@@ -73,14 +73,32 @@ func TestOssMediaStoragePublishMediaVersion(t *testing.T) {
 	if err := os.MkdirAll(paths.WorkspaceHlsPath, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	_ = os.MkdirAll(paths.WorkspacePosterPath, 0o755)
+	_ = os.MkdirAll(paths.WorkspaceFramesPath, 0o755)
+	_ = os.MkdirAll(paths.WorkspaceSubtitlesPath, 0o755)
 	_ = os.WriteFile(paths.WorkspacePlaylistPath, []byte("#EXTM3U"), 0o644)
 	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "segment_000.ts"), []byte("ts"), 0o644)
 	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "note.txt"), []byte("ignore"), 0o644)
+	_ = os.WriteFile(paths.WorkspaceCoverPath, []byte("jpg"), 0o644)
+	_ = os.WriteFile(filepath.Join(paths.WorkspaceFramesPath, "frame_000001.jpg"), []byte("jpg"), 0o644)
+	_ = os.WriteFile(paths.WorkspaceSubtitleVttPath, []byte("WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nhi\n"), 0o644)
 	if err := storage.PublishMediaVersion(context.Background(), plan); err != nil {
 		t.Fatal(err)
 	}
-	if len(uploaded) != 2 {
+	if len(uploaded) != 5 {
 		t.Fatalf("uploaded=%v", uploaded)
+	}
+	expected := map[string]bool{
+		"dst:videos/video_001/media/v1/hls/master.m3u8":         true,
+		"dst:videos/video_001/media/v1/hls/segment_000.ts":      true,
+		"dst:videos/video_001/media/v1/poster/cover.jpg":        true,
+		"dst:videos/video_001/media/v1/frames/frame_000001.jpg": true,
+		"dst:videos/video_001/media/v1/subtitles/zh.vtt":        true,
+	}
+	for _, item := range uploaded {
+		if !expected[item] {
+			t.Fatalf("unexpected uploaded object: %s", item)
+		}
 	}
 }
 
@@ -92,8 +110,12 @@ func TestOssMediaStoragePublishValidationAndCancel(t *testing.T) {
 	}
 	plan.OutputObject.Prefix = "videos/video_001/media/v1/"
 	_ = os.MkdirAll(paths.WorkspaceHlsPath, 0o755)
+	_ = os.MkdirAll(paths.WorkspacePosterPath, 0o755)
+	_ = os.MkdirAll(paths.WorkspaceFramesPath, 0o755)
 	_ = os.WriteFile(paths.WorkspacePlaylistPath, []byte("#EXTM3U"), 0o644)
 	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "segment_000.ts"), []byte("ts"), 0o644)
+	_ = os.WriteFile(paths.WorkspaceCoverPath, []byte("jpg"), 0o644)
+	_ = os.WriteFile(filepath.Join(paths.WorkspaceFramesPath, "frame_000001.jpg"), []byte("jpg"), 0o644)
 	storage.objectClient = &fakeObjectClient{put: func(ctx context.Context, bucket string, key string, sourcePath string) error {
 		return errors.New("put failed")
 	}}
@@ -115,8 +137,12 @@ func TestOssMediaStorageReadProbeInfoAndVerifyOutputs(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = os.MkdirAll(paths.WorkspaceHlsPath, 0o755)
+	_ = os.MkdirAll(paths.WorkspacePosterPath, 0o755)
+	_ = os.MkdirAll(paths.WorkspaceFramesPath, 0o755)
 	_ = os.WriteFile(paths.WorkspacePlaylistPath, []byte("#EXTM3U"), 0o644)
 	_ = os.WriteFile(filepath.Join(paths.WorkspaceHlsPath, "segment_000.ts"), []byte("ts"), 0o644)
+	_ = os.WriteFile(paths.WorkspaceCoverPath, []byte("jpg"), 0o644)
+	_ = os.WriteFile(filepath.Join(paths.WorkspaceFramesPath, "frame_000001.jpg"), []byte("jpg"), 0o644)
 	if err := storage.VerifyMediaOutputs(context.Background(), plan); err != nil {
 		t.Fatal(err)
 	}
