@@ -1,10 +1,8 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import AppShell from '@/layouts/app/AppShell.vue'
-import CanvasShell from '@/layouts/canvas/CanvasShell.vue'
-import AuthShell from '@/layouts/auth/AuthShell.vue'
-import HomeView from '@/views/HomeView.vue'
-import AuthView from '@/views/AuthView.vue'
-import CanvasView from '@/views/CanvasView.vue'
+import AuthView from '@/layouts/auth/AuthView.vue'
+import CanvasView from '@/layouts/canvas/CanvasView.vue'
+import HomeView from '@/layouts/home/HomeView.vue'
 
 const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
@@ -22,25 +20,13 @@ const router = createRouter({
         },
         {
             path: '/canvas/:id?',
-            component: CanvasShell,
-            children: [
-                {
-                    path: '',
-                    name: 'canvas',
-                    component: CanvasView,
-                },
-            ],
+            name: 'canvas',
+            component: CanvasView,
         },
         {
             path: '/auth',
-            component: AuthShell,
-            children: [
-                {
-                    path: '',
-                    name: 'auth',
-                    component: AuthView,
-                },
-            ],
+            name: 'auth',
+            component: AuthView,
         },
         {
             path: '/:pathMatch(.*)*',
