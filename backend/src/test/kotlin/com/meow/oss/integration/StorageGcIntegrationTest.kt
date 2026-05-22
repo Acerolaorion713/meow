@@ -49,8 +49,7 @@ class StorageGcIntegrationTest : StorageIntegrationTestSupport() {
                 .param("uploads", "1")
                 .param("totalSize", totalSize.toString())
                 .param("fileHash", fileHash)
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andReturn()
 
@@ -63,8 +62,7 @@ class StorageGcIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         multipartUploadMapper.updateExpiresAt(uploadId, LocalDateTime.now().minusMinutes(10))

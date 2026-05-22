@@ -46,8 +46,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/private/$key")
                 .file(uploadFile)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(get("/file/private/$key"))
@@ -80,8 +79,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/private/$key")
                 .file(uploadFile)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", "bad.token"),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer("bad.token")),
         ).andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
 
@@ -89,8 +87,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/private/$key")
                 .file(uploadFile)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", validWriteToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(validWriteToken)),
         ).andExpect(status().isOk)
 
         val (_, sign) = createReadSignature(accessToken, "private", key)
@@ -98,6 +95,37 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
         mockMvc.perform(get("/file/private/$key").param("expires", "1").param("sign", sign))
             .andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_EXPIRED.code))
+    }
+
+    @Test
+    fun shouldRejectLegacyOrUserAuthorizationForFileWrite() {
+        val accessToken = createAccessToken("storage_user_header_reject")
+        val key = "secure/reject-header.txt"
+        val writeToken = createWriteToken(accessToken, "public", key)
+        val uploadFile = MockMultipartFile("file", "reject-header.txt", MediaType.TEXT_PLAIN_VALUE, "reject".toByteArray())
+
+        mockMvc.perform(
+            multipart("/file/public/$key")
+                .file(uploadFile)
+                .with { request -> request.method = "PUT"; request }
+                .header("X-Write-Token", writeToken),
+        ).andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+
+        mockMvc.perform(
+            multipart("/file/public/$key")
+                .file(uploadFile)
+                .with { request -> request.method = "PUT"; request }
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken)),
+        ).andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+
+        mockMvc.perform(
+            multipart("/file/public/$key")
+                .file(uploadFile)
+                .with { request -> request.method = "PUT"; request },
+        ).andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
     }
 
     @Test
@@ -114,8 +142,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/public/$keyB")
                 .file(uploadFile)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", tokenForA),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(tokenForA)),
         ).andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
 
@@ -123,8 +150,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/private/$keyA")
                 .file(uploadFile)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", tokenForA),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(tokenForA)),
         ).andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
 
@@ -134,8 +160,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
                 .param("uploads", "1")
             .param("totalSize", declaredContent.size.toString())
             .param("fileHash", sha256Hex(declaredContent))
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", tokenForA),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(tokenForA)),
         ).andExpect(status().isOk)
             .andReturn()
         val uploadId = jsonTestUtil.readTree(initiateResult.response.contentAsString).path("data").path("uploadId").asText()
@@ -147,8 +172,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", tokenForB),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(tokenForB)),
         ).andExpect(status().isNotFound)
             .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_UPLOAD_NOT_FOUND.code))
     }
@@ -182,8 +206,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/public/$key")
                 .file(uploadFile)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", deleteToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(deleteToken)),
         ).andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
 
@@ -191,21 +214,18 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/public/$key")
                 .file(uploadFile)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", putToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(putToken)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(
             delete("/file/public/$key")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", putToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(putToken)),
         ).andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
 
         mockMvc.perform(
             delete("/file/public/$key")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", deleteToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(deleteToken)),
         ).andExpect(status().isOk)
     }
 
@@ -220,8 +240,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/private/$key")
                 .file(uploadFile)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         val (expires, sign) = createReadSignature(accessToken, "private", key)
@@ -392,8 +411,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/public/$key")
                 .file(uploadFile)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         val result = mockMvc.perform(get("/file/public/$key"))

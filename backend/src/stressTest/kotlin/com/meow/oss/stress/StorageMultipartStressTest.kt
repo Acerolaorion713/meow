@@ -52,8 +52,7 @@ class StorageMultipartStressTest : StorageIntegrationTestSupport() {
                 .param("uploads", "1")
                 .param("totalSize", totalSize.toString())
                 .param("fileHash", fileHash)
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andReturn()
         val uploadId = jsonTestUtil.readTree(initiateResult.response.contentAsString).path("data").path("uploadId").asText()
@@ -66,8 +65,7 @@ class StorageMultipartStressTest : StorageIntegrationTestSupport() {
                     .with { request -> request.method = "PUT"; request }
                     .param("uploadId", uploadId)
                     .param("partNumber", (idx + 1).toString())
-                    .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                    .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
             ).andExpect(status().isOk)
         }
 
@@ -75,8 +73,7 @@ class StorageMultipartStressTest : StorageIntegrationTestSupport() {
             post("/file/public/$key")
                 .param("uploadId", uploadId)
                 .param("complete", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
     }
 
@@ -94,8 +91,7 @@ class StorageMultipartStressTest : StorageIntegrationTestSupport() {
                 .param("uploads", "1")
                 .param("totalSize", totalSize.toString())
                 .param("fileHash", fileHash)
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andReturn()
         val uploadId = jsonTestUtil.readTree(initiateResult.response.contentAsString).path("data").path("uploadId").asText()
@@ -107,8 +103,7 @@ class StorageMultipartStressTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         val executor = Executors.newFixedThreadPool(4)
@@ -118,8 +113,7 @@ class StorageMultipartStressTest : StorageIntegrationTestSupport() {
                     post("/file/public/$key")
                         .param("uploadId", uploadId)
                         .param("complete", "1")
-                        .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                        .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
                 ).andReturn().response.status
             }
         }).map { it.get() }

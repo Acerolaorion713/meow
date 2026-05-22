@@ -282,7 +282,7 @@ class OssPersistenceRunner:
         )
 
     def write_headers(self, bucket: str, key: str, token: str | None = None, action: str = "oss:PutObject") -> dict[str, str]:
-        return {"Authorization": f"Bearer {self.user_token}", "X-Write-Token": token or self.write_token(bucket, key, action=action)}
+        return {"Authorization": f"Bearer {token or self.write_token(bucket, key, action=action)}"}
 
     def request(self, method: str, url: str, *, headers: dict[str, str] | None = None, body: bytes | None = None, timeout: int = 30) -> HttpResult:
         try:

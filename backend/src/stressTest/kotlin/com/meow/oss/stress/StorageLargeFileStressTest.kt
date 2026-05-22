@@ -51,8 +51,7 @@ class StorageLargeFileStressTest : StorageIntegrationTestSupport() {
             multipart("/file/public/$key")
                 .file(upload)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         val result = mockMvc.perform(get("/file/public/$key"))
@@ -87,8 +86,7 @@ class StorageLargeFileStressTest : StorageIntegrationTestSupport() {
                 .param("uploads", "1")
                 .param("totalSize", totalSize.toString())
                 .param("fileHash", fullHash)
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andReturn()
         val uploadId = jsonTestUtil.readTree(initiateResult.response.contentAsString).path("data").path("uploadId").asText()
@@ -101,8 +99,7 @@ class StorageLargeFileStressTest : StorageIntegrationTestSupport() {
                     .with { request -> request.method = "PUT"; request }
                     .param("uploadId", uploadId)
                     .param("partNumber", (idx + 1).toString())
-                    .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                    .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
             ).andExpect(status().isOk)
         }
 
@@ -110,8 +107,7 @@ class StorageLargeFileStressTest : StorageIntegrationTestSupport() {
             post("/file/public/$key")
                 .param("uploadId", uploadId)
                 .param("complete", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         val uploadDir = java.nio.file.Path.of(storageTempPath, uploadId)
@@ -135,8 +131,7 @@ class StorageLargeFileStressTest : StorageIntegrationTestSupport() {
             multipart("/file/public/$key")
                 .file(upload)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         val start = payload.size - 1024

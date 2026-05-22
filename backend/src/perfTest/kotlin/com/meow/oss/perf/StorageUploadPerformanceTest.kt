@@ -44,8 +44,7 @@ class StorageUploadPerformanceTest : StorageIntegrationTestSupport() {
                 multipart("/file/public/$key")
                     .file(file)
                     .with { request -> request.method = "PUT"; request }
-                    .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                    .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
             ).andExpect(status().isOk)
             latenciesMs += (System.nanoTime() - start) / 1_000_000
         }

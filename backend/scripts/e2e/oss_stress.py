@@ -140,10 +140,7 @@ class OssStressRunner:
         )
 
     def write_headers(self, bucket: str, key: str, token: str | None = None, action: str = "oss:PutObject") -> dict[str, str]:
-        return {
-            "Authorization": f"Bearer {self.token}",
-            "X-Write-Token": token or self.write_token(bucket, key, action=action),
-        }
+        return {"Authorization": f"Bearer {token or self.write_token(bucket, key, action=action)}"}
 
     def admin_headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.admin_token}"}

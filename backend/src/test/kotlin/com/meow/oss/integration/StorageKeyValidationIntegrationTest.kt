@@ -47,8 +47,7 @@ class StorageKeyValidationIntegrationTest : StorageIntegrationTestSupport() {
                 multipart(URI.create(path))
                     .file(file)
                     .with { request -> request.method = "PUT"; request }
-                    .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                    .header("X-Write-Token", token),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(token)),
             ).andReturn()
             assertEquals(400, result.response.status, "dangerous path should be rejected: $path")
 
@@ -61,16 +60,14 @@ class StorageKeyValidationIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/public/%2e%2e/evil.txt")
                 .file(traversalFile)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", traversalToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(traversalToken)),
         ).andExpect(status().is4xxClientError)
 
         mockMvc.perform(
             multipart("/file/public/a/../../b.txt")
                 .file(traversalFile)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", traversalToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(traversalToken)),
         ).andExpect(status().is4xxClientError)
 
 
@@ -79,8 +76,7 @@ class StorageKeyValidationIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/public/%2e%2e/evil2.txt")
                 .file(traversalFile)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", traversalToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(traversalToken)),
         ).andExpect(status().is4xxClientError)
 
         val chineseKey = "docs/中文 空格 1.txt"
@@ -90,8 +86,7 @@ class StorageKeyValidationIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/public/$chineseKey")
                 .file(specialFile)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", chineseToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(chineseToken)),
         ).andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(0))
     }

@@ -48,8 +48,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("contentType", "video/mp4")
                 .param("totalSize", totalSize.toString())
                 .param("fileHash", fileHash)
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(0))
             .andExpect(jsonPath("$.data.uploadId").isNotEmpty)
@@ -66,8 +65,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(0))
 
@@ -77,8 +75,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "2")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(0))
 
@@ -86,8 +83,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
             post("/file/public/$key")
                 .param("uploadId", uploadId)
                 .param("complete", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(0))
 
@@ -114,8 +110,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("uploads", "1")
                 .param("totalSize", totalSize.toString())
                 .param("fileHash", fileHash)
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andReturn()
         val uploadId = jsonTestUtil.readTree(initiateResult.response.contentAsString).path("data").path("uploadId").asText()
@@ -129,8 +124,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(
@@ -139,8 +133,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "2")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(
@@ -148,8 +141,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("uploadId", uploadId)
                 .param("parts", "1")
                 .param("detail", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(0))
             .andExpect(jsonPath("$.data.uploadId").value(uploadId))
@@ -175,8 +167,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("contentType", "video/mp4")
                 .param("totalSize", totalSize.toString())
                 .param("fileHash", fileHash)
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andReturn()
 
@@ -189,8 +180,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         val partFile = partPath(fileHash)
@@ -201,8 +191,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
             post("/file/public/$key")
                 .param("uploadId", uploadId)
                 .param("complete", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_MULTIPART_INCOMPLETE.code))
     }
@@ -221,8 +210,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("uploads", "1")
                 .param("totalSize", totalSize.toString())
                 .param("fileHash", fileHash)
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andReturn()
         val uploadId = jsonTestUtil.readTree(initiateResult.response.contentAsString).path("data").path("uploadId").asText()
@@ -236,8 +224,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(
@@ -246,16 +233,14 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "3")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(
             post("/file/public/$key")
                 .param("uploadId", uploadId)
                 .param("complete", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_MULTIPART_INCOMPLETE.code))
 
@@ -277,8 +262,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("uploads", "1")
                 .param("totalSize", totalSize.toString())
                 .param("fileHash", fileHash)
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andReturn()
         val uploadId = jsonTestUtil.readTree(initiateResult.response.contentAsString).path("data").path("uploadId").asText()
@@ -291,8 +275,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "0")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_PART_INVALID.code))
 
@@ -302,8 +285,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "-1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_PART_INVALID.code))
 
@@ -313,8 +295,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "abc")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value(ErrorCode.BAD_REQUEST.code))
 
@@ -327,8 +308,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(
@@ -337,16 +317,14 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(
             post("/file/public/$key")
                 .param("uploadId", uploadId)
                 .param("complete", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         val downloadResult = mockMvc.perform(get("/file/public/$key"))
@@ -372,8 +350,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", "missing-upload-id")
                 .param("partNumber", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isNotFound)
             .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_UPLOAD_NOT_FOUND.code))
 
@@ -382,8 +359,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("uploads", "1")
                 .param("totalSize", totalSize.toString())
                 .param("fileHash", fileHash)
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andReturn()
         val uploadId = jsonTestUtil.readTree(initiateResult.response.contentAsString).path("data").path("uploadId").asText()
@@ -397,16 +373,14 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(
             post("/file/public/$key")
                 .param("uploadId", uploadId)
                 .param("complete", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         assertThat(Files.exists(uploadDir)).isFalse()
@@ -417,8 +391,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "2")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isNotFound)
             .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_UPLOAD_NOT_FOUND.code))
 
@@ -426,8 +399,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
             post("/file/public/$key")
                 .param("uploadId", uploadId)
                 .param("complete", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isNotFound)
             .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_UPLOAD_NOT_FOUND.code))
     }
@@ -446,8 +418,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("uploads", "1")
                 .param("totalSize", totalSize.toString())
                 .param("fileHash", fileHash)
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andReturn()
 
@@ -461,8 +432,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "10001")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_PART_INVALID.code))
     }
@@ -481,8 +451,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("uploads", "1")
                 .param("totalSize", totalSize.toString())
                 .param("fileHash", fileHash)
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andReturn()
         val uploadId = jsonTestUtil.readTree(initiateResult.response.contentAsString).path("data").path("uploadId").asText()
@@ -496,16 +465,14 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
         mockMvc.perform(
             multipart("/file/public/$key").file(emptyPart).with { it.method = "PUT"; it }
                 .param("uploadId", uploadId).param("partNumber", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_PART_TOO_SMALL.code))
 
         mockMvc.perform(
             multipart("/file/public/$key").file(finalPart).with { it.method = "PUT"; it }
                 .param("uploadId", uploadId).param("partNumber", "2")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
     }
 
@@ -523,8 +490,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("uploads", "1")
                 .param("totalSize", totalSize.toString())
                 .param("fileHash", fileHash)
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andReturn()
 
@@ -539,8 +505,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(
@@ -549,16 +514,14 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .param("uploadId", uploadId)
                 .param("partNumber", "2")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(
             post("/file/public/$key")
                 .param("uploadId", uploadId)
                 .param("complete", "1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         val rangeResult = mockMvc.perform(

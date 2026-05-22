@@ -45,8 +45,7 @@ class StorageMetadataIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/public/$key")
                 .file(fileV1)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         val oldMeta = objectMetaDataMapper.findByBucketAndKey("public", key)
@@ -58,8 +57,7 @@ class StorageMetadataIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/public/$key")
                 .file(fileV2)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         val newMeta = objectMetaDataMapper.findByBucketAndKey("public", key)
@@ -88,8 +86,7 @@ class StorageMetadataIntegrationTest : StorageIntegrationTestSupport() {
             put("/file/public/$rawKey")
                 .contentType("invalid-content-type")
                 .content("raw-payload".toByteArray())
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", rawToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(rawToken)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(get("/file/public/$rawKey").param("meta", "1"))
@@ -103,8 +100,7 @@ class StorageMetadataIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/public/$multipartKey")
                 .file(emptyFilenameFile)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", multipartToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(multipartToken)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(get("/file/public/$multipartKey").param("meta", "1"))
