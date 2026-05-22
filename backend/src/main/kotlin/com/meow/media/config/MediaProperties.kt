@@ -16,3 +16,15 @@ data class MediaProperties(
         require(maxFrameBytes > 0) { "maxFrameBytes must be positive" }
     }
 }
+
+@ConfigurationProperties(prefix = "meow.media.sync")
+data class MediaSyncProperties(
+    val enabled: Boolean = false,
+    val fixedDelayMs: Long = 30000,
+    val batchSize: Int = 50,
+) {
+    init {
+        require(fixedDelayMs > 0) { "fixedDelayMs must be positive" }
+        require(batchSize in 1..200) { "batchSize must be between 1 and 200" }
+    }
+}

@@ -8,6 +8,10 @@ data class ListMediaTracksQuery(
     val videoId: Long,
 )
 
+data class ListActiveMediaPipelinesQuery(
+    val limit: Int = 50,
+)
+
 data class FindMediaPipelineQuery(
     val pipelineId: String,
 )
@@ -52,3 +56,6 @@ fun DataQuery.listMediaTracks(query: ListMediaTracksQuery): List<MediaTrackSnaps
 
 fun DataQuery.findMediaPipeline(query: FindMediaPipelineQuery): MediaPipelineSnapshot? =
     mediaReader.findMediaPipeline(query)
+
+fun DataQuery.listActiveMediaPipelines(query: ListActiveMediaPipelinesQuery): List<MediaPipelineSnapshot> =
+    mediaReader.listActiveMediaPipelines(query)

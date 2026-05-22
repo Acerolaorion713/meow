@@ -3,7 +3,9 @@ package com.meow.media.config
 import com.meow.media.client.MediaClient
 import com.meow.media.client.NoopMediaClient
 import com.meow.media.client.SocketMediaClient
+import com.meow.media.orchestration.MediaPipelineSyncJob
 import kotlin.test.assertIs
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
@@ -30,7 +32,20 @@ class MediaClientConfigurationTest {
             }
     }
 
+    @Test
+    fun `media sync job is not registered when sync is disabled`() {
+        ApplicationContextRunner()
+            .withUserConfiguration(MediaSyncConfiguration::class.java, SyncTestConfig::class.java)
+            .run { context ->
+                assertThat(context).doesNotHaveBean(MediaPipelineSyncJob::class.java)
+            }
+    }
+
     @Configuration
     @EnableConfigurationProperties(MediaProperties::class)
     class TestConfig
+
+    @Configuration
+    @EnableConfigurationProperties(MediaSyncProperties::class)
+    class SyncTestConfig
 }

@@ -57,6 +57,10 @@ meow:
     connect-timeout-ms: ${MEOW_MEDIA_CONNECT_TIMEOUT_MS:1000}
     read-timeout-ms: ${MEOW_MEDIA_READ_TIMEOUT_MS:30000}
     max-frame-bytes: ${MEOW_MEDIA_MAX_FRAME_BYTES:4194304}
+    sync:
+      enabled: ${MEOW_MEDIA_SYNC_ENABLED:false}
+      fixed-delay-ms: ${MEOW_MEDIA_SYNC_FIXED_DELAY_MS:30000}
+      batch-size: ${MEOW_MEDIA_SYNC_BATCH_SIZE:50}
   credential:
     issuer: ${MEOW_CREDENTIAL_ISSUER:${MEOW_OSS_WRITE_TOKEN_ISSUER:meow-credential}}
     key-id: ${MEOW_CREDENTIAL_KEY_ID:${MEOW_OSS_WRITE_TOKEN_KID:credential-key-1}}

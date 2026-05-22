@@ -17,6 +17,17 @@ interface MediaPipelinesMapper {
     @Select("SELECT id, pipeline_id, tutorial_id, video_id, source_url, output_prefix_url, status, submitted_by, submitted_at, completed_at, error_message, review_record_id, created_at, updated_at FROM media_pipelines WHERE pipeline_id = #{pipelineId} LIMIT 1")
     fun findByPipelineId(pipelineId: String): MediaPipelines?
 
+    @Select(
+        """
+        SELECT id, pipeline_id, tutorial_id, video_id, source_url, output_prefix_url, status, submitted_by, submitted_at, completed_at, error_message, review_record_id, created_at, updated_at
+        FROM media_pipelines
+        WHERE status IN ('CREATED', 'QUEUED', 'RUNNING')
+        ORDER BY updated_at ASC, id ASC
+        LIMIT #{limit}
+        """
+    )
+    fun listActive(@Param("limit") limit: Int): List<MediaPipelines>
+
     @Insert("INSERT INTO media_pipelines (pipeline_id, tutorial_id, video_id, source_url, output_prefix_url, status, submitted_by, review_record_id) VALUES (#{pipelineId}, #{tutorialId}, #{videoId}, #{sourceUrl}, #{outputPrefixUrl}, #{status}, #{submittedBy}, #{reviewRecordId})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     fun insert(entity: MediaPipelines): Int

@@ -417,6 +417,15 @@ Media orchestration now uses DataGateway-backed ports for API service persistenc
 - The DB-backed path can read and write `videos`, `video_tracks`, `media_pipelines`, and media output rows in `resources`.
 - The `SUCCEEDED` path completes through `DataGateway.transaction.completeMediaPipeline` in one content transaction:
   resources upsert, `videos` READY, `video_tracks` READY, and `media_pipelines` SUCCEEDED.
+- `completeMediaPipeline` is the final database commit point for Media `SUCCEEDED`. It validates:
+  - `pipeline.videoId == command.videoId`.
+  - `pipeline.sourceUrl == video.sourceUrl`.
+  - `pipeline.outputPrefixUrl == /file/public/videos/{videoId}/`.
+  - `playbackUrl`, `posterUrl`, every subtitle `vttUrl`, and every `outputResource.url` are under `pipeline.outputPrefixUrl`.
+  - `command.tracks = emptyList()` is valid.
+  - Non-empty `command.tracks` must have unique languages, and every language must map to an existing `video_track` in `UPLOADED`, `PROCESSING`, or `READY`.
+- If the URL prefix is wrong, a subtitle language is missing, or a track cannot be marked READY,
+  `completeMediaPipeline` returns `InvalidPipelineState` and does not commit `media_pipelines.status = SUCCEEDED`.
 - `media_pipelines.submitted_by` is NOT NULL, so orchestration submit commands require non-null `submittedBy`. Retries should reuse the persisted `media_pipelines.submitted_by`.
 - HLS master, poster, and VTT outputs are registered as `resources`; HLS segments are not registered one by one.
 - Future ResourceService upload-complete handling must write `videos.source_url` and `videos.status = UPLOADED` for raw video,
@@ -424,12 +433,86 @@ Media orchestration now uses DataGateway-backed ports for API service persistenc
 - Future Workspace consumption must use only `videos.playback_url`, `videos.poster_url`, and `video_tracks.vtt_url`.
   It must not expose `source_url` or `raw_url` as playback/subtitle output URLs.
 
+## Active pipeline sync
+
+The DataGateway query path exposes active Media pipelines for polling:
+
+- `DataQuery.listActiveMediaPipelines(ListActiveMediaPipelinesQuery(limit = 50))`.
+- Active statuses are `CREATED`, `QUEUED`, and `RUNNING`.
+- Terminal statuses `SUCCEEDED`, `FAILED`, and `CANCELED` are excluded.
+- Results are ordered by `updated_at ASC, id ASC`.
+- The query is read-only and clamps `limit` into `1..200`.
+
+## Scheduler/no-op policy
+
+Media sync scheduling is intentionally opt-in:
+
+```yaml
+meow:
+  media:
+    enabled: false
+    sync:
+      enabled: false
+      fixed-delay-ms: 30000
+      batch-size: 50
+```
+
+Production sync must set both:
+
+- `meow.media.enabled=true`, so `SocketMediaClient` is used instead of `NoopMediaClient`.
+- `meow.media.sync.enabled=true`, so `MediaPipelineSyncJob` is registered.
+
+The scheduler only syncs existing `media_pipelines` state:
+
+- It queries `DataGateway.query.listActiveMediaPipelines`.
+- It calls `MediaOrchestrationService.syncPipeline(pipelineId)` for each active pipeline.
+- One pipeline failure is logged and does not stop the rest of the batch.
+- It does not create pipelines.
+- It does not call `submitForVideo`.
+- It does not call `MediaClient` directly.
+- It does not access mappers directly.
+- It does not operate OSS, perform OSS HEAD, upload complete, or Workspace response work.
+
+If `meow.media.sync.enabled=true` while `meow.media.enabled=false`, the job may reach
+`NoopMediaClient` through orchestration and fail sync attempts. That is a configuration error,
+not an implicit request to connect a real `media.sock`.
+
+## Completion transaction safety
+
+The completion transaction is the safety boundary for later real scheduler, retry, and manual
+sync flows. Even if a caller passes a stale or mismatched Media result, the transaction refuses to
+mark the pipeline `SUCCEEDED` unless all DB-side invariants match the persisted pipeline and video.
+
+The canonical output prefix remains fixed:
+
+```text
+/file/public/videos/{videoId}/
+```
+
+Custom buckets or prefixes are still not supported.
+
+## Remaining blockers
+
 Still not complete in this phase:
 
 - ResourceService upload-complete control plane.
 - OSS HEAD validation.
+- Review approve trigger.
 - `/internal/file/**` integration.
-- Scheduler trigger.
+- `/internal/file/**` Media internal token integration.
 - Controller trigger.
 - Workspace consumption.
 - Real `media_service` end-to-end flow.
+
+Future ResourceService upload-complete handling must write:
+
+- `upload_source_video complete`: `videos.source_url` and `videos.status = UPLOADED`.
+- `upload_subtitle complete`: `video_tracks.raw_url` and `video_tracks.status = UPLOADED`.
+
+Future Workspace READY consumption must return only:
+
+- `videos.playback_url`.
+- `videos.poster_url`.
+- `video_tracks.vtt_url`.
+
+Workspace must not return `videos.source_url` or `video_tracks.raw_url` as playback/subtitle URLs.
