@@ -52,6 +52,7 @@ class SecurityConfig(
                 it.requestMatchers(HttpMethod.GET, "/file/**").permitAll()
                 it.requestMatchers(HttpMethod.HEAD, "/file/**").permitAll()
                 it.requestMatchers("/internal/file/**").permitAll()
+                it.requestMatchers(HttpMethod.GET, "/api/communities/**").permitAll()
                 it.anyRequest().authenticated()
             }
             .addFilterBefore(ossInternalAccessFilter, UsernamePasswordAuthenticationFilter::class.java)
