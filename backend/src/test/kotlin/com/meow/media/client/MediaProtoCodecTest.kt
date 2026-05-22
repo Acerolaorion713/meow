@@ -18,9 +18,9 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 
-class MediaProtoMapperTest {
+class MediaProtoCodecTest {
 
-    private val mapper = MediaProtoMapper()
+    private val mapper = MediaProtoCodec()
 
     @Test
     fun `maps submit command to proto request`() {

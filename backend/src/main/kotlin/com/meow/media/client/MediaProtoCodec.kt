@@ -7,7 +7,7 @@ import com.meow.media.client.dto.MediaStageStatusDto
 import com.meow.media.client.dto.SubmitMediaPipelineCommand
 import com.meow.media.client.dto.SubmitMediaPipelineResult
 import com.meow.media.client.exception.MediaClientException
-import com.meow.media.pipeline.MediaStatusMapper
+import com.meow.media.pipeline.MediaStatusTranslator
 import com.meow.media.proto.CancelPipelineRequest
 import com.meow.media.proto.CancelPipelineResponse
 import com.meow.media.proto.GetPipelineStatusRequest
@@ -24,7 +24,7 @@ import com.meow.media.proto.SubmitPipelineRequest
 import com.meow.media.proto.SubmitPipelineResponse
 import com.meow.media.proto.SubtitleInput
 
-class MediaProtoMapper {
+class MediaProtoCodec {
 
     fun toSubmitPipelineRequest(command: SubmitMediaPipelineCommand): SubmitPipelineRequest {
         val plan = PipelinePlan.newBuilder()
@@ -85,7 +85,7 @@ class MediaProtoMapper {
         }
         return SubmitMediaPipelineResult(
             pipelineId = response.pipelineId,
-            status = MediaStatusMapper.fromProtoName(response.status),
+            status = MediaStatusTranslator.fromProtoName(response.status),
             accepted = true,
         )
     }
@@ -107,7 +107,7 @@ class MediaProtoMapper {
         )
         return MediaPipelineStatusResult(
             pipelineId = response.pipelineId,
-            status = MediaStatusMapper.fromProtoName(response.status),
+            status = MediaStatusTranslator.fromProtoName(response.status),
             errorMessage = response.errorMessage.ifBlank { null },
             createdAt = response.createdAt.ifBlank { null },
             updatedAt = response.updatedAt.ifBlank { null },
@@ -175,7 +175,7 @@ class MediaProtoMapper {
         return CancelMediaPipelineResult(
             pipelineId = response.pipelineId,
             accepted = response.accepted,
-            status = response.status.takeIf { it.isNotBlank() }?.let { MediaStatusMapper.fromProtoName(it) },
+            status = response.status.takeIf { it.isNotBlank() }?.let { MediaStatusTranslator.fromProtoName(it) },
             message = response.message.ifBlank { null },
         )
     }

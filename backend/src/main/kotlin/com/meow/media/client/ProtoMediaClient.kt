@@ -18,7 +18,7 @@ import java.util.UUID
 
 open class ProtoMediaClient(
     private val transport: MediaFrameTransport,
-    private val mapper: MediaProtoMapper = MediaProtoMapper(),
+    private val mapper: MediaProtoCodec = MediaProtoCodec(),
     private val requestIdSupplier: () -> String = { UUID.randomUUID().toString() },
 ) : MediaClient {
 

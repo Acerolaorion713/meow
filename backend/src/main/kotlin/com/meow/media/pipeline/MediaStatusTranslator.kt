@@ -14,7 +14,7 @@ enum class MediaPipelineStatus {
     UNKNOWN,
 }
 
-object MediaStatusMapper {
+object MediaStatusTranslator {
     fun fromProtoName(name: String): MediaPipelineStatus {
         return when (name.trim().uppercase()) {
             "PIPELINE_STATUS_CREATED", "CREATED" -> MediaPipelineStatus.CREATED

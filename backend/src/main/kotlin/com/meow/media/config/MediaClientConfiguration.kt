@@ -1,7 +1,7 @@
 package com.meow.media.config
 
 import com.meow.media.client.MediaClient
-import com.meow.media.client.MediaProtoMapper
+import com.meow.media.client.MediaProtoCodec
 import com.meow.media.client.NoopMediaClient
 import com.meow.media.client.SocketMediaClient
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Configuration
 class MediaClientConfiguration {
 
     @Bean
-    fun mediaProtoMapper(): MediaProtoMapper = MediaProtoMapper()
+    fun mediaProtoCodec(): MediaProtoCodec = MediaProtoCodec()
 
     @Bean
     @ConditionalOnProperty(prefix = "meow.media", name = ["enabled"], havingValue = "false", matchIfMissing = true)
@@ -22,6 +22,6 @@ class MediaClientConfiguration {
     @ConditionalOnProperty(prefix = "meow.media", name = ["enabled"], havingValue = "true")
     fun socketMediaClient(
         properties: MediaProperties,
-        mapper: MediaProtoMapper,
-    ): MediaClient = SocketMediaClient(properties, mapper)
+        codec: MediaProtoCodec,
+    ): MediaClient = SocketMediaClient(properties, codec)
 }

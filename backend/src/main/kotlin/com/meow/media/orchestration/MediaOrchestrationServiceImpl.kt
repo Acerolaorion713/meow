@@ -14,7 +14,7 @@ import com.meow.media.orchestration.port.MediaVideoPort
 import com.meow.media.pipeline.MediaPipelineBuildInput
 import com.meow.media.pipeline.MediaPipelinePlanBuilder
 import com.meow.media.pipeline.MediaPipelineStatus
-import com.meow.media.pipeline.MediaStatusMapper
+import com.meow.media.pipeline.MediaStatusTranslator
 import com.meow.media.pipeline.MediaSubtitleInput
 
 class MediaOrchestrationServiceImpl(
@@ -81,7 +81,7 @@ class MediaOrchestrationServiceImpl(
         return MediaPipelineSubmissionResult(
             pipelineId = command.pipelineId,
             videoId = videoId,
-            status = MediaStatusMapper.toMediaPipelineDbStatus(result.status),
+            status = MediaStatusTranslator.toMediaPipelineDbStatus(result.status),
         )
     }
 

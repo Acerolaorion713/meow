@@ -232,7 +232,7 @@ Phase M3 开始接入真实 protobuf 调用，包括 `submit_pipeline`、`get_pi
 当前已完成 M3 第一部分：
 
 - backend 直接引用 `media/proto/media_service.proto` 自动生成 Java protobuf 类。
-- `MediaProtoMapper` 负责 backend DTO 与 protobuf message 互转。
+- `MediaProtoCodec` 负责 backend DTO 与 protobuf message 互转。
 - `ProtoMediaClient` 负责 protobuf request/response 编解码。
 - `SocketMediaClient` 通过 `MediaFrameRpcClient` 发送和接收 protobuf bytes。
 - 默认 `meow.media.enabled=false` 时仍使用 `NoopMediaClient`，应用启动不连接 `media.sock`。
@@ -243,15 +243,15 @@ Phase M3 开始接入真实 protobuf 调用，包括 `submit_pipeline`、`get_pi
 
 Media pipeline 状态到后端业务状态建议：
 
-| Media status | media_pipelines.status | videos.status | video_tracks.status |
-| --- | --- | --- | --- |
-| `PIPELINE_STATUS_CREATED` | `CREATED` | `PROCESSING` | `PROCESSING` |
-| `PIPELINE_STATUS_QUEUED` | `QUEUED` | `PROCESSING` | `PROCESSING` |
-| `PIPELINE_STATUS_RUNNING` | `RUNNING` | `PROCESSING` | `PROCESSING` |
-| `PIPELINE_STATUS_SUCCEEDED` | `SUCCEEDED` | `READY` | `READY` |
-| `PIPELINE_STATUS_FAILED` | `FAILED` | `FAILED` | `FAILED` |
-| `PIPELINE_STATUS_CANCELING` | `RUNNING` | `PROCESSING` | `PROCESSING` |
-| `PIPELINE_STATUS_CANCELED` | `CANCELED` | `FAILED` | `FAILED` |
+| Media status                | media_pipelines.status | videos.status | video_tracks.status |
+| --------------------------- | ---------------------- | ------------- | ------------------- |
+| `PIPELINE_STATUS_CREATED`   | `CREATED`              | `PROCESSING`  | `PROCESSING`        |
+| `PIPELINE_STATUS_QUEUED`    | `QUEUED`               | `PROCESSING`  | `PROCESSING`        |
+| `PIPELINE_STATUS_RUNNING`   | `RUNNING`              | `PROCESSING`  | `PROCESSING`        |
+| `PIPELINE_STATUS_SUCCEEDED` | `SUCCEEDED`            | `READY`       | `READY`             |
+| `PIPELINE_STATUS_FAILED`    | `FAILED`               | `FAILED`      | `FAILED`            |
+| `PIPELINE_STATUS_CANCELING` | `RUNNING`              | `PROCESSING`  | `PROCESSING`        |
+| `PIPELINE_STATUS_CANCELED`  | `CANCELED`             | `FAILED`      | `FAILED`            |
 
 注意：
 
@@ -374,6 +374,7 @@ Workspace 应该：
 - 增加 fake media server 或真实 `media_service` 联调。
 - 确认 `/internal/file/**` 不被普通 Authorization Bearer writeToken 改造破坏。
 - 接入 schema/mapper 后实现 Media orchestration。
+
 ## 17. M3 canonical URL hardening
 
 Current M3/M4 preparation supports only the canonical media output prefix:

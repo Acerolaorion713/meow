@@ -6,7 +6,7 @@ import com.meow.media.config.MediaProperties
 
 class SocketMediaClient(
     properties: MediaProperties,
-    mapper: MediaProtoMapper = MediaProtoMapper(),
+    mapper: MediaProtoCodec = MediaProtoCodec(),
 ) : ProtoMediaClient(
     transport = MediaFrameRpcClient(
         socketPath = properties.socketPath,
