@@ -252,3 +252,5 @@ CREATE TABLE IF NOT EXISTS media_pipelines (
 CREATE INDEX IF NOT EXISTS idx_media_pipelines_video_created_at ON media_pipelines(video_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_media_pipelines_tutorial_created_at ON media_pipelines(tutorial_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_media_pipelines_status_updated_at ON media_pipelines(status, updated_at);
+-- Note: partial unique index for active pipelines is PostgreSQL-only and is defined in
+-- src/main/resources/sql/schema-content-postgresql.sql.

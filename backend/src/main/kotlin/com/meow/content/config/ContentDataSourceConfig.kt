@@ -68,10 +68,7 @@ class ContentDataSourceConfig {
             ResourceDatabasePopulator(ClassPathResource("sql/schema-content.sql")).execute(dataSource)
             val dbName = dataSource.connection.use { it.metaData.databaseProductName.lowercase() }
             if (dbName.contains("postgresql")) {
-                JdbcTemplate(dataSource).execute(
-                    "CREATE UNIQUE INDEX IF NOT EXISTS uk_media_pipelines_video_active " +
-                        "ON media_pipelines(video_id) WHERE status IN ('CREATED', 'QUEUED', 'RUNNING')",
-                )
+                ResourceDatabasePopulator(ClassPathResource("sql/schema-content-postgresql.sql")).execute(dataSource)
             }
         }
     }

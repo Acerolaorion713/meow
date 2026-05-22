@@ -22,9 +22,7 @@ spring:
       write-dates-as-timestamps: false
   sql:
     init:
-      mode: always
-      schema-locations:
-        - classpath:sql/schema-identity.sql
+      mode: never
 
 mybatis:
   configuration:
