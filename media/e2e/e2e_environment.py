@@ -135,11 +135,14 @@ class EnvironmentManager:
             raise RuntimeError(f"psql schema apply timeout after {PSQL_SCHEMA_TIMEOUT_SECONDS}s: database={database} file={path}") from exc
 
     def prepare_databases(self, env: RuntimeEnv) -> None:
+        print(f"[e2e] recreate db: {env.main_db}, {env.storage_db}", flush=True)
         self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.main_db} WITH (FORCE)")
         self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.storage_db} WITH (FORCE)")
         self._run_psql("postgres", f"CREATE DATABASE {env.main_db}")
         self._run_psql("postgres", f"CREATE DATABASE {env.storage_db}")
+        print("[e2e] apply schema.sql", flush=True)
         self._apply_sql_file(env.main_db, self.repo_root / "backend/src/main/resources/sql/schema.sql")
+        print("[e2e] apply schema-storage.sql", flush=True)
         self._apply_sql_file(env.storage_db, self.repo_root / "backend/src/main/resources/sql/schema-storage.sql")
 
     def start_backend(self, env: RuntimeEnv) -> None:
@@ -181,6 +184,7 @@ class EnvironmentManager:
             bufsize=1,
             preexec_fn=os.setsid,
         )
+        print(f"[e2e] backend pid={self.backend_proc.pid} waiting for port={env.backend_port}", flush=True)
         self._attach_stream_tee(self.backend_proc, env.backend_stdout, "backend", is_stderr=False)
         self._attach_stream_tee(self.backend_proc, env.backend_stderr, "backend", is_stderr=True)
         deadline = time.time() + 120
@@ -189,6 +193,7 @@ class EnvironmentManager:
                 raise RuntimeError("backend exited early")
             try:
                 with socket.create_connection(("127.0.0.1", env.backend_port), timeout=1):
+                    print("[e2e] backend ready", flush=True)
                     return
             except OSError:
                 time.sleep(1)
@@ -224,6 +229,7 @@ class EnvironmentManager:
             bufsize=1,
             preexec_fn=os.setsid,
         )
+        print(f"[e2e] media pid={self.media_proc.pid} waiting for socket={env.media_socket_path}", flush=True)
         self._attach_stream_tee(self.media_proc, env.media_stdout, "media", is_stderr=False)
         self._attach_stream_tee(self.media_proc, env.media_stderr, "media", is_stderr=True)
         deadline = time.time() + 60
@@ -231,6 +237,7 @@ class EnvironmentManager:
             if self.media_proc.poll() is not None:
                 raise RuntimeError("media exited early")
             if env.media_socket_path.exists():
+                print("[e2e] media ready", flush=True)
                 return
             time.sleep(0.2)
         raise TimeoutError("media socket not ready")

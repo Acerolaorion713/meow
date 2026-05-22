@@ -136,8 +136,10 @@ class MediaRpcClient:
 
     def wait_terminal(self, pipeline_id: str, timeout_seconds: int) -> PipelineResult:
         deadline = time.time() + timeout_seconds
+        print(f"[e2e] wait pipeline terminal: pipeline_id={pipeline_id} timeout={timeout_seconds}s", flush=True)
         while time.time() < deadline:
             result = self.get_pipeline_status(pipeline_id)
+            print(f"[e2e] pipeline status: pipeline_id={pipeline_id} status={result.status}", flush=True)
             if result.status in TERMINAL_STATES:
                 return result
             time.sleep(1)
