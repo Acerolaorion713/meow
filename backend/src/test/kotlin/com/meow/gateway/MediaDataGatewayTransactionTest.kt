@@ -167,6 +167,117 @@ class MediaDataGatewayTransactionTest {
     }
 
     @Test
+    fun completeMediaPipelineShouldRejectMismatchedPipelineOutputPrefix() {
+        val ids = seedMedia(videoStatus = "UPLOADED")
+        dataGateway.transaction.createMediaPipeline(
+            createCommand(ids, "pipeline-wrong-prefix").copy(outputPrefixUrl = "/file/public/videos/999/")
+        )
+        dataGateway.transaction.markMediaPipelineQueued(MarkMediaPipelineQueuedCommand("pipeline-wrong-prefix"))
+
+        val result = dataGateway.transaction.completeMediaPipeline(completeCommand(ids, "pipeline-wrong-prefix"))
+
+        assertThat(result).isEqualTo(CompleteMediaPipelineResult.InvalidPipelineState)
+        assertThat(videosMapper.findById(ids.videoId)?.status).isEqualTo("UPLOADED")
+        assertThat(mediaPipelinesMapper.findByPipelineId("pipeline-wrong-prefix")?.status).isEqualTo("QUEUED")
+    }
+
+    @Test
+    fun completeMediaPipelineShouldRejectOutputUrlsOutsidePipelinePrefix() {
+        val ids = seedMedia(videoStatus = "UPLOADED")
+        videoTracksMapper.insert(VideoTracks(videoId = ids.videoId, language = "zh", kind = "SUBTITLE", rawUrl = "/file/private/videos/${ids.videoId}/zh.srt", status = "PROCESSING"))
+        dataGateway.transaction.createMediaPipeline(createCommand(ids, "pipeline-outside-urls"))
+        dataGateway.transaction.markMediaPipelineQueued(MarkMediaPipelineQueuedCommand("pipeline-outside-urls"))
+
+        val playback = dataGateway.transaction.completeMediaPipeline(
+            completeCommand(ids, "pipeline-outside-urls").copy(
+                playbackUrl = "/file/public/videos/999/hls/master.m3u8",
+            )
+        )
+        val poster = dataGateway.transaction.completeMediaPipeline(
+            completeCommand(ids, "pipeline-outside-urls").copy(
+                posterUrl = "/file/public/videos/999/poster/cover.jpg",
+            )
+        )
+        val track = dataGateway.transaction.completeMediaPipeline(
+            completeCommand(ids, "pipeline-outside-urls").copy(
+                tracks = listOf(CompleteMediaTrackOutput("zh", "/file/public/videos/999/subtitles/zh.vtt")),
+            )
+        )
+        val resource = dataGateway.transaction.completeMediaPipeline(
+            completeCommand(ids, "pipeline-outside-urls").copy(
+                outputResources = listOf(
+                    UpsertMediaOutputResourceCommand("/file/public/videos/999/hls/master.m3u8", "HLS_PLAYLIST", ownerId = ids.videoId, contentType = "application/vnd.apple.mpegurl", createdBy = ids.userId),
+                ),
+            )
+        )
+
+        assertThat(listOf(playback, poster, track, resource)).containsOnly(CompleteMediaPipelineResult.InvalidPipelineState)
+        assertThat(videosMapper.findById(ids.videoId)?.status).isEqualTo("UPLOADED")
+        assertThat(videoTracksMapper.listByVideoId(ids.videoId).single().status).isEqualTo("PROCESSING")
+        assertThat(mediaPipelinesMapper.findByPipelineId("pipeline-outside-urls")?.status).isEqualTo("QUEUED")
+        assertThat(resourcesMapper.findByUrl("/file/public/videos/999/hls/master.m3u8")).isNull()
+    }
+
+    @Test
+    fun completeMediaPipelineShouldAllowEmptyTracks() {
+        val ids = seedMedia(videoStatus = "UPLOADED")
+        dataGateway.transaction.createMediaPipeline(createCommand(ids, "pipeline-empty-tracks"))
+        dataGateway.transaction.markMediaPipelineQueued(MarkMediaPipelineQueuedCommand("pipeline-empty-tracks"))
+
+        val result = dataGateway.transaction.completeMediaPipeline(completeCommand(ids, "pipeline-empty-tracks"))
+
+        assertThat(result).isEqualTo(CompleteMediaPipelineResult.Succeeded)
+        assertThat(videosMapper.findById(ids.videoId)?.status).isEqualTo("READY")
+        assertThat(mediaPipelinesMapper.findByPipelineId("pipeline-empty-tracks")?.status).isEqualTo("SUCCEEDED")
+    }
+
+    @Test
+    fun completeMediaPipelineShouldRejectMissingSubtitleTrackBeforeWritingOutputs() {
+        val ids = seedMedia(videoStatus = "UPLOADED")
+        dataGateway.transaction.createMediaPipeline(createCommand(ids, "pipeline-missing-track"))
+        dataGateway.transaction.markMediaPipelineQueued(MarkMediaPipelineQueuedCommand("pipeline-missing-track"))
+        val missingVtt = "/file/public/videos/${ids.videoId}/subtitles/ja.vtt"
+
+        val result = dataGateway.transaction.completeMediaPipeline(
+            completeCommand(ids, "pipeline-missing-track").copy(
+                tracks = listOf(CompleteMediaTrackOutput("ja", missingVtt)),
+                outputResources = listOf(
+                    UpsertMediaOutputResourceCommand("/file/public/videos/${ids.videoId}/hls/master.m3u8", "HLS_PLAYLIST", ownerId = ids.videoId, contentType = "application/vnd.apple.mpegurl", createdBy = ids.userId),
+                    UpsertMediaOutputResourceCommand(missingVtt, "SUBTITLE", ownerId = ids.videoId, contentType = "text/vtt", createdBy = ids.userId),
+                ),
+            )
+        )
+
+        assertThat(result).isEqualTo(CompleteMediaPipelineResult.InvalidPipelineState)
+        assertThat(videosMapper.findById(ids.videoId)?.status).isEqualTo("UPLOADED")
+        assertThat(mediaPipelinesMapper.findByPipelineId("pipeline-missing-track")?.status).isEqualTo("QUEUED")
+        assertThat(resourcesMapper.findByUrl(missingVtt)).isNull()
+        assertThat(resourcesMapper.findByUrl("/file/public/videos/${ids.videoId}/hls/master.m3u8")).isNull()
+    }
+
+    @Test
+    fun completeMediaPipelineShouldRejectDuplicateTrackLanguages() {
+        val ids = seedMedia(videoStatus = "UPLOADED")
+        videoTracksMapper.insert(VideoTracks(videoId = ids.videoId, language = "zh", kind = "SUBTITLE", rawUrl = "/file/private/videos/${ids.videoId}/zh.srt", status = "PROCESSING"))
+        dataGateway.transaction.createMediaPipeline(createCommand(ids, "pipeline-duplicate-track"))
+        dataGateway.transaction.markMediaPipelineQueued(MarkMediaPipelineQueuedCommand("pipeline-duplicate-track"))
+
+        val result = dataGateway.transaction.completeMediaPipeline(
+            completeCommand(ids, "pipeline-duplicate-track").copy(
+                tracks = listOf(
+                    CompleteMediaTrackOutput("zh", "/file/public/videos/${ids.videoId}/subtitles/zh.vtt"),
+                    CompleteMediaTrackOutput("zh", "/file/public/videos/${ids.videoId}/subtitles/zh-alt.vtt"),
+                ),
+            )
+        )
+
+        assertThat(result).isEqualTo(CompleteMediaPipelineResult.InvalidPipelineState)
+        assertThat(videosMapper.findById(ids.videoId)?.status).isEqualTo("UPLOADED")
+        assertThat(videoTracksMapper.listByVideoId(ids.videoId).single().status).isEqualTo("PROCESSING")
+        assertThat(mediaPipelinesMapper.findByPipelineId("pipeline-duplicate-track")?.status).isEqualTo("QUEUED")
+    }
+
+    @Test
     fun completeMediaPipelineShouldUpsertResourceByUrlWithoutOverwritingCreatedBy() {
         val ids = seedMedia(videoStatus = "UPLOADED")
         dataGateway.transaction.createMediaPipeline(createCommand(ids, "pipeline-upsert"))
@@ -236,6 +347,18 @@ class MediaDataGatewayTransactionTest {
         outputPrefixUrl = "/file/public/videos/${ids.videoId}/",
         submittedBy = ids.userId,
         reviewRecordId = null,
+    )
+
+    private fun completeCommand(ids: SeedIds, pipelineId: String) = CompleteMediaPipelineCommand(
+        pipelineId = pipelineId,
+        videoId = ids.videoId,
+        playbackUrl = "/file/public/videos/${ids.videoId}/hls/master.m3u8",
+        posterUrl = "/file/public/videos/${ids.videoId}/poster/cover.jpg",
+        tracks = emptyList(),
+        outputResources = listOf(
+            UpsertMediaOutputResourceCommand("/file/public/videos/${ids.videoId}/hls/master.m3u8", "HLS_PLAYLIST", ownerId = ids.videoId, contentType = "application/vnd.apple.mpegurl", createdBy = ids.userId),
+            UpsertMediaOutputResourceCommand("/file/public/videos/${ids.videoId}/poster/cover.jpg", "IMAGE", ownerId = ids.videoId, contentType = "image/jpeg", createdBy = ids.userId),
+        ),
     )
 
     private fun seedMedia(videoStatus: String): SeedIds {

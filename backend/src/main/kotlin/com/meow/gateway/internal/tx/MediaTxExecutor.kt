@@ -38,6 +38,7 @@ import java.time.OffsetDateTime
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionStatus
 import org.springframework.transaction.support.TransactionTemplate
 
 @Component
@@ -172,22 +173,44 @@ class MediaTxExecutor(
         MarkVideoTracksFailedResult.Succeeded
     }
 
-    fun completeMediaPipeline(command: CompleteMediaPipelineCommand): CompleteMediaPipelineResult = inTransaction {
+    fun completeMediaPipeline(command: CompleteMediaPipelineCommand): CompleteMediaPipelineResult = inTransactionWithStatus { transactionStatus ->
         val pipeline = mediaPipelinesMapper.findByPipelineId(command.pipelineId)
-            ?: return@inTransaction CompleteMediaPipelineResult.PipelineNotFound
+            ?: return@inTransactionWithStatus CompleteMediaPipelineResult.PipelineNotFound
         val video = videosMapper.findById(command.videoId)
-            ?: return@inTransaction CompleteMediaPipelineResult.VideoNotFound
+            ?: return@inTransactionWithStatus CompleteMediaPipelineResult.VideoNotFound
         if (pipeline.videoId != command.videoId || pipeline.sourceUrl != video.sourceUrl) {
-            return@inTransaction CompleteMediaPipelineResult.InvalidPipelineState
+            return@inTransactionWithStatus CompleteMediaPipelineResult.InvalidPipelineState
         }
         if (pipeline.status !in setOf(STATUS_QUEUED, STATUS_RUNNING, STATUS_SUCCEEDED)) {
-            return@inTransaction CompleteMediaPipelineResult.InvalidPipelineState
+            return@inTransactionWithStatus CompleteMediaPipelineResult.InvalidPipelineState
+        }
+        val expectedPrefix = expectedOutputPrefixUrl(command.videoId)
+        if (pipeline.outputPrefixUrl != expectedPrefix ||
+            !isUnderPrefix(command.playbackUrl, pipeline.outputPrefixUrl) ||
+            command.posterUrl?.let { !isUnderPrefix(it, pipeline.outputPrefixUrl) } == true ||
+            command.tracks.any { !isUnderPrefix(it.vttUrl, pipeline.outputPrefixUrl) } ||
+            command.outputResources.any { !isUnderPrefix(it.url, pipeline.outputPrefixUrl) }
+        ) {
+            return@inTransactionWithStatus CompleteMediaPipelineResult.InvalidPipelineState
+        }
+        if (command.tracks.isNotEmpty()) {
+            val languages = command.tracks.map { it.language }
+            val distinctLanguages = languages.distinct()
+            if (distinctLanguages.size != languages.size ||
+                videoTracksMapper.countReadyableTracks(command.videoId, distinctLanguages) != distinctLanguages.size
+            ) {
+                return@inTransactionWithStatus CompleteMediaPipelineResult.InvalidPipelineState
+            }
         }
         val now = now()
         command.outputResources.forEach { upsertResource(it.toEntity()) }
         videosMapper.markReady(command.videoId, command.playbackUrl, command.posterUrl, now)
         command.tracks.forEach { track ->
-            videoTracksMapper.markReady(command.videoId, track.language, track.vttUrl, now)
+            val updated = videoTracksMapper.markReady(command.videoId, track.language, track.vttUrl, now)
+            if (updated <= 0) {
+                transactionStatus.setRollbackOnly()
+                return@inTransactionWithStatus CompleteMediaPipelineResult.InvalidPipelineState
+            }
         }
         mediaPipelinesMapper.markSucceeded(command.pipelineId, now)
         CompleteMediaPipelineResult.Succeeded
@@ -215,7 +238,14 @@ class MediaTxExecutor(
 
     private fun now(): OffsetDateTime = OffsetDateTime.now()
 
+    private fun expectedOutputPrefixUrl(videoId: Long): String = "/file/public/videos/$videoId/"
+
+    private fun isUnderPrefix(url: String, prefix: String): Boolean = url.startsWith(prefix)
+
     private fun <T> inTransaction(block: () -> T): T = template.execute { block() }
+        ?: throw IllegalStateException("content transaction returned null")
+
+    private fun <T> inTransactionWithStatus(block: (TransactionStatus) -> T): T = template.execute { status -> block(status) }
         ?: throw IllegalStateException("content transaction returned null")
 
     private companion object {

@@ -41,6 +41,25 @@ interface VideoTracksMapper {
         @Param("now") now: OffsetDateTime,
     ): Int
 
+    @Select(
+        """
+        <script>
+        SELECT COUNT(1)
+        FROM video_tracks
+        WHERE video_id = #{videoId}
+          AND status IN ('UPLOADED', 'PROCESSING', 'READY')
+          AND language IN
+          <foreach collection="languages" item="language" open="(" separator="," close=")">
+            #{language}
+          </foreach>
+        </script>
+        """
+    )
+    fun countReadyableTracks(
+        @Param("videoId") videoId: Long,
+        @Param("languages") languages: List<String>,
+    ): Int
+
     @Update(
         """
         UPDATE video_tracks
