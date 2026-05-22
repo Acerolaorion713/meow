@@ -1,6 +1,6 @@
 package com.meow.content.entity
 
-import java.time.LocalDateTime
+import java.time.OffsetDateTime
 
 data class Communities(
     var id: Long? = null,
@@ -10,7 +10,7 @@ data class Communities(
     var coverUrl: String? = null,
     var status: String = "ACTIVE",
     var createdBy: Long = 0,
-    var createdAt: LocalDateTime? = null,
-    var updatedAt: LocalDateTime? = null,
-    var deletedAt: LocalDateTime? = null,
+    var createdAt: OffsetDateTime? = null,
+    var updatedAt: OffsetDateTime? = null,
+    var deletedAt: OffsetDateTime? = null,
 )

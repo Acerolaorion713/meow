@@ -1,6 +1,6 @@
 package com.meow.content.entity
 
-import java.time.LocalDateTime
+import java.time.OffsetDateTime
 
 data class MediaPipelines(
     var id: Long? = null,
@@ -11,10 +11,10 @@ data class MediaPipelines(
     var outputPrefixUrl: String = "",
     var status: String = "CREATED",
     var submittedBy: Long = 0,
-    var submittedAt: LocalDateTime? = null,
-    var completedAt: LocalDateTime? = null,
+    var submittedAt: OffsetDateTime? = null,
+    var completedAt: OffsetDateTime? = null,
     var errorMessage: String? = null,
     var reviewRecordId: Long? = null,
-    var createdAt: LocalDateTime? = null,
-    var updatedAt: LocalDateTime? = null,
+    var createdAt: OffsetDateTime? = null,
+    var updatedAt: OffsetDateTime? = null,
 )

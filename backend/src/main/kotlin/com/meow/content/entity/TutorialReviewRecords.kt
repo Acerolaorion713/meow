@@ -1,6 +1,6 @@
 package com.meow.content.entity
 
-import java.time.LocalDateTime
+import java.time.OffsetDateTime
 
 data class TutorialReviewRecords(
     var id: Long? = null,
@@ -9,5 +9,5 @@ data class TutorialReviewRecords(
     var actorUserId: Long = 0,
     var action: String = "SUBMIT",
     var reason: String? = null,
-    var createdAt: LocalDateTime? = null,
+    var createdAt: OffsetDateTime? = null,
 )

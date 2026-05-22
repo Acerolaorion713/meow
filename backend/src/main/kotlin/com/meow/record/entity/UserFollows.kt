@@ -1,10 +1,10 @@
 package com.meow.record.entity
 
-import java.time.LocalDateTime
+import java.time.OffsetDateTime
 
 data class UserFollows(
     var id: Long? = null,
     var followerUserId: Long = 0,
     var targetUserId: Long = 0,
-    var createdAt: LocalDateTime? = null,
+    var createdAt: OffsetDateTime? = null,
 )

@@ -1,6 +1,6 @@
 package com.meow.content.entity
 
-import java.time.LocalDateTime
+import java.time.OffsetDateTime
 
 data class ResourceUploadSessions(
     var id: String = "",
@@ -16,11 +16,11 @@ data class ResourceUploadSessions(
     var sizeBytes: Long? = null,
     var sha256: String? = null,
     var status: String = "CREATED",
-    var writeTokenExpiresAt: LocalDateTime? = null,
-    var expiresAt: LocalDateTime? = null,
-    var completedAt: LocalDateTime? = null,
-    var canceledAt: LocalDateTime? = null,
+    var writeTokenExpiresAt: OffsetDateTime? = null,
+    var expiresAt: OffsetDateTime? = null,
+    var completedAt: OffsetDateTime? = null,
+    var canceledAt: OffsetDateTime? = null,
     var failedReason: String? = null,
-    var createdAt: LocalDateTime? = null,
-    var updatedAt: LocalDateTime? = null,
+    var createdAt: OffsetDateTime? = null,
+    var updatedAt: OffsetDateTime? = null,
 )

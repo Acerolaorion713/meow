@@ -1,6 +1,6 @@
 package com.meow.content.entity
 
-import java.time.LocalDateTime
+import java.time.OffsetDateTime
 
 data class Tutorials(
     var id: Long? = null,
@@ -9,20 +9,20 @@ data class Tutorials(
     var title: String = "",
     var summary: String? = null,
     var coverUrl: String? = null,
-    var coverUpdatedAt: LocalDateTime? = null,
+    var coverUpdatedAt: OffsetDateTime? = null,
     var sourceUrl: String? = null,
-    var sourceUpdatedAt: LocalDateTime? = null,
+    var sourceUpdatedAt: OffsetDateTime? = null,
     var publicSourceUrl: String? = null,
-    var publicSourceUpdatedAt: LocalDateTime? = null,
+    var publicSourceUpdatedAt: OffsetDateTime? = null,
     var primaryVideoId: Long? = null,
-    var primaryVideoUpdatedAt: LocalDateTime? = null,
+    var primaryVideoUpdatedAt: OffsetDateTime? = null,
     var status: String = "DRAFT",
     var reviewStatus: String = "DRAFT",
     var reviewedBy: Long? = null,
-    var reviewedAt: LocalDateTime? = null,
+    var reviewedAt: OffsetDateTime? = null,
     var rejectedReason: String? = null,
-    var publishedAt: LocalDateTime? = null,
-    var createdAt: LocalDateTime? = null,
-    var updatedAt: LocalDateTime? = null,
-    var deletedAt: LocalDateTime? = null,
+    var publishedAt: OffsetDateTime? = null,
+    var createdAt: OffsetDateTime? = null,
+    var updatedAt: OffsetDateTime? = null,
+    var deletedAt: OffsetDateTime? = null,
 )

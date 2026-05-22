@@ -1,6 +1,6 @@
 package com.meow.record.entity
 
-import java.time.LocalDateTime
+import java.time.OffsetDateTime
 
 data class UserTutorialProgress(
     var id: Long? = null,
@@ -9,10 +9,10 @@ data class UserTutorialProgress(
     var lastPositionMs: Long = 0,
     var progressPercent: Double = 0.0,
     var currentStepIndex: Int? = null,
-    var firstViewedAt: LocalDateTime? = null,
-    var lastViewedAt: LocalDateTime? = null,
-    var completedAt: LocalDateTime? = null,
+    var firstViewedAt: OffsetDateTime? = null,
+    var lastViewedAt: OffsetDateTime? = null,
+    var completedAt: OffsetDateTime? = null,
     var status: String = "IN_PROGRESS",
-    var createdAt: LocalDateTime? = null,
-    var updatedAt: LocalDateTime? = null,
+    var createdAt: OffsetDateTime? = null,
+    var updatedAt: OffsetDateTime? = null,
 )

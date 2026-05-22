@@ -1,6 +1,6 @@
 package com.meow.content.entity
 
-import java.time.LocalDateTime
+import java.time.OffsetDateTime
 
 data class VideoTracks(
     var id: Long? = null,
@@ -10,10 +10,10 @@ data class VideoTracks(
     var kind: String = "SUBTITLE",
     var isDefault: Boolean = false,
     var rawUrl: String? = null,
-    var rawUploadedAt: LocalDateTime? = null,
+    var rawUploadedAt: OffsetDateTime? = null,
     var vttUrl: String? = null,
-    var vttUpdatedAt: LocalDateTime? = null,
+    var vttUpdatedAt: OffsetDateTime? = null,
     var status: String = "CREATED",
-    var createdAt: LocalDateTime? = null,
-    var updatedAt: LocalDateTime? = null,
+    var createdAt: OffsetDateTime? = null,
+    var updatedAt: OffsetDateTime? = null,
 )
