@@ -6,6 +6,7 @@ import com.meow.media.client.dto.MediaPipelineStatusResult
 import com.meow.media.client.dto.MediaStageStatusDto
 import com.meow.media.client.dto.SubmitMediaPipelineCommand
 import com.meow.media.client.dto.SubmitMediaPipelineResult
+import com.meow.media.client.exception.MediaClientException
 import com.meow.media.pipeline.MediaStatusMapper
 import com.meow.media.proto.CancelPipelineRequest
 import com.meow.media.proto.CancelPipelineResponse
@@ -68,11 +69,24 @@ class MediaProtoMapper {
             .build()
     }
 
-    fun fromSubmitPipelineResponse(response: SubmitPipelineResponse): SubmitMediaPipelineResult {
+    fun fromSubmitPipelineResponse(
+        response: SubmitPipelineResponse,
+        expectedPipelineId: String? = null,
+    ): SubmitMediaPipelineResult {
+        if (response.pipelineId.isBlank()) {
+            throw MediaClientException(
+                "Media RPC submit_pipeline pipeline_id must not be blank"
+            )
+        }
+        if (expectedPipelineId != null && response.pipelineId != expectedPipelineId) {
+            throw MediaClientException(
+                "Media RPC submit_pipeline pipeline_id mismatch: expected=$expectedPipelineId actual=${response.pipelineId}"
+            )
+        }
         return SubmitMediaPipelineResult(
             pipelineId = response.pipelineId,
             status = MediaStatusMapper.fromProtoName(response.status),
-            accepted = response.pipelineId.isNotBlank(),
+            accepted = true,
         )
     }
 
@@ -86,11 +100,22 @@ class MediaProtoMapper {
         return MediaPipelineStatusResult(
             pipelineId = response.pipelineId,
             status = MediaStatusMapper.fromProtoName(response.status),
+            errorMessage = response.errorMessage.ifBlank { null },
+            createdAt = response.createdAt.ifBlank { null },
+            updatedAt = response.updatedAt.ifBlank { null },
+            startedAt = response.startedAt.ifBlank { null },
+            finishedAt = response.finishedAt.ifBlank { null },
             stages = response.stagesList.map { stage ->
                 MediaStageStatusDto(
                     stageId = stage.stageId,
+                    stageType = stage.stageType,
                     status = stage.status,
-                    message = stage.errorMessage.ifBlank { null },
+                    errorMessage = stage.errorMessage.ifBlank { null },
+                    attemptCount = stage.attemptCount,
+                    createdAt = stage.createdAt.ifBlank { null },
+                    updatedAt = stage.updatedAt.ifBlank { null },
+                    startedAt = stage.startedAt.ifBlank { null },
+                    finishedAt = stage.finishedAt.ifBlank { null },
                 )
             },
         )
@@ -105,9 +130,12 @@ class MediaProtoMapper {
     fun fromListPipelineEventsResponse(response: ListPipelineEventsResponse): List<MediaPipelineEventDto> {
         return response.eventsList.map { event ->
             MediaPipelineEventDto(
+                eventId = event.eventId,
                 pipelineId = event.pipelineId,
+                stageId = event.stageId.ifBlank { null },
                 eventType = event.eventType,
                 message = event.message,
+                progress = event.progress,
                 createdAt = event.createdAt.ifBlank { null },
             )
         }
@@ -124,6 +152,7 @@ class MediaProtoMapper {
             pipelineId = response.pipelineId,
             accepted = response.accepted,
             status = response.status.takeIf { it.isNotBlank() }?.let { MediaStatusMapper.fromProtoName(it) },
+            message = response.message.ifBlank { null },
         )
     }
 

@@ -43,12 +43,37 @@ class MediaProtoMapperTest {
             SubmitPipelineResponse.newBuilder()
                 .setPipelineId("pipeline-501")
                 .setStatus("PIPELINE_STATUS_QUEUED")
-                .build()
+                .build(),
+            expectedPipelineId = "pipeline-501",
         )
 
         assertEquals("pipeline-501", result.pipelineId)
         assertEquals(MediaPipelineStatus.QUEUED, result.status)
         assertTrue(result.accepted)
+    }
+
+    @Test
+    fun `submit response pipeline id mismatch throws`() {
+        assertFailsWith<MediaClientException> {
+            mapper.fromSubmitPipelineResponse(
+                SubmitPipelineResponse.newBuilder()
+                    .setPipelineId("pipeline-502")
+                    .setStatus("PIPELINE_STATUS_QUEUED")
+                    .build(),
+                expectedPipelineId = "pipeline-501",
+            )
+        }
+    }
+
+    @Test
+    fun `blank submit response pipeline id throws`() {
+        assertFailsWith<MediaClientException> {
+            mapper.fromSubmitPipelineResponse(
+                SubmitPipelineResponse.newBuilder()
+                    .setStatus("PIPELINE_STATUS_QUEUED")
+                    .build()
+            )
+        }
     }
 
     @Test
@@ -70,11 +95,22 @@ class MediaProtoMapperTest {
             GetPipelineStatusResponse.newBuilder()
                 .setPipelineId("pipeline-501")
                 .setStatus("PIPELINE_STATUS_RUNNING")
+                .setErrorMessage("transcode retrying")
+                .setCreatedAt("2026-05-22T00:00:00Z")
+                .setUpdatedAt("2026-05-22T00:01:00Z")
+                .setStartedAt("2026-05-22T00:00:30Z")
+                .setFinishedAt("2026-05-22T00:02:00Z")
                 .addStages(
                     PipelineStageInfo.newBuilder()
                         .setStageId("pipeline-501-probe_source")
                         .setStageType("probe_source")
                         .setStatus("STAGE_STATUS_RUNNING")
+                        .setErrorMessage("probing")
+                        .setAttemptCount(2)
+                        .setCreatedAt("2026-05-22T00:00:01Z")
+                        .setUpdatedAt("2026-05-22T00:00:02Z")
+                        .setStartedAt("2026-05-22T00:00:03Z")
+                        .setFinishedAt("2026-05-22T00:00:04Z")
                         .build()
                 )
                 .build()
@@ -82,8 +118,20 @@ class MediaProtoMapperTest {
 
         assertEquals("pipeline-501", request.pipelineId)
         assertEquals(MediaPipelineStatus.RUNNING, result.status)
+        assertEquals("transcode retrying", result.errorMessage)
+        assertEquals("2026-05-22T00:00:00Z", result.createdAt)
+        assertEquals("2026-05-22T00:01:00Z", result.updatedAt)
+        assertEquals("2026-05-22T00:00:30Z", result.startedAt)
+        assertEquals("2026-05-22T00:02:00Z", result.finishedAt)
         assertEquals("pipeline-501-probe_source", result.stages.first().stageId)
+        assertEquals("probe_source", result.stages.first().stageType)
         assertEquals("STAGE_STATUS_RUNNING", result.stages.first().status)
+        assertEquals("probing", result.stages.first().errorMessage)
+        assertEquals(2, result.stages.first().attemptCount)
+        assertEquals("2026-05-22T00:00:01Z", result.stages.first().createdAt)
+        assertEquals("2026-05-22T00:00:02Z", result.stages.first().updatedAt)
+        assertEquals("2026-05-22T00:00:03Z", result.stages.first().startedAt)
+        assertEquals("2026-05-22T00:00:04Z", result.stages.first().finishedAt)
     }
 
     @Test
@@ -93,9 +141,12 @@ class MediaProtoMapperTest {
             ListPipelineEventsResponse.newBuilder()
                 .addEvents(
                     PipelineEventInfo.newBuilder()
+                        .setEventId("event-1")
                         .setPipelineId("pipeline-501")
+                        .setStageId("pipeline-501-probe_source")
                         .setEventType("stage_started")
                         .setMessage("probe started")
+                        .setProgress(20)
                         .setCreatedAt("2026-05-22T00:00:00Z")
                         .build()
                 )
@@ -104,8 +155,12 @@ class MediaProtoMapperTest {
 
         assertEquals("pipeline-501", request.pipelineId)
         assertEquals(1, events.size)
+        assertEquals("event-1", events.first().eventId)
+        assertEquals("pipeline-501-probe_source", events.first().stageId)
         assertEquals("stage_started", events.first().eventType)
         assertEquals("probe started", events.first().message)
+        assertEquals(20, events.first().progress)
+        assertEquals("2026-05-22T00:00:00Z", events.first().createdAt)
     }
 
     @Test
@@ -116,12 +171,14 @@ class MediaProtoMapperTest {
                 .setPipelineId("pipeline-501")
                 .setAccepted(true)
                 .setStatus("PIPELINE_STATUS_CANCELED")
+                .setMessage("cancel accepted")
                 .build()
         )
 
         assertEquals("pipeline-501", request.pipelineId)
         assertTrue(result.accepted)
         assertEquals(MediaPipelineStatus.CANCELED, result.status)
+        assertEquals("cancel accepted", result.message)
     }
 
     private fun command(): SubmitMediaPipelineCommand {

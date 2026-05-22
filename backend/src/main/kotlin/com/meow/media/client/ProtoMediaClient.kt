@@ -9,7 +9,11 @@ import com.meow.media.client.dto.SubmitMediaPipelineResult
 import com.meow.media.client.exception.MediaClientException
 import com.meow.media.client.exception.MediaUnavailableException
 import com.meow.media.client.frame.MediaFrameTransport
+import com.meow.media.proto.CancelPipelineResponse
+import com.meow.media.proto.GetPipelineStatusResponse
+import com.meow.media.proto.ListPipelineEventsResponse
 import com.meow.media.proto.MediaRpcResponse
+import com.meow.media.proto.SubmitPipelineResponse
 import java.util.UUID
 
 open class ProtoMediaClient(
@@ -22,28 +26,32 @@ open class ProtoMediaClient(
         val requestId = requestIdSupplier()
         val request = mapper.wrapSubmitPipelineRequest(requestId, mapper.toSubmitPipelineRequest(command))
         val response = call(requestId, request.toByteArray())
-        return mapper.fromSubmitPipelineResponse(response.submitPipeline)
+        val body = requireSubmitPipeline(response)
+        return mapper.fromSubmitPipelineResponse(body, expectedPipelineId = command.pipelineId)
     }
 
     override fun getPipelineStatus(pipelineId: String): MediaPipelineStatusResult {
         val requestId = requestIdSupplier()
         val request = mapper.wrapGetPipelineStatusRequest(requestId, mapper.toGetPipelineStatusRequest(pipelineId))
         val response = call(requestId, request.toByteArray())
-        return mapper.fromGetPipelineStatusResponse(response.getPipelineStatus)
+        val body = requireGetPipelineStatus(response)
+        return mapper.fromGetPipelineStatusResponse(body)
     }
 
     override fun listPipelineEvents(pipelineId: String): List<MediaPipelineEventDto> {
         val requestId = requestIdSupplier()
         val request = mapper.wrapListPipelineEventsRequest(requestId, mapper.toListPipelineEventsRequest(pipelineId))
         val response = call(requestId, request.toByteArray())
-        return mapper.fromListPipelineEventsResponse(response.listPipelineEvents)
+        val body = requireListPipelineEvents(response)
+        return mapper.fromListPipelineEventsResponse(body)
     }
 
     override fun cancelPipeline(pipelineId: String): CancelMediaPipelineResult {
         val requestId = requestIdSupplier()
         val request = mapper.wrapCancelPipelineRequest(requestId, mapper.toCancelPipelineRequest(pipelineId))
         val response = call(requestId, request.toByteArray())
-        return mapper.fromCancelPipelineResponse(response.cancelPipeline)
+        val body = requireCancelPipeline(response)
+        return mapper.fromCancelPipelineResponse(body)
     }
 
     private fun call(requestId: String, payload: ByteArray): MediaRpcResponse {
@@ -64,5 +72,33 @@ open class ProtoMediaClient(
             throw MediaClientException(response.errorMessage.ifBlank { "Media RPC failed" })
         }
         return response
+    }
+
+    private fun requireSubmitPipeline(response: MediaRpcResponse): SubmitPipelineResponse {
+        if (!response.hasSubmitPipeline()) {
+            throw MediaClientException("Media RPC missing submit_pipeline response body")
+        }
+        return response.submitPipeline
+    }
+
+    private fun requireGetPipelineStatus(response: MediaRpcResponse): GetPipelineStatusResponse {
+        if (!response.hasGetPipelineStatus()) {
+            throw MediaClientException("Media RPC missing get_pipeline_status response body")
+        }
+        return response.getPipelineStatus
+    }
+
+    private fun requireListPipelineEvents(response: MediaRpcResponse): ListPipelineEventsResponse {
+        if (!response.hasListPipelineEvents()) {
+            throw MediaClientException("Media RPC missing list_pipeline_events response body")
+        }
+        return response.listPipelineEvents
+    }
+
+    private fun requireCancelPipeline(response: MediaRpcResponse): CancelPipelineResponse {
+        if (!response.hasCancelPipeline()) {
+            throw MediaClientException("Media RPC missing cancel_pipeline response body")
+        }
+        return response.cancelPipeline
     }
 }

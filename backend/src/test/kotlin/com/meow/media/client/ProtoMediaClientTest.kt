@@ -14,6 +14,7 @@ import com.meow.media.proto.ListPipelineEventsResponse
 import com.meow.media.proto.MediaRpcRequest
 import com.meow.media.proto.MediaRpcResponse
 import com.meow.media.proto.PipelineEventInfo
+import com.meow.media.proto.PipelineStageInfo
 import com.meow.media.proto.SubmitPipelineResponse
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -59,6 +60,22 @@ class ProtoMediaClientTest {
                         GetPipelineStatusResponse.newBuilder()
                             .setPipelineId(request.getPipelineStatus.pipelineId)
                             .setStatus("PIPELINE_STATUS_RUNNING")
+                            .setErrorMessage("waiting for transcode")
+                            .setCreatedAt("2026-05-22T00:00:00Z")
+                            .setUpdatedAt("2026-05-22T00:01:00Z")
+                            .setStartedAt("2026-05-22T00:00:30Z")
+                            .addStages(
+                                PipelineStageInfo.newBuilder()
+                                    .setStageId("pipeline-501-transcode_hls_720p")
+                                    .setStageType("transcode_hls_720p")
+                                    .setStatus("STAGE_STATUS_RUNNING")
+                                    .setErrorMessage("retrying")
+                                    .setAttemptCount(2)
+                                    .setCreatedAt("2026-05-22T00:00:01Z")
+                                    .setUpdatedAt("2026-05-22T00:00:50Z")
+                                    .setStartedAt("2026-05-22T00:00:40Z")
+                                    .build()
+                            )
                             .build()
                     )
                     .build()
@@ -69,9 +86,13 @@ class ProtoMediaClientTest {
                         ListPipelineEventsResponse.newBuilder()
                             .addEvents(
                                 PipelineEventInfo.newBuilder()
+                                    .setEventId("event-1")
                                     .setPipelineId(request.listPipelineEvents.pipelineId)
+                                    .setStageId("pipeline-501-transcode_hls_720p")
                                     .setEventType("pipeline_queued")
                                     .setMessage("queued")
+                                    .setProgress(35)
+                                    .setCreatedAt("2026-05-22T00:00:02Z")
                                     .build()
                             )
                             .build()
@@ -93,9 +114,131 @@ class ProtoMediaClientTest {
         }
         val client = ProtoMediaClient(transport, requestIdSupplier = { "req-${transport.requests.size + 1}" })
 
-        assertEquals(MediaPipelineStatus.RUNNING, client.getPipelineStatus("pipeline-501").status)
-        assertEquals("pipeline_queued", client.listPipelineEvents("pipeline-501").first().eventType)
+        val status = client.getPipelineStatus("pipeline-501")
+        assertEquals(MediaPipelineStatus.RUNNING, status.status)
+        assertEquals("waiting for transcode", status.errorMessage)
+        assertEquals("2026-05-22T00:00:00Z", status.createdAt)
+        assertEquals("2026-05-22T00:01:00Z", status.updatedAt)
+        assertEquals("2026-05-22T00:00:30Z", status.startedAt)
+        assertEquals("transcode_hls_720p", status.stages.first().stageType)
+        assertEquals("retrying", status.stages.first().errorMessage)
+        assertEquals(2, status.stages.first().attemptCount)
+        assertEquals("2026-05-22T00:00:50Z", status.stages.first().updatedAt)
+
+        val event = client.listPipelineEvents("pipeline-501").first()
+        assertEquals("event-1", event.eventId)
+        assertEquals("pipeline-501-transcode_hls_720p", event.stageId)
+        assertEquals("pipeline_queued", event.eventType)
+        assertEquals(35, event.progress)
         assertEquals(MediaPipelineStatus.CANCELED, client.cancelPipeline("pipeline-501").status)
+    }
+
+    @Test
+    fun `ok submit response without body throws media client exception`() {
+        val client = ProtoMediaClient(
+            FakeTransport { request ->
+                MediaRpcResponse.newBuilder()
+                    .setRequestId(request.requestId)
+                    .setOk(true)
+                    .build()
+            }
+        )
+
+        assertFailsWith<MediaClientException> {
+            client.submitPipeline(command())
+        }
+    }
+
+    @Test
+    fun `ok get status response without body throws media client exception`() {
+        val client = ProtoMediaClient(
+            FakeTransport { request ->
+                MediaRpcResponse.newBuilder()
+                    .setRequestId(request.requestId)
+                    .setOk(true)
+                    .build()
+            }
+        )
+
+        assertFailsWith<MediaClientException> {
+            client.getPipelineStatus("pipeline-501")
+        }
+    }
+
+    @Test
+    fun `ok list events response without body throws media client exception`() {
+        val client = ProtoMediaClient(
+            FakeTransport { request ->
+                MediaRpcResponse.newBuilder()
+                    .setRequestId(request.requestId)
+                    .setOk(true)
+                    .build()
+            }
+        )
+
+        assertFailsWith<MediaClientException> {
+            client.listPipelineEvents("pipeline-501")
+        }
+    }
+
+    @Test
+    fun `ok cancel response without body throws media client exception`() {
+        val client = ProtoMediaClient(
+            FakeTransport { request ->
+                MediaRpcResponse.newBuilder()
+                    .setRequestId(request.requestId)
+                    .setOk(true)
+                    .build()
+            }
+        )
+
+        assertFailsWith<MediaClientException> {
+            client.cancelPipeline("pipeline-501")
+        }
+    }
+
+    @Test
+    fun `submit response with cancel body throws media client exception`() {
+        val client = ProtoMediaClient(
+            FakeTransport { request ->
+                MediaRpcResponse.newBuilder()
+                    .setRequestId(request.requestId)
+                    .setOk(true)
+                    .setCancelPipeline(
+                        CancelPipelineResponse.newBuilder()
+                            .setPipelineId("pipeline-501")
+                            .setAccepted(true)
+                            .build()
+                    )
+                    .build()
+            }
+        )
+
+        assertFailsWith<MediaClientException> {
+            client.submitPipeline(command())
+        }
+    }
+
+    @Test
+    fun `submit response pipeline id mismatch throws media client exception`() {
+        val client = ProtoMediaClient(
+            FakeTransport { request ->
+                MediaRpcResponse.newBuilder()
+                    .setRequestId(request.requestId)
+                    .setOk(true)
+                    .setSubmitPipeline(
+                        SubmitPipelineResponse.newBuilder()
+                            .setPipelineId("pipeline-502")
+                            .setStatus("PIPELINE_STATUS_QUEUED")
+                            .build()
+                    )
+                    .build()
+            }
+        )
+
+        assertFailsWith<MediaClientException> {
+            client.submitPipeline(command())
+        }
     }
 
     @Test

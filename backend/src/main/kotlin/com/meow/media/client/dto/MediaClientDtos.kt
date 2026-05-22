@@ -44,19 +44,33 @@ data class SubmitMediaPipelineResult(
 data class MediaPipelineStatusResult(
     val pipelineId: String,
     val status: MediaPipelineStatus,
+    val errorMessage: String? = null,
+    val createdAt: String? = null,
+    val updatedAt: String? = null,
+    val startedAt: String? = null,
+    val finishedAt: String? = null,
     val stages: List<MediaStageStatusDto> = emptyList(),
 )
 
 data class MediaStageStatusDto(
     val stageId: String,
+    val stageType: String,
     val status: String,
-    val message: String? = null,
+    val errorMessage: String? = null,
+    val attemptCount: Int = 0,
+    val createdAt: String? = null,
+    val updatedAt: String? = null,
+    val startedAt: String? = null,
+    val finishedAt: String? = null,
 )
 
 data class MediaPipelineEventDto(
+    val eventId: String,
     val pipelineId: String,
+    val stageId: String? = null,
     val eventType: String,
     val message: String,
+    val progress: Int = 0,
     val createdAt: String? = null,
 )
 
@@ -64,4 +78,5 @@ data class CancelMediaPipelineResult(
     val pipelineId: String,
     val accepted: Boolean,
     val status: MediaPipelineStatus? = null,
+    val message: String? = null,
 )
