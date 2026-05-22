@@ -2,6 +2,7 @@ package com.meow.media.config
 
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import org.junit.jupiter.api.Test
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
@@ -41,6 +42,27 @@ class MediaPropertiesTest {
                 assertEquals(2500, properties.connectTimeoutMs)
                 assertEquals(45000, properties.readTimeoutMs)
                 assertEquals(1024, properties.maxFrameBytes)
+            }
+    }
+
+    @Test
+    fun `rejects non positive media timeouts and frame size`() {
+        contextRunner
+            .withPropertyValues("meow.media.connect-timeout-ms=0")
+            .run { context ->
+                assertNotNull(context.startupFailure)
+            }
+
+        contextRunner
+            .withPropertyValues("meow.media.read-timeout-ms=0")
+            .run { context ->
+                assertNotNull(context.startupFailure)
+            }
+
+        contextRunner
+            .withPropertyValues("meow.media.max-frame-bytes=0")
+            .run { context ->
+                assertNotNull(context.startupFailure)
             }
     }
 

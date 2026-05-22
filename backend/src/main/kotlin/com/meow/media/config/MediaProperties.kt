@@ -9,4 +9,10 @@ data class MediaProperties(
     val connectTimeoutMs: Long = 1000,
     val readTimeoutMs: Long = 30000,
     val maxFrameBytes: Int = 4 * 1024 * 1024,
-)
+) {
+    init {
+        require(connectTimeoutMs > 0) { "connectTimeoutMs must be positive" }
+        require(readTimeoutMs > 0) { "readTimeoutMs must be positive" }
+        require(maxFrameBytes > 0) { "maxFrameBytes must be positive" }
+    }
+}
