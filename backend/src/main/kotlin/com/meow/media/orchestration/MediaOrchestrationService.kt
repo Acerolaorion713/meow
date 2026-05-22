@@ -7,7 +7,7 @@ import com.meow.media.orchestration.dto.MediaPipelineSyncResult
 interface MediaOrchestrationService {
     fun submitForVideo(
         videoId: Long,
-        submittedBy: Long? = null,
+        submittedBy: Long,
         reviewRecordId: Long? = null,
     ): MediaPipelineSubmissionResult
 

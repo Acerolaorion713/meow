@@ -16,6 +16,7 @@ class MediaOutputRegistrar(
     fun registerSucceededOutputs(
         video: MediaVideoSnapshot,
         tracks: List<MediaTrackSnapshot>,
+        createdBy: Long,
     ) {
         tracks.forEach { track ->
             require(track.videoId == video.videoId) { "track.videoId must match video.videoId" }
@@ -30,6 +31,7 @@ class MediaOutputRegistrar(
                 resourceType = RESOURCE_TYPE_HLS_PLAYLIST,
                 ownerId = video.videoId,
                 contentType = CONTENT_TYPE_HLS,
+                createdBy = createdBy,
             )
         )
         resourceRegistryPort.upsertReadyResource(
@@ -38,6 +40,7 @@ class MediaOutputRegistrar(
                 resourceType = RESOURCE_TYPE_IMAGE,
                 ownerId = video.videoId,
                 contentType = CONTENT_TYPE_JPEG,
+                createdBy = createdBy,
             )
         )
 
@@ -49,6 +52,7 @@ class MediaOutputRegistrar(
                     resourceType = RESOURCE_TYPE_SUBTITLE,
                     ownerId = video.videoId,
                     contentType = CONTENT_TYPE_VTT,
+                    createdBy = createdBy,
                 )
             )
             trackPort.markReady(video.videoId, track.language, vttUrl)

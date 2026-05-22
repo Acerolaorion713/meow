@@ -27,7 +27,7 @@ data class MediaPipelineSnapshot(
     val sourceUrl: String,
     val outputPrefixUrl: String,
     val status: String,
-    val submittedBy: Long?,
+    val submittedBy: Long,
     val reviewRecordId: Long?,
     val errorMessage: String?,
 )
@@ -39,7 +39,7 @@ data class MediaPipelineCreateCommand(
     val sourceUrl: String,
     val outputPrefixUrl: String,
     val status: String = "CREATED",
-    val submittedBy: Long?,
+    val submittedBy: Long,
     val reviewRecordId: Long?,
 )
 
@@ -51,6 +51,7 @@ data class UpsertMediaResourceCommand(
     val visibility: String = "PUBLIC",
     val status: String = "READY",
     val contentType: String?,
+    val createdBy: Long,
 )
 
 data class MediaPipelineSubmissionResult(

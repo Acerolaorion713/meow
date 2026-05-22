@@ -29,7 +29,7 @@ class MediaOrchestrationServiceImpl(
 
     override fun submitForVideo(
         videoId: Long,
-        submittedBy: Long?,
+        submittedBy: Long,
         reviewRecordId: Long?,
     ): MediaPipelineSubmissionResult {
         val video = requireVideo(videoId)
@@ -104,7 +104,9 @@ class MediaOrchestrationServiceImpl(
             MediaPipelineStatus.SUCCEEDED -> {
                 val video = requireVideo(pipeline.videoId)
                 val tracks = outputTracks(pipeline.videoId)
-                outputRegistrar.registerSucceededOutputs(video, tracks)
+                // TODO: collapse this path into DataGateway.transaction.completeMediaPipeline
+                // once the orchestration ports expose a single completion boundary.
+                outputRegistrar.registerSucceededOutputs(video, tracks, createdBy = pipeline.submittedBy)
                 pipelinePort.markSucceeded(pipelineId)
                 MediaPipelineSyncResult(pipelineId, STATUS_SUCCEEDED, videoStatus = STATUS_READY)
             }
