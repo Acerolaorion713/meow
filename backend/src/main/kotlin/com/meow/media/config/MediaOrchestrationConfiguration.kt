@@ -6,10 +6,12 @@ import com.meow.media.orchestration.MediaOrchestrationService
 import com.meow.media.orchestration.MediaOrchestrationServiceImpl
 import com.meow.media.orchestration.MediaOutputRegistrar
 import com.meow.media.orchestration.MediaOutputUrlFactory
+import com.meow.media.orchestration.adapter.DataGatewayMediaPipelineCompletionPort
 import com.meow.media.orchestration.adapter.DataGatewayMediaPipelinePort
 import com.meow.media.orchestration.adapter.DataGatewayMediaResourceRegistryPort
 import com.meow.media.orchestration.adapter.DataGatewayMediaTrackPort
 import com.meow.media.orchestration.adapter.DataGatewayMediaVideoPort
+import com.meow.media.orchestration.port.MediaPipelineCompletionPort
 import com.meow.media.orchestration.port.MediaPipelinePort
 import com.meow.media.orchestration.port.MediaResourceRegistryPort
 import com.meow.media.orchestration.port.MediaTrackPort
@@ -43,6 +45,11 @@ class MediaOrchestrationConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
+    fun mediaPipelineCompletionPort(dataGateway: DataGateway): MediaPipelineCompletionPort =
+        DataGatewayMediaPipelineCompletionPort(dataGateway)
+
+    @Bean
+    @ConditionalOnMissingBean
     fun mediaResourceRegistryPort(dataGateway: DataGateway): MediaResourceRegistryPort =
         DataGatewayMediaResourceRegistryPort(dataGateway)
 
@@ -61,6 +68,7 @@ class MediaOrchestrationConfiguration {
         videoPort: MediaVideoPort,
         trackPort: MediaTrackPort,
         pipelinePort: MediaPipelinePort,
+        completionPort: MediaPipelineCompletionPort,
         mediaClient: MediaClient,
         planBuilder: MediaPipelinePlanBuilder,
         outputUrlFactory: MediaOutputUrlFactory,
@@ -69,6 +77,7 @@ class MediaOrchestrationConfiguration {
         videoPort = videoPort,
         trackPort = trackPort,
         pipelinePort = pipelinePort,
+        completionPort = completionPort,
         mediaClient = mediaClient,
         planBuilder = planBuilder,
         outputUrlFactory = outputUrlFactory,

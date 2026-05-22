@@ -5,11 +5,11 @@ import com.meow.gateway.query.ListMediaTracksQuery
 import com.meow.gateway.query.listMediaTracks
 import com.meow.gateway.transaction.MarkMediaTrackReadyCommand
 import com.meow.gateway.transaction.MarkMediaTrackReadyResult
-import com.meow.gateway.transaction.MarkVideoMediaProcessingCommand
-import com.meow.gateway.transaction.MarkVideoMediaProcessingResult
+import com.meow.gateway.transaction.MarkMediaTracksProcessingCommand
+import com.meow.gateway.transaction.MarkMediaTracksProcessingResult
 import com.meow.gateway.transaction.MarkVideoTracksFailedCommand
 import com.meow.gateway.transaction.markMediaTrackReady
-import com.meow.gateway.transaction.markVideoMediaProcessing
+import com.meow.gateway.transaction.markMediaTracksProcessing
 import com.meow.gateway.transaction.markVideoTracksFailed
 import com.meow.media.orchestration.dto.MediaTrackSnapshot
 import com.meow.media.orchestration.port.MediaTrackPort
@@ -28,12 +28,11 @@ class DataGatewayMediaTrackPort(
                 status = it.status,
                 format = it.format,
             )
-        }
+    }
 
     override fun markProcessing(videoId: Long, languages: List<String>) {
-        when (val result = dataGateway.transaction.markVideoMediaProcessing(MarkVideoMediaProcessingCommand(videoId, pipelineId = "", languages = languages))) {
-            MarkVideoMediaProcessingResult.Succeeded -> Unit
-            else -> error("Cannot mark tracks for video $videoId processing: $result")
+        when (val result = dataGateway.transaction.markMediaTracksProcessing(MarkMediaTracksProcessingCommand(videoId, languages))) {
+            MarkMediaTracksProcessingResult.Succeeded -> Unit
         }
     }
 

@@ -8,6 +8,10 @@ import com.meow.media.orchestration.dto.MediaPipelineSubmissionResult
 import com.meow.media.orchestration.dto.MediaPipelineSyncResult
 import com.meow.media.orchestration.dto.MediaTrackSnapshot
 import com.meow.media.orchestration.dto.MediaVideoSnapshot
+import com.meow.media.orchestration.dto.UpsertMediaResourceCommand
+import com.meow.media.orchestration.port.CompleteMediaPipelinePortCommand
+import com.meow.media.orchestration.port.CompleteMediaTrackPortOutput
+import com.meow.media.orchestration.port.MediaPipelineCompletionPort
 import com.meow.media.orchestration.port.MediaPipelinePort
 import com.meow.media.orchestration.port.MediaTrackPort
 import com.meow.media.orchestration.port.MediaVideoPort
@@ -21,6 +25,7 @@ class MediaOrchestrationServiceImpl(
     private val videoPort: MediaVideoPort,
     private val trackPort: MediaTrackPort,
     private val pipelinePort: MediaPipelinePort,
+    private val completionPort: MediaPipelineCompletionPort,
     private val mediaClient: MediaClient,
     private val planBuilder: MediaPipelinePlanBuilder = MediaPipelinePlanBuilder(),
     private val outputUrlFactory: MediaOutputUrlFactory = MediaOutputUrlFactory(),
@@ -104,10 +109,7 @@ class MediaOrchestrationServiceImpl(
             MediaPipelineStatus.SUCCEEDED -> {
                 val video = requireVideo(pipeline.videoId)
                 val tracks = outputTracks(pipeline.videoId)
-                // TODO: collapse this path into DataGateway.transaction.completeMediaPipeline
-                // once the orchestration ports expose a single completion boundary.
-                outputRegistrar.registerSucceededOutputs(video, tracks, createdBy = pipeline.submittedBy)
-                pipelinePort.markSucceeded(pipelineId)
+                completeSucceededPipeline(pipelineId, pipeline.submittedBy, video, tracks)
                 MediaPipelineSyncResult(pipelineId, STATUS_SUCCEEDED, videoStatus = STATUS_READY)
             }
             MediaPipelineStatus.FAILED -> {
@@ -160,6 +162,75 @@ class MediaOrchestrationServiceImpl(
     private fun outputTracks(videoId: Long): List<MediaTrackSnapshot> {
         return trackPort.findByVideoId(videoId)
             .filter { it.rawUrl.isNotBlank() && it.status in OUTPUT_TRACK_STATUSES }
+    }
+
+    private fun completeSucceededPipeline(
+        pipelineId: String,
+        submittedBy: Long,
+        video: MediaVideoSnapshot,
+        tracks: List<MediaTrackSnapshot>,
+    ) {
+        tracks.forEach { track ->
+            require(track.videoId == video.videoId) { "track.videoId must match video.videoId" }
+        }
+        val playbackUrl = outputUrlFactory.playbackUrl(video.videoId)
+        val posterUrl = outputUrlFactory.posterUrl(video.videoId)
+        val trackOutputs = tracks.map { track ->
+            CompleteMediaTrackPortOutput(
+                language = track.language,
+                vttUrl = outputUrlFactory.vttUrl(video.videoId, track.language),
+            )
+        }
+        completionPort.complete(
+            CompleteMediaPipelinePortCommand(
+                pipelineId = pipelineId,
+                videoId = video.videoId,
+                playbackUrl = playbackUrl,
+                posterUrl = posterUrl,
+                tracks = trackOutputs,
+                outputResources = buildOutputResources(video.videoId, playbackUrl, posterUrl, trackOutputs, submittedBy),
+            )
+        )
+    }
+
+    private fun buildOutputResources(
+        videoId: Long,
+        playbackUrl: String,
+        posterUrl: String,
+        tracks: List<CompleteMediaTrackPortOutput>,
+        createdBy: Long,
+    ): List<UpsertMediaResourceCommand> {
+        return buildList {
+            add(
+                UpsertMediaResourceCommand(
+                    url = playbackUrl,
+                    resourceType = MediaOutputRegistrar.RESOURCE_TYPE_HLS_PLAYLIST,
+                    ownerId = videoId,
+                    contentType = MediaOutputRegistrar.CONTENT_TYPE_HLS,
+                    createdBy = createdBy,
+                )
+            )
+            add(
+                UpsertMediaResourceCommand(
+                    url = posterUrl,
+                    resourceType = MediaOutputRegistrar.RESOURCE_TYPE_IMAGE,
+                    ownerId = videoId,
+                    contentType = MediaOutputRegistrar.CONTENT_TYPE_JPEG,
+                    createdBy = createdBy,
+                )
+            )
+            tracks.forEach { track ->
+                add(
+                    UpsertMediaResourceCommand(
+                        url = track.vttUrl,
+                        resourceType = MediaOutputRegistrar.RESOURCE_TYPE_SUBTITLE,
+                        ownerId = videoId,
+                        contentType = MediaOutputRegistrar.CONTENT_TYPE_VTT,
+                        createdBy = createdBy,
+                    )
+                )
+            }
+        }
     }
 
     private companion object {
