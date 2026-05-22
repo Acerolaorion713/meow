@@ -14,6 +14,10 @@ class IdentityRepository(
     private val authMapper: AuthMapper,
     private val sessionMapper: SessionMapper,
 ) {
+    fun findAuthByUserId(userId: Long): Auth? = authMapper.findByUserId(userId)
+
+    fun findSessionById(sessionId: Long): Session? = sessionMapper.findById(sessionId)
+
     fun createUser(user: User): Int = userMapper.insert(user)
 
     fun createAuth(auth: Auth): Int = authMapper.insert(auth)

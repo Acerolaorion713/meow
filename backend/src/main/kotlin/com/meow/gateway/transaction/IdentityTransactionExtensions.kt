@@ -1,12 +1,16 @@
 package com.meow.gateway.transaction
 
-import com.meow.auth.entity.Auth
-import com.meow.auth.entity.Session
-import com.meow.auth.entity.User
+import java.time.LocalDateTime
+import java.util.UUID
 
 class CreateUserWithAuthCommand(
-    val user: User,
-    val auth: Auth,
+    val username: String,
+    val nickname: String,
+    val email: String,
+    val role: String,
+    val status: String,
+    val level: Int,
+    val passwordHash: String,
 )
 
 sealed interface CreateUserWithAuthResult {
@@ -14,34 +18,75 @@ sealed interface CreateUserWithAuthResult {
     data object UserIdMissing : CreateUserWithAuthResult
 }
 
-class UpdateAuthCommand(val auth: Auth)
+class RecordLoginSuccessCommand(
+    val userId: Long,
+    val loginAt: LocalDateTime,
+)
 
-class AddSessionCommand(val session: Session)
+enum class RecordLoginSuccessResult {
+    Recorded,
+    AuthNotFound,
+}
 
-class MarkSessionCommand(val session: Session)
+class RecordLoginFailureCommand(
+    val userId: Long,
+    val failedAt: LocalDateTime,
+    val maxLoginFailCount: Int,
+    val lockMinutes: Long,
+)
+
+sealed interface RecordLoginFailureResult {
+    data class Recorded(val failCount: Int, val lockedUntil: LocalDateTime?) : RecordLoginFailureResult
+    data object AuthNotFound : RecordLoginFailureResult
+}
+
+class CreateSessionCommand(
+    val userId: Long,
+    val refreshTokenHash: String,
+    val jti: UUID,
+    val expiresAt: LocalDateTime,
+)
+
+sealed interface CreateSessionResult {
+    data class Created(val sessionId: Long) : CreateSessionResult
+    data object SessionIdMissing : CreateSessionResult
+}
+
+class MarkSessionUsedCommand(
+    val sessionId: Long,
+    val usedAt: LocalDateTime,
+)
+
+enum class MarkSessionUsedResult {
+    Updated,
+    SessionNotFound,
+}
+
+class RevokeSessionCommand(
+    val sessionId: Long,
+    val revokedAt: LocalDateTime,
+)
+
+enum class RevokeSessionResult {
+    Revoked,
+    AlreadyRevoked,
+    SessionNotFound,
+}
 
 fun DataTransaction.createUserWithAuth(command: CreateUserWithAuthCommand): CreateUserWithAuthResult =
-    identityTxExecutor.inTransaction {
-        identityRepository.createUser(command.user)
-        val userId = command.user.id ?: return@inTransaction CreateUserWithAuthResult.UserIdMissing
-        identityRepository.createAuth(command.auth.copy(userId = userId))
-        CreateUserWithAuthResult.Created(userId)
-    }
+    identityTxExecutor.createUserWithAuth(command)
 
-fun DataTransaction.updateAuth(command: UpdateAuthCommand) {
-    identityTxExecutor.inTransaction {
-        identityRepository.updateAuth(command.auth)
-    }
-}
+fun DataTransaction.recordLoginSuccess(command: RecordLoginSuccessCommand): RecordLoginSuccessResult =
+    identityTxExecutor.recordLoginSuccess(command)
 
-fun DataTransaction.addSession(command: AddSessionCommand) {
-    identityTxExecutor.inTransaction {
-        identityRepository.createSession(command.session)
-    }
-}
+fun DataTransaction.recordLoginFailure(command: RecordLoginFailureCommand): RecordLoginFailureResult =
+    identityTxExecutor.recordLoginFailure(command)
 
-fun DataTransaction.markSession(command: MarkSessionCommand) {
-    identityTxExecutor.inTransaction {
-        identityRepository.updateSession(command.session)
-    }
-}
+fun DataTransaction.createSession(command: CreateSessionCommand): CreateSessionResult =
+    identityTxExecutor.createSession(command)
+
+fun DataTransaction.markSessionUsed(command: MarkSessionUsedCommand): MarkSessionUsedResult =
+    identityTxExecutor.markSessionUsed(command)
+
+fun DataTransaction.revokeSession(command: RevokeSessionCommand): RevokeSessionResult =
+    identityTxExecutor.revokeSession(command)
