@@ -1,0 +1,80 @@
+.home-page {
+    padding: 0 28px 32px;
+}
+
+.home-page.is-compact {
+    padding: 0 16px 32px;
+}
+
+.home-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 18px;
+    align-items: start;
+}
+
+.home-page.is-compact .home-grid {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 20px;
+}
+
+.feed-column {
+    min-width: 0;
+}
+
+.home-page:not(.is-compact) .home-grid {
+    max-width: 1180px;
+    margin: 0 auto;
+}
+
+.card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-top: 16px;
+}
+
+.compact-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 20px;
+}
+
+.home-chip-group .v-chip {
+    margin-right: 8px;
+}
+
+.video-card:hover img {
+    transform: scale(1.03);
+}
+
+.video-card:hover .video-card-title {
+    color: rgb(var(--v-theme-primary));
+}
+
+.continue-card {
+    border: 1px solid transparent;
+    transition:
+        background-color 0.2s ease,
+        transform 0.2s ease;
+}
+
+.continue-card:hover {
+    background-color: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 6%, transparent);
+}
+
+.continue-card:active {
+    transform: translateY(0);
+    background-color: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 10%, transparent);
+}
+
+.continue-card:hover .continue-title {
+    color: rgb(var(--v-theme-primary));
+}
+
+@media (max-width: 1264px) {
+    .home-grid {
+        grid-template-columns: 1fr;
+    }
+}
