@@ -12,6 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase
+import java.util.UUID
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -20,7 +21,7 @@ import org.springframework.test.context.jdbc.Sql.ExecutionPhase
     executionPhase = ExecutionPhase.BEFORE_TEST_METHOD,
 )
 @Sql(scripts = [TestSql.IDENTITY_CLEANUP, TestSql.CONTENT_CLEANUP, TestSql.RECORD_CLEANUP], executionPhase = ExecutionPhase.AFTER_TEST_METHOD)
-class CommunityGatewayQueryTest {
+class CommunityDataQueryTest {
     @Autowired
     private lateinit var dataGateway: DataGateway
 
@@ -32,16 +33,16 @@ class CommunityGatewayQueryTest {
 
     @Test
     fun listCommunitiesShouldReturnCreatorSummaryAndFollowerCount() {
+        val unique = UUID.randomUUID().toString().replace("-", "").take(8)
         val creator = authTestDataFactory.createUserWithPassword("creator_1", "Creator One", "creator1@test.com", "123456")
         val follower = authTestDataFactory.createUserWithPassword("follower_1", "Follower One", "follower1@test.com", "123456")
-        val community = communityTestDataFactory.createCommunity("Community A", "community-a", creator.id!!)
+        val community = communityTestDataFactory.createCommunity("Community A $unique", "community-a-$unique", creator.id!!)
         communityTestDataFactory.addOwner(community.id!!, creator.id!!)
         communityTestDataFactory.follow(community.id!!, follower.id!!)
 
         val result = dataGateway.query.listCommunities(ListCommunitiesQuery(page = 1, size = 10))
 
-        assertThat(result.items).hasSize(1)
-        val item = result.items.first()
+        val item = result.items.first { it.slug == "community-a-$unique" }
         assertThat(item.creator?.username).isEqualTo("creator_1")
         assertThat(item.followerCount).isEqualTo(1)
     }

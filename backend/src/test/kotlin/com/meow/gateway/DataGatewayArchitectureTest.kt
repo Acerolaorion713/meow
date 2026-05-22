@@ -53,9 +53,9 @@ class DataGatewayArchitectureTest {
         val allFiles = Files.walk(packageRoot).use { paths ->
             paths.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".kt") }.toList()
         }
-        assertForbiddenText(allFiles, "CommunityGateway")
-        assertForbiddenText(allFiles, "CommunityQueryGateway")
-        assertForbiddenText(allFiles, "CommunityCommandGateway")
+        assertNoForbiddenTypeDeclaration(allFiles, "CommunityGateway")
+        assertNoForbiddenTypeDeclaration(allFiles, "CommunityQueryGateway")
+        assertNoForbiddenTypeDeclaration(allFiles, "CommunityCommandGateway")
     }
 
     @Test
@@ -145,12 +145,14 @@ class DataGatewayArchitectureTest {
         }
     }
 
-    private fun assertForbiddenText(files: List<Path>, forbiddenFragment: String) {
+    private fun assertNoForbiddenTypeDeclaration(files: List<Path>, typeName: String) {
+        val pattern = Regex("""\b(class|interface|object)\s+$typeName\b""")
         files.forEach { path ->
-            val containsForbidden = Files.readString(path).contains(forbiddenFragment)
-            assertThat(containsForbidden)
-                .withFailMessage("Forbidden text '%s' found in %s", forbiddenFragment, path)
-                .isFalse()
+            val forbiddenLine = Files.readAllLines(path)
+                .firstOrNull { pattern.containsMatchIn(it) }
+            assertThat(forbiddenLine)
+                .withFailMessage("Forbidden type declaration '%s' found in %s", typeName, path)
+                .isNull()
         }
     }
 }

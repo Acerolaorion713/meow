@@ -17,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase
+import java.util.UUID
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -25,7 +26,7 @@ import org.springframework.test.context.jdbc.Sql.ExecutionPhase
     executionPhase = ExecutionPhase.BEFORE_TEST_METHOD,
 )
 @Sql(scripts = [TestSql.IDENTITY_CLEANUP, TestSql.CONTENT_CLEANUP, TestSql.RECORD_CLEANUP], executionPhase = ExecutionPhase.AFTER_TEST_METHOD)
-class CommunityGatewayTransactionTest {
+class CommunityDataTransactionTest {
     @Autowired
     private lateinit var dataGateway: DataGateway
 
@@ -40,9 +41,10 @@ class CommunityGatewayTransactionTest {
 
     @Test
     fun followAndUnfollowShouldBeIdempotent() {
+        val unique = UUID.randomUUID().toString().replace("-", "").take(8)
         val creator = authTestDataFactory.createUserWithPassword("creator_2", "Creator Two", "creator2@test.com", "123456")
         val user = authTestDataFactory.createUserWithPassword("user_2", "User Two", "user2@test.com", "123456")
-        val community = communityTestDataFactory.createCommunity("Community B", "community-b", creator.id!!)
+        val community = communityTestDataFactory.createCommunity("Community B $unique", "community-b-$unique", creator.id!!)
 
         val firstFollow = dataGateway.transaction.addCommunityFollow(AddCommunityFollowCommand(user.id!!, community.id!!))
         val secondFollow = dataGateway.transaction.addCommunityFollow(AddCommunityFollowCommand(user.id!!, community.id!!))
