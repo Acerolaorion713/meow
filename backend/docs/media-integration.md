@@ -415,8 +415,14 @@ Media orchestration now uses DataGateway-backed ports for API service persistenc
 - `MediaOrchestrationService` calls `MediaClient` for worker RPC and calls media ports backed by `DataGateway` for business DB reads/writes.
 - `DataGateway` only performs database work. It must not call `MediaClient`, OSS, ResourceService, or import media orchestration DTOs.
 - The DB-backed path can read and write `videos`, `video_tracks`, `media_pipelines`, and media output rows in `resources`.
+- The `SUCCEEDED` path completes through `DataGateway.transaction.completeMediaPipeline` in one content transaction:
+  resources upsert, `videos` READY, `video_tracks` READY, and `media_pipelines` SUCCEEDED.
 - `media_pipelines.submitted_by` is NOT NULL, so orchestration submit commands require non-null `submittedBy`. Retries should reuse the persisted `media_pipelines.submitted_by`.
 - HLS master, poster, and VTT outputs are registered as `resources`; HLS segments are not registered one by one.
+- Future ResourceService upload-complete handling must write `videos.source_url` and `videos.status = UPLOADED` for raw video,
+  and `video_tracks.raw_url` plus `video_tracks.status = UPLOADED` for raw subtitles.
+- Future Workspace consumption must use only `videos.playback_url`, `videos.poster_url`, and `video_tracks.vtt_url`.
+  It must not expose `source_url` or `raw_url` as playback/subtitle output URLs.
 
 Still not complete in this phase:
 

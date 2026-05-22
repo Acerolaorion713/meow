@@ -12,6 +12,8 @@ import com.meow.media.orchestration.dto.MediaPipelineSnapshot
 import com.meow.media.orchestration.dto.MediaTrackSnapshot
 import com.meow.media.orchestration.dto.MediaVideoSnapshot
 import com.meow.media.orchestration.dto.UpsertMediaResourceCommand
+import com.meow.media.orchestration.port.CompleteMediaPipelinePortCommand
+import com.meow.media.orchestration.port.MediaPipelineCompletionPort
 import com.meow.media.orchestration.port.MediaPipelinePort
 import com.meow.media.orchestration.port.MediaResourceRegistryPort
 import com.meow.media.orchestration.port.MediaTrackPort
@@ -130,6 +132,7 @@ class MediaOrchestrationServiceTest {
             ),
             fixture.resourcePort.upserts.map { it.url },
         )
+        assertEquals("pipeline-501", fixture.completionPort.commands.single().pipelineId)
         assertFalse(fixture.resourcePort.upserts.any { it.url.endsWith(".ts") })
     }
 
@@ -204,6 +207,7 @@ class MediaOrchestrationServiceTest {
         val trackPort = FakeTrackPort(trackStatus)
         val pipelinePort = FakePipelinePort()
         val resourcePort = FakeResourceRegistryPort()
+        val completionPort = FakePipelineCompletionPort(videoPort, trackPort, pipelinePort, resourcePort)
         val mediaClient = FakeMediaClient()
         private val urlFactory = MediaOutputUrlFactory()
         private val registrar = MediaOutputRegistrar(videoPort, trackPort, resourcePort, urlFactory)
@@ -217,6 +221,7 @@ class MediaOrchestrationServiceTest {
             videoPort = videoPort,
             trackPort = trackPort,
             pipelinePort = pipelinePort,
+            completionPort = completionPort,
             mediaClient = mediaClient,
             planBuilder = planBuilder,
             outputUrlFactory = urlFactory,
@@ -358,6 +363,25 @@ class MediaOrchestrationServiceTest {
 
         override fun upsertReadyResource(command: UpsertMediaResourceCommand) {
             upserts += command
+        }
+    }
+
+    private class FakePipelineCompletionPort(
+        private val videoPort: FakeVideoPort,
+        private val trackPort: FakeTrackPort,
+        private val pipelinePort: FakePipelinePort,
+        private val resourcePort: FakeResourceRegistryPort,
+    ) : MediaPipelineCompletionPort {
+        val commands = mutableListOf<CompleteMediaPipelinePortCommand>()
+
+        override fun complete(command: CompleteMediaPipelinePortCommand) {
+            commands += command
+            command.outputResources.forEach { resourcePort.upsertReadyResource(it) }
+            command.tracks.forEach { track ->
+                trackPort.markReady(command.videoId, track.language, track.vttUrl)
+            }
+            videoPort.markReady(command.videoId, command.playbackUrl, command.posterUrl)
+            pipelinePort.markSucceeded(command.pipelineId)
         }
     }
 
