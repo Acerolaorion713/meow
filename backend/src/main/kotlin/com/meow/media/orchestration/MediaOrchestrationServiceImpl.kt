@@ -67,21 +67,22 @@ class MediaOrchestrationServiceImpl(
             )
         )
 
-        try {
-            val result = mediaClient.submitPipeline(command)
-            pipelinePort.markQueued(command.pipelineId)
-            videoPort.markProcessing(videoId, command.pipelineId)
-            trackPort.markProcessing(videoId, tracks.map { it.language })
-            return MediaPipelineSubmissionResult(
-                pipelineId = command.pipelineId,
-                videoId = videoId,
-                status = MediaStatusMapper.toMediaPipelineDbStatus(result.status),
-            )
+        val result = try {
+            mediaClient.submitPipeline(command)
         } catch (ex: Exception) {
             pipelinePort.markFailed(command.pipelineId, ex.message)
             videoPort.keepUploaded(videoId)
             throw ex
         }
+
+        pipelinePort.markQueued(command.pipelineId)
+        videoPort.markProcessing(videoId, command.pipelineId)
+        trackPort.markProcessing(videoId, tracks.map { it.language })
+        return MediaPipelineSubmissionResult(
+            pipelineId = command.pipelineId,
+            videoId = videoId,
+            status = MediaStatusMapper.toMediaPipelineDbStatus(result.status),
+        )
     }
 
     override fun syncPipeline(pipelineId: String): MediaPipelineSyncResult {
@@ -150,12 +151,12 @@ class MediaOrchestrationServiceImpl(
     }
 
     private fun uploadedSubtitleInputs(videoId: Long): List<MediaTrackSnapshot> {
-        return trackPort.findUploadedTracks(videoId)
+        return trackPort.findByVideoId(videoId)
             .filter { it.status == STATUS_UPLOADED && it.rawUrl.isNotBlank() }
     }
 
     private fun outputTracks(videoId: Long): List<MediaTrackSnapshot> {
-        return trackPort.findUploadedTracks(videoId)
+        return trackPort.findByVideoId(videoId)
             .filter { it.rawUrl.isNotBlank() && it.status in OUTPUT_TRACK_STATUSES }
     }
 
