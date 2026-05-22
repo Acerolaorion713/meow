@@ -1,0 +1,92 @@
+package com.meow.gateway.transaction
+
+import java.time.LocalDateTime
+import java.util.UUID
+
+class CreateUserWithAuthCommand(
+    val username: String,
+    val nickname: String,
+    val email: String,
+    val role: String,
+    val status: String,
+    val level: Int,
+    val passwordHash: String,
+)
+
+sealed interface CreateUserWithAuthResult {
+    data class Created(val userId: Long) : CreateUserWithAuthResult
+    data object UserIdMissing : CreateUserWithAuthResult
+}
+
+class RecordLoginSuccessCommand(
+    val userId: Long,
+    val loginAt: LocalDateTime,
+)
+
+enum class RecordLoginSuccessResult {
+    Recorded,
+    AuthNotFound,
+}
+
+class RecordLoginFailureCommand(
+    val userId: Long,
+    val failedAt: LocalDateTime,
+    val maxLoginFailCount: Int,
+    val lockMinutes: Long,
+)
+
+sealed interface RecordLoginFailureResult {
+    data class Recorded(val failCount: Int, val lockedUntil: LocalDateTime?) : RecordLoginFailureResult
+    data object AuthNotFound : RecordLoginFailureResult
+}
+
+class CreateSessionCommand(
+    val userId: Long,
+    val refreshTokenHash: String,
+    val jti: UUID,
+    val expiresAt: LocalDateTime,
+)
+
+sealed interface CreateSessionResult {
+    data class Created(val sessionId: Long) : CreateSessionResult
+    data object SessionIdMissing : CreateSessionResult
+}
+
+class MarkSessionUsedCommand(
+    val sessionId: Long,
+    val usedAt: LocalDateTime,
+)
+
+enum class MarkSessionUsedResult {
+    Updated,
+    SessionNotFound,
+}
+
+class RevokeSessionCommand(
+    val sessionId: Long,
+    val revokedAt: LocalDateTime,
+)
+
+enum class RevokeSessionResult {
+    Revoked,
+    AlreadyRevoked,
+    SessionNotFound,
+}
+
+fun DataTransaction.createUserWithAuth(command: CreateUserWithAuthCommand): CreateUserWithAuthResult =
+    identityTxExecutor.createUserWithAuth(command)
+
+fun DataTransaction.recordLoginSuccess(command: RecordLoginSuccessCommand): RecordLoginSuccessResult =
+    identityTxExecutor.recordLoginSuccess(command)
+
+fun DataTransaction.recordLoginFailure(command: RecordLoginFailureCommand): RecordLoginFailureResult =
+    identityTxExecutor.recordLoginFailure(command)
+
+fun DataTransaction.createSession(command: CreateSessionCommand): CreateSessionResult =
+    identityTxExecutor.createSession(command)
+
+fun DataTransaction.markSessionUsed(command: MarkSessionUsedCommand): MarkSessionUsedResult =
+    identityTxExecutor.markSessionUsed(command)
+
+fun DataTransaction.revokeSession(command: RevokeSessionCommand): RevokeSessionResult =
+    identityTxExecutor.revokeSession(command)
