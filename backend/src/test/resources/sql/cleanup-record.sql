@@ -1,0 +1,5 @@
+DELETE FROM user_tutorial_progress;
+DELETE FROM community_follows;
+DELETE FROM user_follows;
+DELETE FROM saves;
+DELETE FROM likes;
