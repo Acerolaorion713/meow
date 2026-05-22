@@ -26,8 +26,8 @@ import java.util.UUID
 
 @SpringBootTest
 @ActiveProfiles("test")
-@Sql(scripts = [TestSql.IDENTITY_SCHEMA, TestSql.CONTENT_SCHEMA, TestSql.RECORD_SCHEMA, TestSql.IDENTITY_CLEANUP, TestSql.CONTENT_CLEANUP, TestSql.RECORD_CLEANUP], executionPhase = ExecutionPhase.BEFORE_TEST_METHOD)
-@Sql(scripts = [TestSql.RECORD_CLEANUP, TestSql.CONTENT_CLEANUP, TestSql.IDENTITY_CLEANUP], executionPhase = ExecutionPhase.AFTER_TEST_METHOD)
+@Sql(scripts = [TestSql.IDENTITY_SCHEMA, TestSql.IDENTITY_CLEANUP], executionPhase = ExecutionPhase.BEFORE_TEST_METHOD)
+@Sql(scripts = [TestSql.IDENTITY_CLEANUP], executionPhase = ExecutionPhase.AFTER_TEST_METHOD)
 class AuthServiceTest {
 
     @Autowired
