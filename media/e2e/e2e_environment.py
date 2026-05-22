@@ -5,12 +5,16 @@ import shutil
 import signal
 import socket
 import subprocess
+import threading
 import time
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
 from e2e_keys import KeyMaterial, create_keypair
+
+PSQL_COMMAND_TIMEOUT_SECONDS = 120
+PSQL_SCHEMA_TIMEOUT_SECONDS = 300
 
 
 @dataclass(frozen=True)
@@ -45,6 +49,7 @@ class EnvironmentManager:
         self.backend_port = backend_port
         self.backend_proc: subprocess.Popen | None = None
         self.media_proc: subprocess.Popen | None = None
+        self._stream_threads: list[threading.Thread] = []
 
     def create(self) -> RuntimeEnv:
         run_id = uuid.uuid4().hex[:12]
@@ -88,51 +93,65 @@ class EnvironmentManager:
     def _run_psql(self, database: str, sql: str) -> None:
         env = os.environ.copy()
         env["PGPASSWORD"] = self.pg.password
-        subprocess.run(
-            [
-                "psql",
-                "-h",
-                self.pg.host,
-                "-p",
-                str(self.pg.port),
-                "-U",
-                self.pg.user,
-                "-d",
-                database,
-                "-v",
-                "ON_ERROR_STOP=1",
-                "-c",
-                sql,
-            ],
-            check=True,
-            env=env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        sql_preview = " ".join(sql.split())
+        print(f"[e2e] psql start: db={database} sql={sql_preview}", flush=True)
+        try:
+            subprocess.run(
+                [
+                    "psql",
+                    "-h",
+                    self.pg.host,
+                    "-p",
+                    str(self.pg.port),
+                    "-U",
+                    self.pg.user,
+                    "-d",
+                    database,
+                    "-v",
+                    "ON_ERROR_STOP=1",
+                    "-c",
+                    sql,
+                ],
+                check=True,
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=PSQL_COMMAND_TIMEOUT_SECONDS,
+            )
+            print(f"[e2e] psql done: db={database}", flush=True)
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(f"psql command timeout after {PSQL_COMMAND_TIMEOUT_SECONDS}s: database={database}") from exc
 
     def _apply_sql_file(self, database: str, path: Path) -> None:
         env = os.environ.copy()
         env["PGPASSWORD"] = self.pg.password
-        subprocess.run(
-            ["psql", "-h", self.pg.host, "-p", str(self.pg.port), "-U", self.pg.user, "-d", database, "-v", "ON_ERROR_STOP=1", "-f", str(path)],
-            check=True,
-            env=env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        print(f"[e2e] psql file start: db={database} file={path}", flush=True)
+        try:
+            subprocess.run(
+                ["psql", "-h", self.pg.host, "-p", str(self.pg.port), "-U", self.pg.user, "-d", database, "-v", "ON_ERROR_STOP=1", "-f", str(path)],
+                check=True,
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=PSQL_SCHEMA_TIMEOUT_SECONDS,
+            )
+            print(f"[e2e] psql file done: db={database} file={path.name}", flush=True)
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(f"psql schema apply timeout after {PSQL_SCHEMA_TIMEOUT_SECONDS}s: database={database} file={path}") from exc
 
     def prepare_databases(self, env: RuntimeEnv) -> None:
+        print(f"[e2e] recreate db: {env.main_db}, {env.storage_db}", flush=True)
         self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.main_db} WITH (FORCE)")
         self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.storage_db} WITH (FORCE)")
         self._run_psql("postgres", f"CREATE DATABASE {env.main_db}")
         self._run_psql("postgres", f"CREATE DATABASE {env.storage_db}")
+        print("[e2e] apply schema.sql", flush=True)
         self._apply_sql_file(env.main_db, self.repo_root / "backend/src/main/resources/sql/schema.sql")
+        print("[e2e] apply schema-storage.sql", flush=True)
         self._apply_sql_file(env.storage_db, self.repo_root / "backend/src/main/resources/sql/schema-storage.sql")
 
     def start_backend(self, env: RuntimeEnv) -> None:
         backend_dir = self.repo_root / "backend"
-        out = env.backend_stdout.open("wb")
-        err = env.backend_stderr.open("wb")
         e = os.environ.copy()
         e.update(
             {
@@ -164,25 +183,35 @@ class EnvironmentManager:
             [str(backend_dir / "mvnw"), "spring-boot:run", "-Dspring-boot.run.profiles=e2e"],
             cwd=backend_dir,
             env=e,
-            stdout=out,
-            stderr=err,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
             preexec_fn=os.setsid,
         )
+        print(f"[e2e] backend pid={self.backend_proc.pid} waiting for port={env.backend_port}", flush=True)
+        self._attach_stream_tee(self.backend_proc, env.backend_stdout, "backend", is_stderr=False)
+        self._attach_stream_tee(self.backend_proc, env.backend_stderr, "backend", is_stderr=True)
         deadline = time.time() + 120
+        next_heartbeat = time.time() + 5
         while time.time() < deadline:
             if self.backend_proc.poll() is not None:
                 raise RuntimeError("backend exited early")
             try:
                 with socket.create_connection(("127.0.0.1", env.backend_port), timeout=1):
+                    print("[e2e] backend ready", flush=True)
                     return
             except OSError:
+                now = time.time()
+                if now >= next_heartbeat:
+                    remaining = int(deadline - now)
+                    print(f"[e2e] waiting backend ready... remaining={remaining}s", flush=True)
+                    next_heartbeat = now + 5
                 time.sleep(1)
         raise TimeoutError("backend not ready")
 
     def start_media(self, env: RuntimeEnv) -> None:
         media_dir = self.repo_root / "media"
-        out = env.media_stdout.open("wb")
-        err = env.media_stderr.open("wb")
         e = os.environ.copy()
         e.update(
             {
@@ -205,16 +234,28 @@ class EnvironmentManager:
             ["go", "run", "./cmd/media_service"],
             cwd=media_dir,
             env=e,
-            stdout=out,
-            stderr=err,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
             preexec_fn=os.setsid,
         )
+        print(f"[e2e] media pid={self.media_proc.pid} waiting for socket={env.media_socket_path}", flush=True)
+        self._attach_stream_tee(self.media_proc, env.media_stdout, "media", is_stderr=False)
+        self._attach_stream_tee(self.media_proc, env.media_stderr, "media", is_stderr=True)
         deadline = time.time() + 60
+        next_heartbeat = time.time() + 5
         while time.time() < deadline:
             if self.media_proc.poll() is not None:
                 raise RuntimeError("media exited early")
             if env.media_socket_path.exists():
+                print("[e2e] media ready", flush=True)
                 return
+            now = time.time()
+            if now >= next_heartbeat:
+                remaining = int(deadline - now)
+                print(f"[e2e] waiting media ready... remaining={remaining}s", flush=True)
+                next_heartbeat = now + 5
             time.sleep(0.2)
         raise TimeoutError("media socket not ready")
 
@@ -232,6 +273,38 @@ class EnvironmentManager:
                     pass
 
         if not keep_env:
-            self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.main_db} WITH (FORCE)")
-            self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.storage_db} WITH (FORCE)")
+            try:
+                self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.main_db} WITH (FORCE)")
+            except Exception as exc:
+                print(f"[WARN] drop db failed: {env.main_db}: {exc}")
+            try:
+                self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.storage_db} WITH (FORCE)")
+            except Exception as exc:
+                print(f"[WARN] drop db failed: {env.storage_db}: {exc}")
             shutil.rmtree(env.tmp_root, ignore_errors=True)
+        for t in self._stream_threads:
+            t.join(timeout=1)
+
+    @staticmethod
+    def tail_log(path: Path, lines: int = 120) -> str:
+        if not path.exists():
+            return f"{path} not found"
+        content = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        return "\n".join(content[-lines:])
+
+    def _attach_stream_tee(self, process: subprocess.Popen, target_path: Path, name: str, is_stderr: bool) -> None:
+        stream = process.stderr if is_stderr else process.stdout
+        if stream is None:
+            return
+        prefix = f"[{name}:{'err' if is_stderr else 'out'}] "
+
+        def pump() -> None:
+            with target_path.open("a", encoding="utf-8", errors="replace") as f:
+                for line in stream:
+                    f.write(line)
+                    f.flush()
+                    print(prefix + line.rstrip("\n"), flush=True)
+
+        t = threading.Thread(target=pump, daemon=True)
+        t.start()
+        self._stream_threads.append(t)

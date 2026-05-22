@@ -44,6 +44,7 @@ def expected_output_keys(video_id: int) -> list[str]:
 
 
 def run_success_case(env, oss: OssClient, rpc: MediaRpcClient, timeout_seconds: int) -> None:
+    print("[e2e] scenario=start success", flush=True)
     video_id = must_video_id()
     if not isinstance(video_id, int):
         raise RuntimeError("video_id must be int")
@@ -61,9 +62,11 @@ def run_success_case(env, oss: OssClient, rpc: MediaRpcClient, timeout_seconds: 
     subtitle_path = fixtures / "zh.srt"
     generate_source_mp4(source_path)
     generate_zh_srt(subtitle_path)
+    print(f"[e2e] fixtures ready: video_id={video_id}", flush=True)
 
     oss.put_file("private", src_key, source_path)
     oss.put_file("private", sub_key, subtitle_path)
+    print(f"[e2e] uploaded source+subtitle: video_id={video_id}", flush=True)
 
     pipeline_id = f"pipeline-{env.run_id}-success"
     rpc.submit_pipeline(
@@ -92,9 +95,11 @@ def run_success_case(env, oss: OssClient, rpc: MediaRpcClient, timeout_seconds: 
         size = oss.head_public_object("public", key)
         if size <= 0:
             raise RuntimeError(f"output empty: {key}")
+    print(f"[e2e] scenario=done success video_id={video_id}", flush=True)
 
 
 def run_missing_source_case(env, oss: OssClient, rpc: MediaRpcClient, timeout_seconds: int) -> list[str]:
+    print("[e2e] scenario=start missing-source", flush=True)
     video_id = must_video_id()
     src_key = f"videos/{video_id}/raw/source.mp4"
     out_prefix = f"videos/{video_id}/"
@@ -123,10 +128,12 @@ def run_missing_source_case(env, oss: OssClient, rpc: MediaRpcClient, timeout_se
     ]
     if oss.list_like_prefix_exists("public", should_not_exist):
         raise RuntimeError("public outputs should not exist for missing source case")
+    print(f"[e2e] scenario=done missing-source video_id={video_id}", flush=True)
     return events
 
 
 def run_public_write_auth_negative_case(env, oss: OssClient, user_jwt: str) -> None:
+    print("[e2e] scenario=start auth-negative", flush=True)
     fixtures = env.tmp_root / "fixtures"
     source_path = fixtures / "source.mp4"
     generate_source_mp4(source_path)
@@ -160,6 +167,7 @@ def run_public_write_auth_negative_case(env, oss: OssClient, user_jwt: str) -> N
     )
     if user_jwt_resp.status_code != 401:
         raise RuntimeError(f"user jwt should be rejected for /file write: status={user_jwt_resp.status_code}")
+    print("[e2e] scenario=done auth-negative", flush=True)
 
 
 def parse_args() -> argparse.Namespace:
@@ -185,10 +193,13 @@ def main() -> int:
         backend_port=args.backend_port,
     )
     env = mgr.create()
+    print(f"[e2e] created runtime: run_id={env.run_id} tmp_root={env.tmp_root}", flush=True)
 
     pipeline_events: list[str] = []
     try:
+        print("[e2e] prepare databases", flush=True)
         mgr.prepare_databases(env)
+        print("[e2e] start backend", flush=True)
         mgr.start_backend(env)
 
         user_jwt = make_user_jwt(secret="TestSecretKeyForJwtNeedsAtLeast32Chars123456", issuer="meow-server-e2e")
@@ -206,6 +217,7 @@ def main() -> int:
             ),
         )
 
+        print("[e2e] start media", flush=True)
         mgr.start_media(env)
         rpc = MediaRpcClient(env.media_socket_path)
 
@@ -224,6 +236,14 @@ def main() -> int:
         print(f"media_stderr={env.media_stderr}")
         print(f"db_main={env.main_db}")
         print(f"db_storage={env.storage_db}")
+        print("=== backend.out tail ===")
+        print(mgr.tail_log(env.backend_stdout))
+        print("=== backend.err tail ===")
+        print(mgr.tail_log(env.backend_stderr))
+        print("=== media.out tail ===")
+        print(mgr.tail_log(env.media_stdout))
+        print("=== media.err tail ===")
+        print(mgr.tail_log(env.media_stderr))
         if pipeline_events:
             print("pipeline_events:")
             for line in pipeline_events[:40]:
@@ -231,6 +251,7 @@ def main() -> int:
         traceback.print_exc()
         return 1
     finally:
+        print(f"[e2e] cleanup keep_env={keep_env}", flush=True)
         mgr.cleanup(env, keep_env=keep_env)
         if keep_env:
             print(f"[KEEP_ENV] preserved: {env.tmp_root}")
