@@ -232,6 +232,7 @@ class AuthServiceImpl(
         username = username,
         nickname = nickname,
         email = email,
+        avatarUrl = avatarUrl,
         role = role,
         status = status,
         level = 1,

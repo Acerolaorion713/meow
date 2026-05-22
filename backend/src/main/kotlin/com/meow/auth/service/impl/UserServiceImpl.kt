@@ -43,6 +43,7 @@ class UserServiceImpl(private val dataGateway: DataGateway) : UserService {
         username = username,
         nickname = nickname,
         email = email,
+        avatarUrl = avatarUrl,
         role = role,
         status = status,
         level = 1,
