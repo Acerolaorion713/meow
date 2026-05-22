@@ -17,6 +17,10 @@ class MediaOutputRegistrar(
         video: MediaVideoSnapshot,
         tracks: List<MediaTrackSnapshot>,
     ) {
+        tracks.forEach { track ->
+            require(track.videoId == video.videoId) { "track.videoId must match video.videoId" }
+        }
+
         val playbackUrl = outputUrlFactory.playbackUrl(video.videoId)
         val posterUrl = outputUrlFactory.posterUrl(video.videoId)
 
@@ -38,7 +42,6 @@ class MediaOutputRegistrar(
         )
 
         tracks.forEach { track ->
-            require(track.videoId == video.videoId) { "track.videoId must match video.videoId" }
             val vttUrl = outputUrlFactory.vttUrl(video.videoId, track.language)
             resourceRegistryPort.upsertReadyResource(
                 UpsertMediaResourceCommand(
