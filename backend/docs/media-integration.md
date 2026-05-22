@@ -407,3 +407,23 @@ formats such as `srt`, `vtt`, or `ass`.
 
 `videos.status = READY` may only be set after Media outputs have been registered. Raw upload
 completion should not mark the video ready for Workspace playback.
+
+## DataGateway-backed orchestration
+
+Media orchestration now uses DataGateway-backed ports for API service persistence:
+
+- `MediaOrchestrationService` calls `MediaClient` for worker RPC and calls media ports backed by `DataGateway` for business DB reads/writes.
+- `DataGateway` only performs database work. It must not call `MediaClient`, OSS, ResourceService, or import media orchestration DTOs.
+- The DB-backed path can read and write `videos`, `video_tracks`, `media_pipelines`, and media output rows in `resources`.
+- `media_pipelines.submitted_by` is NOT NULL, so orchestration submit commands require non-null `submittedBy`. Retries should reuse the persisted `media_pipelines.submitted_by`.
+- HLS master, poster, and VTT outputs are registered as `resources`; HLS segments are not registered one by one.
+
+Still not complete in this phase:
+
+- ResourceService upload-complete control plane.
+- OSS HEAD validation.
+- `/internal/file/**` integration.
+- Scheduler trigger.
+- Controller trigger.
+- Workspace consumption.
+- Real `media_service` end-to-end flow.

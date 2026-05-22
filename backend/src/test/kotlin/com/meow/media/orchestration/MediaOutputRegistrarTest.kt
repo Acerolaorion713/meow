@@ -23,6 +23,7 @@ class MediaOutputRegistrarTest {
         registrar.registerSucceededOutputs(
             video = video(),
             tracks = listOf(track("zh"), track("en")),
+            createdBy = 42,
         )
 
         assertEquals(
@@ -66,6 +67,7 @@ class MediaOutputRegistrarTest {
             registrar.registerSucceededOutputs(
                 video = video(),
                 tracks = listOf(track("zh", videoId = 502)),
+                createdBy = 42,
             )
         }
     }

@@ -56,7 +56,7 @@ class MediaOrchestrationServiceTest {
             val fixture = Fixture(videoStatus = status)
 
             assertFailsWith<IllegalArgumentException> {
-                fixture.service.submitForVideo(501)
+                fixture.service.submitForVideo(501, submittedBy = 42)
             }
         }
     }
@@ -67,7 +67,7 @@ class MediaOrchestrationServiceTest {
         fixture.mediaClient.submitException = MediaClientException("media unavailable")
 
         assertFailsWith<MediaClientException> {
-            fixture.service.submitForVideo(501)
+            fixture.service.submitForVideo(501, submittedBy = 42)
         }
 
         val pipeline = fixture.pipelinePort.pipeline()
@@ -83,7 +83,7 @@ class MediaOrchestrationServiceTest {
         fixture.pipelinePort.failOnMarkQueued = RuntimeException("db down")
 
         assertFailsWith<RuntimeException> {
-            fixture.service.submitForVideo(501)
+            fixture.service.submitForVideo(501, submittedBy = 42)
         }
 
         assertEquals(1, fixture.mediaClient.submittedCommands.size)
