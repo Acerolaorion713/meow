@@ -78,6 +78,22 @@ class MediaOrchestrationServiceTest {
     }
 
     @Test
+    fun `local state update failure after successful submit is not treated as submit failure`() {
+        val fixture = Fixture()
+        fixture.pipelinePort.failOnMarkQueued = RuntimeException("db down")
+
+        assertFailsWith<RuntimeException> {
+            fixture.service.submitForVideo(501)
+        }
+
+        assertEquals(1, fixture.mediaClient.submittedCommands.size)
+        assertFalse(fixture.pipelinePort.operations.contains("failed"))
+        assertFalse(fixture.videoPort.operations.contains("keepUploaded"))
+        assertEquals("CREATED", fixture.pipelinePort.pipeline().status)
+        assertEquals("UPLOADED", fixture.videoPort.videos.getValue(501).status)
+    }
+
+    @Test
     fun `syncPipeline running marks pipeline running without ready outputs`() {
         val fixture = Fixture(videoStatus = "PROCESSING", trackStatus = "PROCESSING")
         fixture.pipelinePort.seed()
@@ -115,6 +131,22 @@ class MediaOrchestrationServiceTest {
             fixture.resourcePort.upserts.map { it.url },
         )
         assertFalse(fixture.resourcePort.upserts.any { it.url.endsWith(".ts") })
+    }
+
+    @Test
+    fun `syncPipeline succeeded can register processing tracks`() {
+        val fixture = Fixture(videoStatus = "PROCESSING", trackStatus = "PROCESSING")
+        fixture.pipelinePort.seed()
+        fixture.mediaClient.status = MediaPipelineStatus.SUCCEEDED
+
+        fixture.service.syncPipeline("pipeline-501")
+
+        assertEquals("READY", fixture.trackPort.tracks.first().status)
+        assertEquals("/file/public/videos/501/subtitles/zh.vtt", fixture.trackPort.tracks.first().vttUrl)
+        assertEquals(
+            "/file/public/videos/501/subtitles/zh.vtt",
+            fixture.resourcePort.upserts.single { it.resourceType == "SUBTITLE" }.url,
+        )
     }
 
     @Test
@@ -193,6 +225,7 @@ class MediaOrchestrationServiceTest {
     }
 
     private class FakeVideoPort(status: String) : MediaVideoPort {
+        val operations = mutableListOf<String>()
         val videos = mutableMapOf(
             501L to MediaVideoSnapshot(
                 videoId = 501,
@@ -205,10 +238,12 @@ class MediaOrchestrationServiceTest {
         override fun findById(videoId: Long): MediaVideoSnapshot? = videos[videoId]
 
         override fun markProcessing(videoId: Long, pipelineId: String) {
+            operations += "markProcessing"
             videos[videoId] = videos.getValue(videoId).copy(status = "PROCESSING")
         }
 
         override fun markReady(videoId: Long, playbackUrl: String, posterUrl: String?) {
+            operations += "markReady"
             videos[videoId] = videos.getValue(videoId).copy(
                 status = "READY",
                 playbackUrl = playbackUrl,
@@ -217,10 +252,12 @@ class MediaOrchestrationServiceTest {
         }
 
         override fun markFailed(videoId: Long, reason: String?) {
+            operations += "markFailed"
             videos[videoId] = videos.getValue(videoId).copy(status = "FAILED")
         }
 
         override fun keepUploaded(videoId: Long) {
+            operations += "keepUploaded"
             videos[videoId] = videos.getValue(videoId).copy(status = "UPLOADED")
         }
     }
@@ -237,7 +274,7 @@ class MediaOrchestrationServiceTest {
             )
         )
 
-        override fun findUploadedTracks(videoId: Long): List<MediaTrackSnapshot> {
+        override fun findByVideoId(videoId: Long): List<MediaTrackSnapshot> {
             return tracks.filter { it.videoId == videoId }
         }
 
@@ -267,6 +304,7 @@ class MediaOrchestrationServiceTest {
     private class FakePipelinePort : MediaPipelinePort {
         private val pipelines = mutableMapOf<String, MediaPipelineSnapshot>()
         val operations = mutableListOf<String>()
+        var failOnMarkQueued: RuntimeException? = null
 
         override fun create(command: MediaPipelineCreateCommand) {
             pipelines[command.pipelineId] = MediaPipelineSnapshot(
@@ -283,7 +321,10 @@ class MediaOrchestrationServiceTest {
             operations += "create:${command.status}"
         }
 
-        override fun markQueued(pipelineId: String) = update(pipelineId, "QUEUED", null, "queued")
+        override fun markQueued(pipelineId: String) {
+            failOnMarkQueued?.let { throw it }
+            update(pipelineId, "QUEUED", null, "queued")
+        }
         override fun markRunning(pipelineId: String) = update(pipelineId, "RUNNING", null, "running")
         override fun markSucceeded(pipelineId: String) = update(pipelineId, "SUCCEEDED", null, "succeeded")
         override fun markFailed(pipelineId: String, reason: String?) = update(pipelineId, "FAILED", reason, "failed")

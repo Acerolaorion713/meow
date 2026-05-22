@@ -7,6 +7,7 @@ import com.meow.media.orchestration.port.MediaResourceRegistryPort
 import com.meow.media.orchestration.port.MediaTrackPort
 import com.meow.media.orchestration.port.MediaVideoPort
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import org.junit.jupiter.api.Test
 
@@ -53,6 +54,22 @@ class MediaOutputRegistrarTest {
         )
     }
 
+    @Test
+    fun `registerSucceededOutputs rejects track from another video`() {
+        val registrar = MediaOutputRegistrar(
+            videoPort = FakeVideoPort(),
+            trackPort = FakeTrackPort(),
+            resourceRegistryPort = FakeResourceRegistryPort(),
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            registrar.registerSucceededOutputs(
+                video = video(),
+                tracks = listOf(track("zh", videoId = 502)),
+            )
+        }
+    }
+
     private fun video() = MediaVideoSnapshot(
         videoId = 501,
         tutorialId = 9001,
@@ -60,11 +77,11 @@ class MediaOutputRegistrarTest {
         status = "PROCESSING",
     )
 
-    private fun track(language: String) = MediaTrackSnapshot(
+    private fun track(language: String, videoId: Long = 501) = MediaTrackSnapshot(
         id = null,
-        videoId = 501,
+        videoId = videoId,
         language = language,
-        rawUrl = "/file/private/videos/501/raw/subtitles/$language.srt",
+        rawUrl = "/file/private/videos/$videoId/raw/subtitles/$language.srt",
         status = "PROCESSING",
         format = "srt",
     )
@@ -86,7 +103,7 @@ class MediaOutputRegistrarTest {
     private class FakeTrackPort : MediaTrackPort {
         val readyTracks = linkedMapOf<String, String>()
 
-        override fun findUploadedTracks(videoId: Long): List<MediaTrackSnapshot> = emptyList()
+        override fun findByVideoId(videoId: Long): List<MediaTrackSnapshot> = emptyList()
         override fun markProcessing(videoId: Long, languages: List<String>) = Unit
         override fun markReady(videoId: Long, language: String, vttUrl: String) {
             readyTracks[language] = vttUrl
