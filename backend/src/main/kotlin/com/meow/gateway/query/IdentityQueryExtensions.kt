@@ -1,8 +1,7 @@
 package com.meow.gateway.query
 
-import com.meow.auth.entity.Auth
-import com.meow.auth.entity.Session
-import com.meow.auth.entity.User
+import java.time.LocalDateTime
+import java.util.UUID
 
 class FindUserByIdQuery(val userId: Long)
 
@@ -12,19 +11,46 @@ class FindUserByEmailQuery(val email: String)
 
 class FindUserByAccountQuery(val account: String)
 
-class FindAuthByUserIdQuery(val userId: Long)
+class FindLoginCredentialByUserIdQuery(val userId: Long)
 
-class FindSessionByRefreshTokenHashQuery(val refreshTokenHash: String)
+class FindRefreshSessionByTokenHashQuery(val refreshTokenHash: String)
 
-fun DataQuery.findUserById(query: FindUserByIdQuery): User? = identityReader.findUserById(query.userId)
+data class UserAccountSnapshot(
+    val userId: Long,
+    val username: String,
+    val nickname: String,
+    val email: String,
+    val role: String,
+    val status: String,
+)
 
-fun DataQuery.findUserByUsername(query: FindUserByUsernameQuery): User? = identityReader.findUserByUsername(query.username)
+data class LoginCredentialSnapshot(
+    val userId: Long,
+    val passwordHash: String,
+    val loginFailCount: Int,
+    val lockedUntil: LocalDateTime?,
+)
 
-fun DataQuery.findUserByEmail(query: FindUserByEmailQuery): User? = identityReader.findUserByEmail(query.email)
+data class RefreshSessionSnapshot(
+    val sessionId: Long,
+    val userId: Long,
+    val refreshTokenHash: String,
+    val jti: UUID,
+    val revoked: Boolean,
+    val expiresAt: LocalDateTime,
+)
 
-fun DataQuery.findUserByAccount(query: FindUserByAccountQuery): User? = identityReader.findUserByAccount(query.account)
+fun DataQuery.findUserById(query: FindUserByIdQuery): UserAccountSnapshot? = identityReader.findUserById(query.userId)
 
-fun DataQuery.findAuthByUserId(query: FindAuthByUserIdQuery): Auth? = identityReader.findAuthByUserId(query.userId)
+fun DataQuery.findUserByUsername(query: FindUserByUsernameQuery): UserAccountSnapshot? =
+    identityReader.findUserByUsername(query.username)
 
-fun DataQuery.findSessionByRefreshTokenHash(query: FindSessionByRefreshTokenHashQuery): Session? =
-    identityReader.findSessionByRefreshTokenHash(query.refreshTokenHash)
+fun DataQuery.findUserByEmail(query: FindUserByEmailQuery): UserAccountSnapshot? = identityReader.findUserByEmail(query.email)
+
+fun DataQuery.findUserByAccount(query: FindUserByAccountQuery): UserAccountSnapshot? = identityReader.findUserByAccount(query.account)
+
+fun DataQuery.findLoginCredentialByUserId(query: FindLoginCredentialByUserIdQuery): LoginCredentialSnapshot? =
+    identityReader.findLoginCredentialByUserId(query.userId)
+
+fun DataQuery.findRefreshSessionByTokenHash(query: FindRefreshSessionByTokenHashQuery): RefreshSessionSnapshot? =
+    identityReader.findRefreshSessionByTokenHash(query.refreshTokenHash)

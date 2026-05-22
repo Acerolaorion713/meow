@@ -1,11 +1,11 @@
 package com.meow.gateway.internal.reader
 
-import com.meow.auth.entity.Auth
-import com.meow.auth.entity.Session
-import com.meow.auth.entity.User
 import com.meow.auth.mapper.AuthMapper
 import com.meow.auth.mapper.SessionMapper
 import com.meow.auth.mapper.UserMapper
+import com.meow.gateway.query.LoginCredentialSnapshot
+import com.meow.gateway.query.RefreshSessionSnapshot
+import com.meow.gateway.query.UserAccountSnapshot
 import org.springframework.stereotype.Component
 
 @Component
@@ -14,15 +14,46 @@ class IdentityReader(
     private val authMapper: AuthMapper,
     private val sessionMapper: SessionMapper,
 ) {
-    fun findUserById(userId: Long): User? = userMapper.findById(userId)
+    fun findUserById(userId: Long): UserAccountSnapshot? = userMapper.findById(userId)?.toUserAccountSnapshot()
 
-    fun findUserByUsername(username: String): User? = userMapper.findByUsername(username)
+    fun findUserByUsername(username: String): UserAccountSnapshot? = userMapper.findByUsername(username)?.toUserAccountSnapshot()
 
-    fun findUserByEmail(email: String): User? = userMapper.findByEmail(email)
+    fun findUserByEmail(email: String): UserAccountSnapshot? = userMapper.findByEmail(email)?.toUserAccountSnapshot()
 
-    fun findUserByAccount(account: String): User? = userMapper.findByAccount(account)
+    fun findUserByAccount(account: String): UserAccountSnapshot? = userMapper.findByAccount(account)?.toUserAccountSnapshot()
 
-    fun findAuthByUserId(userId: Long): Auth? = authMapper.findByUserId(userId)
+    fun findLoginCredentialByUserId(userId: Long): LoginCredentialSnapshot? =
+        authMapper.findByUserId(userId)?.let {
+            LoginCredentialSnapshot(
+                userId = it.userId,
+                passwordHash = it.passwordHash,
+                loginFailCount = it.loginFailCount,
+                lockedUntil = it.lockedUntil,
+            )
+        }
 
-    fun findSessionByRefreshTokenHash(refreshTokenHash: String): Session? = sessionMapper.findByRefreshTokenHash(refreshTokenHash)
+    fun findRefreshSessionByTokenHash(refreshTokenHash: String): RefreshSessionSnapshot? =
+        sessionMapper.findByRefreshTokenHash(refreshTokenHash)?.let {
+            val sessionId = requireNotNull(it.id) { "session id is required" }
+            RefreshSessionSnapshot(
+                sessionId = sessionId,
+                userId = it.userId,
+                refreshTokenHash = it.refreshTokenHash,
+                jti = it.jti,
+                revoked = it.revoked,
+                expiresAt = it.expiresAt,
+            )
+        }
+
+    private fun com.meow.auth.entity.User.toUserAccountSnapshot(): UserAccountSnapshot {
+        val resolvedId = requireNotNull(id) { "user id is required" }
+        return UserAccountSnapshot(
+            userId = resolvedId,
+            username = username,
+            nickname = nickname,
+            email = email,
+            role = role,
+            status = status,
+        )
+    }
 }
