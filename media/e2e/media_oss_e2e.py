@@ -126,6 +126,42 @@ def run_missing_source_case(env, oss: OssClient, rpc: MediaRpcClient, timeout_se
     return events
 
 
+def run_public_write_auth_negative_case(env, oss: OssClient, user_jwt: str) -> None:
+    fixtures = env.tmp_root / "fixtures"
+    source_path = fixtures / "source.mp4"
+    generate_source_mp4(source_path)
+
+    video_id = must_video_id()
+    key = f"videos/{video_id}/raw/header-check.mp4"
+    write_token = make_write_token(
+        private_key_path=env.credential_key.private_key_path,
+        passphrase=env.credential_passphrase,
+        issuer="meow-credential-e2e",
+        kid="e2e-credential-key-1",
+        bucket="private",
+        key=key,
+        action="oss:PutObject",
+    )
+
+    x_write_resp = oss.put_file_with_headers(
+        bucket="private",
+        key=key,
+        path=source_path,
+        headers={"X-Write-Token": write_token, "Content-Type": "application/octet-stream"},
+    )
+    if x_write_resp.status_code != 401:
+        raise RuntimeError(f"X-Write-Token should be rejected: status={x_write_resp.status_code}")
+
+    user_jwt_resp = oss.put_file_with_headers(
+        bucket="private",
+        key=key,
+        path=source_path,
+        headers={"Authorization": f"Bearer {user_jwt}", "Content-Type": "application/octet-stream"},
+    )
+    if user_jwt_resp.status_code != 401:
+        raise RuntimeError(f"user jwt should be rejected for /file write: status={user_jwt_resp.status_code}")
+
+
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Media-OSS E2E")
     p.add_argument("--pg-host", required=True)
@@ -173,6 +209,7 @@ def main() -> int:
         mgr.start_media(env)
         rpc = MediaRpcClient(env.media_socket_path)
 
+        run_public_write_auth_negative_case(env, oss, user_jwt)
         run_success_case(env, oss, rpc, args.timeout_seconds)
         pipeline_events = run_missing_source_case(env, oss, rpc, args.timeout_seconds)
 

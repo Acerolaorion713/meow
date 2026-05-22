@@ -48,6 +48,7 @@ class SecurityConfig(
                     "/swagger-ui.html",
                     "/error",
                 ).permitAll()
+                it.requestMatchers("/file/**").permitAll()
                 it.requestMatchers(HttpMethod.GET, "/file/**").permitAll()
                 it.requestMatchers(HttpMethod.HEAD, "/file/**").permitAll()
                 it.requestMatchers("/internal/file/**").permitAll()

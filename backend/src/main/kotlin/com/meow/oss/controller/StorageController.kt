@@ -49,11 +49,11 @@ class StorageController(
     fun putObject(
         @PathVariable bucket: String,
         @RequestPart("file", required = false) file: MultipartFile?,
-        @RequestHeader(value = WRITE_TOKEN_HEADER, required = false) writeToken: String?,
+        @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
         request: HttpServletRequest,
     ): ApiResponse<StorageUploadResponse> {
         val key = extractObjectKey(request)
-        requireWriteToken(bucket, key, writeToken, OSS_PUT_OBJECT, request)
+        requireWriteToken(bucket, key, authorization, OSS_PUT_OBJECT, request)
 
         val (stream, contentType, size) = resolveUploadInput(file, request)
         stream.use {
@@ -68,11 +68,11 @@ class StorageController(
         @RequestParam(value = "contentType", required = false) contentType: String?,
         @RequestParam("totalSize") @Min(0) totalSize: Long,
         @RequestParam("fileHash") @NotBlank fileHash: String,
-        @RequestHeader(value = WRITE_TOKEN_HEADER, required = false) writeToken: String?,
+        @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
         request: HttpServletRequest,
     ): ApiResponse<Map<String, String>> {
         val key = extractObjectKey(request)
-        requireWriteToken(bucket, key, writeToken, OSS_PUT_OBJECT, request)
+        requireWriteToken(bucket, key, authorization, OSS_PUT_OBJECT, request)
         val uploadId = storageService.initiateMultipartUpload(bucket, key, contentType, totalSize, fileHash)
         return ApiResponse.success(mapOf("uploadId" to uploadId, "bucket" to bucket, "key" to key))
     }
@@ -83,11 +83,11 @@ class StorageController(
         @RequestParam uploadId: String,
         @RequestParam partNumber: Int,
         @RequestPart("file", required = false) file: MultipartFile?,
-        @RequestHeader(value = WRITE_TOKEN_HEADER, required = false) writeToken: String?,
+        @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
         request: HttpServletRequest,
     ): ApiResponse<Void> {
         val key = extractObjectKey(request)
-        requireWriteToken(bucket, key, writeToken, OSS_PUT_OBJECT, request)
+        requireWriteToken(bucket, key, authorization, OSS_PUT_OBJECT, request)
         val partInputStream = file?.inputStream ?: request.inputStream
         partInputStream.use {
             storageService.uploadPart(bucket, key, uploadId, partNumber, it)
@@ -99,11 +99,11 @@ class StorageController(
     fun completeMultipartUpload(
         @PathVariable bucket: String,
         @RequestParam uploadId: String,
-        @RequestHeader(value = WRITE_TOKEN_HEADER, required = false) writeToken: String?,
+        @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
         request: HttpServletRequest,
     ): ApiResponse<StorageUploadResponse> {
         val key = extractObjectKey(request)
-        requireWriteToken(bucket, key, writeToken, OSS_PUT_OBJECT, request)
+        requireWriteToken(bucket, key, authorization, OSS_PUT_OBJECT, request)
         storageService.completeMultipartUpload(bucket, key, uploadId)
         return ApiResponse.success(StorageUploadResponse(key = key, url = buildObjectUrl(bucket, key)))
     }
@@ -113,11 +113,11 @@ class StorageController(
         @PathVariable bucket: String,
         @RequestParam uploadId: String,
         @RequestParam(value = "detail", required = false, defaultValue = "false") detail: Boolean,
-        @RequestHeader(value = WRITE_TOKEN_HEADER, required = false) writeToken: String?,
+        @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
         request: HttpServletRequest,
     ): ApiResponse<MultipartUploadPartsResponse> {
         val key = extractObjectKey(request)
-        requireWriteToken(bucket, key, writeToken, OSS_PUT_OBJECT, request)
+        requireWriteToken(bucket, key, authorization, OSS_PUT_OBJECT, request)
         val response = storageService.getMultipartUploadParts(bucket, key, uploadId, detail)
         return ApiResponse.success(response)
     }
@@ -222,11 +222,11 @@ class StorageController(
     @DeleteMapping(value = ["/file/{bucket}/**", "/internal/file/{bucket}/**"])
     fun deleteObject(
         @PathVariable bucket: String,
-        @RequestHeader(value = WRITE_TOKEN_HEADER, required = false) writeToken: String?,
+        @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
         request: HttpServletRequest,
     ): ApiResponse<Void> {
         val key = extractObjectKey(request)
-        requireWriteToken(bucket, key, writeToken, OSS_DELETE_OBJECT, request)
+        requireWriteToken(bucket, key, authorization, OSS_DELETE_OBJECT, request)
         storageService.deleteObject(bucket, key)
         return ApiResponse.success("删除成功")
     }
@@ -244,14 +244,24 @@ class StorageController(
         privateReadUrlSigner.verifySignature(bucket, key, expires, sign)
     }
 
-    private fun requireWriteToken(bucket: String, key: String, writeToken: String?, expectedAction: String, request: HttpServletRequest) {
+    private fun requireWriteToken(bucket: String, key: String, authorization: String?, expectedAction: String, request: HttpServletRequest) {
         if (isInternalAccess(request)) {
             return
         }
-        if (writeToken.isNullOrBlank()) {
+        val writeToken = resolveWriteToken(authorization)
+        writeTokenVerifier.verifyToken(bucket, key, writeToken, expectedAction)
+    }
+
+    private fun resolveWriteToken(authorization: String?): String {
+        val authorizationValue = authorization?.trim().orEmpty()
+        if (!authorizationValue.startsWith(BEARER_PREFIX)) {
             throw BusinessException(ErrorCode.UNAUTHORIZED, "写操作缺少写令牌")
         }
-        writeTokenVerifier.verifyToken(bucket, key, writeToken, expectedAction)
+        val writeToken = authorizationValue.removePrefix(BEARER_PREFIX).trim()
+        if (writeToken.isBlank()) {
+            throw BusinessException(ErrorCode.UNAUTHORIZED, "写操作缺少写令牌")
+        }
+        return writeToken
     }
 
     private fun resolveUploadInput(file: MultipartFile?, request: HttpServletRequest): UploadInput {
@@ -326,7 +336,7 @@ class StorageController(
     )
 
     companion object {
-        private const val WRITE_TOKEN_HEADER = "X-Write-Token"
+        private const val BEARER_PREFIX = "Bearer "
         private const val OSS_PUT_OBJECT = "oss:PutObject"
         private const val OSS_DELETE_OBJECT = "oss:DeleteObject"
         private val RAW_DANGEROUS_KEY_ENCODING = Regex("(?i)%2e|%2f|%5c")

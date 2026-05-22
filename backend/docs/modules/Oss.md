@@ -10,15 +10,15 @@ OSS 不签发资源凭据。
 
 | 方法 | 路径 | 鉴权 | 用途 |
 | --- | --- | --- | --- |
-| PUT | `/file/{bucket}/{key}` | 登录态 + `X-Write-Token`，action=`oss:PutObject` | 上传小对象 |
-| POST | `/file/{bucket}/{key}?uploads=1` | 登录态 + `X-Write-Token`，action=`oss:PutObject` | 初始化 multipart upload |
-| PUT | `/file/{bucket}/{key}?uploadId=...&partNumber=...` | 登录态 + `X-Write-Token`，action=`oss:PutObject` | 上传分片 |
-| POST | `/file/{bucket}/{key}?uploadId=...&complete=1` | 登录态 + `X-Write-Token`，action=`oss:PutObject` | 完成 multipart upload |
-| GET | `/file/{bucket}/{key}?uploadId=...&parts=1` | 登录态 + `X-Write-Token`，action=`oss:PutObject` | 查询已上传分片 |
+| PUT | `/file/{bucket}/{key}` | `Authorization: Bearer <writeToken>`，action=`oss:PutObject` | 上传小对象 |
+| POST | `/file/{bucket}/{key}?uploads=1` | `Authorization: Bearer <writeToken>`，action=`oss:PutObject` | 初始化 multipart upload |
+| PUT | `/file/{bucket}/{key}?uploadId=...&partNumber=...` | `Authorization: Bearer <writeToken>`，action=`oss:PutObject` | 上传分片 |
+| POST | `/file/{bucket}/{key}?uploadId=...&complete=1` | `Authorization: Bearer <writeToken>`，action=`oss:PutObject` | 完成 multipart upload |
+| GET | `/file/{bucket}/{key}?uploadId=...&parts=1` | `Authorization: Bearer <writeToken>`，action=`oss:PutObject` | 查询已上传分片 |
 | GET | `/file/{bucket}/{key}` | public 免签；private 需要 `expires + sign` | 读取对象，支持 Range |
 | HEAD | `/file/{bucket}/{key}` | public 免签；private 需要 `expires + sign` | 读取对象头 |
 | GET | `/file/{bucket}/{key}?meta=1` | public 免签；private 需要 `expires + sign` | 读取对象元数据 |
-| DELETE | `/file/{bucket}/{key}` | 登录态 + `X-Write-Token`，action=`oss:DeleteObject` | 删除对象 |
+| DELETE | `/file/{bucket}/{key}` | `Authorization: Bearer <writeToken>`，action=`oss:DeleteObject` | 删除对象 |
 | PUT | `/internal/file/{bucket}/{key}` | `Authorization: Bearer <media-internal-jwt>`，action=`oss:PutObject` | 内部上传小对象 |
 | POST | `/internal/file/{bucket}/{key}?uploads=1` | `Authorization: Bearer <media-internal-jwt>`，action=`oss:PutObject` | 内部初始化 multipart upload |
 | PUT | `/internal/file/{bucket}/{key}?uploadId=...&partNumber=...` | `Authorization: Bearer <media-internal-jwt>`，action=`oss:PutObject` | 内部分片上传 |
@@ -75,7 +75,7 @@ StorageService.runGarbageCollector()
 请求头：
 
 ```text
-X-Write-Token: <RS256 resource credential>
+Authorization: Bearer <RS256 resource credential>
 ```
 
 验签内容：
@@ -169,5 +169,5 @@ meow:
 
 1. OSS 只做数据面和验签，不判断业务资源归属。
 2. 业务模块应先校验用户和资源，再调用 credential 或 StorageService。
-3. 前端直连 OSS 写入时必须持有业务模块签发的短期 `X-Write-Token`。
+3. 前端直连 OSS 写入时必须持有业务模块签发的短期 Bearer writeToken。
 4. 后端内部清理可直接调用 `StorageService`，但调用前仍应完成业务授权。

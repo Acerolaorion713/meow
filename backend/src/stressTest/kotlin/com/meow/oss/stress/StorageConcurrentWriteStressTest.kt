@@ -42,8 +42,7 @@ class StorageConcurrentWriteStressTest : StorageIntegrationTestSupport() {
                         multipart("/file/public/$key")
                             .file(file)
                             .with { request -> request.method = "PUT"; request }
-                            .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                            .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
                     ).andExpect(status().isOk)
                 }.isSuccess
             }
@@ -75,8 +74,7 @@ class StorageConcurrentWriteStressTest : StorageIntegrationTestSupport() {
                     multipart("/file/public/$key")
                         .file(file)
                         .with { request -> request.method = "PUT"; request }
-                        .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                        .header("X-Write-Token", token),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(token)),
                 ).andExpect(status().isOk)
             }
         }

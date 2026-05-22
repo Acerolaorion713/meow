@@ -47,8 +47,7 @@ class StorageUploadDownloadIntegrationTest : StorageIntegrationTestSupport() {
                     request.method = "PUT"
                     request
                 }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(0))
             .andExpect(jsonPath("$.data.key").value(key))
@@ -98,8 +97,7 @@ class StorageUploadDownloadIntegrationTest : StorageIntegrationTestSupport() {
                     request.method = "PUT"
                     request
                 }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken1),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken1)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(
@@ -109,8 +107,7 @@ class StorageUploadDownloadIntegrationTest : StorageIntegrationTestSupport() {
                     request.method = "PUT"
                     request
                 }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken2),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken2)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(get("/file/public/$key1").param("meta", "1"))
@@ -149,8 +146,7 @@ class StorageUploadDownloadIntegrationTest : StorageIntegrationTestSupport() {
         val writeToken = createWriteToken(accessToken, "public", missingPublicKey, "oss:DeleteObject")
         mockMvc.perform(
             delete("/file/public/$missingPublicKey")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isNotFound)
             .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_OBJECT_NOT_FOUND.code))
 

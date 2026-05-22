@@ -44,8 +44,7 @@ class StorageRangeIntegrationTest : StorageIntegrationTestSupport() {
                     request.method = "PUT"
                     request
                 }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         val openEndedResult = mockMvc.perform(
@@ -85,8 +84,7 @@ class StorageRangeIntegrationTest : StorageIntegrationTestSupport() {
                     request.method = "PUT"
                     request
                 }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(get("/file/public/$key").header(HttpHeaders.RANGE, "bytes=100-50"))

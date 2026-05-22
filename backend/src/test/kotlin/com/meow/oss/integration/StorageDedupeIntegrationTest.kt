@@ -47,16 +47,14 @@ class StorageDedupeIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/public/$key1")
                 .file(file1)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken1),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken1)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(
             multipart("/file/public/$key2")
                 .file(file2)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken2),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken2)),
         ).andExpect(status().isOk)
 
         val meta1 = objectMetaDataMapper.findByBucketAndKey("public", key1)
@@ -88,16 +86,14 @@ class StorageDedupeIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/public/$key1")
                 .file(file1)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken1),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken1)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(
             multipart("/file/public/$key2")
                 .file(file2)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken2),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken2)),
         ).andExpect(status().isOk)
 
         val sharedMeta = objectMetaDataMapper.findByBucketAndKey("public", key1)
@@ -106,8 +102,7 @@ class StorageDedupeIntegrationTest : StorageIntegrationTestSupport() {
 
         mockMvc.perform(
             delete("/file/public/$key1")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", deleteToken1),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(deleteToken1)),
         ).andExpect(status().isOk)
 
         assertThat(Files.exists(sharedPath)).isTrue()
@@ -122,8 +117,7 @@ class StorageDedupeIntegrationTest : StorageIntegrationTestSupport() {
 
         mockMvc.perform(
             delete("/file/public/$key2")
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", deleteToken2),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(deleteToken2)),
         ).andExpect(status().isOk)
 
         assertThat(Files.exists(sharedPath)).isFalse()
@@ -144,16 +138,14 @@ class StorageDedupeIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/public/$keyA")
                 .file(sameContentA)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", tokenA),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(tokenA)),
         ).andExpect(status().isOk)
 
         mockMvc.perform(
             multipart("/file/public/$keyB")
                 .file(sameContentB)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", tokenB),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(tokenB)),
         ).andExpect(status().isOk)
 
         val sharedPath = Path.of(objectMetaDataMapper.findByBucketAndKey("public", keyA)!!.physicalPath)
@@ -164,8 +156,7 @@ class StorageDedupeIntegrationTest : StorageIntegrationTestSupport() {
             multipart("/file/public/$keyA")
                 .file(newContentA)
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", tokenA),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(tokenA)),
         ).andExpect(status().isOk)
 
         assertThat(Files.exists(sharedPath)).isTrue()

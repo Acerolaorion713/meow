@@ -42,8 +42,7 @@ class StorageDownloadPerformanceTest : StorageIntegrationTestSupport() {
             multipart("/file/public/$key")
                 .file(MockMultipartFile("file", "hot.bin", MediaType.APPLICATION_OCTET_STREAM_VALUE, payload))
                 .with { request -> request.method = "PUT"; request }
-                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                .header("X-Write-Token", writeToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isOk)
 
         val executor = Executors.newFixedThreadPool(8)

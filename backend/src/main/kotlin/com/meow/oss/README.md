@@ -8,5 +8,5 @@
 4. internal 路径不使用用户登录 JWT。
 5. internal 路径使用 `Authorization: Bearer <media-internal-jwt>`。
 6. Media internal JWT 必须由 Media 专用私钥签发，OSS 通过 Media JWKS（`meow.storage.internal-auth.jwks-url`）验签。
-7. `/file/**` 公开数据面逻辑保持不变：写入仍需 `X-Write-Token`，private 读取仍需 `expires + sign`。
+7. `/file/**` 公开数据面逻辑保持不变：写入需 `Authorization: Bearer <writeToken>`，private 读取仍需 `expires + sign`。
 8. 后续可在该模型上扩展 UDS 传输层；当前仅实现 internal token 访问模型。

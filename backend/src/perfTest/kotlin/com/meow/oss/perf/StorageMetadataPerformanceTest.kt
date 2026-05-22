@@ -38,8 +38,7 @@ class StorageMetadataPerformanceTest : StorageIntegrationTestSupport() {
                 multipart("/file/public/$key")
                     .file(file)
                     .with { request -> request.method = "PUT"; request }
-                    .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                    .header("X-Write-Token", token),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(token)),
             ).andExpect(status().isOk)
         }
 

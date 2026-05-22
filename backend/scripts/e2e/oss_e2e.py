@@ -158,9 +158,7 @@ class OssE2eRunner:
         return self.write_token(bucket, key, ttl, action)
 
     def write_headers(self, bucket: str, key: str, token: str | None = None, action: str = "oss:PutObject") -> dict[str, str]:
-        headers = self.auth_headers()
-        headers["X-Write-Token"] = token or self.write_token(bucket, key, action=action)
-        return headers
+        return {"Authorization": f"Bearer {token or self.write_token(bucket, key, action=action)}"}
 
     def private_sign(self, bucket: str, key: str, expires: int) -> str:
         return generate_private_read_sign(
@@ -755,7 +753,7 @@ class OssE2eRunner:
     def negative_auth_and_token(self) -> None:
         name = "negative-auth-and-token"
         key = "e2e/negative/auth.txt"
-        no_auth = self.request("PUT", self.object_url("public", key), headers={"X-Write-Token": self.write_token("public", key)}, body=b"x")
+        no_auth = self.request("PUT", self.object_url("public", key), headers={}, body=b"x")
         no_write = self.request("PUT", self.object_url("public", key), headers=self.auth_headers(), body=b"x")
         expired_write = self.request("PUT", self.object_url("public", key), headers=self.write_headers("public", key, self.local_write_token("public", key, ttl=-60)), body=b"x")
         wrong_token = self.write_token("public", "e2e/negative/other.txt")

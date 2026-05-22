@@ -43,8 +43,7 @@ class StorageSoakStressTest : StorageIntegrationTestSupport() {
                 multipart("/file/public/$key")
                     .file(file)
                     .with { request -> request.method = "PUT"; request }
-                    .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                    .header("X-Write-Token", token),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(token)),
             ).andExpect(status().isOk)
 
             val download = mockMvc.perform(get("/file/public/$key"))
@@ -54,8 +53,7 @@ class StorageSoakStressTest : StorageIntegrationTestSupport() {
 
             mockMvc.perform(
                 delete("/file/public/$key")
-                    .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken))
-                    .header("X-Write-Token", deleteToken),
+                .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(deleteToken)),
             ).andExpect(status().isOk)
         }
     }
