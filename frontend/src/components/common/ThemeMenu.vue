@@ -58,3 +58,26 @@ const accentColors: Record<string, string> = {
         </v-card>
     </v-menu>
 </template>
+
+<style scoped>
+.theme-menu {
+    width: 260px;
+}
+
+.theme-color-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+}
+
+.theme-color-swatch {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    border: 2px solid transparent;
+}
+
+.theme-color-swatch.is-active {
+    border-color: rgba(var(--v-theme-on-surface), 0.65);
+}
+</style>

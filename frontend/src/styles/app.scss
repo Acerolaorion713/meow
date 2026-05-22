@@ -1,5 +1,3 @@
-@use './markdown-theme.scss';
-
 @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
 
 :root {
@@ -42,27 +40,6 @@ a {
     text-decoration: none;
 }
 
-.app-shell {
-    background:
-        radial-gradient(circle at top, rgba(var(--v-theme-primary), 0.08), transparent 55%),
-        rgb(var(--v-theme-background));
-}
-
-.app-layout {
-    height: 100vh;
-}
-
-.app-topbar {
-    background: rgb(var(--v-theme-surface));
-}
-
-.app-main {
-    padding-top: var(--v-layout-top);
-    padding-bottom: 32px;
-    overflow-y: auto;
-    height: calc(100vh - var(--v-layout-top));
-}
-
 .meow-surface {
     background: rgb(var(--v-theme-surface));
     border: 1px solid rgba(var(--v-theme-on-surface), 0.04);
@@ -70,140 +47,6 @@ a {
 
 .meow-muted {
     color: rgba(var(--v-theme-on-surface), 0.6);
-}
-
-.home-hero {
-    background: linear-gradient(
-        135deg,
-        rgba(var(--v-theme-primary), 0.16),
-        rgba(var(--v-theme-accent), 0.08)
-    );
-    border: 1px solid rgba(var(--v-theme-primary), 0.16);
-}
-
-.btn-create {
-    border-radius: 16px;
-    font-size: 0.9rem;
-    font-weight: 600;
-    gap: 8px;
-    padding-inline: 12px;
-    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 6%, transparent);
-    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
-}
-
-.btn-create:hover {
-    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 10%, transparent);
-}
-
-.btn-create:active {
-    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 12%, transparent);
-}
-
-.btn-signin {
-    border-radius: 12px;
-    font-size: 0.9rem;
-    font-weight: 600;
-    padding-inline: 14px;
-}
-
-.home-chip-group .v-chip {
-    margin-right: 8px;
-}
-
-.video-card:hover img {
-    transform: scale(1.03);
-}
-
-.video-card:hover .video-card-title {
-    color: rgb(var(--v-theme-primary));
-}
-
-.continue-card {
-    border: 1px solid transparent;
-    transition:
-        background-color 0.2s ease,
-        transform 0.2s ease;
-}
-
-.continue-card:hover {
-    background-color: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 6%, transparent);
-}
-
-.continue-card:active {
-    transform: translateY(0);
-    background-color: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 10%, transparent);
-}
-
-.continue-card:hover .continue-title {
-    color: rgb(var(--v-theme-primary));
-}
-
-.auth-shell {
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background:
-        radial-gradient(circle at top left, rgba(var(--v-theme-primary), 0.25), transparent 45%),
-        rgb(var(--v-theme-background));
-}
-
-.auth-card {
-    width: min(420px, 92vw);
-    border-radius: 28px;
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.06);
-    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
-}
-
-.theme-menu {
-    width: 260px;
-}
-
-.theme-color-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 10px;
-}
-
-.theme-color-swatch {
-    width: 36px;
-    height: 36px;
-    border-radius: 12px;
-    border: 2px solid transparent;
-}
-
-.theme-color-swatch.is-active {
-    border-color: rgba(var(--v-theme-on-surface), 0.65);
-}
-
-.markdown-panel {
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-    background: rgb(var(--v-theme-surface));
-}
-
-.markdown-viewer {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-
-.step-meta-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-
-.step-title {
-    margin: 0;
-}
-
-.soft-nav-btn {
-    border-color: rgba(var(--v-theme-primary), 0.2) !important;
-}
-
-.step-pagination {
-    margin-left: auto;
 }
 
 .fade-enter-active,
@@ -214,49 +57,4 @@ a {
 .fade-enter-from,
 .fade-leave-to {
     opacity: 0;
-}
-
-.sidebar-item {
-    background-color: transparent !important; // 默认背景透明
-    transition: all 0.2s ease-in-out;
-    margin-bottom: 4px !important;
-
-    // 悬停效果 (Hover)
-    &:hover {
-        // 使用 color-mix 生成 8% 不透明度的主题色阴影
-        background-color: color-mix(in srgb, var(--v-theme-primary), transparent 92%) !important;
-    }
-
-    // 选中/激活效果 (Active)
-    &.v-list-item--active {
-        background-color: color-mix(in srgb, var(--v-theme-primary), transparent 88%) !important;
-
-        // 激活时的图标和文字颜色
-        .v-list-item__prepend > .v-icon,
-        .v-list-item-title {
-            color: rgb(var(--v-theme-primary)) !important;
-            font-weight: 600;
-        }
-    }
-}
-
-.sidebar-list .v-list-item-title {
-    font-size: 0.85rem;
-}
-
-.sidebar-list .v-icon {
-    font-size: 20px;
-}
-
-/* --- Resize defense: prevent pointer event theft & text selection --- */
-body.is-resizing-widget {
-    user-select: none !important;
-}
-
-body.is-resizing-widget .floating-widget-card {
-    pointer-events: none !important;
-}
-
-body.is-resizing-widget .virtual-resizer {
-    pointer-events: auto !important;
 }
