@@ -7,6 +7,7 @@ import type {
     CanvasPresetKey,
     CanvasWidgetKey,
 } from '@/types/canvasLayout'
+import { canvasWidgetKeys } from '@/types/canvasLayout'
 
 const generateId = (): string => Math.random().toString(36).slice(2, 9)
 
@@ -286,11 +287,16 @@ export function useCanvasLayout(paneStates: Ref<Record<CanvasWidgetKey, CanvasPa
     function applyPreset(key: CanvasPresetKey): void {
         const ids = existingWindowIds(layout.value)
         layout.value = injectExistingWindowIds(createPresetLayout(key), ids)
-        for (const widgetKey of collectWidgets(layout.value)) {
-            paneStates.value[widgetKey].visible = true
-            paneStates.value[widgetKey].mode = 'pinned'
+        const presetWidgets = collectWidgets(layout.value)
+        for (const widgetKey of canvasWidgetKeys) {
+            const pane = paneStates.value[widgetKey]
+            pane.visible = presetWidgets.has(widgetKey)
+            pane.mode = 'pinned'
+            pane.floating.isMaximized = false
+            pane.floating.restoreRect = null
+            pane.floating.restoreMode = null
         }
-        const first = [...collectWidgets(layout.value)][0]
+        const first = [...presetWidgets][0]
         if (first) activePane.value = first
     }
 

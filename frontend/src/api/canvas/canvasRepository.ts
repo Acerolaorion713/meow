@@ -34,11 +34,12 @@ import type {
     CanvasProgressDTO,
     CanvasWorkspaceViewModel,
 } from '@/types/canvas'
+import { isMockEnabled } from '@/utils/env'
 
-const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false'
+const useMock = isMockEnabled()
 
 export async function getCanvasWorkspace(tutorialId: string | number): Promise<CanvasWorkspaceViewModel> {
-    if (USE_MOCK) return getMockCanvasWorkspace(tutorialId)
+    if (useMock) return getMockCanvasWorkspace(tutorialId)
     return getRemoteCanvasWorkspace(tutorialId)
 }
 
@@ -50,7 +51,7 @@ export async function reportCanvasProgress(
         currentStepIndex?: number | null
     },
 ): Promise<CanvasProgressDTO> {
-    if (USE_MOCK) return reportMockCanvasProgress(tutorialId, input)
+    if (useMock) return reportMockCanvasProgress(tutorialId, input)
     return reportRemoteCanvasProgress(tutorialId, input)
 }
 
@@ -59,7 +60,7 @@ export async function getCanvasComments(
     page = 1,
     size = 20,
 ): Promise<CanvasCommentPage> {
-    if (USE_MOCK) return getMockCanvasComments(tutorialId, page, size)
+    if (useMock) return getMockCanvasComments(tutorialId, page, size)
     return getRemoteCanvasComments(tutorialId, page, size)
 }
 
@@ -67,54 +68,54 @@ export function createCanvasComment(
     tutorialId: string | number,
     input: { content: string; parentId?: string | number | null; rootId?: string | number | null },
 ): Promise<CanvasCommentItem> {
-    if (USE_MOCK) return createMockCanvasComment(tutorialId, input)
+    if (useMock) return createMockCanvasComment(tutorialId, input)
     return createRemoteCanvasComment(tutorialId, input)
 }
 
 export function likeCanvasTutorial(
     tutorialId: string | number,
 ): Promise<{ tutorialId: string | number; liked: true; likeCount: number }> {
-    if (USE_MOCK) return likeMockCanvasTutorial(tutorialId)
+    if (useMock) return likeMockCanvasTutorial(tutorialId)
     return likeRemoteCanvasTutorial(tutorialId)
 }
 
 export function unlikeCanvasTutorial(
     tutorialId: string | number,
 ): Promise<{ tutorialId: string | number; liked: false; likeCount: number }> {
-    if (USE_MOCK) return unlikeMockCanvasTutorial(tutorialId)
+    if (useMock) return unlikeMockCanvasTutorial(tutorialId)
     return unlikeRemoteCanvasTutorial(tutorialId)
 }
 
 export function saveCanvasTutorial(
     tutorialId: string | number,
 ): Promise<{ tutorialId: string | number; saved: true; saveCount: number }> {
-    if (USE_MOCK) return saveMockCanvasTutorial(tutorialId)
+    if (useMock) return saveMockCanvasTutorial(tutorialId)
     return saveRemoteCanvasTutorial(tutorialId)
 }
 
 export function unsaveCanvasTutorial(
     tutorialId: string | number,
 ): Promise<{ tutorialId: string | number; saved: false; saveCount: number }> {
-    if (USE_MOCK) return unsaveMockCanvasTutorial(tutorialId)
+    if (useMock) return unsaveMockCanvasTutorial(tutorialId)
     return unsaveRemoteCanvasTutorial(tutorialId)
 }
 
 export function followCanvasAuthor(
     userId: string | number,
 ): Promise<{ userId: string | number; followed: true; followerCount: number }> {
-    if (USE_MOCK) return followMockCanvasAuthor(userId)
+    if (useMock) return followMockCanvasAuthor(userId)
     return followRemoteCanvasAuthor(userId)
 }
 
 export function unfollowCanvasAuthor(
     userId: string | number,
 ): Promise<{ userId: string | number; followed: false; followerCount: number }> {
-    if (USE_MOCK) return unfollowMockCanvasAuthor(userId)
+    if (useMock) return unfollowMockCanvasAuthor(userId)
     return unfollowRemoteCanvasAuthor(userId)
 }
 
 export function getCanvasMyNote(tutorialId: string | number): Promise<CanvasNote | null> {
-    if (USE_MOCK) return getMockCanvasMyNote(tutorialId)
+    if (useMock) return getMockCanvasMyNote(tutorialId)
     return getRemoteCanvasMyNote(tutorialId)
 }
 
@@ -122,7 +123,7 @@ export function saveCanvasMyNote(
     tutorialId: string | number,
     input: { content: string; contentType: CanvasNoteContentType },
 ): Promise<CanvasNote> {
-    if (USE_MOCK) return saveMockCanvasMyNote(tutorialId, input)
+    if (useMock) return saveMockCanvasMyNote(tutorialId, input)
     return saveRemoteCanvasMyNote(tutorialId, input)
 }
 
