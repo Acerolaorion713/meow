@@ -5,6 +5,7 @@ import com.meow.common.exception.BusinessException
 import com.meow.common.exception.ErrorCode
 import com.meow.common.util.TestSql
 import com.meow.community.dto.request.CreateCommunityRequest
+import com.meow.gateway.internal.mapper.content.CommunityMembersMapper
 import com.meow.security.LoginUser
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -32,6 +33,9 @@ class CommunityServiceTest {
     @Autowired
     private lateinit var authTestDataFactory: AuthTestDataFactory
 
+    @Autowired
+    private lateinit var communityMembersMapper: CommunityMembersMapper
+
     @AfterEach
     fun clearSecurity() {
         SecurityContextHolder.clearContext()
@@ -45,6 +49,10 @@ class CommunityServiceTest {
 
         val created = communityService.createCommunity(CreateCommunityRequest("Community E", "community-e", "desc"))
         assertThat(created.communityId).isGreaterThan(0)
+        val ownerMember = communityMembersMapper.findByCommunityIdAndUserId(created.communityId, creator.id!!)
+        assertThat(ownerMember).isNotNull
+        assertThat(ownerMember!!.role).isEqualTo("OWNER")
+        assertThat(ownerMember.status).isEqualTo("ACTIVE")
 
         val duplicateName = assertThrows<BusinessException> {
             communityService.createCommunity(CreateCommunityRequest("Community E", "community-e-2", "desc"))
