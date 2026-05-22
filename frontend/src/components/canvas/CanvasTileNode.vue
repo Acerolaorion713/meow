@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { canvasPaneMeta } from './canvasTypes'
-import type { CanvasDropEdge, CanvasLayoutNode, CanvasWidgetKey } from './canvasTypes'
+import { canvasPaneMeta } from '@/types/canvasLayout'
+import type { CanvasDropEdge, CanvasLayoutNode, CanvasWidgetKey } from '@/types/canvasLayout'
 
 const props = defineProps<{
     node: CanvasLayoutNode

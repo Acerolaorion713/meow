@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FloatingPaneWrapper from './FloatingPaneWrapper.vue'
-import type { CanvasFloatingRect, CanvasPaneState, CanvasWidgetKey } from './canvasTypes'
+import type { CanvasFloatingRect, CanvasPaneState, CanvasWidgetKey } from '@/types/canvasLayout'
 
 defineProps<{
     panes: CanvasPaneState[]

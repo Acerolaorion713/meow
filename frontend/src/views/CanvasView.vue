@@ -1,18 +1,12 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import CanvasTileNode from '@/components/canvas/CanvasTileNode.vue'
-import VideoPlayerPane from '@/components/player/VideoPlayerPane.vue'
-import CanvasTutorialPane from '@/components/canvas/CanvasTutorialPane.vue'
-import CanvasInfoPane from '@/components/canvas/CanvasInfoPane.vue'
-import CanvasNotesPane from '@/components/canvas/CanvasNotesPane.vue'
-import CanvasCommentsPane from '@/components/canvas/CanvasCommentsPane.vue'
 import CanvasFloatingHub from '@/components/canvas/CanvasFloatingHub.vue'
+import CanvasPaneRenderer from '@/components/canvas/CanvasPaneRenderer.vue'
 import FloatingLayer from '@/components/canvas/FloatingLayer.vue'
-import { useCanvasStore } from '@/stores/canvasStore'
-import { usePlayerStore } from '@/stores/player'
-import { useTutorialPlayerStore } from '@/stores/tutorialPlayer'
-import { findStepByTimeMs } from '@/utils/time'
+import { useCanvasWorkspace } from '@/composables/useCanvasWorkspace'
+import { useTutorialPlaybackSync } from '@/composables/useTutorialPlaybackSync'
 import type {
     CanvasDropEdge,
     CanvasFloatingRect,
@@ -20,15 +14,20 @@ import type {
     CanvasPaneState,
     CanvasPresetKey,
     CanvasWidgetKey,
-} from '@/components/canvas/canvasTypes'
-import { canvasPaneMeta, canvasWidgetKeys } from '@/components/canvas/canvasTypes'
+} from '@/types/canvasLayout'
+import { canvasPaneMeta, canvasWidgetKeys } from '@/types/canvasLayout'
 
 const route = useRoute()
-const canvasStore = useCanvasStore()
-const playerStore = usePlayerStore()
-const tutorialStore = useTutorialPlayerStore()
 const tutorialId = computed(() => (route.params.id as string | undefined) ?? 101)
-const workspace = computed(() => canvasStore.workspace)
+const { canvasStore } = useCanvasWorkspace(tutorialId)
+const {
+    activePage,
+    tldrMode,
+    tutorialHint,
+    setActivePage,
+    seekTutorialStep,
+    backToCurrentPlaybackStep,
+} = useTutorialPlaybackSync()
 
 const generateId = (): string => Math.random().toString(36).slice(2, 9)
 const CANVAS_LAYOUT_STORAGE_KEY = 'meow-canvas-layout'
@@ -341,9 +340,6 @@ const floatingZIndexCounter = ref(
 const activePane = ref<CanvasWidgetKey>('player')
 const draggingNodeId = ref<string | null>(null)
 const hubPosition = ref(loadHubPosition())
-const activePage = ref(1)
-const tldrMode = ref(false)
-const tutorialHint = ref<string | null>(null)
 
 function collectWidgets(node: CanvasLayoutNode | null, result = new Set<CanvasWidgetKey>()): Set<CanvasWidgetKey> {
     if (!node) return result
@@ -718,69 +714,12 @@ watch(hubPosition, (position) => {
     localStorage.setItem(CANVAS_HUB_STORAGE_KEY, JSON.stringify(position))
 })
 
-watch(
-    () => tutorialStore.currentStepIndex,
-    (index) => {
-        activePage.value = index + 1
-        tldrMode.value = false
-    },
-)
-
-watch(
-    () => playerStore.currentTimeMs,
-    (currentTimeMs) => {
-        if (!tutorialStore.tutorialReady || !playerStore.playing || playerStore.lastSeekSource) return
-        tutorialStore.goToStepByTime(currentTimeMs)
-    },
-)
-
-function setActivePage(page: number): void {
-    activePage.value = page
-    tutorialStore.currentStepIndex = page - 1
-}
-
-function seekTutorialStep(step: { order: number; timeStartMs: number | null }): void {
-    if (typeof step.timeStartMs !== 'number') {
-        tutorialHint.value = '当前步骤没有绑定视频时间'
-        return
-    }
-
-    tutorialHint.value = null
-    playerStore.requestSeek(step.timeStartMs, 'tutorial')
-    tutorialStore.goToStepIndex(step.order - 1)
-}
-
-function backToCurrentPlaybackStep(): void {
-    const step = findStepByTimeMs(tutorialStore.stepsForPlayer, playerStore.currentTimeMs)
-    if (!step) {
-        tutorialHint.value = '当前播放时间未匹配到步骤'
-        return
-    }
-
-    tutorialHint.value = null
-    tutorialStore.goToStepIndex(step.index)
-}
-
-async function loadCanvasData(): Promise<void> {
-    await canvasStore.loadCanvasWorkspace(tutorialId.value)
-    if (canvasStore.workspace) {
-        tutorialStore.loadWorkspace(canvasStore.workspace)
-    }
-    await Promise.all([
-        canvasStore.loadCanvasComments(tutorialId.value),
-        canvasStore.loadCanvasMyNote(tutorialId.value),
-    ])
-}
 
 onMounted(() => {
     updateFloatingBounds()
     window.addEventListener('resize', updateFloatingBounds)
-    void loadCanvasData()
 })
 
-watch(tutorialId, () => {
-    void loadCanvasData()
-})
 
 onBeforeUnmount(() => {
     window.removeEventListener('resize', updateFloatingBounds)
@@ -810,43 +749,24 @@ onBeforeUnmount(() => {
                     @resize="handleResize"
                 >
                     <template #player>
-                        <VideoPlayerPane />
+                        <CanvasPaneRenderer
+                            pane="player"
+                            :active-page="activePage"
+                            :tldr-mode="tldrMode"
+                            :tutorial-hint="tutorialHint"
+                            @update:active-page="setActivePage"
+                            @update:tldr-mode="tldrMode = $event"
+                            @seek-step="seekTutorialStep"
+                            @back-to-current-step="backToCurrentPlaybackStep"
+                        />
                     </template>
 
                     <template #tutorial>
-                        <v-alert
-                            v-if="tutorialStore.compileError"
-                            type="error"
-                            variant="tonal"
-                            density="compact"
-                            class="canvas-tutorial-alert"
-                        >
-                            Line {{ tutorialStore.compileError.lineNumber }}:
-                            {{ tutorialStore.compileError.message }}
-                        </v-alert>
-                        <v-alert
-                            v-else-if="tutorialStore.stepTimeWarnings.length > 0"
-                            type="warning"
-                            variant="tonal"
-                            density="compact"
-                            class="canvas-tutorial-alert"
-                        >
-                            {{ tutorialStore.stepTimeWarnings[0] }}
-                        </v-alert>
-                        <v-alert
-                            v-if="tutorialHint"
-                            type="info"
-                            variant="tonal"
-                            density="compact"
-                            class="canvas-tutorial-alert"
-                        >
-                            {{ tutorialHint }}
-                        </v-alert>
-                        <CanvasTutorialPane
-                            :source="tutorialStore.rawMarkdown"
-                            :current-time="playerStore.currentTimeMs / 1000"
+                        <CanvasPaneRenderer
+                            pane="tutorial"
                             :active-page="activePage"
                             :tldr-mode="tldrMode"
+                            :tutorial-hint="tutorialHint"
                             @update:active-page="setActivePage"
                             @update:tldr-mode="tldrMode = $event"
                             @seek-step="seekTutorialStep"
@@ -855,41 +775,48 @@ onBeforeUnmount(() => {
                     </template>
 
                     <template #info>
-                        <CanvasInfoPane
-                            :tutorial="workspace?.tutorial ?? null"
-                            :author="workspace?.author ?? null"
-                            :viewer-state="workspace?.viewerState ?? null"
-                            @toggle-like="canvasStore.toggleLike"
-                            @toggle-favorite="canvasStore.toggleFavorite"
-                            @toggle-subscribe="canvasStore.toggleSubscribe"
+                        <CanvasPaneRenderer
+                            pane="info"
+                            :active-page="activePage"
+                            :tldr-mode="tldrMode"
+                            :tutorial-hint="tutorialHint"
+                            @update:active-page="setActivePage"
+                            @update:tldr-mode="tldrMode = $event"
+                            @seek-step="seekTutorialStep"
+                            @back-to-current-step="backToCurrentPlaybackStep"
                         />
                     </template>
 
                     <template #notes>
-                        <CanvasNotesPane
-                            :note="canvasStore.myNote"
-                            :loading="canvasStore.noteLoading"
-                            :saving="canvasStore.savingNote"
-                            :error="canvasStore.noteError"
-                            @save="canvasStore.saveMyNote"
+                        <CanvasPaneRenderer
+                            pane="notes"
+                            :active-page="activePage"
+                            :tldr-mode="tldrMode"
+                            :tutorial-hint="tutorialHint"
+                            @update:active-page="setActivePage"
+                            @update:tldr-mode="tldrMode = $event"
+                            @seek-step="seekTutorialStep"
+                            @back-to-current-step="backToCurrentPlaybackStep"
                         />
                     </template>
 
                     <template #comments>
-                        <CanvasCommentsPane
-                            :comments="canvasStore.comments"
-                            :loading="canvasStore.commentsLoading"
-                            :posting="canvasStore.postingComment"
-                            :error="canvasStore.commentsError"
-                            @create-comment="canvasStore.createComment"
+                        <CanvasPaneRenderer
+                            pane="comments"
+                            :active-page="activePage"
+                            :tldr-mode="tldrMode"
+                            :tutorial-hint="tutorialHint"
+                            @update:active-page="setActivePage"
+                            @update:tldr-mode="tldrMode = $event"
+                            @seek-step="seekTutorialStep"
+                            @back-to-current-step="backToCurrentPlaybackStep"
                         />
                     </template>
                 </CanvasTileNode>
             </div>
 
             <div v-else class="canvas-empty">
-                所有组件当前均为浮窗或已收起
-            </div>
+                鎵€鏈夌粍浠跺綋鍓嶅潎涓烘诞绐楁垨宸叉敹璧?            </div>
         </main>
 
         <FloatingLayer
@@ -902,43 +829,24 @@ onBeforeUnmount(() => {
             @update-rect="updateFloatingRect"
         >
             <template #player>
-                <VideoPlayerPane />
+                <CanvasPaneRenderer
+                    pane="player"
+                    :active-page="activePage"
+                    :tldr-mode="tldrMode"
+                    :tutorial-hint="tutorialHint"
+                    @update:active-page="setActivePage"
+                    @update:tldr-mode="tldrMode = $event"
+                    @seek-step="seekTutorialStep"
+                    @back-to-current-step="backToCurrentPlaybackStep"
+                />
             </template>
 
             <template #tutorial>
-                <v-alert
-                    v-if="tutorialStore.compileError"
-                    type="error"
-                    variant="tonal"
-                    density="compact"
-                    class="canvas-tutorial-alert"
-                >
-                    Line {{ tutorialStore.compileError.lineNumber }}:
-                    {{ tutorialStore.compileError.message }}
-                </v-alert>
-                <v-alert
-                    v-else-if="tutorialStore.stepTimeWarnings.length > 0"
-                    type="warning"
-                    variant="tonal"
-                    density="compact"
-                    class="canvas-tutorial-alert"
-                >
-                    {{ tutorialStore.stepTimeWarnings[0] }}
-                </v-alert>
-                <v-alert
-                    v-if="tutorialHint"
-                    type="info"
-                    variant="tonal"
-                    density="compact"
-                    class="canvas-tutorial-alert"
-                >
-                    {{ tutorialHint }}
-                </v-alert>
-                <CanvasTutorialPane
-                    :source="tutorialStore.rawMarkdown"
-                    :current-time="playerStore.currentTimeMs / 1000"
+                <CanvasPaneRenderer
+                    pane="tutorial"
                     :active-page="activePage"
                     :tldr-mode="tldrMode"
+                    :tutorial-hint="tutorialHint"
                     @update:active-page="setActivePage"
                     @update:tldr-mode="tldrMode = $event"
                     @seek-step="seekTutorialStep"
@@ -947,33 +855,41 @@ onBeforeUnmount(() => {
             </template>
 
             <template #info>
-                <CanvasInfoPane
-                    :tutorial="workspace?.tutorial ?? null"
-                    :author="workspace?.author ?? null"
-                    :viewer-state="workspace?.viewerState ?? null"
-                    @toggle-like="canvasStore.toggleLike"
-                    @toggle-favorite="canvasStore.toggleFavorite"
-                    @toggle-subscribe="canvasStore.toggleSubscribe"
+                <CanvasPaneRenderer
+                    pane="info"
+                    :active-page="activePage"
+                    :tldr-mode="tldrMode"
+                    :tutorial-hint="tutorialHint"
+                    @update:active-page="setActivePage"
+                    @update:tldr-mode="tldrMode = $event"
+                    @seek-step="seekTutorialStep"
+                    @back-to-current-step="backToCurrentPlaybackStep"
                 />
             </template>
 
             <template #notes>
-                <CanvasNotesPane
-                    :note="canvasStore.myNote"
-                    :loading="canvasStore.noteLoading"
-                    :saving="canvasStore.savingNote"
-                    :error="canvasStore.noteError"
-                    @save="canvasStore.saveMyNote"
+                <CanvasPaneRenderer
+                    pane="notes"
+                    :active-page="activePage"
+                    :tldr-mode="tldrMode"
+                    :tutorial-hint="tutorialHint"
+                    @update:active-page="setActivePage"
+                    @update:tldr-mode="tldrMode = $event"
+                    @seek-step="seekTutorialStep"
+                    @back-to-current-step="backToCurrentPlaybackStep"
                 />
             </template>
 
             <template #comments>
-                <CanvasCommentsPane
-                    :comments="canvasStore.comments"
-                    :loading="canvasStore.commentsLoading"
-                    :posting="canvasStore.postingComment"
-                    :error="canvasStore.commentsError"
-                    @create-comment="canvasStore.createComment"
+                <CanvasPaneRenderer
+                    pane="comments"
+                    :active-page="activePage"
+                    :tldr-mode="tldrMode"
+                    :tutorial-hint="tutorialHint"
+                    @update:active-page="setActivePage"
+                    @update:tldr-mode="tldrMode = $event"
+                    @seek-step="seekTutorialStep"
+                    @back-to-current-step="backToCurrentPlaybackStep"
                 />
             </template>
         </FloatingLayer>
@@ -1056,3 +972,4 @@ onBeforeUnmount(() => {
 }
 
 </style>
+

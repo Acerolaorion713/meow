@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { getCanvasWorkspace } from '@/api/canvasApi'
+import { getCanvasWorkspace } from '@/api/canvas/canvasRepository'
 import { parseDSL, TutorialCompileError } from '@/utils/compiler'
 import { findStepByTimeMs, parseTimestampToMs } from '@/utils/time'
 import type { CanvasWorkspaceData } from '@/types/canvas'
