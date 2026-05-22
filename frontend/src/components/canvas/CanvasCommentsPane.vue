@@ -62,8 +62,8 @@ function submitReply(): void {
         </div>
 
         <div class="canvas-comments__list">
-            <div v-if="loading" class="canvas-comments__state">正在加载评论</div>
-            <div v-else-if="items.length === 0" class="canvas-comments__state">暂无评论</div>
+            <div v-if="loading" class="canvas-comments__state">Loading comments</div>
+            <div v-else-if="items.length === 0" class="canvas-comments__state">No comments yet</div>
 
             <template v-else>
                 <div v-for="comment in items" :key="comment.id" class="canvas-comments__thread">
@@ -83,7 +83,11 @@ function submitReply(): void {
                     </div>
 
                     <div v-if="comment.replies?.length" class="canvas-comments__replies">
-                        <div v-for="reply in comment.replies" :key="reply.id" class="canvas-comments__item canvas-comments__item--reply">
+                        <div
+                            v-for="reply in comment.replies"
+                            :key="reply.id"
+                            class="canvas-comments__item canvas-comments__item--reply"
+                        >
                             <div class="canvas-comments__avatar">{{ authorInitial(reply) }}</div>
                             <div class="canvas-comments__body">
                                 <p class="canvas-comments__user">
@@ -99,7 +103,10 @@ function submitReply(): void {
                         </div>
                     </div>
 
-                    <div v-if="replyingTo && (replyingTo.id === comment.id || replyingTo.rootId === comment.id)" class="canvas-comments__reply-row">
+                    <div
+                        v-if="replyingTo && (replyingTo.id === comment.id || replyingTo.rootId === comment.id)"
+                        class="canvas-comments__reply-row"
+                    >
                         <input
                             v-model="replyDraft"
                             class="canvas-comments__input"
@@ -115,7 +122,7 @@ function submitReply(): void {
         </div>
 
         <div class="canvas-comments__input-row">
-            <div class="canvas-comments__avatar canvas-comments__avatar--self">我</div>
+            <div class="canvas-comments__avatar canvas-comments__avatar--self">Me</div>
             <input
                 v-model="draft"
                 class="canvas-comments__input"

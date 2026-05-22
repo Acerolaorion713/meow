@@ -33,7 +33,7 @@ export function useTutorialPlaybackSync() {
 
     function seekTutorialStep(step: { order: number; timeStartMs: number | null }): void {
         if (typeof step.timeStartMs !== 'number') {
-            tutorialHint.value = '褰撳墠姝ラ娌℃湁缁戝畾瑙嗛鏃堕棿'
+            tutorialHint.value = 'Current step does not have a bound video time.'
             return
         }
 
@@ -45,7 +45,7 @@ export function useTutorialPlaybackSync() {
     function backToCurrentPlaybackStep(): void {
         const step = findStepByTimeMs(tutorialStore.stepsForPlayer, playerStore.currentTimeMs)
         if (!step) {
-            tutorialHint.value = '褰撳墠鎾斁鏃堕棿鏈尮閰嶅埌姝ラ'
+            tutorialHint.value = 'Current playback time does not match a tutorial step.'
             return
         }
 
