@@ -51,6 +51,12 @@ meow:
       username: ${MEOW_RECORD_DB_USERNAME:${MEOW_DB_USERNAME:postgres}}
       password: ${MEOW_RECORD_DB_PASSWORD:${MEOW_DB_PASSWORD:}}
       driver-class-name: org.postgresql.Driver
+  media:
+    enabled: ${MEOW_MEDIA_ENABLED:false}
+    socket-path: ${MEOW_MEDIA_SOCKET_PATH:.runtime/sockets/media.sock}
+    connect-timeout-ms: ${MEOW_MEDIA_CONNECT_TIMEOUT_MS:1000}
+    read-timeout-ms: ${MEOW_MEDIA_READ_TIMEOUT_MS:30000}
+    max-frame-bytes: ${MEOW_MEDIA_MAX_FRAME_BYTES:4194304}
   credential:
     issuer: ${MEOW_CREDENTIAL_ISSUER:${MEOW_OSS_WRITE_TOKEN_ISSUER:meow-credential}}
     key-id: ${MEOW_CREDENTIAL_KEY_ID:${MEOW_OSS_WRITE_TOKEN_KID:credential-key-1}}

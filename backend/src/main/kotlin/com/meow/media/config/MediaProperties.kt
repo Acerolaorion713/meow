@@ -1,0 +1,12 @@
+package com.meow.media.config
+
+import org.springframework.boot.context.properties.ConfigurationProperties
+
+@ConfigurationProperties(prefix = "meow.media")
+data class MediaProperties(
+    val enabled: Boolean = false,
+    val socketPath: String = ".runtime/sockets/media.sock",
+    val connectTimeoutMs: Long = 1000,
+    val readTimeoutMs: Long = 30000,
+    val maxFrameBytes: Int = 4 * 1024 * 1024,
+)

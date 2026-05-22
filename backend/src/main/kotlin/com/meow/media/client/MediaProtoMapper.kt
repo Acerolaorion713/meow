@@ -1,0 +1,170 @@
+package com.meow.media.client
+
+import com.meow.media.client.dto.CancelMediaPipelineResult
+import com.meow.media.client.dto.MediaPipelineEventDto
+import com.meow.media.client.dto.MediaPipelineStatusResult
+import com.meow.media.client.dto.MediaStageStatusDto
+import com.meow.media.client.dto.SubmitMediaPipelineCommand
+import com.meow.media.client.dto.SubmitMediaPipelineResult
+import com.meow.media.pipeline.MediaStatusMapper
+import com.meow.media.proto.CancelPipelineRequest
+import com.meow.media.proto.CancelPipelineResponse
+import com.meow.media.proto.GetPipelineStatusRequest
+import com.meow.media.proto.GetPipelineStatusResponse
+import com.meow.media.proto.ListPipelineEventsRequest
+import com.meow.media.proto.ListPipelineEventsResponse
+import com.meow.media.proto.MediaRpcRequest
+import com.meow.media.proto.MediaRpcResponse
+import com.meow.media.proto.ObjectRef
+import com.meow.media.proto.PipelinePlan
+import com.meow.media.proto.PipelineStagePlan
+import com.meow.media.proto.StageConfig
+import com.meow.media.proto.SubmitPipelineRequest
+import com.meow.media.proto.SubmitPipelineResponse
+import com.meow.media.proto.SubtitleInput
+
+class MediaProtoMapper {
+
+    fun toSubmitPipelineRequest(command: SubmitMediaPipelineCommand): SubmitPipelineRequest {
+        val plan = PipelinePlan.newBuilder()
+            .setPipelineId(command.pipelineId)
+            .setVideoId(command.videoId.toString())
+            .setSourceObject(
+                ObjectRef.newBuilder()
+                    .setBucket(command.sourceObject.bucket)
+                    .setKey(command.sourceObject.key)
+                    .build()
+            )
+            .setOutputObject(
+                ObjectRef.newBuilder()
+                    .setBucket(command.outputObject.bucket)
+                    .setPrefix(command.outputObject.prefix)
+                    .build()
+            )
+            .addAllStages(
+                command.stages.map { stage ->
+                    PipelineStagePlan.newBuilder()
+                        .setStageId(stage.stageId)
+                        .setStageType(stage.stageType)
+                        .addAllDependsOn(stage.dependsOn)
+                        .setConfig(StageConfig.newBuilder().putAllFields(stage.config).build())
+                        .build()
+                }
+            )
+            .addAllSubtitleInputs(
+                command.subtitleInputs.map { subtitle ->
+                    SubtitleInput.newBuilder()
+                        .setLanguage(subtitle.language)
+                        .setBucket(subtitle.bucket)
+                        .setKey(subtitle.key)
+                        .setFormat(subtitle.format)
+                        .build()
+                }
+            )
+            .build()
+
+        return SubmitPipelineRequest.newBuilder()
+            .setPlan(plan)
+            .build()
+    }
+
+    fun fromSubmitPipelineResponse(response: SubmitPipelineResponse): SubmitMediaPipelineResult {
+        return SubmitMediaPipelineResult(
+            pipelineId = response.pipelineId,
+            status = MediaStatusMapper.fromProtoName(response.status),
+            accepted = response.pipelineId.isNotBlank(),
+        )
+    }
+
+    fun toGetPipelineStatusRequest(pipelineId: String): GetPipelineStatusRequest {
+        return GetPipelineStatusRequest.newBuilder()
+            .setPipelineId(pipelineId)
+            .build()
+    }
+
+    fun fromGetPipelineStatusResponse(response: GetPipelineStatusResponse): MediaPipelineStatusResult {
+        return MediaPipelineStatusResult(
+            pipelineId = response.pipelineId,
+            status = MediaStatusMapper.fromProtoName(response.status),
+            stages = response.stagesList.map { stage ->
+                MediaStageStatusDto(
+                    stageId = stage.stageId,
+                    status = stage.status,
+                    message = stage.errorMessage.ifBlank { null },
+                )
+            },
+        )
+    }
+
+    fun toListPipelineEventsRequest(pipelineId: String): ListPipelineEventsRequest {
+        return ListPipelineEventsRequest.newBuilder()
+            .setPipelineId(pipelineId)
+            .build()
+    }
+
+    fun fromListPipelineEventsResponse(response: ListPipelineEventsResponse): List<MediaPipelineEventDto> {
+        return response.eventsList.map { event ->
+            MediaPipelineEventDto(
+                pipelineId = event.pipelineId,
+                eventType = event.eventType,
+                message = event.message,
+                createdAt = event.createdAt.ifBlank { null },
+            )
+        }
+    }
+
+    fun toCancelPipelineRequest(pipelineId: String): CancelPipelineRequest {
+        return CancelPipelineRequest.newBuilder()
+            .setPipelineId(pipelineId)
+            .build()
+    }
+
+    fun fromCancelPipelineResponse(response: CancelPipelineResponse): CancelMediaPipelineResult {
+        return CancelMediaPipelineResult(
+            pipelineId = response.pipelineId,
+            accepted = response.accepted,
+            status = response.status.takeIf { it.isNotBlank() }?.let { MediaStatusMapper.fromProtoName(it) },
+        )
+    }
+
+    fun wrapSubmitPipelineRequest(requestId: String, body: SubmitPipelineRequest): MediaRpcRequest {
+        return MediaRpcRequest.newBuilder()
+            .setRequestId(requestId)
+            .setOperation(OP_SUBMIT_PIPELINE)
+            .setSubmitPipeline(body)
+            .build()
+    }
+
+    fun wrapGetPipelineStatusRequest(requestId: String, body: GetPipelineStatusRequest): MediaRpcRequest {
+        return MediaRpcRequest.newBuilder()
+            .setRequestId(requestId)
+            .setOperation(OP_GET_PIPELINE_STATUS)
+            .setGetPipelineStatus(body)
+            .build()
+    }
+
+    fun wrapListPipelineEventsRequest(requestId: String, body: ListPipelineEventsRequest): MediaRpcRequest {
+        return MediaRpcRequest.newBuilder()
+            .setRequestId(requestId)
+            .setOperation(OP_LIST_PIPELINE_EVENTS)
+            .setListPipelineEvents(body)
+            .build()
+    }
+
+    fun wrapCancelPipelineRequest(requestId: String, body: CancelPipelineRequest): MediaRpcRequest {
+        return MediaRpcRequest.newBuilder()
+            .setRequestId(requestId)
+            .setOperation(OP_CANCEL_PIPELINE)
+            .setCancelPipeline(body)
+            .build()
+    }
+
+    fun parseRpcResponse(payload: ByteArray): MediaRpcResponse = MediaRpcResponse.parseFrom(payload)
+
+    companion object {
+        const val OP_SUBMIT_PIPELINE = "submit_pipeline"
+        const val OP_GET_PIPELINE_STATUS = "get_pipeline_status"
+        const val OP_LIST_PIPELINE_EVENTS = "list_pipeline_events"
+        const val OP_CANCEL_PIPELINE = "cancel_pipeline"
+    }
+}
