@@ -34,6 +34,7 @@ class MediaRpcClient:
         self.socket_path = socket_path
 
     def _call(self, request: MediaRpcRequest) -> MediaRpcResponse:
+        print(f"[e2e] rpc send: op={request.operation} request_id={request.request_id}", flush=True)
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
             sock.connect(str(self.socket_path))
             payload = request.SerializeToString()
@@ -44,7 +45,9 @@ class MediaRpcClient:
         resp = MediaRpcResponse()
         resp.ParseFromString(body)
         if not resp.ok:
+            print(f"[e2e] rpc fail: op={request.operation} request_id={request.request_id} error={resp.error_message}", flush=True)
             raise RuntimeError(resp.error_message)
+        print(f"[e2e] rpc ok: op={request.operation} request_id={request.request_id}", flush=True)
         return resp
 
     @staticmethod

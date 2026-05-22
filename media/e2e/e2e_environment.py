@@ -93,6 +93,8 @@ class EnvironmentManager:
     def _run_psql(self, database: str, sql: str) -> None:
         env = os.environ.copy()
         env["PGPASSWORD"] = self.pg.password
+        sql_preview = " ".join(sql.split())
+        print(f"[e2e] psql start: db={database} sql={sql_preview}", flush=True)
         try:
             subprocess.run(
                 [
@@ -116,12 +118,14 @@ class EnvironmentManager:
                 stderr=subprocess.DEVNULL,
                 timeout=PSQL_COMMAND_TIMEOUT_SECONDS,
             )
+            print(f"[e2e] psql done: db={database}", flush=True)
         except subprocess.TimeoutExpired as exc:
             raise RuntimeError(f"psql command timeout after {PSQL_COMMAND_TIMEOUT_SECONDS}s: database={database}") from exc
 
     def _apply_sql_file(self, database: str, path: Path) -> None:
         env = os.environ.copy()
         env["PGPASSWORD"] = self.pg.password
+        print(f"[e2e] psql file start: db={database} file={path}", flush=True)
         try:
             subprocess.run(
                 ["psql", "-h", self.pg.host, "-p", str(self.pg.port), "-U", self.pg.user, "-d", database, "-v", "ON_ERROR_STOP=1", "-f", str(path)],
@@ -131,6 +135,7 @@ class EnvironmentManager:
                 stderr=subprocess.DEVNULL,
                 timeout=PSQL_SCHEMA_TIMEOUT_SECONDS,
             )
+            print(f"[e2e] psql file done: db={database} file={path.name}", flush=True)
         except subprocess.TimeoutExpired as exc:
             raise RuntimeError(f"psql schema apply timeout after {PSQL_SCHEMA_TIMEOUT_SECONDS}s: database={database} file={path}") from exc
 
@@ -188,6 +193,7 @@ class EnvironmentManager:
         self._attach_stream_tee(self.backend_proc, env.backend_stdout, "backend", is_stderr=False)
         self._attach_stream_tee(self.backend_proc, env.backend_stderr, "backend", is_stderr=True)
         deadline = time.time() + 120
+        next_heartbeat = time.time() + 5
         while time.time() < deadline:
             if self.backend_proc.poll() is not None:
                 raise RuntimeError("backend exited early")
@@ -196,6 +202,11 @@ class EnvironmentManager:
                     print("[e2e] backend ready", flush=True)
                     return
             except OSError:
+                now = time.time()
+                if now >= next_heartbeat:
+                    remaining = int(deadline - now)
+                    print(f"[e2e] waiting backend ready... remaining={remaining}s", flush=True)
+                    next_heartbeat = now + 5
                 time.sleep(1)
         raise TimeoutError("backend not ready")
 
@@ -233,12 +244,18 @@ class EnvironmentManager:
         self._attach_stream_tee(self.media_proc, env.media_stdout, "media", is_stderr=False)
         self._attach_stream_tee(self.media_proc, env.media_stderr, "media", is_stderr=True)
         deadline = time.time() + 60
+        next_heartbeat = time.time() + 5
         while time.time() < deadline:
             if self.media_proc.poll() is not None:
                 raise RuntimeError("media exited early")
             if env.media_socket_path.exists():
                 print("[e2e] media ready", flush=True)
                 return
+            now = time.time()
+            if now >= next_heartbeat:
+                remaining = int(deadline - now)
+                print(f"[e2e] waiting media ready... remaining={remaining}s", flush=True)
+                next_heartbeat = now + 5
             time.sleep(0.2)
         raise TimeoutError("media socket not ready")
 
