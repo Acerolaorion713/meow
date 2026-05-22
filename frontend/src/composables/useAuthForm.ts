@@ -1,9 +1,10 @@
 import { computed, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { validateLogin, validateRegister, type AuthFormState } from '@/utils/authValidation'
 
 export function useAuthForm() {
+    const route = useRoute()
     const router = useRouter()
     const authStore = useAuthStore()
     const isLogin = ref(true)
@@ -47,7 +48,8 @@ export function useAuthForm() {
                     account: form.account.trim(),
                     password: form.password,
                 })
-                await router.push('/')
+                const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+                await router.push(redirect)
                 return
             }
 
