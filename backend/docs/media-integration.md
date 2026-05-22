@@ -374,3 +374,35 @@ Workspace 应该：
 - 增加 fake media server 或真实 `media_service` 联调。
 - 确认 `/internal/file/**` 不被普通 Authorization Bearer writeToken 改造破坏。
 - 接入 schema/mapper 后实现 Media orchestration。
+## 17. M3 canonical URL hardening
+
+Current M3/M4 preparation supports only the canonical media output prefix:
+
+```text
+/file/public/videos/{videoId}/
+```
+
+Custom output buckets or prefixes are not supported in this layer. `MediaPipelinePlanBuilder`
+rejects any `outputPrefixUrl` that is not exactly `/file/public/videos/{videoId}/`.
+
+Canonical raw video input:
+
+```text
+videos.source_url = /file/private/videos/{videoId}/raw/source.{ext}
+```
+
+`source_url` must use the `private` bucket and must belong to the same `videoId` as the
+pipeline being built. It must not point to another video's raw object.
+
+Canonical raw subtitle input:
+
+```text
+video_tracks.raw_url = /file/private/videos/{videoId}/raw/subtitles/{language}.{format}
+```
+
+`raw_url` must use the `private` bucket and must match the pipeline `videoId`, subtitle
+`language`, and subtitle `format`. Current M3 validation requires lowercase subtitle
+formats such as `srt`, `vtt`, or `ass`.
+
+`videos.status = READY` may only be set after Media outputs have been registered. Raw upload
+completion should not mark the video ready for Workspace playback.

@@ -5,6 +5,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -96,12 +97,89 @@ class MediaPipelinePlanBuilderTest {
         assertTrue(error is IllegalArgumentException)
     }
 
+    @Test
+    fun `rejects source url for another video id`() {
+        assertFailsWith<IllegalArgumentException> {
+            builder().build(buildInput(sourceUrl = "/file/private/videos/502/raw/source.mp4"))
+        }
+    }
+
+    @Test
+    fun `rejects source url outside private bucket`() {
+        assertFailsWith<IllegalArgumentException> {
+            builder().build(buildInput(sourceUrl = "/file/public/videos/501/raw/source.mp4"))
+        }
+    }
+
+    @Test
+    fun `rejects non canonical source url path`() {
+        assertFailsWith<IllegalArgumentException> {
+            builder().build(buildInput(sourceUrl = "/file/private/videos/501/raw/source"))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            builder().build(buildInput(sourceUrl = "/file/private/videos/501/raw/not-source.mp4"))
+        }
+    }
+
+    @Test
+    fun `rejects subtitle raw url for another video id`() {
+        assertFailsWith<IllegalArgumentException> {
+            builder().build(buildInput(subtitleRawUrl = "/file/private/videos/502/raw/subtitles/zh.srt"))
+        }
+    }
+
+    @Test
+    fun `rejects subtitle raw url outside private bucket`() {
+        assertFailsWith<IllegalArgumentException> {
+            builder().build(buildInput(subtitleRawUrl = "/file/public/videos/501/raw/subtitles/zh.srt"))
+        }
+    }
+
+    @Test
+    fun `rejects subtitle raw url language mismatch`() {
+        assertFailsWith<IllegalArgumentException> {
+            builder().build(buildInput(subtitleRawUrl = "/file/private/videos/501/raw/subtitles/en.srt"))
+        }
+    }
+
+    @Test
+    fun `rejects subtitle raw url format mismatch`() {
+        assertFailsWith<IllegalArgumentException> {
+            builder().build(buildInput(subtitleRawUrl = "/file/private/videos/501/raw/subtitles/zh.vtt"))
+        }
+    }
+
+    @Test
+    fun `rejects subtitle raw url outside canonical subtitles path`() {
+        assertFailsWith<IllegalArgumentException> {
+            builder().build(buildInput(subtitleRawUrl = "/file/private/videos/501/subtitles/zh.srt"))
+        }
+    }
+
     private fun builder(): MediaPipelinePlanBuilder {
         return MediaPipelinePlanBuilder(
             pipelineIdGenerator = PipelineIdGenerator(
                 clock = Clock.fixed(Instant.parse("2026-05-22T03:51:42Z"), ZoneOffset.UTC),
                 uuidSupplier = { UUID.fromString("123e4567-e89b-12d3-a456-426614174000") },
             )
+        )
+    }
+
+    private fun buildInput(
+        sourceUrl: String = "/file/private/videos/501/raw/source.mp4",
+        subtitleRawUrl: String = "/file/private/videos/501/raw/subtitles/zh.srt",
+    ): MediaPipelineBuildInput {
+        return MediaPipelineBuildInput(
+            videoId = 501,
+            sourceUrl = sourceUrl,
+            outputPrefixUrl = "/file/public/videos/501/",
+            subtitles = listOf(
+                MediaSubtitleInput(
+                    language = "zh",
+                    rawUrl = subtitleRawUrl,
+                    format = "srt",
+                )
+            ),
         )
     }
 
