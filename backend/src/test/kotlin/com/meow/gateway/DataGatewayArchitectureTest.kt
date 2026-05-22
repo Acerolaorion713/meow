@@ -10,12 +10,10 @@ import kotlin.io.path.invariantSeparatorsPathString
 class DataGatewayArchitectureTest {
 
     private val packageRoot: Path = resolvePackageRoot()
-    private val ignoredServiceSegments = listOf("/oss/service/")
 
     @Test
     fun servicePackagesShouldNotImportMapperRepositoryJdbcOrDataSource() {
         val serviceFiles = findKotlinFilesContainingSegment("/service/")
-            .filterNot { path -> ignoredServiceSegments.any { segment -> path.invariantSeparatorsPathString.contains(segment) } }
         assertThat(serviceFiles).isNotEmpty
         assertForbiddenImports(serviceFiles, ".mapper")
         assertForbiddenImports(serviceFiles, ".gateway.repository")
