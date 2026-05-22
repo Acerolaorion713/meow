@@ -5,9 +5,9 @@ import com.meow.auth.entity.Session
 import com.meow.auth.entity.User
 import com.meow.auth.enums.UserRole
 import com.meow.auth.enums.UserStatus
-import com.meow.auth.mapper.AuthMapper
-import com.meow.auth.mapper.SessionMapper
-import com.meow.auth.mapper.UserMapper
+import com.meow.gateway.internal.mapper.identity.AuthMapper
+import com.meow.gateway.internal.mapper.identity.SessionMapper
+import com.meow.gateway.internal.mapper.identity.UserMapper
 import com.meow.common.fixture.TestUserFixture
 import com.meow.common.util.PasswordUtil
 import com.meow.common.util.TokenHashUtil

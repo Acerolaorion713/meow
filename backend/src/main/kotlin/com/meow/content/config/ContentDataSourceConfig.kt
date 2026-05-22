@@ -20,7 +20,7 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator
 import org.springframework.transaction.PlatformTransactionManager
 
 @Configuration
-@MapperScan(basePackages = ["com.meow.content.mapper"], sqlSessionFactoryRef = "contentSqlSessionFactory")
+@MapperScan(basePackages = ["com.meow.gateway.internal.mapper.content"], sqlSessionFactoryRef = "contentSqlSessionFactory")
 class ContentDataSourceConfig {
     @Bean
     @ConfigurationProperties("meow.content.datasource")
