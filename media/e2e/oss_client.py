@@ -17,18 +17,26 @@ class OssClient:
 
     def put_file(self, bucket: str, key: str, path: Path) -> None:
         write_token = self.write_token_factory(bucket=bucket, key=key, action="oss:PutObject")
+        resp = self.put_file_with_headers(
+            bucket=bucket,
+            key=key,
+            path=path,
+            headers={
+                "Authorization": f"Bearer {write_token}",
+                "Content-Type": "application/octet-stream",
+            },
+        )
+        resp.raise_for_status()
+
+    def put_file_with_headers(self, bucket: str, key: str, path: Path, headers: dict[str, str]) -> requests.Response:
         with path.open("rb") as f:
             resp = requests.put(
                 self._file_url(bucket, key),
-                headers={
-                    "Authorization": f"Bearer {self.user_jwt}",
-                    "X-Write-Token": write_token,
-                    "Content-Type": "application/octet-stream",
-                },
+                headers=headers,
                 data=f,
                 timeout=60,
             )
-        resp.raise_for_status()
+        return resp
 
     def get_public_object(self, bucket: str, key: str) -> bytes:
         resp = requests.get(self._file_url(bucket, key), timeout=30)
