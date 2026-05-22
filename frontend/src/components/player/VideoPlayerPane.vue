@@ -1,7 +1,3 @@
-<script lang="ts">
-let panePlaybackSnapshot: { currentTimeMs: number; playing: boolean } | null = null
-</script>
-
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import PlyrPlayer, { type PlayerStepMarker } from '@/components/player/PlyrPlayer.vue'
@@ -19,7 +15,6 @@ const restoredMessage = ref<string | null>(null)
 const hasRestored = ref(false)
 let restoredMessageTimer: ReturnType<typeof window.setTimeout> | null = null
 let lastProgressReportAt = 0
-
 
 const manifest = computed(() => tutorialStore.manifest)
 const playerReady = computed(() => Boolean(manifest.value) && tutorialStore.tutorialReady)
@@ -57,9 +52,9 @@ function handleSeeking(): void {
 }
 
 function handleLoadedMetadata(): void {
-    if (panePlaybackSnapshot && panePlaybackSnapshot.currentTimeMs > 0) {
-        const snapshot = panePlaybackSnapshot
-        panePlaybackSnapshot = null
+    const snapshot = playerStore.getPlaybackSnapshot(manifest.value?.id ?? 'demo-tutorial-001')
+    if (snapshot && snapshot.currentTimeMs > 0) {
+        playerStore.clearPlaybackSnapshot(snapshot.tutorialId)
         hasRestored.value = true
         playerStore.requestSeek(snapshot.currentTimeMs, 'restore')
         if (snapshot.playing) {
@@ -77,7 +72,7 @@ function handleLoadedMetadata(): void {
     const apiProgress = canvasStore.workspace?.viewerState
     if (apiProgress && apiProgress.lastPositionMs > 0) {
         hasRestored.value = true
-        restoredMessage.value = `已恢复上次播放进度 ${formatMs(apiProgress.lastPositionMs)}`
+        restoredMessage.value = `Restored playback position ${formatMs(apiProgress.lastPositionMs)}`
         playerStore.requestSeek(apiProgress.lastPositionMs, 'restore')
         return
     }
@@ -89,7 +84,7 @@ function handleLoadedMetadata(): void {
     }
 
     hasRestored.value = true
-    restoredMessage.value = `已恢复上次播放进度 ${formatMs(saved.currentTimeMs)}`
+    restoredMessage.value = `Restored playback position ${formatMs(saved.currentTimeMs)}`
     playerStore.requestSeek(saved.currentTimeMs, 'restore')
 }
 
@@ -103,8 +98,7 @@ watch(
                 lastProgressReportAt = now
                 void canvasStore.reportProgress({
                     lastPositionMs: currentTimeMs,
-                    progressPercent:
-                        playerStore.durationMs > 0 ? currentTimeMs / playerStore.durationMs : 0,
+                    progressPercent: playerStore.durationMs > 0 ? currentTimeMs / playerStore.durationMs : 0,
                     currentStepIndex: tutorialStore.currentStepIndex,
                 })
             }
@@ -129,10 +123,12 @@ watch(restoredMessage, (message) => {
 })
 
 onBeforeUnmount(() => {
-    panePlaybackSnapshot = {
+    playerStore.setPlaybackSnapshot({
+        tutorialId: manifest.value?.id ?? 'demo-tutorial-001',
         currentTimeMs: playerStore.currentTimeMs,
+        durationMs: playerStore.durationMs,
         playing: playerStore.playing,
-    }
+    })
     if (restoredMessageTimer) {
         window.clearTimeout(restoredMessageTimer)
     }
@@ -146,7 +142,8 @@ onBeforeUnmount(() => {
             type="error"
             variant="tonal"
             density="compact"
-            class="video-player-pane__alert">
+            class="video-player-pane__alert"
+        >
             {{ tutorialStore.loadError }}
         </v-alert>
 
@@ -155,7 +152,8 @@ onBeforeUnmount(() => {
             type="warning"
             variant="tonal"
             density="compact"
-            class="video-player-pane__alert">
+            class="video-player-pane__alert"
+        >
             {{ playerStore.playerError }}
         </v-alert>
 
@@ -167,20 +165,27 @@ onBeforeUnmount(() => {
                 :type="manifest?.video.type ?? ''"
                 :poster="manifest?.video.poster"
                 :tracks="manifest?.subtitles ?? []"
-                :pending-seek-ms="playerStore.pendingSeekMs" :step-markers="playerStepMarkers"
-                :duration-ms="playerStore.durationMs" @duration-change="playerStore.setDurationMs"
-                @time-update="playerStore.setCurrentTimeMs" @seeked="handleSeeked" @seeking="handleSeeking"
+                :pending-seek-ms="playerStore.pendingSeekMs"
+                :step-markers="playerStepMarkers"
+                :duration-ms="playerStore.durationMs"
+                @duration-change="playerStore.setDurationMs"
+                @time-update="playerStore.setCurrentTimeMs"
+                @seeked="handleSeeked"
+                @seeking="handleSeeking"
                 @play="playerStore.setPlaying(true)"
                 @pause="() => { playerStore.setPlaying(false); progress.save(playerStore.currentTimeMs) }"
-                @error="playerStore.setError" @loaded-metadata="handleLoadedMetadata"
-                @pending-seek-handled="playerStore.clearPendingSeek" @marker-select="handleMarkerSelect" />
+                @error="playerStore.setError"
+                @loaded-metadata="handleLoadedMetadata"
+                @pending-seek-handled="playerStore.clearPendingSeek"
+                @marker-select="handleMarkerSelect"
+            />
             <transition name="restore-toast">
                 <div v-if="restoredMessage" class="video-player-pane__restore-toast">
                     {{ restoredMessage }}
                 </div>
             </transition>
             <div v-if="!playerReady" class="video-player-pane__empty">
-                正在加载播放器资源
+                Loading player resources
             </div>
         </div>
     </section>
