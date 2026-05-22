@@ -1,0 +1,10 @@
+DELETE FROM media_pipelines;
+DELETE FROM comments;
+DELETE FROM resource_upload_sessions;
+DELETE FROM resources;
+DELETE FROM video_tracks;
+DELETE FROM videos;
+DELETE FROM tutorial_review_records;
+DELETE FROM community_members;
+DELETE FROM tutorials;
+DELETE FROM communities;

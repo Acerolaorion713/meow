@@ -22,7 +22,7 @@ spring:
       write-dates-as-timestamps: false
   sql:
     init:
-      mode: always
+      mode: never
 
 mybatis:
   configuration:
@@ -39,6 +39,18 @@ logging:
     com.meow: info
 
 meow:
+  content:
+    datasource:
+      url: ${MEOW_CONTENT_DB_URL:jdbc:postgresql://localhost:5432/meow_content}
+      username: ${MEOW_CONTENT_DB_USERNAME:${MEOW_DB_USERNAME:postgres}}
+      password: ${MEOW_CONTENT_DB_PASSWORD:${MEOW_DB_PASSWORD:}}
+      driver-class-name: org.postgresql.Driver
+  record:
+    datasource:
+      url: ${MEOW_RECORD_DB_URL:jdbc:postgresql://localhost:5432/meow_record}
+      username: ${MEOW_RECORD_DB_USERNAME:${MEOW_DB_USERNAME:postgres}}
+      password: ${MEOW_RECORD_DB_PASSWORD:${MEOW_DB_PASSWORD:}}
+      driver-class-name: org.postgresql.Driver
   credential:
     issuer: ${MEOW_CREDENTIAL_ISSUER:${MEOW_OSS_WRITE_TOKEN_ISSUER:meow-credential}}
     key-id: ${MEOW_CREDENTIAL_KEY_ID:${MEOW_OSS_WRITE_TOKEN_KID:credential-key-1}}

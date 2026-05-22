@@ -39,8 +39,8 @@ import org.springframework.test.web.servlet.MockMvc
 ])
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Sql(scripts = [TestSql.SCHEMA, TestSql.CLEANUP], executionPhase = ExecutionPhase.BEFORE_TEST_METHOD)
-@Sql(scripts = [TestSql.CLEANUP], executionPhase = ExecutionPhase.AFTER_TEST_METHOD)
+@Sql(scripts = [TestSql.IDENTITY_SCHEMA, TestSql.IDENTITY_CLEANUP], executionPhase = ExecutionPhase.BEFORE_TEST_METHOD)
+@Sql(scripts = [TestSql.IDENTITY_CLEANUP], executionPhase = ExecutionPhase.AFTER_TEST_METHOD)
 @Sql(
     scripts = [TestSql.STORAGE_SCHEMA, TestSql.STORAGE_CLEANUP],
     executionPhase = ExecutionPhase.BEFORE_TEST_METHOD,
