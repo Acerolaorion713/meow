@@ -1,4 +1,4 @@
-package com.meow.auth.mapper
+package com.meow.gateway.internal.mapper.identity
 
 import com.meow.auth.entity.Session
 import com.meow.common.mybatis.UUIDTypeHandler

@@ -1,9 +1,10 @@
-package com.meow.auth.mapper
+package com.meow.gateway.internal.mapper.identity
 
 import com.meow.auth.entity.User
 import org.apache.ibatis.annotations.Insert
 import org.apache.ibatis.annotations.Mapper
 import org.apache.ibatis.annotations.Options
+import org.apache.ibatis.annotations.Param
 import org.apache.ibatis.annotations.Select
 
 @Mapper
@@ -47,6 +48,20 @@ interface UserMapper {
         """
     )
     fun findByAccount(account: String): User?
+
+    @Select(
+        """
+        <script>
+        SELECT id, username, nickname, email, avatar_url, role, status, level, created_at, updated_at
+        FROM users
+        WHERE id IN
+        <foreach item="id" collection="userIds" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        </script>
+        """
+    )
+    fun findByIds(@Param("userIds") userIds: List<Long>): List<User>
 
     @Insert(
         """

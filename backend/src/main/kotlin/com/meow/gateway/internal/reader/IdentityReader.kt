@@ -1,8 +1,8 @@
 package com.meow.gateway.internal.reader
 
-import com.meow.auth.mapper.AuthMapper
-import com.meow.auth.mapper.SessionMapper
-import com.meow.auth.mapper.UserMapper
+import com.meow.gateway.internal.mapper.identity.AuthMapper
+import com.meow.gateway.internal.mapper.identity.SessionMapper
+import com.meow.gateway.internal.mapper.identity.UserMapper
 import com.meow.gateway.query.LoginCredentialSnapshot
 import com.meow.gateway.query.RefreshSessionSnapshot
 import com.meow.gateway.query.UserAccountSnapshot
@@ -21,6 +21,13 @@ class IdentityReader(
     fun findUserByEmail(email: String): UserAccountSnapshot? = userMapper.findByEmail(email)?.toUserAccountSnapshot()
 
     fun findUserByAccount(account: String): UserAccountSnapshot? = userMapper.findByAccount(account)?.toUserAccountSnapshot()
+
+    fun findUsersByIds(userIds: Set<Long>): Map<Long, UserAccountSnapshot> {
+        if (userIds.isEmpty()) return emptyMap()
+        return userMapper.findByIds(userIds.toList())
+            .map { it.toUserAccountSnapshot() }
+            .associateBy { it.userId }
+    }
 
     fun findLoginCredentialByUserId(userId: Long): LoginCredentialSnapshot? =
         authMapper.findByUserId(userId)?.let {
@@ -52,6 +59,7 @@ class IdentityReader(
             username = username,
             nickname = nickname,
             email = email,
+            avatarUrl = avatarUrl,
             role = role,
             status = status,
         )

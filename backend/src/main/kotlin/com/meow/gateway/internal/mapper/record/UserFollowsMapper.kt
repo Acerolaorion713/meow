@@ -1,4 +1,4 @@
-package com.meow.record.mapper
+package com.meow.gateway.internal.mapper.record
 
 import com.meow.record.entity.UserFollows
 import org.apache.ibatis.annotations.Insert

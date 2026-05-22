@@ -4,9 +4,9 @@ import com.meow.auth.dto.request.LoginRequest
 import com.meow.auth.dto.request.RefreshTokenRequest
 import com.meow.auth.dto.request.RegisterRequest
 import com.meow.auth.fixture.AuthTestDataFactory
-import com.meow.auth.mapper.AuthMapper
-import com.meow.auth.mapper.SessionMapper
-import com.meow.auth.mapper.UserMapper
+import com.meow.gateway.internal.mapper.identity.AuthMapper
+import com.meow.gateway.internal.mapper.identity.SessionMapper
+import com.meow.gateway.internal.mapper.identity.UserMapper
 import com.meow.common.exception.BusinessException
 import com.meow.common.exception.ErrorCode
 import com.meow.common.fixture.TestUserFixture

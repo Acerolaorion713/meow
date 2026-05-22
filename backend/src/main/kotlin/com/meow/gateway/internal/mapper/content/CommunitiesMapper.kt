@@ -1,15 +1,28 @@
-package com.meow.content.mapper
+package com.meow.gateway.internal.mapper.content
 
 import com.meow.content.entity.Communities
 import org.apache.ibatis.annotations.Insert
 import org.apache.ibatis.annotations.Mapper
 import org.apache.ibatis.annotations.Options
+import org.apache.ibatis.annotations.Param
 import org.apache.ibatis.annotations.Select
 
 @Mapper
 interface CommunitiesMapper {
     @Select("SELECT id, name, slug, description, cover_url, status, created_by, created_at, updated_at, deleted_at FROM communities WHERE id = #{id} LIMIT 1")
     fun findById(id: Long): Communities?
+
+    @Select("SELECT id, name, slug, description, cover_url, status, created_by, created_at, updated_at, deleted_at FROM communities ORDER BY created_at DESC LIMIT #{limit} OFFSET #{offset}")
+    fun listByCreatedAtDesc(@Param("limit") limit: Int, @Param("offset") offset: Int): List<Communities>
+
+    @Select("SELECT COUNT(1) FROM communities")
+    fun countAll(): Long
+
+    @Select("SELECT COUNT(1) FROM communities WHERE slug = #{slug}")
+    fun countBySlug(slug: String): Long
+
+    @Select("SELECT COUNT(1) FROM communities WHERE name = #{name}")
+    fun countByName(name: String): Long
 
     @Insert("INSERT INTO communities (name, slug, description, cover_url, status, created_by) VALUES (#{name}, #{slug}, #{description}, #{coverUrl}, #{status}, #{createdBy})")
     @Options(useGeneratedKeys = true, keyProperty = "id")

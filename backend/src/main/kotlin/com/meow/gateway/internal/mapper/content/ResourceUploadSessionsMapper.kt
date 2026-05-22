@@ -1,4 +1,4 @@
-package com.meow.content.mapper
+package com.meow.gateway.internal.mapper.content
 
 import com.meow.content.entity.ResourceUploadSessions
 import org.apache.ibatis.annotations.Insert

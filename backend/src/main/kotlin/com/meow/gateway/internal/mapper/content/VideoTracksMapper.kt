@@ -1,4 +1,4 @@
-package com.meow.content.mapper
+package com.meow.gateway.internal.mapper.content
 
 import com.meow.content.entity.VideoTracks
 import org.apache.ibatis.annotations.Insert

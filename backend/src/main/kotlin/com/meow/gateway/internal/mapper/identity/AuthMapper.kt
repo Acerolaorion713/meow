@@ -1,4 +1,4 @@
-package com.meow.auth.mapper
+package com.meow.gateway.internal.mapper.identity
 
 import com.meow.auth.entity.Auth
 import org.apache.ibatis.annotations.Insert

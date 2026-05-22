@@ -3,9 +3,9 @@ package com.meow.gateway.repository
 import com.meow.auth.entity.Auth
 import com.meow.auth.entity.Session
 import com.meow.auth.entity.User
-import com.meow.auth.mapper.AuthMapper
-import com.meow.auth.mapper.SessionMapper
-import com.meow.auth.mapper.UserMapper
+import com.meow.gateway.internal.mapper.identity.AuthMapper
+import com.meow.gateway.internal.mapper.identity.SessionMapper
+import com.meow.gateway.internal.mapper.identity.UserMapper
 import org.springframework.stereotype.Component
 
 @Component

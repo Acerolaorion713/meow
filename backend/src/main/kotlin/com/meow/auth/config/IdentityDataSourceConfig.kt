@@ -21,7 +21,7 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator
 import org.springframework.transaction.PlatformTransactionManager
 
 @Configuration
-@MapperScan(basePackages = ["com.meow.auth.mapper"], sqlSessionFactoryRef = "identitySqlSessionFactory")
+@MapperScan(basePackages = ["com.meow.gateway.internal.mapper.identity"], sqlSessionFactoryRef = "identitySqlSessionFactory")
 class IdentityDataSourceConfig {
     @Bean
     @Primary

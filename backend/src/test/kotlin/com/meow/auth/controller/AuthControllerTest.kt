@@ -1,7 +1,7 @@
 package com.meow.auth.controller
 
 import com.meow.auth.fixture.AuthTestDataFactory
-import com.meow.auth.mapper.SessionMapper
+import com.meow.gateway.internal.mapper.identity.SessionMapper
 import com.meow.common.exception.ErrorCode
 import com.meow.common.fixture.TestUserFixture
 import com.meow.common.support.JsonTestUtil
