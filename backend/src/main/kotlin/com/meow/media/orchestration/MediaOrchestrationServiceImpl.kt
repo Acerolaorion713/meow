@@ -1,0 +1,174 @@
+package com.meow.media.orchestration
+
+import com.meow.media.client.MediaClient
+import com.meow.media.client.dto.CancelMediaPipelineResult
+import com.meow.media.client.exception.MediaClientException
+import com.meow.media.orchestration.dto.MediaPipelineCreateCommand
+import com.meow.media.orchestration.dto.MediaPipelineSubmissionResult
+import com.meow.media.orchestration.dto.MediaPipelineSyncResult
+import com.meow.media.orchestration.dto.MediaTrackSnapshot
+import com.meow.media.orchestration.dto.MediaVideoSnapshot
+import com.meow.media.orchestration.port.MediaPipelinePort
+import com.meow.media.orchestration.port.MediaTrackPort
+import com.meow.media.orchestration.port.MediaVideoPort
+import com.meow.media.pipeline.MediaPipelineBuildInput
+import com.meow.media.pipeline.MediaPipelinePlanBuilder
+import com.meow.media.pipeline.MediaPipelineStatus
+import com.meow.media.pipeline.MediaStatusMapper
+import com.meow.media.pipeline.MediaSubtitleInput
+
+class MediaOrchestrationServiceImpl(
+    private val videoPort: MediaVideoPort,
+    private val trackPort: MediaTrackPort,
+    private val pipelinePort: MediaPipelinePort,
+    private val mediaClient: MediaClient,
+    private val planBuilder: MediaPipelinePlanBuilder = MediaPipelinePlanBuilder(),
+    private val outputUrlFactory: MediaOutputUrlFactory = MediaOutputUrlFactory(),
+    private val outputRegistrar: MediaOutputRegistrar,
+) : MediaOrchestrationService {
+
+    override fun submitForVideo(
+        videoId: Long,
+        submittedBy: Long?,
+        reviewRecordId: Long?,
+    ): MediaPipelineSubmissionResult {
+        val video = requireVideo(videoId)
+        require(video.status == STATUS_UPLOADED) {
+            "Video $videoId must be UPLOADED before media submission: current=${video.status}"
+        }
+        require(video.sourceUrl.isNotBlank()) { "Video $videoId sourceUrl must not be blank" }
+
+        val tracks = uploadedSubtitleInputs(videoId)
+        val outputPrefixUrl = outputUrlFactory.outputPrefixUrl(videoId)
+        val command = planBuilder.build(
+            MediaPipelineBuildInput(
+                videoId = videoId,
+                sourceUrl = video.sourceUrl,
+                outputPrefixUrl = outputPrefixUrl,
+                subtitles = tracks.map { track ->
+                    MediaSubtitleInput(
+                        language = track.language,
+                        rawUrl = track.rawUrl,
+                        format = track.format,
+                    )
+                },
+            )
+        )
+
+        pipelinePort.create(
+            MediaPipelineCreateCommand(
+                pipelineId = command.pipelineId,
+                videoId = videoId,
+                tutorialId = video.tutorialId,
+                sourceUrl = video.sourceUrl,
+                outputPrefixUrl = outputPrefixUrl,
+                submittedBy = submittedBy,
+                reviewRecordId = reviewRecordId,
+            )
+        )
+
+        try {
+            val result = mediaClient.submitPipeline(command)
+            pipelinePort.markQueued(command.pipelineId)
+            videoPort.markProcessing(videoId, command.pipelineId)
+            trackPort.markProcessing(videoId, tracks.map { it.language })
+            return MediaPipelineSubmissionResult(
+                pipelineId = command.pipelineId,
+                videoId = videoId,
+                status = MediaStatusMapper.toMediaPipelineDbStatus(result.status),
+            )
+        } catch (ex: Exception) {
+            pipelinePort.markFailed(command.pipelineId, ex.message)
+            videoPort.keepUploaded(videoId)
+            throw ex
+        }
+    }
+
+    override fun syncPipeline(pipelineId: String): MediaPipelineSyncResult {
+        val pipeline = pipelinePort.findByPipelineId(pipelineId)
+            ?: throw MediaClientException("Media pipeline not found: $pipelineId")
+        val status = mediaClient.getPipelineStatus(pipelineId)
+
+        return when (status.status) {
+            MediaPipelineStatus.QUEUED -> {
+                pipelinePort.markQueued(pipelineId)
+                MediaPipelineSyncResult(pipelineId, STATUS_QUEUED, videoStatus = null)
+            }
+            MediaPipelineStatus.RUNNING,
+            MediaPipelineStatus.CANCELING,
+            -> {
+                pipelinePort.markRunning(pipelineId)
+                MediaPipelineSyncResult(pipelineId, STATUS_RUNNING, videoStatus = null)
+            }
+            MediaPipelineStatus.SUCCEEDED -> {
+                val video = requireVideo(pipeline.videoId)
+                val tracks = outputTracks(pipeline.videoId)
+                outputRegistrar.registerSucceededOutputs(video, tracks)
+                pipelinePort.markSucceeded(pipelineId)
+                MediaPipelineSyncResult(pipelineId, STATUS_SUCCEEDED, videoStatus = STATUS_READY)
+            }
+            MediaPipelineStatus.FAILED -> {
+                val reason = status.errorMessage
+                pipelinePort.markFailed(pipelineId, reason)
+                videoPort.markFailed(pipeline.videoId, reason)
+                trackPort.markFailed(pipeline.videoId, reason)
+                MediaPipelineSyncResult(pipelineId, STATUS_FAILED, videoStatus = STATUS_FAILED)
+            }
+            MediaPipelineStatus.CANCELED -> {
+                val reason = "canceled"
+                pipelinePort.markCanceled(pipelineId, reason)
+                videoPort.markFailed(pipeline.videoId, reason)
+                trackPort.markFailed(pipeline.videoId, reason)
+                MediaPipelineSyncResult(pipelineId, STATUS_CANCELED, videoStatus = STATUS_FAILED)
+            }
+            MediaPipelineStatus.CREATED -> {
+                pipelinePort.markQueued(pipelineId)
+                MediaPipelineSyncResult(pipelineId, STATUS_QUEUED, videoStatus = null)
+            }
+            MediaPipelineStatus.DISABLED,
+            MediaPipelineStatus.UNKNOWN,
+            -> throw MediaClientException("Cannot sync Media pipeline $pipelineId with status ${status.status}")
+        }
+    }
+
+    override fun cancelPipeline(pipelineId: String): CancelMediaPipelineResult {
+        val pipeline = pipelinePort.findByPipelineId(pipelineId)
+            ?: throw MediaClientException("Media pipeline not found: $pipelineId")
+        val result = mediaClient.cancelPipeline(pipelineId)
+        if (result.accepted) {
+            val reason = result.message ?: "canceled"
+            pipelinePort.markCanceled(pipelineId, reason)
+            videoPort.markFailed(pipeline.videoId, reason)
+            trackPort.markFailed(pipeline.videoId, reason)
+        }
+        return result
+    }
+
+    private fun requireVideo(videoId: Long): MediaVideoSnapshot {
+        return videoPort.findById(videoId)
+            ?: throw MediaClientException("Video not found: $videoId")
+    }
+
+    private fun uploadedSubtitleInputs(videoId: Long): List<MediaTrackSnapshot> {
+        return trackPort.findUploadedTracks(videoId)
+            .filter { it.status == STATUS_UPLOADED && it.rawUrl.isNotBlank() }
+    }
+
+    private fun outputTracks(videoId: Long): List<MediaTrackSnapshot> {
+        return trackPort.findUploadedTracks(videoId)
+            .filter { it.rawUrl.isNotBlank() && it.status in OUTPUT_TRACK_STATUSES }
+    }
+
+    private companion object {
+        const val STATUS_CREATED = "CREATED"
+        const val STATUS_QUEUED = "QUEUED"
+        const val STATUS_RUNNING = "RUNNING"
+        const val STATUS_SUCCEEDED = "SUCCEEDED"
+        const val STATUS_FAILED = "FAILED"
+        const val STATUS_CANCELED = "CANCELED"
+        const val STATUS_READY = "READY"
+        const val STATUS_UPLOADED = "UPLOADED"
+
+        val OUTPUT_TRACK_STATUSES = setOf(STATUS_UPLOADED, "PROCESSING")
+    }
+}
