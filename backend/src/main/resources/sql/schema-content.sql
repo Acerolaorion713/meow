@@ -245,7 +245,8 @@ CREATE TABLE IF NOT EXISTS media_pipelines (
     CONSTRAINT chk_media_pipelines_source_url CHECK (source_url LIKE '/file/%'),
     CONSTRAINT chk_media_pipelines_output_prefix_url CHECK (output_prefix_url LIKE '/file/%' AND output_prefix_url LIKE '%/'),
     CONSTRAINT fk_media_pipelines_tutorial_id FOREIGN KEY (tutorial_id) REFERENCES tutorials(id),
-    CONSTRAINT fk_media_pipelines_video_id FOREIGN KEY (video_id) REFERENCES videos(id)
+    CONSTRAINT fk_media_pipelines_video_id FOREIGN KEY (video_id) REFERENCES videos(id),
+    CONSTRAINT fk_media_pipelines_review_record_id FOREIGN KEY (review_record_id) REFERENCES tutorial_review_records(id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_media_pipelines_video_created_at ON media_pipelines(video_id, created_at);
