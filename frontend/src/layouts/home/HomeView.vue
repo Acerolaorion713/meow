@@ -14,14 +14,16 @@ const {
     tags,
     activeCategory,
     filteredVideos,
-    continueWatchingVideo,
+    continueLearning,
+    continueLearningLoading,
     followedCommunities,
     trendingCommunities,
+    communitiesLoading,
     toggleSummary,
     isSummaryOpen,
 } = useHomeFeed()
 
-function openVideo(id: string): void {
+function openVideo(id: string | number): void {
     void router.push(`/canvas/${id}`)
 }
 </script>
@@ -58,9 +60,11 @@ function openVideo(id: string): void {
             </section>
 
             <HomeSidebar
-                :continue-watching-video="continueWatchingVideo"
+                :continue-learning="continueLearning"
+                :continue-learning-loading="continueLearningLoading"
                 :followed-communities="followedCommunities"
                 :trending-communities="trendingCommunities"
+                :communities-loading="communitiesLoading"
             />
         </div>
     </v-container>

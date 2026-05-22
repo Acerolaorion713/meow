@@ -8,14 +8,14 @@
 
 .home-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 280px;
-    gap: 18px;
+    grid-template-columns: minmax(0, 1fr) 248px;
+    gap: 16px;
     align-items: start;
 }
 
 .home-page.is-compact .home-grid {
-    grid-template-columns: minmax(0, 1fr) 320px;
-    gap: 20px;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 18px;
 }
 
 .feed-column {

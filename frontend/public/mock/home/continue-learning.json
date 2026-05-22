@@ -1,0 +1,26 @@
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "tutorialId": 101,
+    "title": "Full Stack React & Node.js Tutorial for Beginners",
+    "summary": "Learn how to build full-stack applications with React, Node.js, API routing, persistence, and a practical deployment workflow.",
+    "cover": {
+      "resourceId": 9001,
+      "url": "/mock/home/assets/covers/tutorial-101.png"
+    },
+    "author": {
+      "id": 1,
+      "nickname": "CodeMaster",
+      "avatar": {
+        "resourceId": 801,
+        "url": "/mock/home/assets/avatars/user-1.png"
+      }
+    },
+    "durationMs": 2720000,
+    "lastPositionMs": 312000,
+    "progressPercent": 0.42,
+    "currentStepIndex": 6,
+    "updatedAt": "2026-05-13T18:30:00+08:00"
+  }
+}

@@ -7,8 +7,8 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
-    openVideo: [id: string]
-    toggleSummary: [id: string]
+    openVideo: [id: string | number]
+    toggleSummary: [id: string | number]
 }>()
 </script>
 
