@@ -2,6 +2,7 @@ package com.meow.db
 
 import com.meow.common.util.TestSql
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
@@ -55,6 +56,11 @@ class SchemaConstraintsIntegrationTest {
     }
 
     @Test
+    fun shouldEnforceResourcesUrlPathPattern() {
+        assertThrows<DataIntegrityViolationException> { insertResource("https://cdn.example.com/cover.png") }
+    }
+
+    @Test
     fun shouldAllowDuplicatedUploadSessionUrlAndResourceId() {
         val resourceId = insertResource("/file/private/videos/100/raw/source.mp4")
         insertUploadSession("sess-1", resourceId, "/file/private/videos/100/raw/source.mp4")
@@ -66,6 +72,26 @@ class SchemaConstraintsIntegrationTest {
             "/file/private/videos/100/raw/source.mp4",
         )
         assertThat(count).isEqualTo(2)
+    }
+
+    @Test
+    fun shouldEnforceUploadSessionIdUnique() {
+        val resourceId = insertResource("/file/private/videos/300/raw/source.mp4")
+        insertUploadSession("sess-dup", resourceId, "/file/private/videos/300/raw/source.mp4")
+        assertThrows<DataIntegrityViolationException> {
+            insertUploadSession("sess-dup", resourceId, "/file/private/videos/300/raw/source.mp4")
+        }
+    }
+
+    @Test
+    fun shouldEnforceUploadSessionCombinationRules() {
+        assertThrows<DataIntegrityViolationException> {
+            contentJdbcTemplate.update(
+                "INSERT INTO resource_upload_sessions (id, user_id, resource_type, owner_type, owner_id, purpose, url, status, expires_at) VALUES (?, 1, 'VIDEO', 'TUTORIAL', 100, 'upload_cover', ?, 'CREATED', CURRENT_TIMESTAMP)",
+                "sess-invalid-combo",
+                "/file/private/tutorials/100/source.mp4",
+            )
+        }
     }
 
     @Test
@@ -126,6 +152,38 @@ class SchemaConstraintsIntegrationTest {
     }
 
     @Test
+    fun shouldEnforceVideoDurationNonNegative() {
+        val tutorialId = insertTutorialGraph()
+        assertThrows<DataIntegrityViolationException> {
+            contentJdbcTemplate.update(
+                "INSERT INTO videos (tutorial_id, role, sort_order, source_url, duration_ms, status) VALUES (?, 'CHAPTER', 3, ?, -1, 'CREATED')",
+                tutorialId,
+                "/file/private/videos/negative/raw/source.mp4",
+            )
+        }
+    }
+
+    @Test
+    fun shouldEnforceVideoTracksUniqueVideoLanguageKind() {
+        val tutorialId = insertTutorialGraph()
+        val videoId = contentJdbcTemplate.queryForObject(
+            "SELECT primary_video_id FROM tutorials WHERE id = ?",
+            Long::class.java,
+            tutorialId,
+        )!!
+        contentJdbcTemplate.update(
+            "INSERT INTO video_tracks (video_id, language, kind, status) VALUES (?, 'zh', 'SUBTITLE', 'CREATED')",
+            videoId,
+        )
+        assertThrows<DataIntegrityViolationException> {
+            contentJdbcTemplate.update(
+                "INSERT INTO video_tracks (video_id, language, kind, status) VALUES (?, 'zh', 'SUBTITLE', 'CREATED')",
+                videoId,
+            )
+        }
+    }
+
+    @Test
     fun shouldEnforceMediaPipelineOutputPrefixEndsWithSlash() {
         val tutorialId = insertTutorialGraph()
         val videoId = contentJdbcTemplate.queryForObject(
@@ -144,6 +202,87 @@ class SchemaConstraintsIntegrationTest {
                 100L,
             )
         }
+    }
+
+    @Test
+    fun shouldAllowMediaPipelinePrefixWithTrailingSlash() {
+        val tutorialId = insertTutorialGraph()
+        val videoId = contentJdbcTemplate.queryForObject(
+            "SELECT primary_video_id FROM tutorials WHERE id = ?",
+            Long::class.java,
+            tutorialId,
+        )!!
+        val changed = contentJdbcTemplate.update(
+            "INSERT INTO media_pipelines (pipeline_id, tutorial_id, video_id, source_url, output_prefix_url, status, submitted_by) VALUES (?, ?, ?, ?, ?, 'CREATED', ?)",
+            "pipe-ok-prefix",
+            tutorialId,
+            videoId,
+            "/file/private/videos/$videoId/raw/source.mp4",
+            "/file/public/videos/$videoId/",
+            100L,
+        )
+        assertThat(changed).isEqualTo(1)
+    }
+
+    @Test
+    fun shouldEnforceSingleActiveMediaPipelinePerVideo() {
+        assumeTrue(isPostgreSqlContentDb(), "Partial unique index is enforced on PostgreSQL only")
+        val tutorialId = insertTutorialGraph()
+        val videoId = contentJdbcTemplate.queryForObject(
+            "SELECT primary_video_id FROM tutorials WHERE id = ?",
+            Long::class.java,
+            tutorialId,
+        )!!
+        contentJdbcTemplate.update(
+            "INSERT INTO media_pipelines (pipeline_id, tutorial_id, video_id, source_url, output_prefix_url, status, submitted_by) VALUES (?, ?, ?, ?, ?, 'CREATED', ?)",
+            "pipe-active-1",
+            tutorialId,
+            videoId,
+            "/file/private/videos/$videoId/raw/source.mp4",
+            "/file/public/videos/$videoId/",
+            100L,
+        )
+        assertThrows<DataIntegrityViolationException> {
+            contentJdbcTemplate.update(
+                "INSERT INTO media_pipelines (pipeline_id, tutorial_id, video_id, source_url, output_prefix_url, status, submitted_by) VALUES (?, ?, ?, ?, ?, 'RUNNING', ?)",
+                "pipe-active-2",
+                tutorialId,
+                videoId,
+                "/file/private/videos/$videoId/raw/source.mp4",
+                "/file/public/videos/$videoId/",
+                100L,
+            )
+        }
+    }
+
+    @Test
+    fun shouldAllowNewPipelineAfterTerminalStatus() {
+        assumeTrue(isPostgreSqlContentDb(), "Partial unique index is enforced on PostgreSQL only")
+        val tutorialId = insertTutorialGraph()
+        val videoId = contentJdbcTemplate.queryForObject(
+            "SELECT primary_video_id FROM tutorials WHERE id = ?",
+            Long::class.java,
+            tutorialId,
+        )!!
+        contentJdbcTemplate.update(
+            "INSERT INTO media_pipelines (pipeline_id, tutorial_id, video_id, source_url, output_prefix_url, status, submitted_by) VALUES (?, ?, ?, ?, ?, 'FAILED', ?)",
+            "pipe-failed",
+            tutorialId,
+            videoId,
+            "/file/private/videos/$videoId/raw/source.mp4",
+            "/file/public/videos/$videoId/",
+            100L,
+        )
+        val changed = contentJdbcTemplate.update(
+            "INSERT INTO media_pipelines (pipeline_id, tutorial_id, video_id, source_url, output_prefix_url, status, submitted_by) VALUES (?, ?, ?, ?, ?, 'CREATED', ?)",
+            "pipe-after-failed",
+            tutorialId,
+            videoId,
+            "/file/private/videos/$videoId/raw/source.mp4",
+            "/file/public/videos/$videoId/",
+            100L,
+        )
+        assertThat(changed).isEqualTo(1)
     }
 
     @Test
@@ -224,4 +363,9 @@ class SchemaConstraintsIntegrationTest {
             url,
         )
     }
+
+    private fun isPostgreSqlContentDb(): Boolean =
+        contentJdbcTemplate.dataSource?.connection?.use { connection ->
+            connection.metaData.databaseProductName.contains("PostgreSQL", ignoreCase = true)
+        } ?: false
 }
