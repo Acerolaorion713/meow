@@ -13,26 +13,42 @@ import com.meow.auth.entity.User
 import com.meow.auth.enums.TokenType
 import com.meow.auth.enums.UserRole
 import com.meow.auth.enums.UserStatus
-import com.meow.auth.mapper.AuthMapper
-import com.meow.auth.mapper.SessionMapper
-import com.meow.auth.mapper.UserMapper
 import com.meow.auth.service.AuthService
 import com.meow.common.exception.BusinessException
 import com.meow.common.exception.ErrorCode
 import com.meow.common.util.PasswordUtil
 import com.meow.common.util.TokenHashUtil
+import com.meow.gateway.DataGateway
+import com.meow.gateway.query.FindAuthByUserIdQuery
+import com.meow.gateway.query.FindSessionByRefreshTokenHashQuery
+import com.meow.gateway.query.FindUserByAccountQuery
+import com.meow.gateway.query.FindUserByEmailQuery
+import com.meow.gateway.query.FindUserByIdQuery
+import com.meow.gateway.query.FindUserByUsernameQuery
+import com.meow.gateway.query.findAuthByUserId
+import com.meow.gateway.query.findSessionByRefreshTokenHash
+import com.meow.gateway.query.findUserByAccount
+import com.meow.gateway.query.findUserByEmail
+import com.meow.gateway.query.findUserById
+import com.meow.gateway.query.findUserByUsername
+import com.meow.gateway.transaction.AddSessionCommand
+import com.meow.gateway.transaction.CreateUserWithAuthCommand
+import com.meow.gateway.transaction.CreateUserWithAuthResult
+import com.meow.gateway.transaction.MarkSessionCommand
+import com.meow.gateway.transaction.UpdateAuthCommand
+import com.meow.gateway.transaction.addSession
+import com.meow.gateway.transaction.createUserWithAuth
+import com.meow.gateway.transaction.markSession
+import com.meow.gateway.transaction.updateAuth
 import com.meow.security.jwt.JwtProperties
 import com.meow.security.jwt.JwtTokenProvider
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
 import java.util.UUID
 
 @Service
 class AuthServiceImpl(
-    private val userMapper: UserMapper,
-    private val authMapper: AuthMapper,
-    private val sessionMapper: SessionMapper,
+    private val dataGateway: DataGateway,
     private val passwordUtil: PasswordUtil,
     private val jwtTokenProvider: JwtTokenProvider,
     private val jwtProperties: JwtProperties,
@@ -43,12 +59,11 @@ class AuthServiceImpl(
         private const val LOCK_MINUTES = 15L
     }
 
-    @Transactional(rollbackFor = [Exception::class])
     override fun register(request: RegisterRequest) {
-        if (userMapper.findByUsername(request.username) != null) {
+        if (dataGateway.query.findUserByUsername(FindUserByUsernameQuery(request.username)) != null) {
             throw BusinessException(ErrorCode.USERNAME_ALREADY_EXISTS)
         }
-        if (userMapper.findByEmail(request.email) != null) {
+        if (dataGateway.query.findUserByEmail(FindUserByEmailQuery(request.email)) != null) {
             throw BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS)
         }
 
@@ -63,27 +78,26 @@ class AuthServiceImpl(
             createdAt = now,
             updatedAt = now,
         )
-        userMapper.insert(user)
-
-        val userId = user.id ?: throw BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "注册用户失败")
         val auth = Auth(
-            userId = userId,
             passwordHash = passwordUtil.encode(request.password),
             passwordUpdatedAt = now,
             loginFailCount = 0,
             createdAt = now,
             updatedAt = now,
         )
-        authMapper.insert(auth)
+
+        when (val result = dataGateway.transaction.createUserWithAuth(CreateUserWithAuthCommand(user, auth))) {
+            is CreateUserWithAuthResult.Created -> Unit
+            CreateUserWithAuthResult.UserIdMissing -> throw BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "注册用户失败")
+        }
     }
 
-    @Transactional(rollbackFor = [Exception::class], noRollbackFor = [BusinessException::class])
     override fun login(request: LoginRequest): LoginResponse {
-        val user = userMapper.findByAccount(request.account)
+        val user = dataGateway.query.findUserByAccount(FindUserByAccountQuery(request.account))
             ?: throw BusinessException(ErrorCode.ACCOUNT_OR_PASSWORD_ERROR)
         validateUserStatus(user)
 
-        val auth = authMapper.findByUserId(user.id!!)
+        val auth = dataGateway.query.findAuthByUserId(FindAuthByUserIdQuery(user.id!!))
             ?: throw BusinessException(ErrorCode.AUTH_RECORD_NOT_FOUND)
 
         val now = LocalDateTime.now()
@@ -103,22 +117,24 @@ class AuthServiceImpl(
             lastLoginAt = now,
             updatedAt = now,
         )
-        authMapper.updateById(updatedAuth)
+        dataGateway.transaction.updateAuth(UpdateAuthCommand(updatedAuth))
 
         val jti = UUID.randomUUID()
         val accessToken = jwtTokenProvider.generateAccessToken(user)
         val refreshToken = jwtTokenProvider.generateRefreshToken(user, jti)
 
         val userId = user.id ?: throw BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "用户 ID 缺失")
-        sessionMapper.insert(
-            Session(
-                userId = userId,
-                refreshTokenHash = TokenHashUtil.sha256(refreshToken),
-                jti = jti,
-                revoked = false,
-                expiresAt = now.plusSeconds(jwtProperties.refreshTokenExpireSeconds),
-                createdAt = now,
-                updatedAt = now,
+        dataGateway.transaction.addSession(
+            AddSessionCommand(
+                Session(
+                    userId = userId,
+                    refreshTokenHash = TokenHashUtil.sha256(refreshToken),
+                    jti = jti,
+                    revoked = false,
+                    expiresAt = now.plusSeconds(jwtProperties.refreshTokenExpireSeconds),
+                    createdAt = now,
+                    updatedAt = now,
+                ),
             ),
         )
 
@@ -131,11 +147,10 @@ class AuthServiceImpl(
         )
     }
 
-    @Transactional(rollbackFor = [Exception::class])
     override fun refreshToken(request: RefreshTokenRequest): RefreshTokenResponse {
         val claims = jwtTokenProvider.parseRefreshToken(request.refreshToken)
         val tokenHash = TokenHashUtil.sha256(request.refreshToken)
-        val session = sessionMapper.findByRefreshTokenHash(tokenHash)
+        val session = dataGateway.query.findSessionByRefreshTokenHash(FindSessionByRefreshTokenHashQuery(tokenHash))
             ?: throw BusinessException(ErrorCode.SESSION_INVALID)
 
         if (session.revoked) {
@@ -153,13 +168,15 @@ class AuthServiceImpl(
 
         val userId = claims["userId", Number::class.java]?.toLong()
             ?: throw BusinessException(ErrorCode.TOKEN_INVALID)
-        val user = userMapper.findById(userId) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
+        val user = dataGateway.query.findUserById(FindUserByIdQuery(userId)) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
         validateUserStatus(user)
 
-        sessionMapper.updateById(
-            session.copy(
-                lastUsedAt = now,
-                updatedAt = now,
+        dataGateway.transaction.markSession(
+            MarkSessionCommand(
+                session.copy(
+                    lastUsedAt = now,
+                    updatedAt = now,
+                ),
             ),
         )
 
@@ -170,17 +187,18 @@ class AuthServiceImpl(
         )
     }
 
-    @Transactional(rollbackFor = [Exception::class])
     override fun logout(request: LogoutRequest) {
         val tokenHash = TokenHashUtil.sha256(request.refreshToken)
-        val session = sessionMapper.findByRefreshTokenHash(tokenHash) ?: return
+        val session = dataGateway.query.findSessionByRefreshTokenHash(FindSessionByRefreshTokenHashQuery(tokenHash)) ?: return
         if (!session.revoked) {
             val now = LocalDateTime.now()
-            sessionMapper.updateById(
-                session.copy(
-                    revoked = true,
-                    revokedAt = now,
-                    updatedAt = now,
+            dataGateway.transaction.markSession(
+                MarkSessionCommand(
+                    session.copy(
+                        revoked = true,
+                        revokedAt = now,
+                        updatedAt = now,
+                    ),
                 ),
             )
         }
@@ -193,7 +211,7 @@ class AuthServiceImpl(
             lockedUntil = if (failCount >= MAX_LOGIN_FAIL_COUNT) now.plusMinutes(LOCK_MINUTES) else auth.lockedUntil,
             updatedAt = now,
         )
-        authMapper.updateById(nextAuth)
+        dataGateway.transaction.updateAuth(UpdateAuthCommand(nextAuth))
     }
 
     private fun validateUserStatus(user: User) {

@@ -3,25 +3,37 @@ package com.meow.auth.service.impl
 import com.meow.auth.convert.UserConvert
 import com.meow.auth.dto.response.UserMeResponse
 import com.meow.auth.entity.User
-import com.meow.auth.mapper.UserMapper
 import com.meow.auth.service.UserService
 import com.meow.common.exception.BusinessException
 import com.meow.common.exception.ErrorCode
 import com.meow.common.util.SecurityUtil
+import com.meow.gateway.DataGateway
+import com.meow.gateway.query.FindUserByAccountQuery
+import com.meow.gateway.query.FindUserByEmailQuery
+import com.meow.gateway.query.FindUserByIdQuery
+import com.meow.gateway.query.FindUserByUsernameQuery
+import com.meow.gateway.query.findUserByAccount
+import com.meow.gateway.query.findUserByEmail
+import com.meow.gateway.query.findUserById
+import com.meow.gateway.query.findUserByUsername
 import org.springframework.stereotype.Service
 
 @Service
-class UserServiceImpl(private val userMapper: UserMapper) : UserService {
-    override fun findById(userId: Long): User? = userMapper.findById(userId)
+class UserServiceImpl(private val dataGateway: DataGateway) : UserService {
+    override fun findById(userId: Long): User? = dataGateway.query.findUserById(FindUserByIdQuery(userId))
 
-    override fun findByUsername(username: String): User? = if (username.isBlank()) null else userMapper.findByUsername(username)
+    override fun findByUsername(username: String): User? =
+        if (username.isBlank()) null else dataGateway.query.findUserByUsername(FindUserByUsernameQuery(username))
 
-    override fun findByEmail(email: String): User? = if (email.isBlank()) null else userMapper.findByEmail(email)
+    override fun findByEmail(email: String): User? =
+        if (email.isBlank()) null else dataGateway.query.findUserByEmail(FindUserByEmailQuery(email))
 
-    override fun findByAccount(account: String): User? = if (account.isBlank()) null else userMapper.findByAccount(account)
+    override fun findByAccount(account: String): User? =
+        if (account.isBlank()) null else dataGateway.query.findUserByAccount(FindUserByAccountQuery(account))
 
     override fun getCurrentUserInfo(): UserMeResponse {
-        val user = userMapper.findById(SecurityUtil.getCurrentUserId()) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
+        val user = dataGateway.query.findUserById(FindUserByIdQuery(SecurityUtil.getCurrentUserId()))
+            ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
         return UserConvert.toUserMeResponse(user)
     }
 }
