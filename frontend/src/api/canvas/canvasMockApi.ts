@@ -12,7 +12,7 @@ import type {
     CanvasWorkspaceViewModel,
     PageResponse,
 } from '@/types/canvas'
-import { adaptCanvasCommentPage, adaptCanvasWorkspace } from '@/api/canvasAdapter'
+import { adaptCanvasCommentPage, adaptCanvasWorkspace } from '@/api/canvas/canvasAdapter'
 
 const MOCK_ROOT = '/mock/canvas'
 const DEFAULT_TUTORIAL_ID = 101

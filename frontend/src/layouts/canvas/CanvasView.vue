@@ -1,0 +1,137 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useDisplay } from 'vuetify'
+import CanvasWorkspace from '@/components/canvas/CanvasWorkspace.vue'
+import { useCanvasLayout } from '@/composables/useCanvasLayout'
+import { loadPaneStates, useCanvasPersistence } from '@/composables/useCanvasPersistence'
+import { useCanvasWorkspace } from '@/composables/useCanvasWorkspace'
+import { useFloatingPanes } from '@/composables/useFloatingPanes'
+import { useTutorialPlaybackSync } from '@/composables/useTutorialPlaybackSync'
+import AppSidebar from '@/layouts/app/AppSidebar.vue'
+import AppTopBar from '@/layouts/app/AppTopBar.vue'
+import type { CanvasPaneState, CanvasWidgetKey } from '@/types/canvasLayout'
+
+const { mdAndDown } = useDisplay()
+const drawer = ref(false)
+
+watch(
+    () => mdAndDown.value,
+    (isMobile) => {
+        if (!isMobile) drawer.value = false
+    },
+)
+
+function toggleDrawer(): void {
+    drawer.value = !drawer.value
+}
+
+const route = useRoute()
+const tutorialId = computed(() => (route.params.id as string | undefined) ?? 101)
+const { canvasStore } = useCanvasWorkspace(tutorialId)
+const {
+    activePage,
+    tldrMode,
+    tutorialHint,
+    setActivePage,
+    seekTutorialStep,
+    backToCurrentPlaybackStep,
+} = useTutorialPlaybackSync()
+
+const paneStates = ref<Record<CanvasWidgetKey, CanvasPaneState>>(loadPaneStates())
+const {
+    layout,
+    activePane,
+    draggingNodeId,
+    hasWorkspace,
+    insertPaneToDefaultArea,
+    handleDrop,
+    handleResize,
+    applyPreset,
+} = useCanvasLayout(paneStates)
+
+const {
+    floatingBounds,
+    hubPosition,
+    openWidgetList,
+    floatingPanes,
+    toggleWidget,
+    closePane,
+    bringToFront,
+    updateFloatingRect,
+    unpinPane,
+    pinPane,
+    maximizePane,
+} = useFloatingPanes({
+    layout,
+    activePane,
+    paneStates,
+    insertPaneToDefaultArea,
+})
+
+useCanvasPersistence({
+    layout,
+    paneStates,
+    hubPosition,
+})
+</script>
+
+<template>
+    <v-app class="app-shell">
+        <v-layout class="app-layout">
+            <AppTopBar @toggle-drawer="toggleDrawer" />
+
+            <v-navigation-drawer
+                v-model="drawer"
+                :temporary="true"
+                width="228"
+                class="meow-surface"
+            >
+                <AppSidebar />
+            </v-navigation-drawer>
+
+            <v-main class="canvas-main">
+                <CanvasWorkspace
+                    :error="canvasStore.error"
+                    :has-workspace="hasWorkspace"
+                    :layout="layout"
+                    :active-pane="activePane"
+                    :dragging-node-id="draggingNodeId"
+                    :floating-panes="floatingPanes"
+                    :floating-bounds="floatingBounds"
+                    :open-widget-list="openWidgetList"
+                    :hub-position="hubPosition"
+                    :active-page="activePage"
+                    :tldr-mode="tldrMode"
+                    :tutorial-hint="tutorialHint"
+                    @focus="activePane = $event"
+                    @close="closePane"
+                    @unpin="unpinPane"
+                    @maximize="maximizePane"
+                    @drag-start="draggingNodeId = $event"
+                    @drag-end="draggingNodeId = null"
+                    @drop="handleDrop"
+                    @resize="handleResize"
+                    @pin="pinPane"
+                    @bring-to-front="bringToFront"
+                    @update-floating-rect="updateFloatingRect"
+                    @update-hub-position="hubPosition = $event"
+                    @toggle-widget="toggleWidget"
+                    @preset="applyPreset"
+                    @update-active-page="setActivePage"
+                    @update-tldr-mode="tldrMode = $event"
+                    @seek-step="seekTutorialStep"
+                    @back-to-current-step="backToCurrentPlaybackStep"
+                />
+            </v-main>
+        </v-layout>
+    </v-app>
+</template>
+
+<style scoped>
+.canvas-main {
+    padding-top: var(--v-layout-top);
+    overflow: hidden;
+    height: 100vh;
+}
+</style>

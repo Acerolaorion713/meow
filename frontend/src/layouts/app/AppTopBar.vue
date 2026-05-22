@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import ThemeMenu from '@/components/ThemeMenu.vue'
+import ThemeMenu from '@/components/common/ThemeMenu.vue'
 
 const emit = defineEmits<(event: 'toggle-drawer') => void>()
 const router = useRouter()

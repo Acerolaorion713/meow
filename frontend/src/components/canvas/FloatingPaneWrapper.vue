@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount } from 'vue'
-import { canvasPaneMeta } from './canvasTypes'
-import type { CanvasFloatingRect, CanvasWidgetKey } from './canvasTypes'
+import { canvasPaneMeta } from '@/types/canvasLayout'
+import type { CanvasFloatingRect, CanvasWidgetKey } from '@/types/canvasLayout'
 
 type ResizeDirection = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw'
 

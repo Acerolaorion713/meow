@@ -35,7 +35,7 @@ const lightBase = {
     onSurface: '#0F172A',
     onSurfaceVariant: '#475569',
     onBackground: '#111827',
-    outline: '#F1F5F9', // 使用更浅的蓝灰色代替原来的 #e2e8f0
+    outline: '#F1F5F9',
 }
 
 const darkBase = {
@@ -90,10 +90,9 @@ export const vuetify = createVuetify({
         defaultSet: 'mdi',
     },
     theme: {
-        defaultTheme: 'light-blue', // 默认天蓝色浅色主题
+        defaultTheme: 'light-blue',
         themes,
     },
-    // 下面是需要彻底替换的 defaults 部分
     defaults: {
         VBtn: {
             rounded: 'lg',
@@ -117,7 +116,6 @@ export const vuetify = createVuetify({
         VChip: {
             rounded: 'lg',
             variant: 'outlined',
-            // 关键：通过变量控制边框极其轻微
             style: '--v-border-opacity: 0.12; font-weight: 500;',
         },
         VListItem: {

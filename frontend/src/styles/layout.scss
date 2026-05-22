@@ -1,0 +1,45 @@
+.app-shell {
+    background:
+        radial-gradient(circle at top, rgba(var(--v-theme-primary), 0.08), transparent 55%),
+        rgb(var(--v-theme-background));
+}
+
+.app-layout {
+    height: 100vh;
+}
+
+.app-topbar {
+    background: rgb(var(--v-theme-surface));
+}
+
+.app-main {
+    padding-top: var(--v-layout-top);
+    padding-bottom: 32px;
+    overflow-y: auto;
+    height: calc(100vh - var(--v-layout-top));
+}
+
+.btn-create {
+    border-radius: 16px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    gap: 8px;
+    padding-inline: 12px;
+    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 6%, transparent);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+}
+
+.btn-create:hover {
+    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 10%, transparent);
+}
+
+.btn-create:active {
+    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 12%, transparent);
+}
+
+.btn-signin {
+    border-radius: 12px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    padding-inline: 14px;
+}

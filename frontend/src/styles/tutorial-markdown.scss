@@ -1,0 +1,29 @@
+.markdown-panel {
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+    background: rgb(var(--v-theme-surface));
+}
+
+.markdown-viewer {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.step-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.step-title {
+    margin: 0;
+}
+
+.soft-nav-btn {
+    border-color: rgba(var(--v-theme-primary), 0.2) !important;
+}
+
+.step-pagination {
+    margin-left: auto;
+}

@@ -89,7 +89,7 @@ function formatDate(value?: string): string {
             <p v-if="author.bio" class="canvas-info__description canvas-info__description--bio">{{ author.bio }}</p>
         </template>
 
-        <div v-else class="canvas-info__state">正在加载视频简介</div>
+        <div v-else class="canvas-info__state">Loading video information</div>
     </div>
 </template>
 

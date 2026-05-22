@@ -1,0 +1,16 @@
+.auth-shell {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+        radial-gradient(circle at top left, rgba(var(--v-theme-primary), 0.25), transparent 45%),
+        rgb(var(--v-theme-background));
+}
+
+.auth-card {
+    width: min(420px, 92vw);
+    border-radius: 28px;
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.06);
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
+}

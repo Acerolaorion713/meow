@@ -9,7 +9,7 @@ import {
     toggleCanvasFavorite,
     toggleCanvasLike,
     toggleCanvasSubscribe,
-} from '@/api/canvasApi'
+} from '@/api/canvas/canvasRepository'
 import type { CanvasCommentPage, CanvasNote, CanvasWorkspaceData } from '@/types/canvas'
 
 export const useCanvasStore = defineStore('canvas', {

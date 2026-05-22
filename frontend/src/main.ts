@@ -1,4 +1,8 @@
 import './styles/app.scss'
+import './styles/layout.scss'
+import './styles/sidebar.scss'
+import './styles/markdown-theme.scss'
+import './styles/tutorial-markdown.scss'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import '@mdi/font/css/materialdesignicons.css'

@@ -1,5 +1,4 @@
 import { defineStore } from 'pinia'
-import { getCanvasWorkspace } from '@/api/canvasApi'
 import { parseDSL, TutorialCompileError } from '@/utils/compiler'
 import { findStepByTimeMs, parseTimestampToMs } from '@/utils/time'
 import type { CanvasWorkspaceData } from '@/types/canvas'
@@ -94,11 +93,13 @@ export const useTutorialPlayerStore = defineStore('tutorialPlayer', {
                     try {
                         const times = extractStepTimes(step)
                         if (!times) {
-                            this.stepTimeWarnings.push(`Step ${String(index + 1)} 缺少视频时间段`)
+                            this.stepTimeWarnings.push(`Step ${String(index + 1)} is missing a video time range.`)
                             return []
                         }
                         if (times.endMs <= times.startMs) {
-                            this.stepTimeWarnings.push(`Step ${String(index + 1)} 的结束时间不晚于开始时间`)
+                            this.stepTimeWarnings.push(
+                                `Step ${String(index + 1)} end time must be after start time.`,
+                            )
                             return []
                         }
 
@@ -113,8 +114,8 @@ export const useTutorialPlayerStore = defineStore('tutorialPlayer', {
                         ]
                     } catch (error) {
                         this.stepTimeWarnings.push(
-                            `Step ${String(index + 1)} 时间戳格式无效：${
-                                error instanceof Error ? error.message : '未知错误'
+                            `Step ${String(index + 1)} has an invalid time range: ${
+                                error instanceof Error ? error.message : 'Unknown error'
                             }`,
                         )
                         return []
@@ -125,91 +126,11 @@ export const useTutorialPlayerStore = defineStore('tutorialPlayer', {
                 if (error instanceof TutorialCompileError) {
                     this.compileError = error
                 } else {
-                    this.loadError = error instanceof Error ? error.message : 'tutorial.md 编译失败'
+                    this.loadError = error instanceof Error ? error.message : 'tutorial.md compile failed'
                 }
             } finally {
                 this.tutorialReady = true
             }
-        },
-        async loadMockManifest(src: string) {
-            this.loadError = null
-            try {
-                const response = await fetch(src)
-                if (!response.ok) {
-                    throw new Error(`manifest.json 加载失败 (${String(response.status)})`)
-                }
-                this.manifest = (await response.json()) as TutorialManifest
-            } catch (error) {
-                this.manifest = null
-                this.loadError = error instanceof Error ? error.message : 'manifest.json 加载失败'
-            }
-        },
-        async loadMockTutorial() {
-            this.compileError = null
-            this.stepTimeWarnings = []
-            this.stepsForPlayer = []
-            this.tutorialReady = false
-
-            if (!this.manifest) {
-                return
-            }
-
-            try {
-                const response = await fetch(this.manifest.tutorial.src)
-                if (!response.ok) {
-                    throw new Error(`tutorial.md 加载失败 (${String(response.status)})`)
-                }
-                this.rawMarkdown = await response.text()
-                const steps = parseDSL(this.rawMarkdown)
-
-                this.stepsForPlayer = steps.flatMap((step, index) => {
-                    try {
-                        const times = extractStepTimes(step)
-                        if (!times) {
-                            this.stepTimeWarnings.push(`Step ${String(index + 1)} 缺少视频时间段`)
-                            return []
-                        }
-                        if (times.endMs <= times.startMs) {
-                            this.stepTimeWarnings.push(`Step ${String(index + 1)} 的结束时间不晚于开始时间`)
-                            return []
-                        }
-
-                        return [
-                            {
-                                id: step.id ?? `step-${String(index + 1)}`,
-                                index,
-                                title: step.title,
-                                startMs: times.startMs,
-                                endMs: times.endMs,
-                            },
-                        ]
-                    } catch (error) {
-                        this.stepTimeWarnings.push(
-                            `Step ${String(index + 1)} 时间戳格式无效：${error instanceof Error ? error.message : '未知错误'
-                            }`,
-                        )
-                        return []
-                    }
-                })
-            } catch (error) {
-                this.rawMarkdown = ''
-                if (error instanceof TutorialCompileError) {
-                    this.compileError = error
-                } else {
-                    this.loadError = error instanceof Error ? error.message : 'tutorial.md 加载失败'
-                }
-            } finally {
-                this.tutorialReady = true
-            }
-        },
-        async loadMock(src?: string) {
-            if (src) {
-                await this.loadMockManifest(src)
-                await this.loadMockTutorial()
-                return
-            }
-            const workspace = await getCanvasWorkspace(101)
-            this.loadWorkspace(workspace)
         },
         goToStepIndex(index: number) {
             if (index < 0 || index >= this.stepsForPlayer.length) {

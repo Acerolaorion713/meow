@@ -3,6 +3,14 @@ import { clampMs, normalizeMs } from '@/utils/time'
 
 export type SeekSource = 'timeline' | 'plyr' | 'tutorial' | 'restore' | null
 
+export interface PlaybackSnapshot {
+    tutorialId: string
+    currentTimeMs: number
+    durationMs: number
+    playing: boolean
+    savedAt: number
+}
+
 export const usePlayerStore = defineStore('player', {
     state: () => ({
         currentTimeMs: 0,
@@ -12,6 +20,7 @@ export const usePlayerStore = defineStore('player', {
         pendingSeekMs: null as number | null,
         lastSeekSource: null as SeekSource,
         playerError: null as string | null,
+        playbackSnapshot: null as PlaybackSnapshot | null,
     }),
     actions: {
         setCurrentTimeMs(ms: number) {
@@ -41,6 +50,25 @@ export const usePlayerStore = defineStore('player', {
         },
         setError(error: string | null) {
             this.playerError = error
+        },
+        setPlaybackSnapshot(snapshot: Omit<PlaybackSnapshot, 'savedAt'>) {
+            this.playbackSnapshot = {
+                ...snapshot,
+                currentTimeMs: normalizeMs(snapshot.currentTimeMs),
+                durationMs: normalizeMs(snapshot.durationMs),
+                savedAt: Date.now(),
+            }
+        },
+        getPlaybackSnapshot(tutorialId: string): PlaybackSnapshot | null {
+            if (this.playbackSnapshot?.tutorialId !== tutorialId) {
+                return null
+            }
+            return this.playbackSnapshot
+        },
+        clearPlaybackSnapshot(tutorialId?: string) {
+            if (!tutorialId || this.playbackSnapshot?.tutorialId === tutorialId) {
+                this.playbackSnapshot = null
+            }
         },
     },
 })
