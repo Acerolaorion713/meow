@@ -22,6 +22,8 @@ import com.meow.gateway.transaction.MarkMediaPipelineSucceededCommand
 import com.meow.gateway.transaction.MarkMediaPipelineSucceededResult
 import com.meow.gateway.transaction.MarkMediaTrackReadyCommand
 import com.meow.gateway.transaction.MarkMediaTrackReadyResult
+import com.meow.gateway.transaction.MarkMediaTracksProcessingCommand
+import com.meow.gateway.transaction.MarkMediaTracksProcessingResult
 import com.meow.gateway.transaction.MarkVideoMediaFailedCommand
 import com.meow.gateway.transaction.MarkVideoMediaFailedResult
 import com.meow.gateway.transaction.MarkVideoMediaProcessingCommand
@@ -55,6 +57,9 @@ class MediaTxExecutor(
         val video = videosMapper.findById(command.videoId)
             ?: return@inTransaction CreateMediaPipelineResult.VideoNotFound
         if (video.status != STATUS_UPLOADED) {
+            return@inTransaction CreateMediaPipelineResult.InvalidVideoState
+        }
+        if (video.tutorialId != command.tutorialId || video.sourceUrl != command.sourceUrl) {
             return@inTransaction CreateMediaPipelineResult.InvalidVideoState
         }
         mediaPipelinesMapper.insert(
@@ -130,10 +135,14 @@ class MediaTxExecutor(
         }
         val now = now()
         videosMapper.markProcessingIfUploadedOrProcessing(command.videoId, now)
-        if (command.languages.isNotEmpty()) {
-            videoTracksMapper.markProcessingByVideoIdAndLanguages(command.videoId, command.languages.distinct(), now)
-        }
         MarkVideoMediaProcessingResult.Succeeded
+    }
+
+    fun markMediaTracksProcessing(command: MarkMediaTracksProcessingCommand): MarkMediaTracksProcessingResult = inTransaction {
+        if (command.languages.isNotEmpty()) {
+            videoTracksMapper.markProcessingByVideoIdAndLanguages(command.videoId, command.languages.distinct(), now())
+        }
+        MarkMediaTracksProcessingResult.Succeeded
     }
 
     fun markVideoMediaReady(command: MarkVideoMediaReadyCommand): MarkVideoMediaReadyResult = inTransaction {
@@ -166,8 +175,11 @@ class MediaTxExecutor(
     fun completeMediaPipeline(command: CompleteMediaPipelineCommand): CompleteMediaPipelineResult = inTransaction {
         val pipeline = mediaPipelinesMapper.findByPipelineId(command.pipelineId)
             ?: return@inTransaction CompleteMediaPipelineResult.PipelineNotFound
-        videosMapper.findById(command.videoId)
+        val video = videosMapper.findById(command.videoId)
             ?: return@inTransaction CompleteMediaPipelineResult.VideoNotFound
+        if (pipeline.videoId != command.videoId || pipeline.sourceUrl != video.sourceUrl) {
+            return@inTransaction CompleteMediaPipelineResult.InvalidPipelineState
+        }
         if (pipeline.status !in setOf(STATUS_QUEUED, STATUS_RUNNING, STATUS_SUCCEEDED)) {
             return@inTransaction CompleteMediaPipelineResult.InvalidPipelineState
         }
@@ -187,11 +199,7 @@ class MediaTxExecutor(
     }
 
     private fun upsertResource(entity: Resources) {
-        if (resourcesMapper.findByUrl(entity.url) == null) {
-            resourcesMapper.insert(entity)
-        } else {
-            resourcesMapper.upsertReadyMediaOutputResource(entity)
-        }
+        resourcesMapper.upsertReadyMediaOutputResource(entity)
     }
 
     private fun UpsertMediaOutputResourceCommand.toEntity() = Resources(

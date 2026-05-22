@@ -4,9 +4,7 @@ import com.meow.content.entity.Resources
 import org.apache.ibatis.annotations.Insert
 import org.apache.ibatis.annotations.Mapper
 import org.apache.ibatis.annotations.Options
-import org.apache.ibatis.annotations.Param
 import org.apache.ibatis.annotations.Select
-import org.apache.ibatis.annotations.Update
 
 @Mapper
 interface ResourcesMapper {
@@ -20,19 +18,125 @@ interface ResourcesMapper {
     @Options(useGeneratedKeys = true, keyProperty = "id")
     fun insert(entity: Resources): Int
 
-    @Update(
-        """
-        UPDATE resources
-        SET resource_type = #{entity.resourceType},
-          owner_type = #{entity.ownerType},
-          owner_id = #{entity.ownerId},
-          content_type = #{entity.contentType},
-          visibility = #{entity.visibility},
-          status = #{entity.status},
+    @Insert(
+        value = [
+            """
+        INSERT INTO resources (
+          url,
+          resource_type,
+          owner_type,
+          owner_id,
+          file_name,
+          content_type,
+          size_bytes,
+          sha256,
+          visibility,
+          status,
+          created_by
+        )
+        VALUES (
+          #{url},
+          #{resourceType},
+          #{ownerType},
+          #{ownerId},
+          #{fileName},
+          #{contentType},
+          #{sizeBytes},
+          #{sha256},
+          #{visibility},
+          #{status},
+          #{createdBy}
+        )
+        ON CONFLICT (url) DO UPDATE SET
+          resource_type = EXCLUDED.resource_type,
+          owner_type = EXCLUDED.owner_type,
+          owner_id = EXCLUDED.owner_id,
+          file_name = EXCLUDED.file_name,
+          content_type = EXCLUDED.content_type,
+          size_bytes = EXCLUDED.size_bytes,
+          sha256 = EXCLUDED.sha256,
+          visibility = EXCLUDED.visibility,
+          status = EXCLUDED.status,
           updated_at = CURRENT_TIMESTAMP,
           deleted_at = NULL
-        WHERE url = #{entity.url}
-        """
+            """,
+        ],
+        databaseId = "postgresql",
     )
-    fun upsertReadyMediaOutputResource(@Param("entity") entity: Resources): Int
+    @Insert(
+        value = [
+            """
+        MERGE INTO resources AS target
+        USING (
+          VALUES (
+            #{url},
+            #{resourceType},
+            #{ownerType},
+            #{ownerId},
+            #{fileName},
+            #{contentType},
+            #{sizeBytes},
+            #{sha256},
+            #{visibility},
+            #{status},
+            #{createdBy}
+          )
+        ) AS source (
+          url,
+          resource_type,
+          owner_type,
+          owner_id,
+          file_name,
+          content_type,
+          size_bytes,
+          sha256,
+          visibility,
+          status,
+          created_by
+        )
+        ON target.url = source.url
+        WHEN MATCHED THEN UPDATE SET
+          resource_type = source.resource_type,
+          owner_type = source.owner_type,
+          owner_id = source.owner_id,
+          file_name = source.file_name,
+          content_type = source.content_type,
+          size_bytes = source.size_bytes,
+          sha256 = source.sha256,
+          visibility = source.visibility,
+          status = source.status,
+          updated_at = CURRENT_TIMESTAMP,
+          deleted_at = NULL
+        WHEN NOT MATCHED THEN INSERT (
+          url,
+          resource_type,
+          owner_type,
+          owner_id,
+          file_name,
+          content_type,
+          size_bytes,
+          sha256,
+          visibility,
+          status,
+          created_by
+        )
+        VALUES (
+          source.url,
+          source.resource_type,
+          source.owner_type,
+          source.owner_id,
+          source.file_name,
+          source.content_type,
+          source.size_bytes,
+          source.sha256,
+          source.visibility,
+          source.status,
+          source.created_by
+        )
+            """,
+        ],
+        databaseId = "h2",
+    )
+    fun upsertReadyMediaOutputResource(entity: Resources): Int
+
 }

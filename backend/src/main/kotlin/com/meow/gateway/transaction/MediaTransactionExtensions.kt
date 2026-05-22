@@ -72,6 +72,15 @@ sealed interface MarkVideoMediaProcessingResult {
     data object InvalidVideoState : MarkVideoMediaProcessingResult
 }
 
+data class MarkMediaTracksProcessingCommand(
+    val videoId: Long,
+    val languages: List<String>,
+)
+
+sealed interface MarkMediaTracksProcessingResult {
+    data object Succeeded : MarkMediaTracksProcessingResult
+}
+
 data class MarkVideoMediaReadyCommand(
     val videoId: Long,
     val playbackUrl: String,
@@ -170,6 +179,9 @@ fun DataTransaction.markMediaPipelineCanceled(command: MarkMediaPipelineCanceled
 
 fun DataTransaction.markVideoMediaProcessing(command: MarkVideoMediaProcessingCommand): MarkVideoMediaProcessingResult =
     mediaTxExecutor.markVideoMediaProcessing(command)
+
+fun DataTransaction.markMediaTracksProcessing(command: MarkMediaTracksProcessingCommand): MarkMediaTracksProcessingResult =
+    mediaTxExecutor.markMediaTracksProcessing(command)
 
 fun DataTransaction.markVideoMediaReady(command: MarkVideoMediaReadyCommand): MarkVideoMediaReadyResult =
     mediaTxExecutor.markVideoMediaReady(command)

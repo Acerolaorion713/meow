@@ -30,7 +30,7 @@ class MediaReader(
         mediaPipelinesMapper.findByPipelineId(query.pipelineId)?.toSnapshot()
 
     private fun Videos.toSnapshot() = MediaVideoSnapshot(
-        videoId = id ?: 0,
+        videoId = requireNotNull(id) { "video id is null" },
         tutorialId = tutorialId,
         sourceUrl = sourceUrl.orEmpty(),
         playbackUrl = playbackUrl,
