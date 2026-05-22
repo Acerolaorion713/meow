@@ -1,0 +1,54 @@
+package com.meow.gateway.query
+
+data class FindMediaVideoQuery(
+    val videoId: Long,
+)
+
+data class ListMediaTracksQuery(
+    val videoId: Long,
+)
+
+data class FindMediaPipelineQuery(
+    val pipelineId: String,
+)
+
+data class MediaVideoSnapshot(
+    val videoId: Long,
+    val tutorialId: Long?,
+    val sourceUrl: String,
+    val playbackUrl: String?,
+    val posterUrl: String?,
+    val playbackType: String,
+    val status: String,
+)
+
+data class MediaTrackSnapshot(
+    val id: Long?,
+    val videoId: Long,
+    val language: String,
+    val rawUrl: String?,
+    val vttUrl: String?,
+    val status: String,
+    val format: String,
+)
+
+data class MediaPipelineSnapshot(
+    val pipelineId: String,
+    val videoId: Long,
+    val tutorialId: Long?,
+    val sourceUrl: String,
+    val outputPrefixUrl: String,
+    val status: String,
+    val submittedBy: Long,
+    val reviewRecordId: Long?,
+    val errorMessage: String?,
+)
+
+fun DataQuery.findMediaVideo(query: FindMediaVideoQuery): MediaVideoSnapshot? =
+    mediaReader.findMediaVideo(query)
+
+fun DataQuery.listMediaTracks(query: ListMediaTracksQuery): List<MediaTrackSnapshot> =
+    mediaReader.listMediaTracks(query)
+
+fun DataQuery.findMediaPipeline(query: FindMediaPipelineQuery): MediaPipelineSnapshot? =
+    mediaReader.findMediaPipeline(query)

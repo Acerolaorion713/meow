@@ -1,0 +1,223 @@
+package com.meow.gateway.internal.tx
+
+import com.meow.content.entity.MediaPipelines
+import com.meow.content.entity.Resources
+import com.meow.gateway.internal.mapper.content.MediaPipelinesMapper
+import com.meow.gateway.internal.mapper.content.ResourcesMapper
+import com.meow.gateway.internal.mapper.content.VideoTracksMapper
+import com.meow.gateway.internal.mapper.content.VideosMapper
+import com.meow.gateway.transaction.CompleteMediaPipelineCommand
+import com.meow.gateway.transaction.CompleteMediaPipelineResult
+import com.meow.gateway.transaction.CreateMediaPipelineCommand
+import com.meow.gateway.transaction.CreateMediaPipelineResult
+import com.meow.gateway.transaction.MarkMediaPipelineCanceledCommand
+import com.meow.gateway.transaction.MarkMediaPipelineCanceledResult
+import com.meow.gateway.transaction.MarkMediaPipelineFailedCommand
+import com.meow.gateway.transaction.MarkMediaPipelineFailedResult
+import com.meow.gateway.transaction.MarkMediaPipelineQueuedCommand
+import com.meow.gateway.transaction.MarkMediaPipelineQueuedResult
+import com.meow.gateway.transaction.MarkMediaPipelineRunningCommand
+import com.meow.gateway.transaction.MarkMediaPipelineRunningResult
+import com.meow.gateway.transaction.MarkMediaPipelineSucceededCommand
+import com.meow.gateway.transaction.MarkMediaPipelineSucceededResult
+import com.meow.gateway.transaction.MarkMediaTrackReadyCommand
+import com.meow.gateway.transaction.MarkMediaTrackReadyResult
+import com.meow.gateway.transaction.MarkVideoMediaFailedCommand
+import com.meow.gateway.transaction.MarkVideoMediaFailedResult
+import com.meow.gateway.transaction.MarkVideoMediaProcessingCommand
+import com.meow.gateway.transaction.MarkVideoMediaProcessingResult
+import com.meow.gateway.transaction.MarkVideoMediaReadyCommand
+import com.meow.gateway.transaction.MarkVideoMediaReadyResult
+import com.meow.gateway.transaction.MarkVideoTracksFailedCommand
+import com.meow.gateway.transaction.MarkVideoTracksFailedResult
+import com.meow.gateway.transaction.UpsertMediaOutputResourceCommand
+import com.meow.gateway.transaction.UpsertMediaOutputResourceResult
+import java.time.OffsetDateTime
+import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.stereotype.Component
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
+
+@Component
+class MediaTxExecutor(
+    @Qualifier("contentTransactionManager") transactionManager: PlatformTransactionManager,
+    private val videosMapper: VideosMapper,
+    private val videoTracksMapper: VideoTracksMapper,
+    private val mediaPipelinesMapper: MediaPipelinesMapper,
+    private val resourcesMapper: ResourcesMapper,
+) {
+    private val template = TransactionTemplate(transactionManager)
+
+    fun createMediaPipeline(command: CreateMediaPipelineCommand): CreateMediaPipelineResult = inTransaction {
+        if (mediaPipelinesMapper.countByPipelineId(command.pipelineId) > 0) {
+            return@inTransaction CreateMediaPipelineResult.AlreadyExists
+        }
+        val video = videosMapper.findById(command.videoId)
+            ?: return@inTransaction CreateMediaPipelineResult.VideoNotFound
+        if (video.status != STATUS_UPLOADED) {
+            return@inTransaction CreateMediaPipelineResult.InvalidVideoState
+        }
+        mediaPipelinesMapper.insert(
+            MediaPipelines(
+                pipelineId = command.pipelineId,
+                tutorialId = command.tutorialId,
+                videoId = command.videoId,
+                sourceUrl = command.sourceUrl,
+                outputPrefixUrl = command.outputPrefixUrl,
+                status = STATUS_CREATED,
+                submittedBy = command.submittedBy,
+                reviewRecordId = command.reviewRecordId,
+            )
+        )
+        CreateMediaPipelineResult.Created
+    }
+
+    fun markMediaPipelineQueued(command: MarkMediaPipelineQueuedCommand): MarkMediaPipelineQueuedResult = inTransaction {
+        val pipeline = mediaPipelinesMapper.findByPipelineId(command.pipelineId)
+            ?: return@inTransaction MarkMediaPipelineQueuedResult.NotFound
+        if (pipeline.status !in setOf(STATUS_CREATED, STATUS_QUEUED)) {
+            return@inTransaction MarkMediaPipelineQueuedResult.InvalidState
+        }
+        mediaPipelinesMapper.markQueued(command.pipelineId, now())
+        MarkMediaPipelineQueuedResult.Succeeded
+    }
+
+    fun markMediaPipelineRunning(command: MarkMediaPipelineRunningCommand): MarkMediaPipelineRunningResult = inTransaction {
+        val pipeline = mediaPipelinesMapper.findByPipelineId(command.pipelineId)
+            ?: return@inTransaction MarkMediaPipelineRunningResult.NotFound
+        if (pipeline.status !in setOf(STATUS_CREATED, STATUS_QUEUED, STATUS_RUNNING)) {
+            return@inTransaction MarkMediaPipelineRunningResult.InvalidState
+        }
+        mediaPipelinesMapper.markRunning(command.pipelineId, now())
+        MarkMediaPipelineRunningResult.Succeeded
+    }
+
+    fun markMediaPipelineSucceeded(command: MarkMediaPipelineSucceededCommand): MarkMediaPipelineSucceededResult = inTransaction {
+        val pipeline = mediaPipelinesMapper.findByPipelineId(command.pipelineId)
+            ?: return@inTransaction MarkMediaPipelineSucceededResult.NotFound
+        if (pipeline.status !in setOf(STATUS_QUEUED, STATUS_RUNNING, STATUS_SUCCEEDED)) {
+            return@inTransaction MarkMediaPipelineSucceededResult.InvalidState
+        }
+        mediaPipelinesMapper.markSucceeded(command.pipelineId, now())
+        MarkMediaPipelineSucceededResult.Succeeded
+    }
+
+    fun markMediaPipelineFailed(command: MarkMediaPipelineFailedCommand): MarkMediaPipelineFailedResult = inTransaction {
+        val pipeline = mediaPipelinesMapper.findByPipelineId(command.pipelineId)
+            ?: return@inTransaction MarkMediaPipelineFailedResult.NotFound
+        if (pipeline.status !in setOf(STATUS_CREATED, STATUS_QUEUED, STATUS_RUNNING, STATUS_FAILED)) {
+            return@inTransaction MarkMediaPipelineFailedResult.InvalidState
+        }
+        mediaPipelinesMapper.markFailed(command.pipelineId, command.reason, now())
+        MarkMediaPipelineFailedResult.Succeeded
+    }
+
+    fun markMediaPipelineCanceled(command: MarkMediaPipelineCanceledCommand): MarkMediaPipelineCanceledResult = inTransaction {
+        val pipeline = mediaPipelinesMapper.findByPipelineId(command.pipelineId)
+            ?: return@inTransaction MarkMediaPipelineCanceledResult.NotFound
+        if (pipeline.status !in setOf(STATUS_CREATED, STATUS_QUEUED, STATUS_RUNNING, STATUS_CANCELED)) {
+            return@inTransaction MarkMediaPipelineCanceledResult.InvalidState
+        }
+        mediaPipelinesMapper.markCanceled(command.pipelineId, command.reason, now())
+        MarkMediaPipelineCanceledResult.Succeeded
+    }
+
+    fun markVideoMediaProcessing(command: MarkVideoMediaProcessingCommand): MarkVideoMediaProcessingResult = inTransaction {
+        val video = videosMapper.findById(command.videoId)
+            ?: return@inTransaction MarkVideoMediaProcessingResult.VideoNotFound
+        if (video.status !in setOf(STATUS_UPLOADED, STATUS_PROCESSING)) {
+            return@inTransaction MarkVideoMediaProcessingResult.InvalidVideoState
+        }
+        val now = now()
+        videosMapper.markProcessingIfUploadedOrProcessing(command.videoId, now)
+        if (command.languages.isNotEmpty()) {
+            videoTracksMapper.markProcessingByVideoIdAndLanguages(command.videoId, command.languages.distinct(), now)
+        }
+        MarkVideoMediaProcessingResult.Succeeded
+    }
+
+    fun markVideoMediaReady(command: MarkVideoMediaReadyCommand): MarkVideoMediaReadyResult = inTransaction {
+        videosMapper.findById(command.videoId)
+            ?: return@inTransaction MarkVideoMediaReadyResult.VideoNotFound
+        videosMapper.markReady(command.videoId, command.playbackUrl, command.posterUrl, now())
+        MarkVideoMediaReadyResult.Succeeded
+    }
+
+    fun markVideoMediaFailed(command: MarkVideoMediaFailedCommand): MarkVideoMediaFailedResult = inTransaction {
+        val video = videosMapper.findById(command.videoId)
+            ?: return@inTransaction MarkVideoMediaFailedResult.VideoNotFound
+        if (video.status !in setOf(STATUS_UPLOADED, STATUS_PROCESSING, STATUS_FAILED)) {
+            return@inTransaction MarkVideoMediaFailedResult.InvalidVideoState
+        }
+        videosMapper.markFailed(command.videoId, command.reason, now())
+        MarkVideoMediaFailedResult.Succeeded
+    }
+
+    fun markMediaTrackReady(command: MarkMediaTrackReadyCommand): MarkMediaTrackReadyResult = inTransaction {
+        val updated = videoTracksMapper.markReady(command.videoId, command.language, command.vttUrl, now())
+        if (updated > 0) MarkMediaTrackReadyResult.Succeeded else MarkMediaTrackReadyResult.NotFoundOrInvalidState
+    }
+
+    fun markVideoTracksFailed(command: MarkVideoTracksFailedCommand): MarkVideoTracksFailedResult = inTransaction {
+        videoTracksMapper.markFailedByVideoId(command.videoId, now())
+        MarkVideoTracksFailedResult.Succeeded
+    }
+
+    fun completeMediaPipeline(command: CompleteMediaPipelineCommand): CompleteMediaPipelineResult = inTransaction {
+        val pipeline = mediaPipelinesMapper.findByPipelineId(command.pipelineId)
+            ?: return@inTransaction CompleteMediaPipelineResult.PipelineNotFound
+        videosMapper.findById(command.videoId)
+            ?: return@inTransaction CompleteMediaPipelineResult.VideoNotFound
+        if (pipeline.status !in setOf(STATUS_QUEUED, STATUS_RUNNING, STATUS_SUCCEEDED)) {
+            return@inTransaction CompleteMediaPipelineResult.InvalidPipelineState
+        }
+        val now = now()
+        command.outputResources.forEach { upsertResource(it.toEntity()) }
+        videosMapper.markReady(command.videoId, command.playbackUrl, command.posterUrl, now)
+        command.tracks.forEach { track ->
+            videoTracksMapper.markReady(command.videoId, track.language, track.vttUrl, now)
+        }
+        mediaPipelinesMapper.markSucceeded(command.pipelineId, now)
+        CompleteMediaPipelineResult.Succeeded
+    }
+
+    fun upsertMediaOutputResource(command: UpsertMediaOutputResourceCommand): UpsertMediaOutputResourceResult = inTransaction {
+        upsertResource(command.toEntity())
+        UpsertMediaOutputResourceResult.Succeeded
+    }
+
+    private fun upsertResource(entity: Resources) {
+        if (resourcesMapper.findByUrl(entity.url) == null) {
+            resourcesMapper.insert(entity)
+        } else {
+            resourcesMapper.upsertReadyMediaOutputResource(entity)
+        }
+    }
+
+    private fun UpsertMediaOutputResourceCommand.toEntity() = Resources(
+        url = url,
+        resourceType = resourceType,
+        ownerType = ownerType,
+        ownerId = ownerId,
+        contentType = contentType,
+        visibility = visibility,
+        status = status,
+        createdBy = createdBy,
+    )
+
+    private fun now(): OffsetDateTime = OffsetDateTime.now()
+
+    private fun <T> inTransaction(block: () -> T): T = template.execute { block() }
+        ?: throw IllegalStateException("content transaction returned null")
+
+    private companion object {
+        const val STATUS_CREATED = "CREATED"
+        const val STATUS_UPLOADED = "UPLOADED"
+        const val STATUS_PROCESSING = "PROCESSING"
+        const val STATUS_QUEUED = "QUEUED"
+        const val STATUS_RUNNING = "RUNNING"
+        const val STATUS_SUCCEEDED = "SUCCEEDED"
+        const val STATUS_FAILED = "FAILED"
+        const val STATUS_CANCELED = "CANCELED"
+    }
+}
