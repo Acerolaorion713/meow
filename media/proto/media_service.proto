@@ -3,6 +3,8 @@ syntax = "proto3";
 package media_service;
 
 option go_package = "github.com/Aromatic05/Meow/media/internal/media_proto";
+option java_package = "com.meow.media.proto";
+option java_multiple_files = true;
 
 message MediaRpcRequest {
   string request_id = 1;
