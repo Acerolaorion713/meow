@@ -1,0 +1,376 @@
+# Media Integration Contract
+
+本文档记录 API 主服务对接独立 Media worker 的 Phase M0/M1/M2 契约。当前阶段只落地文档、配置、抽象 client、ByteArray frame codec、pipeline plan builder、stage DAG 和状态映射；真实 Protobuf RPC 留到 Phase M3。
+
+## 1. Media 职责
+
+Media 是独立 Go worker，负责处理 raw video / raw subtitle，并输出 HLS、poster、WebVTT 等媒体产物。
+
+Media 不负责：
+
+- 用户鉴权。
+- 业务 API。
+- content / record / identity DB 更新。
+- Workspace 聚合。
+- API 主服务的业务状态持久化。
+
+Media 自己的 SQLite 状态库只用于 worker 内部 pipeline、stage、event 状态，不是 API 主服务业务库。
+
+## 2. API 主服务职责
+
+API 主服务负责业务编排和业务库登记：
+
+- 调用 Media socket 提交 pipeline。
+- 维护 `media_pipelines` 业务侧索引记录。
+- 更新 `videos`、`video_tracks`、`resources`。
+- 记录 raw video / raw subtitle / output resources。
+- 轮询或同步 pipeline 状态。
+- Media 成功后登记 HLS master、poster、VTT 等输出资源。
+- 给 Workspace 提供可播放 URL。
+
+API 主服务不在本阶段绑定 `VideoMapper`、`ResourceMapper`、`MediaPipelineMapper`，因为 schema 与 orchestration 由后续阶段并行落地。
+
+## 3. 业务 URL 模型
+
+业务数据库统一存站内 URL：
+
+```text
+/file/{bucket}/{key}
+```
+
+规则：
+
+- 不存协议、域名、端口。
+- 不在业务表拆成 bucket 与 key 字段。
+- `videos` 存 `source_url`、`playback_url`、`poster_url`。
+- `video_tracks` 存 `raw_url`、`vtt_url`。
+- `media_pipelines` 存 `output_prefix_url`。
+- 数据库中不得存 `/internal/file/**`。
+- `/internal/file/**` 只用于 Media worker 内部访问 OSS。
+
+## 4. URL 到 Media Object 解析
+
+Media submit 前必须把业务 URL 解析为 Media RPC 所需的 `bucket` 和 `key/prefix`。Media RPC 中仍必须分离 `bucket` 和 `key/prefix`，不要把 bucket 写进 object key。
+
+示例：
+
+```text
+/file/private/videos/501/raw/source.mp4
+-> bucket = private
+-> key = videos/501/raw/source.mp4
+```
+
+`output_prefix_url` 是前缀，不是普通文件：
+
+```text
+/file/public/videos/501/
+-> bucket = public
+-> prefix = videos/501/
+```
+
+本阶段新增的 `FileObjectUrl` 只接受 `/file/{bucket}/{key}`，拒绝 `/internal/file/**`、`http://`、`https://`、`file://` 等外部或内部服务 URL。
+
+## 5. 路径契约
+
+输入 raw video：
+
+```text
+videos.source_url = /file/private/videos/{videoId}/raw/source.{ext}
+Media source_object.bucket = private
+Media source_object.key = videos/{videoId}/raw/source.{ext}
+```
+
+输入 raw subtitle：
+
+```text
+video_tracks.raw_url = /file/private/videos/{videoId}/raw/subtitles/{lang}.{ext}
+Media subtitle.bucket = private
+Media subtitle.key = videos/{videoId}/raw/subtitles/{lang}.{ext}
+```
+
+输出 HLS master：
+
+```text
+videos.playback_url = /file/public/videos/{videoId}/hls/master.m3u8
+Media output bucket = public
+Media output key = videos/{videoId}/hls/master.m3u8
+```
+
+输出 HLS segment：
+
+```text
+/file/public/videos/{videoId}/hls/segment_000001.ts
+```
+
+HLS segment 不需要逐个登记为 resources，业务上登记 master.m3u8 即可。
+
+输出 poster：
+
+```text
+videos.poster_url = /file/public/videos/{videoId}/poster/cover.jpg
+Media output key = videos/{videoId}/poster/cover.jpg
+```
+
+输出 timeline frames：
+
+```text
+/file/public/videos/{videoId}/frames/frame_000001.jpg
+```
+
+P0 可以不登记每张 frame；如果后续需要 Timeline 预览，再扩展。
+
+输出 WebVTT subtitle：
+
+```text
+video_tracks.vtt_url = /file/public/videos/{videoId}/subtitles/{lang}.vtt
+Media output key = videos/{videoId}/subtitles/{lang}.vtt
+```
+
+Media output prefix：
+
+```text
+media_pipelines.output_prefix_url = /file/public/videos/{videoId}/
+Media output_object.bucket = public
+Media output_object.prefix = videos/{videoId}/
+```
+
+## 6. Source 与 Playback 不可混用
+
+`videos.source_url` 是 Media 输入，例如：
+
+```text
+/file/private/videos/{videoId}/raw/source.mp4
+```
+
+`videos.playback_url` 才是 Workspace 播放地址，例如：
+
+```text
+/file/public/videos/{videoId}/hls/master.m3u8
+```
+
+Workspace 不得把 `source_url` 返回成 `playbackUrl`。
+
+## 7. Raw Subtitle 与 VTT 不可混用
+
+`video_tracks.raw_url` 是 Media 输入字幕，例如：
+
+```text
+/file/private/videos/{videoId}/raw/subtitles/zh.srt
+```
+
+`video_tracks.vtt_url` 才是 Workspace 字幕地址，例如：
+
+```text
+/file/public/videos/{videoId}/subtitles/zh.vtt
+```
+
+Workspace 只能返回 `vtt_url`，不得把 `raw_url` 当字幕播放地址。
+
+## 8. Media 成功后的 resources 登记
+
+Media 成功后必须登记输出 resources。
+
+HLS master：
+
+```text
+resources.url = /file/public/videos/{videoId}/hls/master.m3u8
+resource_type = HLS_PLAYLIST
+owner_type = VIDEO
+owner_id = videoId
+status = READY
+```
+
+Poster：
+
+```text
+resources.url = /file/public/videos/{videoId}/poster/cover.jpg
+resource_type = IMAGE
+owner_type = VIDEO
+owner_id = videoId
+status = READY
+```
+
+VTT subtitle：
+
+```text
+resources.url = /file/public/videos/{videoId}/subtitles/{lang}.vtt
+resource_type = SUBTITLE
+owner_type = VIDEO
+owner_id = videoId
+status = READY
+```
+
+HLS segments 不需要逐个登记 resources，只登记 `master.m3u8`。
+
+## 9. /file 与 /internal/file 分离
+
+`/file/**` 用于普通业务访问和普通 credential writeToken。
+
+`/internal/file/**` 用于 Media worker 内部访问 OSS，必须使用 Media internal token。
+
+两者都可能使用：
+
+```text
+Authorization: Bearer <token>
+```
+
+但 verifier、issuer、audience、claims、action 不同，不能混用。
+
+数据库只存 `/file/**`，不存 `/internal/file/**`。
+
+## 10. UDS RPC 调用方式
+
+Media 通过 Unix Domain Socket 提供 RPC：
+
+- 默认 socket: `.runtime/sockets/media.sock`
+- frame 格式: `4 bytes big-endian unsigned length + protobuf payload bytes`
+- 最大 frame size: `4 MiB` (`4194304` bytes)
+- 一次请求对应一次响应。
+
+Phase M3 开始接入真实 protobuf 调用，包括 `submit_pipeline`、`get_pipeline_status`、`list_pipeline_events`、`cancel_pipeline` 的 protobuf 序列化与反序列化。
+
+当前已完成 M3 第一部分：
+
+- backend 直接引用 `media/proto/media_service.proto` 自动生成 Java protobuf 类。
+- `MediaProtoMapper` 负责 backend DTO 与 protobuf message 互转。
+- `ProtoMediaClient` 负责 protobuf request/response 编解码。
+- `SocketMediaClient` 通过 `MediaFrameRpcClient` 发送和接收 protobuf bytes。
+- 默认 `meow.media.enabled=false` 时仍使用 `NoopMediaClient`，应用启动不连接 `media.sock`。
+
+真实 Linux Media worker 联调、socket contract test、业务编排和数据库落库仍留到后续阶段。
+
+## 11. 状态映射
+
+Media pipeline 状态到后端业务状态建议：
+
+| Media status | media_pipelines.status | videos.status | video_tracks.status |
+| --- | --- | --- | --- |
+| `PIPELINE_STATUS_CREATED` | `CREATED` | `PROCESSING` | `PROCESSING` |
+| `PIPELINE_STATUS_QUEUED` | `QUEUED` | `PROCESSING` | `PROCESSING` |
+| `PIPELINE_STATUS_RUNNING` | `RUNNING` | `PROCESSING` | `PROCESSING` |
+| `PIPELINE_STATUS_SUCCEEDED` | `SUCCEEDED` | `READY` | `READY` |
+| `PIPELINE_STATUS_FAILED` | `FAILED` | `FAILED` | `FAILED` |
+| `PIPELINE_STATUS_CANCELING` | `RUNNING` | `PROCESSING` | `PROCESSING` |
+| `PIPELINE_STATUS_CANCELED` | `CANCELED` | `FAILED` | `FAILED` |
+
+注意：
+
+- `videos.status = READY` 只能表示 Media 输出已登记完成。
+- raw video 上传完成只能让 `videos.status = UPLOADED`。
+- `videos.source_url` 是 Media 输入，不是 Workspace 播放地址。
+- `videos.playback_url` 才是 Workspace 播放地址。
+- `video_tracks.raw_url` 是字幕输入。
+- `video_tracks.vtt_url` 才是 Workspace 字幕地址。
+
+## 12. Schema 依赖
+
+本轮不修改 schema，只声明后续编排需要 schema 同学确认的字段。
+
+`videos`:
+
+- `id`
+- `tutorial_id`
+- `source_url`
+- `playback_url`
+- `poster_url`
+- `duration_ms`
+- `width`
+- `height`
+- `status`
+
+`video_tracks`:
+
+- `id`
+- `video_id`
+- `raw_url`
+- `vtt_url`
+- `kind`
+- `label`
+- `language`
+- `source_format` 或能表达原始字幕格式的字段
+- `status`
+
+`resources`:
+
+- `id`
+- `url`
+- `resource_type`
+- `owner_type`
+- `owner_id`
+- `file_name`
+- `content_type`
+- `size_bytes`
+- `sha256`
+- `visibility`
+- `status`
+
+`resource_upload_sessions`:
+
+- `id`
+- `user_id`
+- `resource_type`
+- `owner_type`
+- `owner_id`
+- `purpose`
+- `url`
+- `status`
+- `completed_at`
+- `failed_reason`
+
+`media_pipelines`:
+
+- `id`
+- `pipeline_id`
+- `tutorial_id`
+- `video_id`
+- `source_url`
+- `output_prefix_url`
+- `status`
+- `submitted_by`
+- `submitted_at`
+- `completed_at`
+- `error_message`
+- `review_record_id`
+
+## 13. ResourceService 依赖
+
+ResourceService complete raw video 后应该：
+
+- `resources.status = READY`
+- `videos.source_url = /file/private/videos/{videoId}/raw/source.{ext}`
+- `videos.status = UPLOADED`
+- 不要把 `videos.status` 设成 `READY`
+
+ResourceService complete raw subtitle 后应该：
+
+- `resources.status = READY`
+- `video_tracks.status = UPLOADED`
+- `video_tracks.raw_url = /file/private/videos/{videoId}/raw/subtitles/{lang}.{ext}`
+- 不要把 `video_tracks.status` 设成 `READY`
+
+## 14. Workspace 消费规则
+
+Workspace 应该：
+
+- `videos.status = READY` 时，使用 `videos.playback_url` 生成 `playbackUrl`。
+- `videos.status != READY` 时，返回 `videos.status`，但 `playbackUrl = null`；P0 推荐返回 DTO，`playbackUrl = null`。
+- tracks 只返回 `status = READY` 且 `vtt_url` 非空的字幕。
+- 不要把 `videos.source_url` 当播放资源。
+- 不要把 `video_tracks.raw_url` 当字幕资源。
+
+## 15. 本地 Windows 不运行真实 Media
+
+- Media 未来作为独立线程或进程运行。
+- 真实 Media worker 仅 Linux 环境支持。
+- Windows 本地不要求跑真实 Media。
+- 本轮测试使用 pure unit test 和 fake client。
+- Linux-only socket contract test 留到 M3。
+
+## 16. 后续依赖清单
+
+后续真实联调和业务编排还需要：
+
+- 增加 Linux-only Unix socket contract test。
+- 增加 fake media server 或真实 `media_service` 联调。
+- 确认 `/internal/file/**` 不被普通 Authorization Bearer writeToken 改造破坏。
+- 接入 schema/mapper 后实现 Media orchestration。
