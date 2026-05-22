@@ -35,7 +35,7 @@ open class ProtoMediaClient(
         val request = mapper.wrapGetPipelineStatusRequest(requestId, mapper.toGetPipelineStatusRequest(pipelineId))
         val response = call(requestId, request.toByteArray())
         val body = requireGetPipelineStatus(response)
-        return mapper.fromGetPipelineStatusResponse(body)
+        return mapper.fromGetPipelineStatusResponse(body, expectedPipelineId = pipelineId)
     }
 
     override fun listPipelineEvents(pipelineId: String): List<MediaPipelineEventDto> {
@@ -43,7 +43,7 @@ open class ProtoMediaClient(
         val request = mapper.wrapListPipelineEventsRequest(requestId, mapper.toListPipelineEventsRequest(pipelineId))
         val response = call(requestId, request.toByteArray())
         val body = requireListPipelineEvents(response)
-        return mapper.fromListPipelineEventsResponse(body)
+        return mapper.fromListPipelineEventsResponse(body, expectedPipelineId = pipelineId)
     }
 
     override fun cancelPipeline(pipelineId: String): CancelMediaPipelineResult {
@@ -51,7 +51,7 @@ open class ProtoMediaClient(
         val request = mapper.wrapCancelPipelineRequest(requestId, mapper.toCancelPipelineRequest(pipelineId))
         val response = call(requestId, request.toByteArray())
         val body = requireCancelPipeline(response)
-        return mapper.fromCancelPipelineResponse(body)
+        return mapper.fromCancelPipelineResponse(body, expectedPipelineId = pipelineId)
     }
 
     private fun call(requestId: String, payload: ByteArray): MediaRpcResponse {

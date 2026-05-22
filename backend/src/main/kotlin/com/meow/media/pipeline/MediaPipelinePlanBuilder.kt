@@ -53,8 +53,14 @@ class MediaPipelinePlanBuilder(
 
         input.subtitles.forEach { subtitle ->
             require(subtitle.language.isNotBlank()) { "subtitle language must not be blank" }
+            require(SUBTITLE_LANGUAGE_PATTERN.matches(subtitle.language)) {
+                "subtitle language must match ${SUBTITLE_LANGUAGE_PATTERN.pattern}"
+            }
             require(subtitle.rawUrl.isNotBlank()) { "subtitle rawUrl must not be blank" }
             require(subtitle.format.isNotBlank()) { "subtitle format must not be blank" }
+            require(SUBTITLE_FORMAT_PATTERN.matches(subtitle.format)) {
+                "subtitle format must match ${SUBTITLE_FORMAT_PATTERN.pattern}"
+            }
         }
     }
 
@@ -92,5 +98,7 @@ class MediaPipelinePlanBuilder(
 
     private companion object {
         const val PRIVATE_BUCKET = "private"
+        val SUBTITLE_LANGUAGE_PATTERN = Regex("^[A-Za-z0-9_-]+$")
+        val SUBTITLE_FORMAT_PATTERN = Regex("^[a-z0-9]+$")
     }
 }

@@ -96,7 +96,15 @@ class MediaProtoMapper {
             .build()
     }
 
-    fun fromGetPipelineStatusResponse(response: GetPipelineStatusResponse): MediaPipelineStatusResult {
+    fun fromGetPipelineStatusResponse(
+        response: GetPipelineStatusResponse,
+        expectedPipelineId: String? = null,
+    ): MediaPipelineStatusResult {
+        requirePipelineId(
+            operation = "get_pipeline_status",
+            actualPipelineId = response.pipelineId,
+            expectedPipelineId = expectedPipelineId,
+        )
         return MediaPipelineStatusResult(
             pipelineId = response.pipelineId,
             status = MediaStatusMapper.fromProtoName(response.status),
@@ -127,8 +135,16 @@ class MediaProtoMapper {
             .build()
     }
 
-    fun fromListPipelineEventsResponse(response: ListPipelineEventsResponse): List<MediaPipelineEventDto> {
+    fun fromListPipelineEventsResponse(
+        response: ListPipelineEventsResponse,
+        expectedPipelineId: String? = null,
+    ): List<MediaPipelineEventDto> {
         return response.eventsList.map { event ->
+            requirePipelineId(
+                operation = "list_pipeline_events",
+                actualPipelineId = event.pipelineId,
+                expectedPipelineId = expectedPipelineId,
+            )
             MediaPipelineEventDto(
                 eventId = event.eventId,
                 pipelineId = event.pipelineId,
@@ -147,7 +163,15 @@ class MediaProtoMapper {
             .build()
     }
 
-    fun fromCancelPipelineResponse(response: CancelPipelineResponse): CancelMediaPipelineResult {
+    fun fromCancelPipelineResponse(
+        response: CancelPipelineResponse,
+        expectedPipelineId: String? = null,
+    ): CancelMediaPipelineResult {
+        requirePipelineId(
+            operation = "cancel_pipeline",
+            actualPipelineId = response.pipelineId,
+            expectedPipelineId = expectedPipelineId,
+        )
         return CancelMediaPipelineResult(
             pipelineId = response.pipelineId,
             accepted = response.accepted,
@@ -189,6 +213,21 @@ class MediaProtoMapper {
     }
 
     fun parseRpcResponse(payload: ByteArray): MediaRpcResponse = MediaRpcResponse.parseFrom(payload)
+
+    private fun requirePipelineId(
+        operation: String,
+        actualPipelineId: String,
+        expectedPipelineId: String?,
+    ) {
+        if (actualPipelineId.isBlank()) {
+            throw MediaClientException("Media RPC $operation pipeline_id must not be blank")
+        }
+        if (expectedPipelineId != null && actualPipelineId != expectedPipelineId) {
+            throw MediaClientException(
+                "Media RPC $operation pipeline_id mismatch: expected=$expectedPipelineId actual=$actualPipelineId"
+            )
+        }
+    }
 
     companion object {
         const val OP_SUBMIT_PIPELINE = "submit_pipeline"

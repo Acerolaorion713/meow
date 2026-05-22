@@ -82,6 +82,18 @@ class MediaPipelinePlanBuilderTest {
     }
 
     @Test
+    fun `accepts subtitle language with alphanumeric dash and underscore`() {
+        val command = builder().build(
+            buildInput(
+                subtitleLanguage = "zh-Hans_1",
+                subtitleRawUrl = "/file/private/videos/501/raw/subtitles/zh-Hans_1.srt",
+            )
+        )
+
+        assertEquals("zh-Hans_1", command.subtitleInputs.first().language)
+    }
+
+    @Test
     fun `rejects output prefix url outside video namespace`() {
         val error = kotlin.runCatching {
             builder().build(
@@ -156,6 +168,39 @@ class MediaPipelinePlanBuilderTest {
         }
     }
 
+    @Test
+    fun `rejects subtitle language with path characters`() {
+        assertFailsWith<IllegalArgumentException> {
+            builder().build(
+                buildInput(
+                    subtitleLanguage = "../zh",
+                    subtitleRawUrl = "/file/private/videos/501/raw/subtitles/../zh.srt",
+                )
+            )
+        }
+    }
+
+    @Test
+    fun `rejects subtitle format with non lowercase alphanumeric characters`() {
+        assertFailsWith<IllegalArgumentException> {
+            builder().build(
+                buildInput(
+                    subtitleRawUrl = "/file/private/videos/501/raw/subtitles/zh.SRT",
+                    subtitleFormat = "SRT",
+                )
+            )
+        }
+
+        assertFailsWith<IllegalArgumentException> {
+            builder().build(
+                buildInput(
+                    subtitleRawUrl = "/file/private/videos/501/raw/subtitles/zh.sr-t",
+                    subtitleFormat = "sr-t",
+                )
+            )
+        }
+    }
+
     private fun builder(): MediaPipelinePlanBuilder {
         return MediaPipelinePlanBuilder(
             pipelineIdGenerator = PipelineIdGenerator(
@@ -168,6 +213,8 @@ class MediaPipelinePlanBuilderTest {
     private fun buildInput(
         sourceUrl: String = "/file/private/videos/501/raw/source.mp4",
         subtitleRawUrl: String = "/file/private/videos/501/raw/subtitles/zh.srt",
+        subtitleLanguage: String = "zh",
+        subtitleFormat: String = "srt",
     ): MediaPipelineBuildInput {
         return MediaPipelineBuildInput(
             videoId = 501,
@@ -175,9 +222,9 @@ class MediaPipelinePlanBuilderTest {
             outputPrefixUrl = "/file/public/videos/501/",
             subtitles = listOf(
                 MediaSubtitleInput(
-                    language = "zh",
+                    language = subtitleLanguage,
                     rawUrl = subtitleRawUrl,
-                    format = "srt",
+                    format = subtitleFormat,
                 )
             ),
         )

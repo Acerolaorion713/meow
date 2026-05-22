@@ -113,7 +113,8 @@ class MediaProtoMapperTest {
                         .setFinishedAt("2026-05-22T00:00:04Z")
                         .build()
                 )
-                .build()
+                .build(),
+            expectedPipelineId = "pipeline-501",
         )
 
         assertEquals("pipeline-501", request.pipelineId)
@@ -135,6 +136,19 @@ class MediaProtoMapperTest {
     }
 
     @Test
+    fun `get status response pipeline id mismatch throws`() {
+        assertFailsWith<MediaClientException> {
+            mapper.fromGetPipelineStatusResponse(
+                GetPipelineStatusResponse.newBuilder()
+                    .setPipelineId("pipeline-502")
+                    .setStatus("PIPELINE_STATUS_RUNNING")
+                    .build(),
+                expectedPipelineId = "pipeline-501",
+            )
+        }
+    }
+
+    @Test
     fun `maps list events request and response`() {
         val request = mapper.toListPipelineEventsRequest("pipeline-501")
         val events = mapper.fromListPipelineEventsResponse(
@@ -150,7 +164,8 @@ class MediaProtoMapperTest {
                         .setCreatedAt("2026-05-22T00:00:00Z")
                         .build()
                 )
-                .build()
+                .build(),
+            expectedPipelineId = "pipeline-501",
         )
 
         assertEquals("pipeline-501", request.pipelineId)
@@ -164,6 +179,25 @@ class MediaProtoMapperTest {
     }
 
     @Test
+    fun `list events response pipeline id mismatch throws`() {
+        assertFailsWith<MediaClientException> {
+            mapper.fromListPipelineEventsResponse(
+                ListPipelineEventsResponse.newBuilder()
+                    .addEvents(
+                        PipelineEventInfo.newBuilder()
+                            .setEventId("event-1")
+                            .setPipelineId("pipeline-502")
+                            .setEventType("stage_started")
+                            .setMessage("probe started")
+                            .build()
+                    )
+                    .build(),
+                expectedPipelineId = "pipeline-501",
+            )
+        }
+    }
+
+    @Test
     fun `maps cancel request and response`() {
         val request = mapper.toCancelPipelineRequest("pipeline-501")
         val result = mapper.fromCancelPipelineResponse(
@@ -172,13 +206,28 @@ class MediaProtoMapperTest {
                 .setAccepted(true)
                 .setStatus("PIPELINE_STATUS_CANCELED")
                 .setMessage("cancel accepted")
-                .build()
+                .build(),
+            expectedPipelineId = "pipeline-501",
         )
 
         assertEquals("pipeline-501", request.pipelineId)
         assertTrue(result.accepted)
         assertEquals(MediaPipelineStatus.CANCELED, result.status)
         assertEquals("cancel accepted", result.message)
+    }
+
+    @Test
+    fun `cancel response pipeline id mismatch throws`() {
+        assertFailsWith<MediaClientException> {
+            mapper.fromCancelPipelineResponse(
+                CancelPipelineResponse.newBuilder()
+                    .setPipelineId("pipeline-502")
+                    .setAccepted(true)
+                    .setStatus("PIPELINE_STATUS_CANCELED")
+                    .build(),
+                expectedPipelineId = "pipeline-501",
+            )
+        }
     }
 
     private fun command(): SubmitMediaPipelineCommand {

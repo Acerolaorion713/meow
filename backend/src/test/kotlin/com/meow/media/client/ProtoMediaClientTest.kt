@@ -242,6 +242,79 @@ class ProtoMediaClientTest {
     }
 
     @Test
+    fun `get status response pipeline id mismatch throws media client exception`() {
+        val client = ProtoMediaClient(
+            FakeTransport { request ->
+                MediaRpcResponse.newBuilder()
+                    .setRequestId(request.requestId)
+                    .setOk(true)
+                    .setGetPipelineStatus(
+                        GetPipelineStatusResponse.newBuilder()
+                            .setPipelineId("pipeline-502")
+                            .setStatus("PIPELINE_STATUS_RUNNING")
+                            .build()
+                    )
+                    .build()
+            }
+        )
+
+        assertFailsWith<MediaClientException> {
+            client.getPipelineStatus("pipeline-501")
+        }
+    }
+
+    @Test
+    fun `list events response pipeline id mismatch throws media client exception`() {
+        val client = ProtoMediaClient(
+            FakeTransport { request ->
+                MediaRpcResponse.newBuilder()
+                    .setRequestId(request.requestId)
+                    .setOk(true)
+                    .setListPipelineEvents(
+                        ListPipelineEventsResponse.newBuilder()
+                            .addEvents(
+                                PipelineEventInfo.newBuilder()
+                                    .setEventId("event-1")
+                                    .setPipelineId("pipeline-502")
+                                    .setEventType("stage_started")
+                                    .setMessage("probe started")
+                                    .build()
+                            )
+                            .build()
+                    )
+                    .build()
+            }
+        )
+
+        assertFailsWith<MediaClientException> {
+            client.listPipelineEvents("pipeline-501")
+        }
+    }
+
+    @Test
+    fun `cancel response pipeline id mismatch throws media client exception`() {
+        val client = ProtoMediaClient(
+            FakeTransport { request ->
+                MediaRpcResponse.newBuilder()
+                    .setRequestId(request.requestId)
+                    .setOk(true)
+                    .setCancelPipeline(
+                        CancelPipelineResponse.newBuilder()
+                            .setPipelineId("pipeline-502")
+                            .setAccepted(true)
+                            .setStatus("PIPELINE_STATUS_CANCELED")
+                            .build()
+                    )
+                    .build()
+            }
+        )
+
+        assertFailsWith<MediaClientException> {
+            client.cancelPipeline("pipeline-501")
+        }
+    }
+
+    @Test
     fun `rpc error response throws media client exception`() {
         val client = ProtoMediaClient(
             FakeTransport { request ->
