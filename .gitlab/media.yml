@@ -54,8 +54,8 @@ media:e2e:
     - python -m pip install --upgrade pip
     - pip install -r media/e2e/requirements.txt
   script:
-    - python media/e2e/media_oss_e2e.py --pg-host postgres --pg-port 5432 --pg-user postgres --pg-password postgres --timeout-seconds 300
-  timeout: 40m
+    - python media/e2e/media_oss_e2e.py --pg-host postgres --pg-port 5432 --pg-user postgres --pg-password postgres --timeout-seconds 180
+  timeout: 25m
   rules:
     # e2e 不自动跑，需要人工批准/点击后运行
     - when: manual

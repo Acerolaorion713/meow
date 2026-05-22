@@ -3,9 +3,11 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+FFMPEG_TIMEOUT_SECONDS = 120
+
 
 def ensure_ffmpeg() -> None:
-    subprocess.run(["ffmpeg", "-version"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run(["ffmpeg", "-version"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
 
 
 def generate_source_mp4(path: Path) -> None:
@@ -35,6 +37,7 @@ def generate_source_mp4(path: Path) -> None:
         check=True,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
+        timeout=FFMPEG_TIMEOUT_SECONDS,
     )
 
 

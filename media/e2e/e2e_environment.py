@@ -12,6 +12,9 @@ from pathlib import Path
 
 from e2e_keys import KeyMaterial, create_keypair
 
+PSQL_COMMAND_TIMEOUT_SECONDS = 120
+PSQL_SCHEMA_TIMEOUT_SECONDS = 300
+
 
 @dataclass(frozen=True)
 class PgArgs:
@@ -88,38 +91,46 @@ class EnvironmentManager:
     def _run_psql(self, database: str, sql: str) -> None:
         env = os.environ.copy()
         env["PGPASSWORD"] = self.pg.password
-        subprocess.run(
-            [
-                "psql",
-                "-h",
-                self.pg.host,
-                "-p",
-                str(self.pg.port),
-                "-U",
-                self.pg.user,
-                "-d",
-                database,
-                "-v",
-                "ON_ERROR_STOP=1",
-                "-c",
-                sql,
-            ],
-            check=True,
-            env=env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        try:
+            subprocess.run(
+                [
+                    "psql",
+                    "-h",
+                    self.pg.host,
+                    "-p",
+                    str(self.pg.port),
+                    "-U",
+                    self.pg.user,
+                    "-d",
+                    database,
+                    "-v",
+                    "ON_ERROR_STOP=1",
+                    "-c",
+                    sql,
+                ],
+                check=True,
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=PSQL_COMMAND_TIMEOUT_SECONDS,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(f"psql command timeout after {PSQL_COMMAND_TIMEOUT_SECONDS}s: database={database}") from exc
 
     def _apply_sql_file(self, database: str, path: Path) -> None:
         env = os.environ.copy()
         env["PGPASSWORD"] = self.pg.password
-        subprocess.run(
-            ["psql", "-h", self.pg.host, "-p", str(self.pg.port), "-U", self.pg.user, "-d", database, "-v", "ON_ERROR_STOP=1", "-f", str(path)],
-            check=True,
-            env=env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        try:
+            subprocess.run(
+                ["psql", "-h", self.pg.host, "-p", str(self.pg.port), "-U", self.pg.user, "-d", database, "-v", "ON_ERROR_STOP=1", "-f", str(path)],
+                check=True,
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=PSQL_SCHEMA_TIMEOUT_SECONDS,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(f"psql schema apply timeout after {PSQL_SCHEMA_TIMEOUT_SECONDS}s: database={database} file={path}") from exc
 
     def prepare_databases(self, env: RuntimeEnv) -> None:
         self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.main_db} WITH (FORCE)")
@@ -232,6 +243,19 @@ class EnvironmentManager:
                     pass
 
         if not keep_env:
-            self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.main_db} WITH (FORCE)")
-            self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.storage_db} WITH (FORCE)")
+            try:
+                self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.main_db} WITH (FORCE)")
+            except Exception as exc:
+                print(f"[WARN] drop db failed: {env.main_db}: {exc}")
+            try:
+                self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.storage_db} WITH (FORCE)")
+            except Exception as exc:
+                print(f"[WARN] drop db failed: {env.storage_db}: {exc}")
             shutil.rmtree(env.tmp_root, ignore_errors=True)
+
+    @staticmethod
+    def tail_log(path: Path, lines: int = 120) -> str:
+        if not path.exists():
+            return f"{path} not found"
+        content = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        return "\n".join(content[-lines:])

@@ -224,6 +224,14 @@ def main() -> int:
         print(f"media_stderr={env.media_stderr}")
         print(f"db_main={env.main_db}")
         print(f"db_storage={env.storage_db}")
+        print("=== backend.out tail ===")
+        print(mgr.tail_log(env.backend_stdout))
+        print("=== backend.err tail ===")
+        print(mgr.tail_log(env.backend_stderr))
+        print("=== media.out tail ===")
+        print(mgr.tail_log(env.media_stdout))
+        print("=== media.err tail ===")
+        print(mgr.tail_log(env.media_stderr))
         if pipeline_events:
             print("pipeline_events:")
             for line in pipeline_events[:40]:
