@@ -11,7 +11,6 @@ sealed interface CreateCommunityResult {
     data class Created(val communityId: Long) : CreateCommunityResult
     data object NameAlreadyExists : CreateCommunityResult
     data object SlugAlreadyExists : CreateCommunityResult
-    data object CreatorNotFound : CreateCommunityResult
     data object CommunityIdMissing : CreateCommunityResult
 }
 
@@ -23,8 +22,6 @@ class AddCommunityFollowCommand(
 sealed interface AddCommunityFollowResult {
     data object Succeeded : AddCommunityFollowResult
     data object AlreadyFollowed : AddCommunityFollowResult
-    data object CommunityNotFound : AddCommunityFollowResult
-    data object InvalidCommunityState : AddCommunityFollowResult
 }
 
 class RemoveCommunityFollowCommand(
@@ -35,7 +32,6 @@ class RemoveCommunityFollowCommand(
 sealed interface RemoveCommunityFollowResult {
     data object Succeeded : RemoveCommunityFollowResult
     data object NotFollowing : RemoveCommunityFollowResult
-    data object CommunityNotFound : RemoveCommunityFollowResult
 }
 
 fun DataTransaction.createCommunity(command: CreateCommunityCommand): CreateCommunityResult =

@@ -11,6 +11,10 @@ class FindCommunityDetailQuery(
     val communityId: Long,
 )
 
+class FindCommunityStateQuery(
+    val communityId: Long,
+)
+
 data class PageResult<T>(
     val page: Int,
     val size: Int,
@@ -53,6 +57,11 @@ data class CommunityDetail(
     val updatedAt: OffsetDateTime,
 )
 
+data class CommunityStateSnapshot(
+    val communityId: Long,
+    val status: String,
+)
+
 fun DataQuery.listCommunities(query: ListCommunitiesQuery): PageResult<CommunitySummary> {
     val normalizedPage = query.page.coerceAtLeast(1)
     val normalizedSize = query.size.coerceIn(1, 100)
@@ -83,6 +92,12 @@ fun DataQuery.findCommunityDetail(query: FindCommunityDetailQuery): CommunityDet
     val creator = identityReader.findUserById(community.createdBy)
     val followerCount = communityFollowReader.countFollowersByCommunityId(query.communityId)
     return communityAssembler.toCommunityDetail(community, creator, followerCount)
+}
+
+fun DataQuery.findCommunityState(query: FindCommunityStateQuery): CommunityStateSnapshot? {
+    val community = communityReader.findCommunityById(query.communityId) ?: return null
+    val communityId = community.id ?: return null
+    return CommunityStateSnapshot(communityId = communityId, status = community.status)
 }
 
 fun DataQuery.existsCommunitySlug(slug: String): Boolean = communityReader.existsCommunitySlug(slug)
