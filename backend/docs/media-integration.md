@@ -793,7 +793,40 @@ Credential test boundary:
 
 - ResourceService unit tests may mock `CredentialService`; those tests validate upload business state transitions, not RSA signing.
 - `CredentialServiceTest` covers real RS256 credential issuing and the credential purpose allowlist.
-- A later Python black-box media E2E under `backend/script/media-e2e` should cover the full ResourceService -> CredentialService -> `/file/**` PUT path. Existing OSS E2E continues to cover low-level write-token verification.
+- Python black-box Media E2E under `backend/script/media-e2e` covers the full ResourceService -> CredentialService -> `/file/**` PUT path. Existing OSS E2E continues to cover low-level write-token verification.
+
+## Python Media E2E
+
+`backend/script/media-e2e` is the standalone black-box Media E2E suite. It does not move or rename the existing OSS E2E under `backend/scripts/e2e`; OSS verifier and storage integrity coverage stays there.
+
+Supported modes:
+
+- `fake`: Windows-friendly real backend process and real HTTP APIs with backend `FakeMediaClient`.
+- `fake-uds`: Linux/WSL real `SocketMediaClient` over Unix Domain Socket to a Python fake media server using generated protobuf.
+- `real-media`: Linux/WSL real `media_service`, real `media.sock`, and real `/internal/file/**` media internal-token data plane.
+
+Media E2E authentication rules:
+
+- user access tokens come from `POST /api/auth/login`;
+- Resource writeTokens come from `POST /api/resources/upload-sessions`;
+- Python does not hand-sign user JWTs or OSS writeTokens in the Media main path;
+- `/file/**` PUT uses `Authorization: Bearer <writeToken>` returned by Resource API;
+- `/internal/file/**` is exercised by real `media_service` in `real-media`, not by Python as a substitute.
+
+Example commands:
+
+```powershell
+python backend/script/media-e2e/run_e2e.py --mode fake --platform windows --start-db --start-backend
+```
+
+```bash
+python backend/script/media-e2e/run_e2e.py --mode fake-uds --platform linux --start-db --start-backend
+python backend/script/media-e2e/run_e2e.py --mode real-media --platform linux --start-db --start-backend --media-socket /tmp/meow-media.sock --fixture-video backend/script/media-e2e/fixtures/tiny.mp4
+```
+
+`--start-db` recreates e2e PostgreSQL databases and applies schemas; it does not start a PostgreSQL daemon because this repository currently has no docker compose file. The database must already be reachable by `psql`.
+
+The suite validates create upload session -> real `/file/**` PUT -> complete -> review approve -> sync -> workspace READY. It also covers key negative checks: non-owner upload session creation, invalid `Authorization` on public workspace, non-admin approve, and non-admin sync.
 
 Stable URL and transaction safety:
 
