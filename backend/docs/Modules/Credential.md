@@ -38,7 +38,7 @@ SignedCredentialResponse(
 | --- | --- |
 | `action` | `oss:PutObject`, `oss:DeleteObject` |
 | `audience` | `meow-oss` |
-| `purpose` | `upload_source_video`, `upload_cover`, `media_output_write`, `e2e_oss_put`, `e2e_oss_delete` |
+| `purpose` | `upload_source_video`, `upload_subtitle`, `upload_cover`, `media_output_write`, `e2e_oss_put`, `e2e_oss_delete` |
 
 `subject` 应表达真实主体，例如：
 

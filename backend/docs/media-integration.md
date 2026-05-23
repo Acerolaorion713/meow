@@ -517,3 +517,257 @@ Future Workspace READY consumption must return only:
 - `video_tracks.vtt_url`.
 
 Workspace must not return `videos.source_url` or `video_tracks.raw_url` as playback/subtitle URLs.
+
+## 18. Current Minimal External Media Closure
+
+This section supersedes the older "remaining blockers" notes above for the current
+`feat/backend-media` implementation. The current scope is intentionally a minimal upload-to-playback
+business closure, not the full Resource, Workspace, Home, creator-center, or admin-console product surface.
+
+Implemented external APIs:
+
+- `POST /api/resources/upload-sessions`
+- `GET /api/resources/upload-sessions/{uploadSessionId}`
+- `POST /api/resources/upload-sessions/{uploadSessionId}/complete`
+- `POST /api/resources/upload-sessions/{uploadSessionId}/cancel`
+- `POST /api/tutorials/{tutorialId}/review/approve`
+- `GET /api/tutorials/{tutorialId}/workspace`
+- `GET /api/media/pipelines/{pipelineId}`
+- `POST /api/media/pipelines/{pipelineId}/sync`
+- `POST /api/media/pipelines/{pipelineId}/cancel`
+
+The upload data plane remains OSS `/file/**`. The Resource API is control plane only and must not stream
+object content.
+
+### Source video upload session
+
+`upload_source_video` accepts:
+
+```json
+{
+  "resourceType": "VIDEO",
+  "ownerType": "TUTORIAL",
+  "ownerId": 101,
+  "purpose": "upload_source_video",
+  "fileName": "source.mp4",
+  "contentType": "video/mp4",
+  "sizeBytes": 12345678,
+  "sha256": "..."
+}
+```
+
+Rules:
+
+- `ownerType = TUTORIAL`, `ownerId = tutorialId`.
+- The tutorial must exist.
+- The transaction finds `tutorials.primary_video_id`, finds an existing primary video, or creates a new
+  `videos` row with `role = PRIMARY`, `sort_order = 0`, and `status = CREATED`.
+- The tutorial is updated with `primary_video_id`.
+- The stable upload URL is `/file/private/videos/{videoId}/raw/source.{ext}`.
+- `resources.url` is unique and may be reused by later sessions.
+- `resource_upload_sessions.id` is unique. `resource_id` and `url` are not unique and are safe for retry,
+  expiration, and stable URL reuse.
+- The response returns `uploadSessionId`, `resourceId`, `uploadUrl`, `writeToken`, `expiresAt`, and
+  `writeTokenExpiresAt`. It does not return bucket/key.
+
+### Subtitle upload session
+
+`upload_subtitle` accepts:
+
+```json
+{
+  "resourceType": "SUBTITLE",
+  "ownerType": "VIDEO",
+  "ownerId": 501,
+  "purpose": "upload_subtitle",
+  "fileName": "zh.srt",
+  "contentType": "application/x-subrip",
+  "sizeBytes": 12345,
+  "sha256": "...",
+  "metadata": {
+    "language": "zh",
+    "format": "srt",
+    "label": "Chinese"
+  }
+}
+```
+
+Rules:
+
+- `ownerType = VIDEO`, `ownerId = videoId`.
+- The video must exist.
+- `metadata.language` is required and must match `[a-zA-Z0-9_-]+`.
+- The current minimal closure only creates or reuses `kind = SUBTITLE`.
+- The upload URL is `/file/private/videos/{videoId}/raw/subtitles/{language}.{format}`.
+- The matching `video_tracks` row remains `CREATED` until complete.
+
+### Complete upload session
+
+`complete` performs OSS HEAD through `StorageHeadClient` outside DataGateway. DataGateway receives only
+the HEAD result and performs database writes in one content transaction.
+
+`upload_source_video` complete writes:
+
+- `resource_upload_sessions.status = COMPLETED`
+- `resource_upload_sessions.completed_at = now`
+- `resources.status = READY`
+- `resources.size_bytes`, `resources.sha256`, `resources.content_type`
+- `videos.source_url = session.url`
+- `videos.status = UPLOADED`
+
+It does not set `videos.status = READY` and does not write `playback_url`.
+
+`upload_subtitle` complete writes:
+
+- `resource_upload_sessions.status = COMPLETED`
+- `resource_upload_sessions.completed_at = now`
+- `resources.status = READY`
+- `resources.size_bytes`, `resources.sha256`, `resources.content_type`
+- `video_tracks.raw_url = session.url`
+- `video_tracks.status = UPLOADED`
+
+It does not set `video_tracks.status = READY` and does not write `vtt_url`.
+
+Validation errors use explicit conflict-style codes:
+
+- Missing session: `40400`
+- Forbidden session access: `40300`
+- Expired session: `40930`
+- Non-`CREATED` session: `40931`
+- Missing object or content type verification failure: `40932`
+- Size mismatch: `40934`
+- SHA-256 mismatch: `40935`
+- Invalid purpose/type/owner combination: `40002`
+
+### Review approve trigger
+
+`POST /api/tutorials/{tutorialId}/review/approve` is the minimal business trigger for Media submit.
+
+Rules:
+
+- Requires `ADMIN` role in the current minimal implementation.
+- The tutorial must exist and have a primary video.
+- The primary video must be `UPLOADED`.
+- The service writes a `tutorial_review_records` row with `action = APPROVE`.
+- The service updates `tutorials.review_status = APPROVED`.
+- Then it calls `MediaOrchestrationService.submitForVideo(primaryVideoId, reviewerId, reviewRecordId)`.
+- If Media submit fails, the review approval transaction is not rolled back.
+- Existing active pipeline conflicts are surfaced as conflict errors for API mapping.
+
+### Workspace consumption
+
+`GET /api/tutorials/{tutorialId}/workspace` is a minimal playback DTO, not the complete future Workspace DTO.
+
+Rules:
+
+- `READY` returns `playbackUrl = videos.playback_url`, `posterUrl = videos.poster_url`, and ready subtitle tracks.
+- `CREATED`, `UPLOADED`, `PROCESSING`, and `FAILED` return null playback/poster URLs and no tracks.
+- The response never includes `videos.source_url`.
+- The response never includes `video_tracks.raw_url`.
+- Tracks include only `kind = SUBTITLE`, `status = READY`, and nonblank `vtt_url`.
+- Non-SUBTITLE tracks such as `CAPTION` are not exposed by this minimal Workspace response.
+
+### Media management endpoints
+
+The `/api/media/pipelines/**` endpoints are admin-only management/debug endpoints:
+
+- `GET /api/media/pipelines/{pipelineId}` reads the DB snapshot through DataGateway.
+- `POST /api/media/pipelines/{pipelineId}/sync` calls `MediaOrchestrationService.syncPipeline`.
+- `POST /api/media/pipelines/{pipelineId}/cancel` calls `MediaOrchestrationService.cancelPipeline`.
+
+They are not ordinary frontend playback APIs.
+
+### State protection
+
+The DataGateway transaction path now rejects a second active pipeline for the same video.
+
+Active statuses:
+
+- `CREATED`
+- `QUEUED`
+- `RUNNING`
+
+Terminal statuses do not block a new pipeline:
+
+- `SUCCEEDED`
+- `FAILED`
+- `CANCELED`
+
+Subtitle handling is restricted to `kind = SUBTITLE`:
+
+- submit only includes uploaded SUBTITLE tracks with nonblank `raw_url`.
+- processing updates only SUBTITLE tracks.
+- completion counts and marks ready only SUBTITLE tracks.
+- failed track updates only SUBTITLE tracks.
+- Workspace returns only ready SUBTITLE tracks with `vtt_url`.
+
+### DataGateway boundary
+
+The current implementation keeps the boundary:
+
+- Controller -> Application Service -> DataGateway -> Mapper -> Database.
+- DataGateway only performs database work.
+- DataGateway does not call OSS, Media, JWT, HTTP, or external systems.
+- ResourceService owns upload control plane and OSS HEAD.
+- MediaOrchestrationService owns Media submit, sync, and cancel.
+- Workspace service owns playback DTO aggregation.
+- OSS owns `/file/**` data plane.
+
+### Fake and real E2E
+
+`MediaUploadToWorkspaceE2ETest` covers the main service closure with fake dependencies:
+
+1. Create source video upload session.
+2. Fake OSS HEAD object metadata.
+3. Complete upload session.
+4. Assert `videos.status = UPLOADED`.
+5. Review approve.
+6. Assert Media pipeline submission path.
+7. Fake Media returns `SUCCEEDED`.
+8. Sync pipeline.
+9. Assert `videos.status = READY`, `playback_url`, `poster_url`, and output `resources`.
+10. Read Workspace and assert playable URLs are returned without source/raw URLs.
+
+Real Linux Media E2E is intentionally not enabled by default. It still requires:
+
+- Linux or WSL.
+- `MEOW_MEDIA_E2E_ENABLED=true`.
+- a running real `media_service`.
+- a reachable `media.sock`.
+- working `/internal/file/**` read/write and internal auth.
+- a tiny real video fixture.
+
+Windows and ordinary CI runs must skip real Media E2E.
+
+### Configuration
+
+Default local and CI behavior remains:
+
+```yaml
+meow:
+  media:
+    enabled: false
+    sync:
+      enabled: false
+```
+
+Real Media validation must set:
+
+```text
+MEOW_MEDIA_ENABLED=true
+MEOW_MEDIA_SYNC_ENABLED=true
+```
+
+The application now fails fast if `meow.media.sync.enabled=true` while `meow.media.enabled=false`.
+
+### Explicit non-goals in this closure
+
+Not complete in this minimal round:
+
+- Full Resource API: `GET /api/resources/{resourceId}`, access-url, delete.
+- Full Workspace DTO: progress, comments, likes, saves, viewer state, markdown/source URLs.
+- Home API.
+- Comments, likes, saves, follows.
+- Full creator center.
+- Full admin console.
+- Any protobuf wire contract changes.
