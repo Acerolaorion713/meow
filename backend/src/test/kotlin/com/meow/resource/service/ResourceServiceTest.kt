@@ -195,13 +195,19 @@ class ResourceServiceTest {
         `when`(storageHeadClient.head(first.uploadUrl)).thenReturn(StorageObjectHead(100, "abc", "video/mp4"))
         resourceService.completeUploadSession(first.uploadSessionId)
 
-        val second = resourceService.createUploadSession(sourceRequest(ids.tutorialId, sizeBytes = 100, sha256 = "abc"))
+        val second = resourceService.createUploadSession(sourceRequest(ids.tutorialId, sizeBytes = 200, sha256 = "new-sha"))
 
         assertThat(second.uploadUrl).isEqualTo(first.uploadUrl)
         assertThat(second.resourceId).isEqualTo(first.resourceId)
         assertThat(resourcesMapper.countByUrl(first.uploadUrl)).isEqualTo(1)
         assertThat(uploadSessionsMapper.countByUrl(first.uploadUrl)).isEqualTo(2)
-        assertThat(resourcesMapper.findByUrl(first.uploadUrl)?.status).isEqualTo("READY")
+        val resource = resourcesMapper.findByUrl(first.uploadUrl)
+        assertThat(resource?.status).isEqualTo("READY")
+        assertThat(resource?.sizeBytes).isEqualTo(100)
+        assertThat(resource?.sha256).isEqualTo("abc")
+        assertThat(resource?.contentType).isEqualTo("video/mp4")
+        assertThat(uploadSessionsMapper.findById(second.uploadSessionId)?.sizeBytes).isEqualTo(200)
+        assertThat(uploadSessionsMapper.findById(second.uploadSessionId)?.sha256).isEqualTo("new-sha")
     }
 
     @Test

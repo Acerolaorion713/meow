@@ -186,6 +186,18 @@ class MediaUploadToWorkspaceApiE2ETest {
             .andExpect(jsonPath("$.code").value(40300))
     }
 
+    @Test
+    fun publicWorkspaceShouldRejectInvalidAuthorizationInsteadOfFallingBackToAnonymous() {
+        val ids = seedTutorial()
+
+        mockMvc.perform(
+            get("/api/tutorials/${ids.tutorialId}/workspace")
+                .header("Authorization", "Bearer invalid-token"),
+        )
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(401))
+    }
+
     private fun seedTutorial(): SeedIds {
         val unique = System.nanoTime().toString()
         val author = authTestDataFactory.createUserWithPassword("api_author_$unique", "Author", "api_author_$unique@test.com", "123456")

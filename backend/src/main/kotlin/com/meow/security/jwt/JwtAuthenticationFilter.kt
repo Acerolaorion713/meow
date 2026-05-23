@@ -19,7 +19,16 @@ class JwtAuthenticationFilter(private val jwtTokenProvider: JwtTokenProvider) : 
         response: HttpServletResponse,
         filterChain: FilterChain,
     ) {
-        val token = jwtTokenProvider.resolveToken(request.getHeader("Authorization"))
+        if (isStorageDataPlane(request)) {
+            filterChain.doFilter(request, response)
+            return
+        }
+        val authorization = request.getHeader("Authorization")
+        val token = jwtTokenProvider.resolveToken(authorization)
+        if (!authorization.isNullOrBlank() && token == null) {
+            rejectInvalidToken(response)
+            return
+        }
         if (token != null && SecurityContextHolder.getContext().authentication == null) {
             try {
                 val claims = jwtTokenProvider.parseClaims(token)
@@ -39,10 +48,24 @@ class JwtAuthenticationFilter(private val jwtTokenProvider: JwtTokenProvider) : 
                         SecurityContextHolder.getContext().authentication = authentication
                     }
                 }
-            } catch (_: BusinessException) {
+            } catch (ex: BusinessException) {
                 SecurityContextHolder.clearContext()
+                rejectInvalidToken(response, ex)
+                return
             }
         }
         filterChain.doFilter(request, response)
+    }
+
+    private fun isStorageDataPlane(request: HttpServletRequest): Boolean {
+        val path = request.requestURI ?: return false
+        return path.startsWith("/file/") || path.startsWith("/internal/file/")
+    }
+
+    private fun rejectInvalidToken(response: HttpServletResponse, ex: BusinessException? = null) {
+        val message = ex?.message ?: "unauthorized"
+        response.status = HttpServletResponse.SC_UNAUTHORIZED
+        response.contentType = "application/json;charset=UTF-8"
+        response.writer.write("""{"code":401,"message":"$message","data":null}""")
     }
 }
