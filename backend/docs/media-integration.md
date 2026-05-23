@@ -422,9 +422,10 @@ Media orchestration now uses DataGateway-backed ports for API service persistenc
   - `pipeline.sourceUrl == video.sourceUrl`.
   - `pipeline.outputPrefixUrl == /file/public/videos/{videoId}/`.
   - `playbackUrl`, `posterUrl`, every subtitle `vttUrl`, and every `outputResource.url` are under `pipeline.outputPrefixUrl`.
+  - `outputResources` must include at least `playbackUrl`, `posterUrl`, and every subtitle `vttUrl`. Extra output resources are allowed.
   - `command.tracks = emptyList()` is valid.
   - Non-empty `command.tracks` must have unique languages, and every language must map to an existing `video_track` in `UPLOADED`, `PROCESSING`, or `READY`.
-- If the URL prefix is wrong, a subtitle language is missing, or a track cannot be marked READY,
+- If the URL prefix is wrong, a required output resource is missing, a subtitle language is missing, or a track cannot be marked READY,
   `completeMediaPipeline` returns `InvalidPipelineState` and does not commit `media_pipelines.status = SUCCEEDED`.
 - `media_pipelines.submitted_by` is NOT NULL, so orchestration submit commands require non-null `submittedBy`. Retries should reuse the persisted `media_pipelines.submitted_by`.
 - HLS master, poster, and VTT outputs are registered as `resources`; HLS segments are not registered one by one.
