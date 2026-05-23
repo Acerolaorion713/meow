@@ -1,6 +1,6 @@
 # Media E2E
 
-`backend/script/media-e2e` is the Python black-box E2E suite for the Media upload-to-workspace closure. It is intentionally separate from `backend/scripts/e2e`, which remains the OSS data-plane E2E suite.
+`backend/scripts/media-e2e` is the Python black-box E2E suite for the Media upload-to-workspace closure. It is intentionally separate from `backend/scripts/e2e`, which remains the OSS data-plane E2E suite.
 
 ## Coverage
 
@@ -35,20 +35,20 @@ python -m pip install -r backend/scripts/e2e/requirements.txt
 Windows fake:
 
 ```powershell
-python backend/script/media-e2e/run_e2e.py --mode fake --platform windows --start-db --start-backend --pg-user postgres --pg-password <password>
+python backend/scripts/media-e2e/run_e2e.py --mode fake --platform windows --start-db --start-backend --pg-user postgres --pg-password <password>
 ```
 
 WSL/Linux fake UDS:
 
 ```bash
-python backend/script/media-e2e/run_e2e.py --mode fake-uds --platform linux --start-db --start-backend --pg-user postgres --pg-password "$PGPASSWORD"
+python backend/scripts/media-e2e/run_e2e.py --mode fake-uds --platform linux --start-db --start-backend --pg-user postgres --pg-password "$PGPASSWORD"
 ```
 
 WSL/Linux real media:
 
 ```bash
-python backend/script/media-e2e/fixtures/generate_tiny_video.py backend/script/media-e2e/fixtures/tiny.mp4
-python backend/script/media-e2e/run_e2e.py --mode real-media --platform linux --start-db --start-backend --media-socket /tmp/meow-media.sock --fixture-video backend/script/media-e2e/fixtures/tiny.mp4 --pg-user postgres --pg-password "$PGPASSWORD"
+python backend/scripts/media-e2e/fixtures/generate_tiny_video.py backend/scripts/media-e2e/fixtures/tiny.mp4
+python backend/scripts/media-e2e/run_e2e.py --mode real-media --platform linux --start-db --start-backend --media-socket /tmp/meow-media.sock --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4 --pg-user postgres --pg-password "$PGPASSWORD"
 ```
 
 Wrapper scripts are also provided:

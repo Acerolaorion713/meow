@@ -88,7 +88,7 @@ def parse_args() -> argparse.Namespace:
 def build_config(args: argparse.Namespace) -> E2eConfig:
     repo_root = locate_repo_root()
     backend_dir = repo_root / "backend"
-    media_e2e_dir = backend_dir / "script/media-e2e"
+    media_e2e_dir = backend_dir / "scripts/media-e2e"
     fixture_subtitle = Path(args.fixture_subtitle).resolve() if args.fixture_subtitle else media_e2e_dir / "fixtures/zh.srt"
     fixture_video = Path(args.fixture_video).resolve() if args.fixture_video else None
     media_socket = Path(args.media_socket).resolve() if args.media_socket else None

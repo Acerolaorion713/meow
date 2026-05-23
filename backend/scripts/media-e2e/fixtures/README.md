@@ -5,7 +5,7 @@
 `tiny.mp4` is intentionally not committed. For real-media mode, generate it locally:
 
 ```bash
-python backend/script/media-e2e/fixtures/generate_tiny_video.py backend/script/media-e2e/fixtures/tiny.mp4
+python backend/scripts/media-e2e/fixtures/generate_tiny_video.py backend/scripts/media-e2e/fixtures/tiny.mp4
 ```
 
 The generator requires `ffmpeg`. Fake mode does not require a real video file and uses a small byte payload when `--fixture-video` is omitted.
