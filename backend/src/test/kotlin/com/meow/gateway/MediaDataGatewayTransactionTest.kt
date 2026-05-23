@@ -278,21 +278,61 @@ class MediaDataGatewayTransactionTest {
     }
 
     @Test
+    fun completeMediaPipelineShouldRejectMissingRequiredOutputResources() {
+        val ids = seedMedia(videoStatus = "UPLOADED")
+        videoTracksMapper.insert(VideoTracks(videoId = ids.videoId, language = "zh", kind = "SUBTITLE", rawUrl = "/file/private/videos/${ids.videoId}/zh.srt", status = "PROCESSING"))
+        dataGateway.transaction.createMediaPipeline(createCommand(ids, "pipeline-missing-resource"))
+        dataGateway.transaction.markMediaPipelineQueued(MarkMediaPipelineQueuedCommand("pipeline-missing-resource"))
+        val playbackUrl = "/file/public/videos/${ids.videoId}/hls/master.m3u8"
+        val posterUrl = "/file/public/videos/${ids.videoId}/poster/cover.jpg"
+        val vttUrl = "/file/public/videos/${ids.videoId}/subtitles/zh.vtt"
+
+        val missingPoster = dataGateway.transaction.completeMediaPipeline(
+            completeCommand(ids, "pipeline-missing-resource").copy(
+                tracks = listOf(CompleteMediaTrackOutput("zh", vttUrl)),
+                outputResources = listOf(
+                    UpsertMediaOutputResourceCommand(playbackUrl, "HLS_PLAYLIST", ownerId = ids.videoId, contentType = "application/vnd.apple.mpegurl", createdBy = ids.userId),
+                    UpsertMediaOutputResourceCommand(vttUrl, "SUBTITLE", ownerId = ids.videoId, contentType = "text/vtt", createdBy = ids.userId),
+                ),
+            )
+        )
+        val missingVtt = dataGateway.transaction.completeMediaPipeline(
+            completeCommand(ids, "pipeline-missing-resource").copy(
+                tracks = listOf(CompleteMediaTrackOutput("zh", vttUrl)),
+                outputResources = listOf(
+                    UpsertMediaOutputResourceCommand(playbackUrl, "HLS_PLAYLIST", ownerId = ids.videoId, contentType = "application/vnd.apple.mpegurl", createdBy = ids.userId),
+                    UpsertMediaOutputResourceCommand(posterUrl, "IMAGE", ownerId = ids.videoId, contentType = "image/jpeg", createdBy = ids.userId),
+                ),
+            )
+        )
+
+        assertThat(listOf(missingPoster, missingVtt)).containsOnly(CompleteMediaPipelineResult.InvalidPipelineState)
+        assertThat(videosMapper.findById(ids.videoId)?.status).isEqualTo("UPLOADED")
+        assertThat(videoTracksMapper.listByVideoId(ids.videoId).single().status).isEqualTo("PROCESSING")
+        assertThat(mediaPipelinesMapper.findByPipelineId("pipeline-missing-resource")?.status).isEqualTo("QUEUED")
+        assertThat(resourcesMapper.findByUrl(playbackUrl)).isNull()
+        assertThat(resourcesMapper.findByUrl(posterUrl)).isNull()
+        assertThat(resourcesMapper.findByUrl(vttUrl)).isNull()
+    }
+
+    @Test
     fun completeMediaPipelineShouldUpsertResourceByUrlWithoutOverwritingCreatedBy() {
         val ids = seedMedia(videoStatus = "UPLOADED")
         dataGateway.transaction.createMediaPipeline(createCommand(ids, "pipeline-upsert"))
         dataGateway.transaction.markMediaPipelineQueued(MarkMediaPipelineQueuedCommand("pipeline-upsert"))
         val resourceUrl = "/file/public/videos/${ids.videoId}/hls/master.m3u8"
+        val posterUrl = "/file/public/videos/${ids.videoId}/poster/cover.jpg"
 
         val first = dataGateway.transaction.completeMediaPipeline(
             CompleteMediaPipelineCommand(
                 pipelineId = "pipeline-upsert",
                 videoId = ids.videoId,
                 playbackUrl = resourceUrl,
-                posterUrl = "/file/public/videos/${ids.videoId}/poster/cover.jpg",
+                posterUrl = posterUrl,
                 tracks = emptyList(),
                 outputResources = listOf(
                     UpsertMediaOutputResourceCommand(resourceUrl, "HLS_PLAYLIST", ownerId = ids.videoId, contentType = "application/vnd.apple.mpegurl", createdBy = ids.userId),
+                    UpsertMediaOutputResourceCommand(posterUrl, "IMAGE", ownerId = ids.videoId, contentType = "image/jpeg", createdBy = ids.userId),
                 ),
             )
         )
@@ -301,10 +341,11 @@ class MediaDataGatewayTransactionTest {
                 pipelineId = "pipeline-upsert",
                 videoId = ids.videoId,
                 playbackUrl = resourceUrl,
-                posterUrl = "/file/public/videos/${ids.videoId}/poster/cover.jpg",
+                posterUrl = posterUrl,
                 tracks = emptyList(),
                 outputResources = listOf(
                     UpsertMediaOutputResourceCommand(resourceUrl, "HLS_PLAYLIST", ownerId = ids.videoId, contentType = "application/x-mpegURL", createdBy = ids.userId + 1),
+                    UpsertMediaOutputResourceCommand(posterUrl, "IMAGE", ownerId = ids.videoId, contentType = "image/jpeg", createdBy = ids.userId + 1),
                 ),
             )
         )

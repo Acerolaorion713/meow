@@ -193,6 +193,15 @@ class MediaTxExecutor(
         ) {
             return@inTransactionWithStatus CompleteMediaPipelineResult.InvalidPipelineState
         }
+        val requiredResourceUrls = buildSet {
+            add(command.playbackUrl)
+            add(command.posterUrl)
+            command.tracks.forEach { add(it.vttUrl) }
+        }
+        val outputResourceUrls = command.outputResources.map { it.url }.toSet()
+        if (!outputResourceUrls.containsAll(requiredResourceUrls)) {
+            return@inTransactionWithStatus CompleteMediaPipelineResult.InvalidPipelineState
+        }
         if (command.tracks.isNotEmpty()) {
             val languages = command.tracks.map { it.language }
             val distinctLanguages = languages.distinct()
