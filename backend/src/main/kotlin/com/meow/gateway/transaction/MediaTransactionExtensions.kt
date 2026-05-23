@@ -13,6 +13,7 @@ data class CreateMediaPipelineCommand(
 sealed interface CreateMediaPipelineResult {
     data object Created : CreateMediaPipelineResult
     data object AlreadyExists : CreateMediaPipelineResult
+    data object ActivePipelineExists : CreateMediaPipelineResult
     data object VideoNotFound : CreateMediaPipelineResult
     data object InvalidVideoState : CreateMediaPipelineResult
 }

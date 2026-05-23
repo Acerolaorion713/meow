@@ -23,6 +23,7 @@ class DataGatewayMediaTrackPort(
                 id = it.id,
                 videoId = it.videoId,
                 language = it.language,
+                kind = it.kind,
                 rawUrl = it.rawUrl.orEmpty(),
                 vttUrl = it.vttUrl,
                 status = it.status,

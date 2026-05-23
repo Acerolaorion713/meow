@@ -14,6 +14,7 @@ data class MediaTrackSnapshot(
     val id: Long?,
     val videoId: Long,
     val language: String,
+    val kind: String = "SUBTITLE",
     val rawUrl: String,
     val vttUrl: String? = null,
     val status: String,

@@ -14,6 +14,13 @@ interface VideoTracksMapper {
     @Select("SELECT id, video_id, language, label, kind, is_default, raw_url, raw_uploaded_at, vtt_url, vtt_updated_at, status, created_at, updated_at FROM video_tracks WHERE id = #{id} LIMIT 1")
     fun findById(id: Long): VideoTracks?
 
+    @Select("SELECT id, video_id, language, label, kind, is_default, raw_url, raw_uploaded_at, vtt_url, vtt_updated_at, status, created_at, updated_at FROM video_tracks WHERE video_id = #{videoId} AND language = #{language} AND kind = #{kind} LIMIT 1")
+    fun findByVideoLanguageKind(
+        @Param("videoId") videoId: Long,
+        @Param("language") language: String,
+        @Param("kind") kind: String,
+    ): VideoTracks?
+
     @Insert("INSERT INTO video_tracks (video_id, language, label, kind, is_default, raw_url, status) VALUES (#{videoId}, #{language}, #{label}, #{kind}, #{isDefault}, #{rawUrl}, #{status})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     fun insert(entity: VideoTracks): Int
@@ -28,6 +35,7 @@ interface VideoTracksMapper {
         SET status = 'PROCESSING', updated_at = #{now}
         WHERE video_id = #{videoId}
           AND status = 'UPLOADED'
+          AND kind = 'SUBTITLE'
           AND language IN
           <foreach collection="languages" item="language" open="(" separator="," close=")">
             #{language}
@@ -47,6 +55,7 @@ interface VideoTracksMapper {
         SELECT COUNT(1)
         FROM video_tracks
         WHERE video_id = #{videoId}
+          AND kind = 'SUBTITLE'
           AND status IN ('UPLOADED', 'PROCESSING', 'READY')
           AND language IN
           <foreach collection="languages" item="language" open="(" separator="," close=")">
@@ -55,7 +64,7 @@ interface VideoTracksMapper {
         </script>
         """
     )
-    fun countReadyableTracks(
+    fun countReadyableSubtitleTracks(
         @Param("videoId") videoId: Long,
         @Param("languages") languages: List<String>,
     ): Int
@@ -64,10 +73,10 @@ interface VideoTracksMapper {
         """
         UPDATE video_tracks
         SET vtt_url = #{vttUrl}, status = 'READY', vtt_updated_at = #{now}, updated_at = #{now}
-        WHERE video_id = #{videoId} AND language = #{language} AND status IN ('UPLOADED', 'PROCESSING', 'READY')
+        WHERE video_id = #{videoId} AND language = #{language} AND kind = 'SUBTITLE' AND status IN ('UPLOADED', 'PROCESSING', 'READY')
         """
     )
-    fun markReady(
+    fun markSubtitleReady(
         @Param("videoId") videoId: Long,
         @Param("language") language: String,
         @Param("vttUrl") vttUrl: String,
@@ -78,11 +87,25 @@ interface VideoTracksMapper {
         """
         UPDATE video_tracks
         SET status = 'FAILED', updated_at = #{now}
-        WHERE video_id = #{videoId} AND status IN ('UPLOADED', 'PROCESSING', 'FAILED')
+        WHERE video_id = #{videoId} AND kind = 'SUBTITLE' AND status IN ('UPLOADED', 'PROCESSING', 'FAILED')
         """
     )
     fun markFailedByVideoId(
         @Param("videoId") videoId: Long,
+        @Param("now") now: OffsetDateTime,
+    ): Int
+
+    @Update(
+        """
+        UPDATE video_tracks
+        SET raw_url = #{rawUrl}, raw_uploaded_at = #{now}, status = 'UPLOADED', updated_at = #{now}
+        WHERE video_id = #{videoId} AND language = #{language} AND kind = 'SUBTITLE'
+        """
+    )
+    fun markSubtitleRawUploaded(
+        @Param("videoId") videoId: Long,
+        @Param("language") language: String,
+        @Param("rawUrl") rawUrl: String,
         @Param("now") now: OffsetDateTime,
     ): Int
 }

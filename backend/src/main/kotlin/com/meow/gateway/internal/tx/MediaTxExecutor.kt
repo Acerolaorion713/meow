@@ -55,6 +55,9 @@ class MediaTxExecutor(
         if (mediaPipelinesMapper.countByPipelineId(command.pipelineId) > 0) {
             return@inTransaction CreateMediaPipelineResult.AlreadyExists
         }
+        if (mediaPipelinesMapper.countActiveByVideoId(command.videoId) > 0) {
+            return@inTransaction CreateMediaPipelineResult.ActivePipelineExists
+        }
         val video = videosMapper.findById(command.videoId)
             ?: return@inTransaction CreateMediaPipelineResult.VideoNotFound
         if (video.status != STATUS_UPLOADED) {
@@ -164,7 +167,7 @@ class MediaTxExecutor(
     }
 
     fun markMediaTrackReady(command: MarkMediaTrackReadyCommand): MarkMediaTrackReadyResult = inTransaction {
-        val updated = videoTracksMapper.markReady(command.videoId, command.language, command.vttUrl, now())
+        val updated = videoTracksMapper.markSubtitleReady(command.videoId, command.language, command.vttUrl, now())
         if (updated > 0) MarkMediaTrackReadyResult.Succeeded else MarkMediaTrackReadyResult.NotFoundOrInvalidState
     }
 
@@ -206,7 +209,7 @@ class MediaTxExecutor(
             val languages = command.tracks.map { it.language }
             val distinctLanguages = languages.distinct()
             if (distinctLanguages.size != languages.size ||
-                videoTracksMapper.countReadyableTracks(command.videoId, distinctLanguages) != distinctLanguages.size
+            videoTracksMapper.countReadyableSubtitleTracks(command.videoId, distinctLanguages) != distinctLanguages.size
             ) {
                 return@inTransactionWithStatus CompleteMediaPipelineResult.InvalidPipelineState
             }
@@ -215,7 +218,7 @@ class MediaTxExecutor(
         command.outputResources.forEach { upsertResource(it.toEntity()) }
         videosMapper.markReady(command.videoId, command.playbackUrl, command.posterUrl, now)
         command.tracks.forEach { track ->
-            val updated = videoTracksMapper.markReady(command.videoId, track.language, track.vttUrl, now)
+            val updated = videoTracksMapper.markSubtitleReady(command.videoId, track.language, track.vttUrl, now)
             if (updated <= 0) {
                 transactionStatus.setRollbackOnly()
                 return@inTransactionWithStatus CompleteMediaPipelineResult.InvalidPipelineState

@@ -156,12 +156,12 @@ class MediaOrchestrationServiceImpl(
 
     private fun uploadedSubtitleInputs(videoId: Long): List<MediaTrackSnapshot> {
         return trackPort.findByVideoId(videoId)
-            .filter { it.status == STATUS_UPLOADED && it.rawUrl.isNotBlank() }
+            .filter { it.kind == KIND_SUBTITLE && it.status == STATUS_UPLOADED && it.rawUrl.isNotBlank() }
     }
 
     private fun outputTracks(videoId: Long): List<MediaTrackSnapshot> {
         return trackPort.findByVideoId(videoId)
-            .filter { it.rawUrl.isNotBlank() && it.status in OUTPUT_TRACK_STATUSES }
+            .filter { it.kind == KIND_SUBTITLE && it.rawUrl.isNotBlank() && it.status in OUTPUT_TRACK_STATUSES }
     }
 
     private fun completeSucceededPipeline(
@@ -242,6 +242,7 @@ class MediaOrchestrationServiceImpl(
         const val STATUS_CANCELED = "CANCELED"
         const val STATUS_READY = "READY"
         const val STATUS_UPLOADED = "UPLOADED"
+        const val KIND_SUBTITLE = "SUBTITLE"
 
         val OUTPUT_TRACK_STATUSES = setOf(STATUS_UPLOADED, "PROCESSING")
     }

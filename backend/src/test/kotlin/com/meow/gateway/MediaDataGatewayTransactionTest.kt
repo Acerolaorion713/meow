@@ -76,6 +76,50 @@ class MediaDataGatewayTransactionTest {
     }
 
     @Test
+    fun createMediaPipelineShouldRejectSecondActivePipelineForSameVideo() {
+        listOf("CREATED", "QUEUED", "RUNNING").forEach { activeStatus ->
+            val ids = seedMedia(videoStatus = "UPLOADED")
+            val pipelineId = "pipeline-active-${activeStatus.lowercase()}-${ids.videoId}"
+            assertThat(dataGateway.transaction.createMediaPipeline(createCommand(ids, pipelineId)))
+                .isEqualTo(CreateMediaPipelineResult.Created)
+            when (activeStatus) {
+                "QUEUED" -> dataGateway.transaction.markMediaPipelineQueued(MarkMediaPipelineQueuedCommand(pipelineId))
+                "RUNNING" -> {
+                    dataGateway.transaction.markMediaPipelineQueued(MarkMediaPipelineQueuedCommand(pipelineId))
+                    dataGateway.transaction.markMediaPipelineRunning(MarkMediaPipelineRunningCommand(pipelineId))
+                }
+            }
+
+            val second = dataGateway.transaction.createMediaPipeline(createCommand(ids, "$pipelineId-second"))
+
+            assertThat(second).isEqualTo(CreateMediaPipelineResult.ActivePipelineExists)
+        }
+    }
+
+    @Test
+    fun createMediaPipelineShouldAllowNewPipelineAfterTerminalState() {
+        listOf("SUCCEEDED", "FAILED", "CANCELED").forEach { terminal ->
+            val ids = seedMedia(videoStatus = "UPLOADED")
+            val pipelineId = "pipeline-terminal-${terminal.lowercase()}-${ids.videoId}"
+            dataGateway.transaction.createMediaPipeline(createCommand(ids, pipelineId))
+            when (terminal) {
+                "SUCCEEDED" -> {
+                    dataGateway.transaction.markMediaPipelineQueued(MarkMediaPipelineQueuedCommand(pipelineId))
+                    assertThat(dataGateway.transaction.completeMediaPipeline(completeCommand(ids, pipelineId)))
+                        .isEqualTo(CompleteMediaPipelineResult.Succeeded)
+                    videosMapper.markSourceUploaded(ids.videoId, ids.sourceUrl, java.time.OffsetDateTime.now())
+                }
+                "FAILED" -> dataGateway.transaction.markMediaPipelineFailed(MarkMediaPipelineFailedCommand(pipelineId, "failed"))
+                "CANCELED" -> dataGateway.transaction.markMediaPipelineCanceled(MarkMediaPipelineCanceledCommand(pipelineId, "canceled"))
+            }
+
+            val second = dataGateway.transaction.createMediaPipeline(createCommand(ids, "$pipelineId-second"))
+
+            assertThat(second).isEqualTo(CreateMediaPipelineResult.Created)
+        }
+    }
+
+    @Test
     fun createMediaPipelineShouldValidateTutorialAndSourceUrlMatchVideo() {
         val ids = seedMedia(videoStatus = "UPLOADED")
 
@@ -109,6 +153,34 @@ class MediaDataGatewayTransactionTest {
         assertThat(videoTracksMapper.listByVideoId(ids.videoId).associate { it.language to it.status })
             .containsEntry("zh", "PROCESSING")
             .containsEntry("en", "READY")
+    }
+
+    @Test
+    fun mediaTrackCommandsShouldOnlyTouchSubtitleKind() {
+        val ids = seedMedia(videoStatus = "UPLOADED")
+        videoTracksMapper.insert(VideoTracks(videoId = ids.videoId, language = "zh", kind = "SUBTITLE", rawUrl = "/file/private/videos/${ids.videoId}/zh.srt", status = "UPLOADED"))
+        videoTracksMapper.insert(VideoTracks(videoId = ids.videoId, language = "zh", kind = "CAPTION", rawUrl = "/file/private/videos/${ids.videoId}/caption/zh.srt", status = "UPLOADED"))
+        dataGateway.transaction.createMediaPipeline(createCommand(ids, "pipeline-kind-${ids.videoId}"))
+        dataGateway.transaction.markMediaPipelineQueued(MarkMediaPipelineQueuedCommand("pipeline-kind-${ids.videoId}"))
+
+        dataGateway.transaction.markMediaTracksProcessing(MarkMediaTracksProcessingCommand(ids.videoId, listOf("zh")))
+        val complete = dataGateway.transaction.completeMediaPipeline(
+            completeCommand(ids, "pipeline-kind-${ids.videoId}").copy(
+                tracks = listOf(CompleteMediaTrackOutput("zh", "/file/public/videos/${ids.videoId}/subtitles/zh.vtt")),
+                outputResources = listOf(
+                    UpsertMediaOutputResourceCommand("/file/public/videos/${ids.videoId}/hls/master.m3u8", "HLS_PLAYLIST", ownerId = ids.videoId, contentType = "application/vnd.apple.mpegurl", createdBy = ids.userId),
+                    UpsertMediaOutputResourceCommand("/file/public/videos/${ids.videoId}/poster/cover.jpg", "IMAGE", ownerId = ids.videoId, contentType = "image/jpeg", createdBy = ids.userId),
+                    UpsertMediaOutputResourceCommand("/file/public/videos/${ids.videoId}/subtitles/zh.vtt", "SUBTITLE", ownerId = ids.videoId, contentType = "text/vtt", createdBy = ids.userId),
+                ),
+            )
+        )
+
+        val tracks = videoTracksMapper.listByVideoId(ids.videoId).associateBy { it.kind }
+        assertThat(complete).isEqualTo(CompleteMediaPipelineResult.Succeeded)
+        assertThat(tracks["SUBTITLE"]?.status).isEqualTo("READY")
+        assertThat(tracks["SUBTITLE"]?.vttUrl).endsWith("/subtitles/zh.vtt")
+        assertThat(tracks["CAPTION"]?.status).isEqualTo("UPLOADED")
+        assertThat(tracks["CAPTION"]?.vttUrl).isNull()
     }
 
     @Test

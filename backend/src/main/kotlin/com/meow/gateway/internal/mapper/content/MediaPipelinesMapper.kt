@@ -35,6 +35,9 @@ interface MediaPipelinesMapper {
     @Select("SELECT COUNT(1) FROM media_pipelines WHERE pipeline_id = #{pipelineId}")
     fun countByPipelineId(pipelineId: String): Int
 
+    @Select("SELECT COUNT(1) FROM media_pipelines WHERE video_id = #{videoId} AND status IN ('CREATED', 'QUEUED', 'RUNNING')")
+    fun countActiveByVideoId(videoId: Long): Int
+
     @Update(
         """
         UPDATE media_pipelines

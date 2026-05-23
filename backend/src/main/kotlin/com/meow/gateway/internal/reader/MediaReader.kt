@@ -49,6 +49,7 @@ class MediaReader(
         id = id,
         videoId = videoId,
         language = language,
+        kind = kind,
         rawUrl = rawUrl,
         vttUrl = vttUrl,
         status = status,
