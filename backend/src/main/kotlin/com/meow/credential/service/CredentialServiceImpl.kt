@@ -78,6 +78,7 @@ class CredentialServiceImpl(
         private val ALLOWED_AUDIENCES = setOf("meow-oss")
         private val ALLOWED_PURPOSES = setOf(
             "upload_source_video",
+            "upload_subtitle",
             "upload_cover",
             "media_output_write",
             "e2e_oss_put",

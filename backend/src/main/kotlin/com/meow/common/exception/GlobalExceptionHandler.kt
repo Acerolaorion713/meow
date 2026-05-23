@@ -96,6 +96,11 @@ class GlobalExceptionHandler {
     private fun formatFieldError(fieldError: FieldError): String = "${fieldError.field}: ${fieldError.defaultMessage}"
 
     private fun resolveHttpStatus(code: Int): HttpStatus = when (code) {
+        40002 -> HttpStatus.BAD_REQUEST
+        40300 -> HttpStatus.FORBIDDEN
+        40400 -> HttpStatus.NOT_FOUND
+        40920, 40930, 40931, 40932, 40934, 40935, 40937 -> HttpStatus.CONFLICT
+
         ErrorCode.UNAUTHORIZED.code,
         ErrorCode.TOKEN_INVALID.code,
         ErrorCode.TOKEN_EXPIRED.code -> HttpStatus.UNAUTHORIZED

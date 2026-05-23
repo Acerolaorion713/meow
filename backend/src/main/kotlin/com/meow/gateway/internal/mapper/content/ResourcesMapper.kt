@@ -5,6 +5,8 @@ import org.apache.ibatis.annotations.Insert
 import org.apache.ibatis.annotations.Mapper
 import org.apache.ibatis.annotations.Options
 import org.apache.ibatis.annotations.Select
+import org.apache.ibatis.annotations.Update
+import org.apache.ibatis.annotations.Param
 
 @Mapper
 interface ResourcesMapper {
@@ -138,5 +140,19 @@ interface ResourcesMapper {
         databaseId = "h2",
     )
     fun upsertReadyMediaOutputResource(entity: Resources): Int
+
+    @Update(
+        """
+        UPDATE resources
+        SET content_type = #{contentType}, size_bytes = #{sizeBytes}, sha256 = #{sha256}, status = 'READY', updated_at = CURRENT_TIMESTAMP, deleted_at = NULL
+        WHERE id = #{resourceId}
+        """
+    )
+    fun markReadyFromUpload(
+        @Param("resourceId") resourceId: Long,
+        @Param("contentType") contentType: String?,
+        @Param("sizeBytes") sizeBytes: Long?,
+        @Param("sha256") sha256: String?,
+    ): Int
 
 }

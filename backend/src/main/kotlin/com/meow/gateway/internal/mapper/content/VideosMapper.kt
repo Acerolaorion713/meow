@@ -14,6 +14,9 @@ interface VideosMapper {
     @Select("SELECT id, tutorial_id, title, role, sort_order, source_url, source_uploaded_at, playback_url, poster_url, playback_type, duration_ms, width, height, media_submitted_at, media_completed_at, status, created_at, updated_at, deleted_at FROM videos WHERE id = #{id} LIMIT 1")
     fun findById(id: Long): Videos?
 
+    @Select("SELECT id, tutorial_id, title, role, sort_order, source_url, source_uploaded_at, playback_url, poster_url, playback_type, duration_ms, width, height, media_submitted_at, media_completed_at, status, created_at, updated_at, deleted_at FROM videos WHERE tutorial_id = #{tutorialId} AND role = 'PRIMARY' AND deleted_at IS NULL ORDER BY sort_order ASC, id ASC LIMIT 1")
+    fun findPrimaryByTutorialId(tutorialId: Long): Videos?
+
     @Insert("INSERT INTO videos (tutorial_id, title, role, sort_order, source_url, playback_type, status) VALUES (#{tutorialId}, #{title}, #{role}, #{sortOrder}, #{sourceUrl}, #{playbackType}, #{status})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     fun insert(entity: Videos): Int
@@ -54,6 +57,13 @@ interface VideosMapper {
     fun markFailed(
         @Param("videoId") videoId: Long,
         @Param("reason") reason: String?,
+        @Param("now") now: OffsetDateTime,
+    ): Int
+
+    @Update("UPDATE videos SET source_url = #{sourceUrl}, source_uploaded_at = #{now}, status = 'UPLOADED', updated_at = #{now} WHERE id = #{videoId}")
+    fun markSourceUploaded(
+        @Param("videoId") videoId: Long,
+        @Param("sourceUrl") sourceUrl: String,
         @Param("now") now: OffsetDateTime,
     ): Int
 }
