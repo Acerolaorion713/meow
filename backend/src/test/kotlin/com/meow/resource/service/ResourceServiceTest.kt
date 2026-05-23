@@ -4,19 +4,26 @@ import com.meow.auth.fixture.AuthTestDataFactory
 import com.meow.common.exception.BusinessException
 import com.meow.common.util.TestSql
 import com.meow.community.fixture.CommunityTestDataFactory
+import com.meow.content.entity.ResourceUploadSessions
+import com.meow.content.entity.Resources
 import com.meow.content.entity.Tutorials
 import com.meow.content.entity.Videos
 import com.meow.credential.dto.IssueResourceCredentialRequest
 import com.meow.credential.dto.SignedCredentialResponse
 import com.meow.credential.service.CredentialService
+import com.meow.gateway.DataGateway
 import com.meow.gateway.internal.mapper.content.ResourceUploadSessionsMapper
 import com.meow.gateway.internal.mapper.content.ResourcesMapper
 import com.meow.gateway.internal.mapper.content.TutorialsMapper
 import com.meow.gateway.internal.mapper.content.VideoTracksMapper
 import com.meow.gateway.internal.mapper.content.VideosMapper
+import com.meow.gateway.transaction.CompleteUploadSessionCommand
+import com.meow.gateway.transaction.CompleteUploadSessionResult
+import com.meow.gateway.transaction.completeUploadSession
 import com.meow.resource.dto.CreateUploadSessionRequest
 import com.meow.resource.dto.StorageObjectHead
 import com.meow.security.LoginUser
+import java.time.OffsetDateTime
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -40,6 +47,7 @@ import org.springframework.test.context.jdbc.Sql.ExecutionPhase
 @Sql(scripts = [TestSql.IDENTITY_CLEANUP, TestSql.CONTENT_CLEANUP, TestSql.RECORD_CLEANUP, TestSql.STORAGE_CLEANUP], executionPhase = ExecutionPhase.AFTER_TEST_METHOD)
 class ResourceServiceTest {
     @Autowired private lateinit var resourceService: ResourceService
+    @Autowired private lateinit var dataGateway: DataGateway
     @Autowired private lateinit var authTestDataFactory: AuthTestDataFactory
     @Autowired private lateinit var communityTestDataFactory: CommunityTestDataFactory
     @Autowired private lateinit var tutorialsMapper: TutorialsMapper
@@ -91,6 +99,61 @@ class ResourceServiceTest {
     }
 
     @Test
+    fun authorAndAdminCanCreateSourceVideoUploadSessionButOtherUserCannot() {
+        val ids = seedTutorial()
+
+        login(ids.userId)
+        assertThat(resourceService.createUploadSession(sourceRequest(ids.tutorialId, sizeBytes = 100, sha256 = "abc")).ownerId)
+            .isPositive()
+
+        val admin = authTestDataFactory.createUserWithPassword("resource_admin", "Admin", "resource_admin@test.com", "123456")
+        login(admin.id!!, "ADMIN")
+        assertThat(resourceService.createUploadSession(sourceRequest(ids.tutorialId, sizeBytes = 100, sha256 = "abc")).ownerId)
+            .isPositive()
+
+        val other = authTestDataFactory.createUserWithPassword("resource_other", "Other", "resource_other@test.com", "123456")
+        login(other.id!!)
+        val error = assertThrows<BusinessException> {
+            resourceService.createUploadSession(sourceRequest(ids.tutorialId, sizeBytes = 100, sha256 = "abc"))
+        }
+        assertThat(error.code).isEqualTo(40300)
+    }
+
+    @Test
+    fun authorAndAdminCanCreateSubtitleUploadSessionButOtherUserCannot() {
+        val ids = seedTutorialWithUploadedVideo()
+
+        login(ids.userId)
+        assertThat(resourceService.createUploadSession(subtitleRequest(ids.videoId, "zh")).ownerId).isEqualTo(ids.videoId)
+
+        val admin = authTestDataFactory.createUserWithPassword("subtitle_admin", "Admin", "subtitle_admin@test.com", "123456")
+        login(admin.id!!, "ADMIN")
+        assertThat(resourceService.createUploadSession(subtitleRequest(ids.videoId, "en")).ownerId).isEqualTo(ids.videoId)
+
+        val other = authTestDataFactory.createUserWithPassword("subtitle_other", "Other", "subtitle_other@test.com", "123456")
+        login(other.id!!)
+        val error = assertThrows<BusinessException> {
+            resourceService.createUploadSession(subtitleRequest(ids.videoId, "ja"))
+        }
+        assertThat(error.code).isEqualTo(40300)
+    }
+
+    @Test
+    fun createUploadSessionShouldReturnNotFoundForMissingTutorialOrVideo() {
+        login(authTestDataFactory.createUserWithPassword("missing_owner", "Missing", "missing_owner@test.com", "123456").id!!)
+
+        val tutorialError = assertThrows<BusinessException> {
+            resourceService.createUploadSession(sourceRequest(999999, sizeBytes = 100, sha256 = "abc"))
+        }
+        val videoError = assertThrows<BusinessException> {
+            resourceService.createUploadSession(subtitleRequest(999999, "zh"))
+        }
+
+        assertThat(tutorialError.code).isEqualTo(40400)
+        assertThat(videoError.code).isEqualTo(40400)
+    }
+
+    @Test
     fun completeSourceVideoUploadShouldMarkResourceReadyAndVideoUploadedOnly() {
         val ids = seedTutorial()
         login(ids.userId)
@@ -107,6 +170,38 @@ class ResourceServiceTest {
         assertThat(video?.status).isEqualTo("UPLOADED")
         assertThat(video?.sourceUrl).isEqualTo(session.uploadUrl)
         assertThat(video?.playbackUrl).isNull()
+    }
+
+    @Test
+    fun completeUploadSessionShouldRejectDifferentOwner() {
+        val ids = seedTutorial()
+        login(ids.userId)
+        val session = resourceService.createUploadSession(sourceRequest(ids.tutorialId, sizeBytes = 100, sha256 = "abc"))
+        val other = authTestDataFactory.createUserWithPassword("complete_other", "Other", "complete_other@test.com", "123456")
+        login(other.id!!)
+
+        val error = assertThrows<BusinessException> {
+            resourceService.completeUploadSession(session.uploadSessionId)
+        }
+
+        assertThat(error.code).isEqualTo(40300)
+    }
+
+    @Test
+    fun repeatedSourceUploadSessionsShouldReuseStableResourceWithoutDowngradingReady() {
+        val ids = seedTutorial()
+        login(ids.userId)
+        val first = resourceService.createUploadSession(sourceRequest(ids.tutorialId, sizeBytes = 100, sha256 = "abc"))
+        `when`(storageHeadClient.head(first.uploadUrl)).thenReturn(StorageObjectHead(100, "abc", "video/mp4"))
+        resourceService.completeUploadSession(first.uploadSessionId)
+
+        val second = resourceService.createUploadSession(sourceRequest(ids.tutorialId, sizeBytes = 100, sha256 = "abc"))
+
+        assertThat(second.uploadUrl).isEqualTo(first.uploadUrl)
+        assertThat(second.resourceId).isEqualTo(first.resourceId)
+        assertThat(resourcesMapper.countByUrl(first.uploadUrl)).isEqualTo(1)
+        assertThat(uploadSessionsMapper.countByUrl(first.uploadUrl)).isEqualTo(2)
+        assertThat(resourcesMapper.findByUrl(first.uploadUrl)?.status).isEqualTo("READY")
     }
 
     @Test
@@ -154,6 +249,62 @@ class ResourceServiceTest {
         assertThat(shaError.code).isEqualTo(40935)
     }
 
+    @Test
+    fun completeUploadTransactionShouldRejectMissingResourceAndKeepSessionCreated() {
+        val user = authTestDataFactory.createUserWithPassword("missing_resource", "Missing", "missing_resource@test.com", "123456")
+        val now = OffsetDateTime.now()
+        val session = ResourceUploadSessions(
+            id = "missing-resource-session",
+            resourceId = null,
+            userId = user.id!!,
+            resourceType = "VIDEO",
+            ownerType = "VIDEO",
+            ownerId = 999,
+            purpose = "upload_source_video",
+            url = "/file/private/videos/999/raw/source.mp4",
+            expiresAt = now.plusHours(1),
+        )
+        uploadSessionsMapper.insert(session)
+
+        val result = dataGateway.transaction.completeUploadSession(CompleteUploadSessionCommand(session.id, 10, "sha", "video/mp4"))
+
+        assertThat(result).isEqualTo(CompleteUploadSessionResult.InvalidState)
+        assertThat(uploadSessionsMapper.findById(session.id)?.status).isEqualTo("CREATED")
+    }
+
+    @Test
+    fun completeUploadTransactionShouldRollbackWhenVideoUpdateDoesNotMatch() {
+        val user = authTestDataFactory.createUserWithPassword("bad_video", "Bad", "bad_video@test.com", "123456")
+        val resource = Resources(
+            url = "/file/private/videos/999/raw/source.mp4",
+            resourceType = "VIDEO",
+            ownerType = "VIDEO",
+            ownerId = 999,
+            status = "CREATED",
+            createdBy = user.id!!,
+        )
+        resourcesMapper.insert(resource)
+        uploadSessionsMapper.insert(
+            ResourceUploadSessions(
+                id = "bad-video-session",
+                resourceId = resource.id,
+                userId = user.id!!,
+                resourceType = "VIDEO",
+                ownerType = "VIDEO",
+                ownerId = 999,
+                purpose = "upload_source_video",
+                url = resource.url,
+                expiresAt = OffsetDateTime.now().plusHours(1),
+            )
+        )
+
+        val result = dataGateway.transaction.completeUploadSession(CompleteUploadSessionCommand("bad-video-session", 10, "sha", "video/mp4"))
+
+        assertThat(result).isEqualTo(CompleteUploadSessionResult.InvalidState)
+        assertThat(uploadSessionsMapper.findById("bad-video-session")?.status).isEqualTo("CREATED")
+        assertThat(resourcesMapper.findById(resource.id!!)?.status).isEqualTo("CREATED")
+    }
+
     private fun sourceRequest(tutorialId: Long, sizeBytes: Long, sha256: String) = CreateUploadSessionRequest(
         resourceType = "VIDEO",
         ownerType = "TUTORIAL",
@@ -163,6 +314,18 @@ class ResourceServiceTest {
         contentType = "video/mp4",
         sizeBytes = sizeBytes,
         sha256 = sha256,
+    )
+
+    private fun subtitleRequest(videoId: Long, language: String) = CreateUploadSessionRequest(
+        resourceType = "SUBTITLE",
+        ownerType = "VIDEO",
+        ownerId = videoId,
+        purpose = "upload_subtitle",
+        fileName = "$language.srt",
+        contentType = "application/x-subrip",
+        sizeBytes = 50,
+        sha256 = "def",
+        metadata = mapOf("language" to language, "format" to "srt", "label" to language),
     )
 
     private fun seedTutorial(): SeedIds {

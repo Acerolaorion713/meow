@@ -11,7 +11,7 @@ data class CreateUploadSessionRequest(
     val contentType: String? = null,
     val sizeBytes: Long? = null,
     val sha256: String? = null,
-    val metadata: Map<String, String> = emptyMap(),
+    val metadata: Map<String, String>? = null,
 )
 
 data class UploadSessionResponse(

@@ -92,7 +92,10 @@ class CredentialServiceTest {
         val service = service(keyPair = CredentialTestKeys.generateRsaKeyPair())
 
         service.issueResourceCredential(request(purpose = "upload_source_video"))
+        service.issueResourceCredential(request(purpose = "upload_subtitle"))
+        service.issueResourceCredential(request(purpose = "upload_avatar"))
         service.issueResourceCredential(request(purpose = "upload_cover"))
+        service.issueResourceCredential(request(purpose = "upload_tutorial_source"))
         service.issueResourceCredential(request(purpose = "media_output_write"))
         service.issueResourceCredential(request(purpose = "e2e_oss_put"))
         service.issueResourceCredential(request(purpose = "e2e_oss_delete"))

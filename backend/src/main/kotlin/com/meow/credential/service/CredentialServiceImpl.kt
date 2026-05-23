@@ -79,7 +79,9 @@ class CredentialServiceImpl(
         private val ALLOWED_PURPOSES = setOf(
             "upload_source_video",
             "upload_subtitle",
+            "upload_avatar",
             "upload_cover",
+            "upload_tutorial_source",
             "media_output_write",
             "e2e_oss_put",
             "e2e_oss_delete",

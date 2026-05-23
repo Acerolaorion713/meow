@@ -771,3 +771,34 @@ Not complete in this minimal round:
 - Full creator center.
 - Full admin console.
 - Any protobuf wire contract changes.
+
+## 19. Upload Closure Hardening
+
+This hardening round keeps the same module boundary while tightening the minimal external media closure.
+
+Resource upload session ownership:
+
+- `upload_source_video` can only be created by the tutorial author or an `ADMIN`.
+- `upload_subtitle` first resolves the video to its tutorial, then allows only that tutorial author or an `ADMIN`.
+- DataGateway only returns upload tutorial/video snapshots; it does not inspect `SecurityContext`, call OSS, or perform HTTP/JWT work.
+- Existing get/complete/cancel session access remains limited to the session owner or an `ADMIN`.
+
+HTTP/API E2E coverage:
+
+- `MediaUploadToWorkspaceApiE2ETest` exercises the external API path with MockMvc, JSON payloads, Spring Security filters, and HTTP status mapping.
+- The covered path is `POST /api/resources/upload-sessions` -> complete -> `POST /api/tutorials/{tutorialId}/review/approve` -> `POST /api/media/pipelines/{pipelineId}/sync` -> `GET /api/tutorials/{tutorialId}/workspace`.
+- The API E2E also asserts non-author source upload creation is forbidden and non-admin review/media management calls are forbidden.
+
+Credential test boundary:
+
+- ResourceService unit tests may mock `CredentialService`; those tests validate upload business state transitions, not RSA signing.
+- `CredentialServiceTest` covers real RS256 credential issuing and the credential purpose allowlist.
+- A later Python black-box media E2E under `backend/script/media-e2e` should cover the full ResourceService -> CredentialService -> `/file/**` PUT path. Existing OSS E2E continues to cover low-level write-token verification.
+
+Stable URL and transaction safety:
+
+- Upload resources use an atomic upsert by `resources.url`, then read the row back. Stable URL retries create new upload sessions pointing at the same resource.
+- Existing `READY` resources are not downgraded to `CREATED` by a new upload session.
+- `resource_upload_sessions.url` is not unique; multiple sessions may reuse the same stable URL.
+- `completeUploadSession` checks every critical DB update row count. If resource, session, video, or subtitle-track updates do not match, the content transaction rolls back and returns an invalid state/purpose result.
+- `ResourceReader` no longer converts a null `videos.tutorial_id` to `0`; null tutorial ownership is treated as dirty data.

@@ -141,6 +141,128 @@ interface ResourcesMapper {
     )
     fun upsertReadyMediaOutputResource(entity: Resources): Int
 
+    @Insert(
+        value = [
+            """
+        INSERT INTO resources (
+          url,
+          resource_type,
+          owner_type,
+          owner_id,
+          file_name,
+          content_type,
+          size_bytes,
+          sha256,
+          visibility,
+          status,
+          created_by
+        )
+        VALUES (
+          #{url},
+          #{resourceType},
+          #{ownerType},
+          #{ownerId},
+          #{fileName},
+          #{contentType},
+          #{sizeBytes},
+          #{sha256},
+          #{visibility},
+          #{status},
+          #{createdBy}
+        )
+        ON CONFLICT (url) DO UPDATE SET
+          resource_type = EXCLUDED.resource_type,
+          owner_type = EXCLUDED.owner_type,
+          owner_id = EXCLUDED.owner_id,
+          file_name = COALESCE(EXCLUDED.file_name, resources.file_name),
+          content_type = COALESCE(EXCLUDED.content_type, resources.content_type),
+          size_bytes = COALESCE(EXCLUDED.size_bytes, resources.size_bytes),
+          sha256 = COALESCE(EXCLUDED.sha256, resources.sha256),
+          visibility = EXCLUDED.visibility,
+          updated_at = CURRENT_TIMESTAMP,
+          deleted_at = NULL
+            """,
+        ],
+        databaseId = "postgresql",
+    )
+    @Insert(
+        value = [
+            """
+        MERGE INTO resources AS target
+        USING (
+          VALUES (
+            #{url},
+            #{resourceType},
+            #{ownerType},
+            #{ownerId},
+            #{fileName},
+            #{contentType},
+            #{sizeBytes},
+            #{sha256},
+            #{visibility},
+            #{status},
+            #{createdBy}
+          )
+        ) AS source (
+          url,
+          resource_type,
+          owner_type,
+          owner_id,
+          file_name,
+          content_type,
+          size_bytes,
+          sha256,
+          visibility,
+          status,
+          created_by
+        )
+        ON target.url = source.url
+        WHEN MATCHED THEN UPDATE SET
+          resource_type = source.resource_type,
+          owner_type = source.owner_type,
+          owner_id = source.owner_id,
+          file_name = COALESCE(source.file_name, target.file_name),
+          content_type = COALESCE(source.content_type, target.content_type),
+          size_bytes = COALESCE(source.size_bytes, target.size_bytes),
+          sha256 = COALESCE(source.sha256, target.sha256),
+          visibility = source.visibility,
+          updated_at = CURRENT_TIMESTAMP,
+          deleted_at = NULL
+        WHEN NOT MATCHED THEN INSERT (
+          url,
+          resource_type,
+          owner_type,
+          owner_id,
+          file_name,
+          content_type,
+          size_bytes,
+          sha256,
+          visibility,
+          status,
+          created_by
+        )
+        VALUES (
+          source.url,
+          source.resource_type,
+          source.owner_type,
+          source.owner_id,
+          source.file_name,
+          source.content_type,
+          source.size_bytes,
+          source.sha256,
+          source.visibility,
+          source.status,
+          source.created_by
+        )
+            """,
+        ],
+        databaseId = "h2",
+    )
+    fun upsertCreatedUploadResource(entity: Resources): Int
+
+    @Select("SELECT COUNT(1) FROM resources WHERE url = #{url}")
+    fun countByUrl(url: String): Int
+
     @Update(
         """
         UPDATE resources

@@ -42,7 +42,7 @@ class ResourceReader(
 
     private fun Videos.toSnapshot() = UploadVideoSnapshot(
         id = requireNotNull(id),
-        tutorialId = tutorialId ?: 0,
+        tutorialId = requireNotNull(tutorialId) { "video.tutorialId is null" },
         status = status,
         sourceUrl = sourceUrl,
     )

@@ -25,6 +25,7 @@ import java.time.OffsetDateTime
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionStatus
 import org.springframework.transaction.support.TransactionTemplate
 
 @Component
@@ -140,24 +141,44 @@ class ResourceTxExecutor(
         CreateUploadSessionResult.Created(UploadSessionCreatedResult(command.uploadSessionId, requireNotNull(resource.id), "VIDEO", command.videoId, command.uploadUrl))
     }
 
-    fun completeUploadSession(command: CompleteUploadSessionCommand): CompleteUploadSessionResult = inTransaction {
+    fun completeUploadSession(command: CompleteUploadSessionCommand): CompleteUploadSessionResult = inTransactionWithStatus { tx ->
         val session = uploadSessionsMapper.findById(command.uploadSessionId)
-            ?: return@inTransaction CompleteUploadSessionResult.NotFound
+            ?: return@inTransactionWithStatus CompleteUploadSessionResult.NotFound
         if (session.status != "CREATED") {
-            return@inTransaction CompleteUploadSessionResult.InvalidState
+            return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
         }
-        val resourceId = session.resourceId ?: return@inTransaction CompleteUploadSessionResult.InvalidState
+        val resourceId = session.resourceId ?: return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
         val now = OffsetDateTime.now()
-        resourcesMapper.markReadyFromUpload(resourceId, command.contentType, command.sizeBytes, command.sha256)
-        uploadSessionsMapper.markCompleted(session.id, now)
+        if (resourcesMapper.markReadyFromUpload(resourceId, command.contentType, command.sizeBytes, command.sha256) == 0) {
+            tx.setRollbackOnly()
+            return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
+        }
+        if (uploadSessionsMapper.markCompleted(session.id, now) == 0) {
+            tx.setRollbackOnly()
+            return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
+        }
         when (session.purpose) {
-            "upload_source_video" -> videosMapper.markSourceUploaded(session.ownerId, session.url, now)
+            "upload_source_video" -> {
+                if (videosMapper.markSourceUploaded(session.ownerId, session.url, now) == 0) {
+                    tx.setRollbackOnly()
+                    return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
+                }
+            }
             "upload_subtitle" -> {
                 val language = subtitleLanguageFromUrl(session.url)
-                    ?: return@inTransaction CompleteUploadSessionResult.InvalidPurpose
-                videoTracksMapper.markSubtitleRawUploaded(session.ownerId, language, session.url, now)
+                    ?: run {
+                        tx.setRollbackOnly()
+                        return@inTransactionWithStatus CompleteUploadSessionResult.InvalidPurpose
+                    }
+                if (videoTracksMapper.markSubtitleRawUploaded(session.ownerId, language, session.url, now) == 0) {
+                    tx.setRollbackOnly()
+                    return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
+                }
             }
-            else -> return@inTransaction CompleteUploadSessionResult.InvalidPurpose
+            else -> {
+                tx.setRollbackOnly()
+                return@inTransactionWithStatus CompleteUploadSessionResult.InvalidPurpose
+            }
         }
         CompleteUploadSessionResult.Completed
     }
@@ -205,10 +226,6 @@ class ResourceTxExecutor(
         sha256: String?,
         createdBy: Long,
     ): Resources {
-        val existing = resourcesMapper.findByUrl(url)
-        if (existing != null) {
-            return existing
-        }
         val resource = Resources(
             url = url,
             resourceType = resourceType,
@@ -222,13 +239,17 @@ class ResourceTxExecutor(
             status = "CREATED",
             createdBy = createdBy,
         )
-        resourcesMapper.insert(resource)
-        return resource
+        resourcesMapper.upsertCreatedUploadResource(resource)
+        return resourcesMapper.findByUrl(url)
+            ?: throw IllegalStateException("resource upsert did not create or return url=$url")
     }
 
     private fun subtitleLanguageFromUrl(url: String): String? =
         url.substringAfterLast('/').substringBeforeLast('.', missingDelimiterValue = "").takeIf { it.isNotBlank() }
 
     private fun <T> inTransaction(block: () -> T): T = template.execute { block() }
+        ?: throw IllegalStateException("content transaction returned null")
+
+    private fun <T> inTransactionWithStatus(block: (TransactionStatus) -> T): T = template.execute { status -> block(status) }
         ?: throw IllegalStateException("content transaction returned null")
 }

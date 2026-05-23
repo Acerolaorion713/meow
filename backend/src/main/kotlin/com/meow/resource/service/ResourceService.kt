@@ -6,8 +6,12 @@ import com.meow.credential.dto.IssueResourceCredentialRequest
 import com.meow.credential.service.CredentialService
 import com.meow.gateway.DataGateway
 import com.meow.gateway.query.FindUploadSessionQuery
+import com.meow.gateway.query.FindUploadTutorialQuery
+import com.meow.gateway.query.FindUploadVideoQuery
 import com.meow.gateway.query.UploadSessionSnapshot
+import com.meow.gateway.query.findTutorialForUpload
 import com.meow.gateway.query.findUploadSession
+import com.meow.gateway.query.findVideoForUpload
 import com.meow.gateway.transaction.CancelUploadSessionCommand
 import com.meow.gateway.transaction.CancelUploadSessionResult
 import com.meow.gateway.transaction.CompleteUploadSessionCommand
@@ -35,15 +39,19 @@ class ResourceService(
     private val storageHeadClient: StorageHeadClient,
 ) {
     fun createUploadSession(request: CreateUploadSessionRequest): UploadSessionResponse {
-        val userId = SecurityUtil.getCurrentUserId()
+        val current = SecurityUtil.getCurrentLoginUser()
+        val userId = current.userId
+        val isAdmin = current.authorities.any { it.authority == "ROLE_ADMIN" }
         val uploadSessionId = UUID.randomUUID().toString().replace("-", "")
         val ext = safeExt(request.fileName)
+        val metadata = request.metadata.orEmpty()
         val now = OffsetDateTime.now()
         val expiresAt = now.plusHours(1)
         val tokenExpiresAt = now.plusMinutes(15)
         val result = when (request.purpose) {
             PURPOSE_SOURCE_VIDEO -> {
                 requireParam(request.resourceType == "VIDEO" && request.ownerType == "TUTORIAL")
+                requireTutorialUploadAccess(request.ownerId, userId, isAdmin)
                 dataGateway.transaction.createSourceVideoUploadSession(
                     CreateSourceVideoUploadSessionCommand(
                         uploadSessionId = uploadSessionId,
@@ -61,9 +69,12 @@ class ResourceService(
             }
             PURPOSE_SUBTITLE -> {
                 requireParam(request.resourceType == "SUBTITLE" && request.ownerType == "VIDEO")
-                val language = request.metadata["language"]?.takeIf { LANGUAGE_REGEX.matches(it) }
+                val video = dataGateway.query.findVideoForUpload(FindUploadVideoQuery(request.ownerId))
+                    ?: throw BusinessException(40400, "owner not found")
+                requireTutorialUploadAccess(video.tutorialId, userId, isAdmin)
+                val language = metadata["language"]?.takeIf { LANGUAGE_REGEX.matches(it) }
                     ?: throw BusinessException(40002, "metadata.language is invalid")
-                val format = (request.metadata["format"] ?: ext).lowercase()
+                val format = (metadata["format"] ?: ext).lowercase()
                 requireParam(format in setOf("srt", "vtt"))
                 val uploadUrl = "/file/private/videos/${request.ownerId}/raw/subtitles/$language.$format"
                 dataGateway.transaction.createSubtitleUploadSession(
@@ -72,7 +83,7 @@ class ResourceService(
                         videoId = request.ownerId,
                         userId = userId,
                         language = language,
-                        label = request.metadata["label"],
+                        label = metadata["label"],
                         fileName = request.fileName,
                         contentType = request.contentType,
                         sizeBytes = request.sizeBytes,
@@ -118,6 +129,14 @@ class ResourceService(
             writeTokenExpiresAt = OffsetDateTime.ofInstant(Instant.ofEpochSecond(credential.expiresAtEpochSecond), ZoneOffset.UTC),
             expiresAt = expiresAt,
         )
+    }
+
+    private fun requireTutorialUploadAccess(tutorialId: Long, userId: Long, isAdmin: Boolean) {
+        val tutorial = dataGateway.query.findTutorialForUpload(FindUploadTutorialQuery(tutorialId))
+            ?: throw BusinessException(40400, "owner not found")
+        if (!isAdmin && tutorial.authorUserId != userId) {
+            throw BusinessException(40300, "forbidden")
+        }
     }
 
     fun getUploadSession(uploadSessionId: String): UploadSessionResponse =
