@@ -12,6 +12,13 @@ import org.springframework.context.annotation.Configuration
 @Configuration
 @ConditionalOnProperty(prefix = "meow.media.sync", name = ["enabled"], havingValue = "true")
 class MediaSyncConfiguration {
+    @Bean
+    fun mediaSyncConfigurationGuard(mediaProperties: MediaProperties): String {
+        require(mediaProperties.enabled) {
+            "meow.media.sync.enabled=true requires meow.media.enabled=true"
+        }
+        return "mediaSyncConfigurationGuard"
+    }
 
     @Bean
     fun mediaPipelineSyncJob(
