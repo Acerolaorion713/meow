@@ -713,31 +713,22 @@ The current implementation keeps the boundary:
 - Workspace service owns playback DTO aggregation.
 - OSS owns `/file/**` data plane.
 
-### Fake and real E2E
+### Tests and real E2E
 
-`MediaUploadToWorkspaceE2ETest` covers the main service closure with fake dependencies:
+`MediaUploadToWorkspaceE2ETest` covers the API/service closure with MockMvc and `MockBean<MediaClient>`:
 
 1. Create source video upload session.
-2. Fake OSS HEAD object metadata.
+2. Mock OSS HEAD object metadata.
 3. Complete upload session.
 4. Assert `videos.status = UPLOADED`.
 5. Review approve.
 6. Assert Media pipeline submission path.
-7. Fake Media returns `SUCCEEDED`.
+7. Stub Media status as `SUCCEEDED`.
 8. Sync pipeline.
 9. Assert `videos.status = READY`, `playback_url`, `poster_url`, and output `resources`.
 10. Read Workspace and assert playable URLs are returned without source/raw URLs.
 
-Real Linux Media E2E is intentionally not enabled by default. It still requires:
-
-- Linux or WSL.
-- `MEOW_MEDIA_E2E_ENABLED=true`.
-- a running real `media_service`.
-- a reachable `media.sock`.
-- working `/internal/file/**` read/write and internal auth.
-- a tiny real video fixture.
-
-Windows and ordinary CI runs must skip real Media E2E.
+Python `real-media` under `backend/scripts/media-e2e` is the Media functionality acceptance path. It requires Linux/WSL, a real Go `media_service`, a reachable `media.sock`, working `/internal/file/**` internal auth, OSS storage backend, and a tiny real video fixture. `fake-uds` is retained only as a UDS/protobuf diagnostic and is not a Media functionality acceptance substitute.
 
 ### Configuration
 
@@ -759,6 +750,8 @@ MEOW_MEDIA_SYNC_ENABLED=true
 ```
 
 The application now fails fast if `meow.media.sync.enabled=true` while `meow.media.enabled=false`.
+
+Production code no longer provides `FakeMediaClient`, `meow.media.fake.enabled`, or `MEOW_MEDIA_FAKE_ENABLED`. Tests may still use `MockBean<MediaClient>` or test-only stubs; those are not production beans.
 
 ### Explicit non-goals in this closure
 
@@ -801,9 +794,8 @@ Credential test boundary:
 
 Supported modes:
 
-- `fake`: Windows-friendly real backend process and real HTTP APIs with backend `FakeMediaClient`.
-- `fake-uds`: Linux/WSL real `SocketMediaClient` over Unix Domain Socket to a Python fake media server using generated protobuf.
-- `real-media`: Linux/WSL real `media_service`, real `media.sock`, and real `/internal/file/**` media internal-token data plane.
+- `real-media`: Media functionality acceptance path. It uses a real backend process, real Go `media_service`, real `media.sock`, and real `/internal/file/**` media internal-token data plane.
+- `fake-uds`: diagnostic path for backend `SocketMediaClient` and protobuf framing. It talks to a Python fake media server over Unix Domain Socket and does not count as Media functionality acceptance.
 
 Media E2E authentication rules:
 
@@ -815,13 +807,27 @@ Media E2E authentication rules:
 
 Example commands:
 
-```powershell
-python backend/scripts/media-e2e/run_e2e.py --mode fake --platform windows --start-db --start-backend
-```
-
 ```bash
-python backend/scripts/media-e2e/run_e2e.py --mode fake-uds --platform linux --start-db --start-backend
-python backend/scripts/media-e2e/run_e2e.py --mode real-media --platform linux --start-db --start-backend --media-socket /tmp/meow-media.sock --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4
+backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py \
+  --mode real-media \
+  --platform linux \
+  --start-db \
+  --start-backend \
+  --start-media \
+  --media-socket "$(pwd)/backend/target/media-e2e/media.sock" \
+  --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4 \
+  --pg-user postgres \
+  --pg-password "$PGPASSWORD" \
+  --verbose
+
+backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py \
+  --mode fake-uds \
+  --platform linux \
+  --start-db \
+  --start-backend \
+  --pg-user postgres \
+  --pg-password "$PGPASSWORD" \
+  --verbose
 ```
 
 `--start-db` recreates e2e PostgreSQL databases and applies schemas; it does not start a PostgreSQL daemon because this repository currently has no docker compose file. The database must already be reachable by `psql`.
@@ -854,24 +860,12 @@ Clean test behavior:
 Python Media E2E WSL/Linux results:
 
 ```bash
-python3 backend/scripts/media-e2e/run_e2e.py --mode fake --platform linux --start-db --start-backend --pg-user postgres --pg-password funare --verbose
-```
-
-Result: PASS. The run used a real PostgreSQL database, real backend process, real Auth register/login APIs, Resource API-issued writeToken, real `/file/**` PUT, complete, approve, sync, and workspace playback DTO validation.
-
-```bash
 python3 -m venv backend/target/media-e2e-venv
 backend/target/media-e2e-venv/bin/python -m pip install -r backend/scripts/e2e/requirements.txt grpcio-tools
-backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --mode fake-uds --platform linux --start-db --start-backend --pg-user postgres --pg-password funare --verbose
+backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --mode fake-uds --platform linux --start-db --start-backend --pg-user postgres --pg-password "$PGPASSWORD" --verbose
 ```
 
-Result: PASS. The run generated protobuf with `grpcio-tools`, started the Python fake Unix Domain Socket server, created `backend/target/media-e2e/media.sock`, and exercised backend `SocketMediaClient` over the 4-byte big-endian protobuf frame protocol.
-
-```bash
-backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --mode real-media --platform linux --start-db --start-backend --media-socket /tmp/meow-media.sock --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4 --pg-user postgres --pg-password funare --verbose
-```
-
-Result: failed as expected for manual socket mode because `/tmp/meow-media.sock` was missing. This records the strict precondition check only; the real acceptance result is the later `--start-media` auto-start PASS.
+Result: PASS as UDS/protobuf diagnostic. The run generated protobuf with `grpcio-tools`, started the Python fake Unix Domain Socket server, created `backend/target/media-e2e/media.sock`, and exercised backend `SocketMediaClient` over the 4-byte big-endian protobuf frame protocol.
 
 Media failure and conflict mapping:
 
@@ -961,7 +955,7 @@ Failure diagnosis:
 2026-05-24 WSL real-media auto-start result:
 
 ```bash
-env PATH=/usr/local/go/bin:/usr/bin:/bin:/usr/sbin:/sbin backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --mode real-media --platform linux --start-db --start-backend --start-media --media-socket /home/funare/Meow/backend/target/media-e2e/media.sock --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4 --pg-user postgres --pg-password funare --verbose
+env PATH=/usr/local/go/bin:/usr/bin:/bin:/usr/sbin:/sbin backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --mode real-media --platform linux --start-db --start-backend --start-media --media-socket "$(pwd)/backend/target/media-e2e/media.sock" --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4 --pg-user postgres --pg-password "$PGPASSWORD" --verbose
 ```
 
 Result: PASS.

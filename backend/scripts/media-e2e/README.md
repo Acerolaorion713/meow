@@ -1,6 +1,6 @@
 # Media E2E
 
-This directory contains the Python black-box Media E2E suite. The path is:
+This directory contains the Python black-box Media E2E suite:
 
 ```text
 backend/scripts/media-e2e
@@ -10,35 +10,14 @@ The older OSS data-plane E2E remains under `backend/scripts/e2e`.
 
 ## Modes
 
-- `fake`: real backend process and real HTTP APIs, with backend `FakeMediaClient`.
-- `fake-uds`: Linux/WSL only, real backend `SocketMediaClient` talking to a Python fake media server over Unix Domain Socket.
-- `real-media`: Linux/WSL only, real `media_service`, real `media.sock`, and real internal media file access.
+- `real-media`: Media functionality acceptance path. Runs a real backend process, a real Go `media_service`, real `media.sock`, real `/internal/file/**` access, and public `/file/**` output reads.
+- `fake-uds`: Linux/WSL diagnostic path for UDS/protobuf framing. It starts a Python UDS server and still forces backend through `SocketMediaClient`; it is not Media functionality acceptance.
 
-The main path uses Auth API login, Resource API upload sessions, Resource-issued writeToken, real `/file/**` PUT, complete, review approve, media sync, and workspace playback checks.
+Production code no longer provides `FakeMediaClient` or `meow.media.fake.enabled`. Controller/service tests may still use `MockBean<MediaClient>` or test-only stubs; that does not create a production fake path.
 
-## Commands
+## Recommended Command
 
-Fake mode:
-
-```bash
-python3 backend/scripts/media-e2e/run_e2e.py --mode fake --platform linux --start-db --start-backend --pg-user postgres --pg-password "$PGPASSWORD" --verbose
-```
-
-Fake UDS mode:
-
-```bash
-python3 -m venv backend/target/media-e2e-venv
-backend/target/media-e2e-venv/bin/python -m pip install -r backend/scripts/e2e/requirements.txt grpcio-tools
-backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --mode fake-uds --platform linux --start-db --start-backend --pg-user postgres --pg-password "$PGPASSWORD" --verbose
-```
-
-Real media mode:
-
-```bash
-backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --mode real-media --platform linux --start-db --start-backend --media-socket /tmp/meow-media.sock --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4 --pg-user postgres --pg-password "$PGPASSWORD" --verbose
-```
-
-Auto-start real media mode:
+Real media acceptance:
 
 ```bash
 backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py \
@@ -54,7 +33,38 @@ backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py \
   --verbose
 ```
 
-`real-media` fails fast if the socket or fixture is missing. Do not mark it as passed unless a real `media_service` processed the pipeline and the public playback objects were readable through `/file/**`.
+UDS/protobuf diagnostic:
+
+```bash
+backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py \
+  --mode fake-uds \
+  --platform linux \
+  --start-db \
+  --start-backend \
+  --pg-user postgres \
+  --pg-password "$PGPASSWORD" \
+  --verbose
+```
+
+## Dependencies
+
+Install the existing OSS E2E Python dependencies:
+
+```bash
+python3 -m venv backend/target/media-e2e-venv
+backend/target/media-e2e-venv/bin/python -m pip install -r backend/scripts/e2e/requirements.txt grpcio-tools
+```
+
+Real media acceptance also needs:
+
+- Linux/WSL.
+- Go toolchain for the default `go run ./cmd/media_service`.
+- PostgreSQL reachable by `psql`.
+- `tiny.mp4` fixture, or `ffmpeg` so the script can generate it.
+- backend e2e credential key for Resource writeToken signing.
+- separate Media internal-token key aligned between media signer and backend `/internal/file/**` verifier.
+- backend URL reachable from `media_service`.
+- `MEOW_MEDIA_STORAGE_BACKEND=oss` for true `/internal/file/**` validation.
 
 ## Real Media Auto Start
 
@@ -71,14 +81,6 @@ Real media parameters:
 - `--keep-env`: preserve backend/media processes, storage, socket, logs, and runtime directories for debugging.
 - `--media-start-timeout-seconds`: wait time for `media.sock` to become connectable; default is 60.
 - `--media-log-dir`: optional log directory; default is `backend/target/media-e2e-reports`.
-
-Auto-start preflight checks:
-
-- Linux/WSL platform.
-- `media/` directory exists.
-- Go toolchain exists when the command starts with `go`.
-- Existing socket is not already owned by another running media process.
-- Fixture video exists, or `ffmpeg` is available so the script can generate it.
 
 Auto-start env alignment:
 
@@ -109,27 +111,12 @@ Failure diagnosis:
 - fixture invalid or missing: provide `tiny.mp4` or install `ffmpeg`; the generator creates an 8-second 320x180 H.264/AAC MP4 so cover extraction and HLS generation are stable.
 - pipeline failed or output missing: inspect backend logs, media logs, workspace response, and public output URLs.
 
-## Dependencies
+## 2026-05-24 Status
 
-Install the existing OSS E2E Python dependencies:
-
-```bash
-python3 -m pip install -r backend/scripts/e2e/requirements.txt
-```
-
-`fake-uds` additionally needs protobuf generation through `grpcio-tools` or `protoc`. On Ubuntu/WSL, a venv is the safest path:
+WSL/Linux real-media auto-start was exercised with Go and ffmpeg on the PATH:
 
 ```bash
-python3 -m venv backend/target/media-e2e-venv
-backend/target/media-e2e-venv/bin/python -m pip install -r backend/scripts/e2e/requirements.txt grpcio-tools
-```
-
-## 2026-05-24 Real Media Status
-
-Auto-start command was exercised in WSL/Linux with Go and ffmpeg on the PATH:
-
-```bash
-env PATH=/usr/local/go/bin:/usr/bin:/bin:/usr/sbin:/sbin backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --mode real-media --platform linux --start-db --start-backend --start-media --media-socket /home/funare/Meow/backend/target/media-e2e/media.sock --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4 --pg-user postgres --pg-password funare --verbose
+env PATH=/usr/local/go/bin:/usr/bin:/bin:/usr/sbin:/sbin backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --mode real-media --platform linux --start-db --start-backend --start-media --media-socket "$(pwd)/backend/target/media-e2e/media.sock" --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4 --pg-user postgres --pg-password "$PGPASSWORD" --verbose
 ```
 
 Result: PASS.
