@@ -1,12 +1,10 @@
 .home-page {
-    height: calc(100vh - var(--v-layout-top));
-    min-height: 0;
-    overflow: hidden;
-    padding: 0 32px 32px;
+    min-height: 100%;
+    padding: 0 32px 16px;
 }
 
 .home-page.is-compact {
-    padding: 0 16px 32px;
+    padding: 0 16px 16px;
 }
 
 .home-grid {
@@ -15,8 +13,6 @@
     gap: 32px;
     align-items: start;
     justify-content: center;
-    height: 100%;
-    min-height: 0;
 }
 
 .home-page.is-compact .home-grid {
@@ -26,13 +22,7 @@
 }
 
 .feed-column {
-    height: 100%;
     min-width: 0;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-right: 2px;
-    scrollbar-width: thin;
 }
 
 .home-page:not(.is-compact) .home-grid {
@@ -45,7 +35,7 @@
     flex-direction: column;
     gap: 16px;
     padding-top: 16px;
-    padding-bottom: 40px;
+    padding-bottom: 16px;
 }
 
 .compact-list {
@@ -53,55 +43,15 @@
     flex-direction: column;
     gap: 12px;
     padding-top: 20px;
-    padding-bottom: 40px;
+    padding-bottom: 16px;
 }
 
 .home-chip-group .v-chip {
     margin-right: 8px;
 }
 
-.video-card:hover img {
-    transform: scale(1.03);
-}
-
-.video-card:hover .video-card-title {
-    color: rgb(var(--v-theme-primary));
-}
-
-.continue-card {
-    border: 1px solid transparent;
-    transition:
-        background-color 0.2s ease,
-        transform 0.2s ease;
-}
-
-.continue-card:hover {
-    background-color: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 6%, transparent);
-}
-
-.continue-card:active {
-    transform: translateY(0);
-    background-color: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 10%, transparent);
-}
-
-.continue-card:hover .continue-title {
-    color: rgb(var(--v-theme-primary));
-}
-
 @media (max-width: 1264px) {
-    .home-page {
-        height: auto;
-        overflow: visible;
-    }
-
     .home-grid {
         grid-template-columns: 1fr;
-        height: auto;
-    }
-
-    .feed-column {
-        height: auto;
-        overflow: visible;
-        padding-right: 0;
     }
 }

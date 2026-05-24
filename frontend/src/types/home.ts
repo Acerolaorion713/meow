@@ -15,19 +15,19 @@ export interface PageResponse<T> {
 export type HomeTutorialSort = 'RECOMMENDED' | 'LATEST' | 'HOT'
 
 export interface HomeResourceRefDTO {
-    resourceId: number
+    resourceId: number | string
     url: string
 }
 
 export interface HomeTutorialDTO {
-    id: number
+    id: number | string
     title: string
     summary: string
     cover: HomeResourceRefDTO | null
     durationMs: number
     publishedAt: string
     author: {
-        id: number
+        id: number | string
         nickname: string
         avatar: HomeResourceRefDTO | null
     }
@@ -44,12 +44,12 @@ export interface HomeTutorialDTO {
 }
 
 export interface ContinueLearningDTO {
-    tutorialId: number
+    tutorialId: number | string
     title: string
     summary: string
     cover: HomeResourceRefDTO | null
     author: {
-        id: number
+        id: number | string
         nickname: string
         avatar: HomeResourceRefDTO | null
     }
@@ -61,7 +61,7 @@ export interface ContinueLearningDTO {
 }
 
 export interface HomeCommunityDTO {
-    id: number
+    id: number | string
     name: string
     avatar: HomeResourceRefDTO | null
     memberCount: number
@@ -84,7 +84,7 @@ export interface HomeTutorialQuery {
 }
 
 export interface HomeTutorialViewModel {
-    id: number
+    id: number | string
     title: string
     summary: string
     thumbnailUrl: string
@@ -92,7 +92,7 @@ export interface HomeTutorialViewModel {
     durationLabel: string
     publishedAt: string
     publishedLabel: string
-    authorId: number
+    authorId: number | string
     authorName: string
     authorAvatarUrl: string | null
     viewCount: number
@@ -113,7 +113,7 @@ export interface HomeTutorialViewModel {
 }
 
 export interface ContinueLearningViewModel {
-    tutorialId: number
+    tutorialId: number | string
     title: string
     summary: string
     thumbnailUrl: string
@@ -127,13 +127,13 @@ export interface ContinueLearningViewModel {
     currentStepLabel: string | null
     updatedAt: string
     updatedLabel: string
-    authorId: number
+    authorId: number | string
     authorName: string
     authorAvatarUrl: string | null
 }
 
 export interface HomeCommunityViewModel {
-    id: number
+    id: number | string
     name: string
     avatarUrl: string | null
     memberCount: number

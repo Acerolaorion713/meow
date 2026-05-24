@@ -9,85 +9,22 @@ import type {
     HomeTutorialViewModel,
     PageResponse,
 } from '@/types/home'
+import {
+    formatCompactNumber,
+    formatDuration,
+    formatGrowthLabel,
+    formatMemberLabel,
+    formatPublishedLabel,
+    formatViewLabel,
+} from '@/utils/format'
 
 const FALLBACK_COVER_URL = '/mock/home/assets/placeholders/cover.png'
 const FALLBACK_AVATAR_URL = '/mock/home/assets/placeholders/avatar.png'
 const FALLBACK_COMMUNITY_URL = '/mock/home/assets/placeholders/community.png'
 const COMMUNITY_TONES = ['primary', 'secondary', 'info', 'warning', 'amber']
 
-function formatDuration(durationMs: number): string {
-    const totalSeconds = Math.max(0, Math.floor(durationMs / 1000))
-    const hours = Math.floor(totalSeconds / 3600)
-    const minutes = Math.floor((totalSeconds % 3600) / 60)
-    const seconds = totalSeconds % 60
-
-    if (hours > 0) {
-        return `${String(hours)}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
-    }
-
-    return `${String(minutes)}:${String(seconds).padStart(2, '0')}`
-}
-
-function formatCompactNumber(value: number): string {
-    if (value >= 1_000_000) {
-        return `${Number.parseFloat((value / 1_000_000).toFixed(1))}M`
-    }
-    if (value >= 1_000) {
-        return `${Number.parseFloat((value / 1_000).toFixed(1))}K`
-    }
-    return String(value)
-}
-
-function formatViewLabel(value: number): string {
-    return `${formatCompactNumber(value)} views`
-}
-
-function formatMemberLabel(value: number): string {
-    return `${formatCompactNumber(value)} members`
-}
-
-function formatGrowthLabel(value: number): string {
-    const percent = Math.round(value * 100)
-    return `${percent >= 0 ? '+' : ''}${String(percent)}% this week`
-}
-
 function communityInitial(name: string): string {
     return (name.trim().charAt(0) || 'C').toUpperCase()
-}
-
-function formatPublishedLabel(value: string): string {
-    const publishedAt = new Date(value)
-    const now = new Date()
-    const diffMs = now.getTime() - publishedAt.getTime()
-    if (Number.isNaN(publishedAt.getTime()) || diffMs < 0) {
-        return value
-    }
-
-    const minute = 60 * 1000
-    const hour = 60 * minute
-    const day = 24 * hour
-    const month = 30 * day
-    const year = 365 * day
-
-    if (diffMs < hour) {
-        const minutes = Math.max(1, Math.floor(diffMs / minute))
-        return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} ago`
-    }
-    if (diffMs < day) {
-        const hours = Math.floor(diffMs / hour)
-        return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`
-    }
-    if (diffMs < month) {
-        const days = Math.floor(diffMs / day)
-        return `${days} ${days === 1 ? 'day' : 'days'} ago`
-    }
-    if (diffMs < year) {
-        const months = Math.floor(diffMs / month)
-        return `${months} ${months === 1 ? 'month' : 'months'} ago`
-    }
-
-    const years = Math.floor(diffMs / year)
-    return `${years} ${years === 1 ? 'year' : 'years'} ago`
 }
 
 function inferCategory(dto: HomeTutorialDTO): string {
@@ -175,6 +112,7 @@ export function adaptContinueLearning(dto: ContinueLearningDTO | null): Continue
 }
 
 export function adaptHomeCommunity(dto: HomeCommunityDTO): HomeCommunityViewModel {
+    const toneIndex = typeof dto.id === 'number' ? dto.id : Math.abs([...String(dto.id)].reduce((sum, char) => sum + char.charCodeAt(0), 0))
     return {
         id: dto.id,
         name: dto.name,
@@ -187,7 +125,7 @@ export function adaptHomeCommunity(dto: HomeCommunityDTO): HomeCommunityViewMode
         hotScore: dto.hotScore,
         updatedAt: dto.updatedAt,
         initial: communityInitial(dto.name),
-        tone: COMMUNITY_TONES[dto.id % COMMUNITY_TONES.length] ?? 'primary',
+        tone: COMMUNITY_TONES[toneIndex % COMMUNITY_TONES.length] ?? 'primary',
     }
 }
 
