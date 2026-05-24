@@ -42,9 +42,8 @@ class DataGatewayMediaPipelinePort(
                 reviewRecordId = command.reviewRecordId,
             )
         )) {
-            CreateMediaPipelineResult.Created,
-            CreateMediaPipelineResult.AlreadyExists,
-            -> Unit
+            CreateMediaPipelineResult.Created -> Unit
+            CreateMediaPipelineResult.AlreadyExists -> error("Media pipeline already exists: ${command.pipelineId}")
             CreateMediaPipelineResult.ActivePipelineExists -> error("Active media pipeline already exists for video ${command.videoId}")
             else -> error("Cannot create media pipeline ${command.pipelineId}: $result")
         }

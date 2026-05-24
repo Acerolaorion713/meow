@@ -18,6 +18,7 @@ import com.meow.media.orchestration.port.CompleteMediaPipelinePortCommand
 import com.meow.media.orchestration.port.CompleteMediaTrackPortOutput
 import java.util.UUID
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -113,6 +114,27 @@ class MediaDataGatewayAdapterTest {
         assertThat(pipelinePort.findByPipelineId("pipeline-adapter")?.status).isEqualTo("SUCCEEDED")
         assertThat(resourcesMapper.findByUrl("/file/public/videos/${ids.videoId}/hls/master.m3u8")?.createdBy).isEqualTo(ids.userId)
         assertThat(mediaPipelinesMapper.findByPipelineId("pipeline-adapter")?.submittedBy).isEqualTo(ids.userId)
+    }
+
+    @Test
+    fun pipelinePortShouldRejectDuplicatePipelineIdAsConflict() {
+        val ids = seedMedia()
+        val pipelinePort = DataGatewayMediaPipelinePort(dataGateway)
+        val command = MediaPipelineCreateCommand(
+            pipelineId = "pipeline-adapter-duplicate",
+            videoId = ids.videoId,
+            tutorialId = ids.tutorialId,
+            sourceUrl = ids.sourceUrl,
+            outputPrefixUrl = "/file/public/videos/${ids.videoId}/",
+            submittedBy = ids.userId,
+            reviewRecordId = null,
+        )
+
+        pipelinePort.create(command)
+
+        assertThatThrownBy { pipelinePort.create(command) }
+            .isInstanceOf(IllegalStateException::class.java)
+            .hasMessageContaining("Media pipeline already exists: pipeline-adapter-duplicate")
     }
 
     private fun seedMedia(): SeedIds {

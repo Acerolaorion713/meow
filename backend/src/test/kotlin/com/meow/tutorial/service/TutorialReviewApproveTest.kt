@@ -91,6 +91,21 @@ class TutorialReviewApproveTest {
         assertThat(reviewRecordsMapper.countByTutorialIdAndAction(ids.tutorialId, "APPROVE")).isEqualTo(1)
     }
 
+    @Test
+    fun approveShouldMapPipelineCreateConflictToConflictCode() {
+        val ids = seedTutorialWithVideo("UPLOADED")
+        login(ids.adminUserId, "ADMIN")
+        `when`(mediaOrchestrationService.submitForVideo(eq(ids.videoId), eq(ids.adminUserId), anyLong()))
+            .thenThrow(IllegalStateException("Media pipeline already exists: pipeline-review"))
+
+        val ex = assertThrows<BusinessException> { service.approveReview(ids.tutorialId) }
+
+        assertThat(ex.code).isEqualTo(40937)
+        assertThat(ex.message).contains("Media pipeline already exists")
+        assertThat(tutorialsMapper.findById(ids.tutorialId)?.reviewStatus).isEqualTo("APPROVED")
+        assertThat(reviewRecordsMapper.countByTutorialIdAndAction(ids.tutorialId, "APPROVE")).isEqualTo(1)
+    }
+
     private fun seedTutorialWithVideo(videoStatus: String): SeedIds {
         val unique = System.nanoTime().toString()
         val admin = authTestDataFactory.createUserWithPassword("review_admin_$unique", "Admin", "review_admin_$unique@test.com", "123456")
