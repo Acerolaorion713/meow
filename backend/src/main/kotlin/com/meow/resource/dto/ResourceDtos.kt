@@ -1,15 +1,29 @@
 package com.meow.resource.dto
 
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Pattern
+import jakarta.validation.constraints.Positive
+import jakarta.validation.constraints.PositiveOrZero
+import jakarta.validation.constraints.Size
 import java.time.OffsetDateTime
 
 data class CreateUploadSessionRequest(
+    @field:NotBlank
     val resourceType: String,
+    @field:NotBlank
     val ownerType: String,
+    @field:Positive
     val ownerId: Long,
+    @field:NotBlank
     val purpose: String,
+    @field:NotBlank
+    @field:Size(max = 255)
     val fileName: String,
+    @field:Size(max = 255)
     val contentType: String? = null,
+    @field:PositiveOrZero
     val sizeBytes: Long? = null,
+    @field:Pattern(regexp = "^[A-Fa-f0-9]{64}$")
     val sha256: String? = null,
     val metadata: Map<String, String>? = null,
 )

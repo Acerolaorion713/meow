@@ -16,6 +16,7 @@ import com.meow.media.client.dto.MediaOutputRef
 import com.meow.media.client.dto.MediaPipelineStatusResult
 import com.meow.media.client.dto.SubmitMediaPipelineCommand
 import com.meow.media.client.dto.SubmitMediaPipelineResult
+import com.meow.media.client.exception.MediaClientException
 import com.meow.media.pipeline.MediaPipelineStatus
 import com.meow.resource.dto.StorageObjectHead
 import com.meow.resource.service.StorageHeadClient
@@ -92,7 +93,7 @@ class MediaUploadToWorkspaceApiE2ETest {
                       "fileName": "source.mp4",
                       "contentType": "video/mp4",
                       "sizeBytes": 123,
-                      "sha256": "sha"
+                      "sha256": "$VALID_SHA256"
                     }
                     """.trimIndent(),
                 ),
@@ -108,7 +109,7 @@ class MediaUploadToWorkspaceApiE2ETest {
         val uploadSessionId = create["uploadSessionId"].asText()
         val uploadUrl = create["uploadUrl"].asText()
         val videoId = create["ownerId"].asLong()
-        `when`(storageHeadClient.head(uploadUrl)).thenReturn(StorageObjectHead(123, "sha", "video/mp4"))
+        `when`(storageHeadClient.head(uploadUrl)).thenReturn(StorageObjectHead(123, VALID_SHA256, "video/mp4"))
 
         mockMvc.perform(
             post("/api/resources/upload-sessions/$uploadSessionId/complete")
@@ -163,7 +164,8 @@ class MediaUploadToWorkspaceApiE2ETest {
                       "ownerType": "TUTORIAL",
                       "ownerId": ${ids.tutorialId},
                       "purpose": "upload_source_video",
-                      "fileName": "source.mp4"
+                      "fileName": "source.mp4",
+                      "sha256": "$VALID_SHA256"
                     }
                     """.trimIndent(),
                 ),
@@ -198,6 +200,111 @@ class MediaUploadToWorkspaceApiE2ETest {
             .andExpect(jsonPath("$.code").value(401))
     }
 
+    @Test
+    fun mediaClientFailuresShouldReturnConflictCodeInsteadOfServerError() {
+        val ids = seedTutorial()
+        val authorToken = bearer(ids.author)
+        val adminToken = bearer(ids.admin.apply { role = "ADMIN" })
+        uploadSourceVideo(ids, authorToken)
+        `when`(mediaClient.submitPipeline(anySubmitCommand())).thenThrow(MediaClientException("media unavailable"))
+
+        mockMvc.perform(
+            post("/api/tutorials/${ids.tutorialId}/review/approve")
+                .header("Authorization", adminToken),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(40937))
+    }
+
+    @Test
+    fun mediaSyncAndCancelClientFailuresShouldReturnConflictCodeInsteadOfServerError() {
+        val ids = seedTutorial()
+        val authorToken = bearer(ids.author)
+        val adminToken = bearer(ids.admin.apply { role = "ADMIN" })
+        uploadSourceVideo(ids, authorToken)
+
+        val approveJson = mockMvc.perform(
+            post("/api/tutorials/${ids.tutorialId}/review/approve")
+                .header("Authorization", adminToken),
+        )
+            .andExpect(status().isOk)
+            .andReturn()
+            .response
+            .contentAsString
+        val pipelineId = objectMapper.readTree(approveJson)["data"]["pipelineId"].asText()
+
+        `when`(mediaClient.getPipelineStatus(pipelineId)).thenThrow(MediaClientException("media unavailable"))
+        mockMvc.perform(
+            post("/api/media/pipelines/$pipelineId/sync")
+                .header("Authorization", adminToken),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(40937))
+
+        `when`(mediaClient.cancelPipeline(pipelineId)).thenThrow(MediaClientException("media unavailable"))
+        mockMvc.perform(
+            post("/api/media/pipelines/$pipelineId/cancel")
+                .header("Authorization", adminToken),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(40937))
+    }
+
+    @Test
+    fun uploadSessionRequestValidationShouldRejectInvalidPayloads() {
+        val ids = seedTutorial()
+        val authorToken = bearer(ids.author)
+        val invalidPayloads = listOf(
+            """
+            {"resourceType":"VIDEO","ownerType":"TUTORIAL","ownerId":0,"purpose":"upload_source_video","fileName":"source.mp4"}
+            """.trimIndent(),
+            """
+            {"resourceType":"VIDEO","ownerType":"TUTORIAL","ownerId":${ids.tutorialId},"purpose":"upload_source_video","fileName":" "}
+            """.trimIndent(),
+            """
+            {"resourceType":"VIDEO","ownerType":"TUTORIAL","ownerId":${ids.tutorialId},"purpose":"upload_source_video","fileName":"source.mp4","sizeBytes":-1}
+            """.trimIndent(),
+            """
+            {"resourceType":"VIDEO","ownerType":"TUTORIAL","ownerId":${ids.tutorialId},"purpose":"upload_source_video","fileName":"source.mp4","sha256":"bad-sha"}
+            """.trimIndent(),
+            """
+            {"resourceType":"VIDEO","ownerType":"TUTORIAL","ownerId":${ids.tutorialId},"purpose":" ","fileName":"source.mp4"}
+            """.trimIndent(),
+        )
+
+        invalidPayloads.forEach { payload ->
+            mockMvc.perform(
+                post("/api/resources/upload-sessions")
+                    .header("Authorization", authorToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(payload),
+            )
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.code").value(400))
+        }
+
+        val videoId = uploadSourceVideo(ids, authorToken)
+        mockMvc.perform(
+            post("/api/resources/upload-sessions")
+                .header("Authorization", authorToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "resourceType": "SUBTITLE",
+                      "ownerType": "VIDEO",
+                      "ownerId": $videoId,
+                      "purpose": "upload_subtitle",
+                      "fileName": "zh.srt",
+                      "sha256": "$VALID_SHA256"
+                    }
+                    """.trimIndent(),
+                ),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(40002))
+    }
+
     private fun seedTutorial(): SeedIds {
         val unique = System.nanoTime().toString()
         val author = authTestDataFactory.createUserWithPassword("api_author_$unique", "Author", "api_author_$unique@test.com", "123456")
@@ -211,6 +318,43 @@ class MediaUploadToWorkspaceApiE2ETest {
 
     private fun bearer(user: com.meow.auth.entity.User): String =
         tokenHelper.bearer(tokenHelper.createAccessToken(user, 3600))
+
+    private fun uploadSourceVideo(ids: SeedIds, authorToken: String): Long {
+        val createJson = mockMvc.perform(
+            post("/api/resources/upload-sessions")
+                .header("Authorization", authorToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "resourceType": "VIDEO",
+                      "ownerType": "TUTORIAL",
+                      "ownerId": ${ids.tutorialId},
+                      "purpose": "upload_source_video",
+                      "fileName": "source.mp4",
+                      "contentType": "video/mp4",
+                      "sizeBytes": 123,
+                      "sha256": "$VALID_SHA256"
+                    }
+                    """.trimIndent(),
+                ),
+        )
+            .andExpect(status().isOk)
+            .andReturn()
+            .response
+            .contentAsString
+        val create = objectMapper.readTree(createJson)["data"]
+        val uploadSessionId = create["uploadSessionId"].asText()
+        val uploadUrl = create["uploadUrl"].asText()
+        val videoId = create["ownerId"].asLong()
+        `when`(storageHeadClient.head(uploadUrl)).thenReturn(StorageObjectHead(123, VALID_SHA256, "video/mp4"))
+        mockMvc.perform(
+            post("/api/resources/upload-sessions/$uploadSessionId/complete")
+                .header("Authorization", authorToken),
+        )
+            .andExpect(status().isOk)
+        return videoId
+    }
 
     private fun anyCredentialRequest(): IssueResourceCredentialRequest =
         any(IssueResourceCredentialRequest::class.java)
@@ -232,4 +376,8 @@ class MediaUploadToWorkspaceApiE2ETest {
         val other: com.meow.auth.entity.User,
         val tutorialId: Long,
     )
+
+    private companion object {
+        const val VALID_SHA256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
 }

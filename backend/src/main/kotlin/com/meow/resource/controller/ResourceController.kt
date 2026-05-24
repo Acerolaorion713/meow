@@ -4,6 +4,7 @@ import com.meow.common.api.ApiResponse
 import com.meow.resource.dto.CreateUploadSessionRequest
 import com.meow.resource.dto.UploadSessionResponse
 import com.meow.resource.service.ResourceService
+import jakarta.validation.Valid
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -17,7 +18,7 @@ class ResourceController(
     private val resourceService: ResourceService,
 ) {
     @PostMapping("/upload-sessions")
-    fun createUploadSession(@RequestBody request: CreateUploadSessionRequest): ApiResponse<UploadSessionResponse> =
+    fun createUploadSession(@Valid @RequestBody request: CreateUploadSessionRequest): ApiResponse<UploadSessionResponse> =
         ApiResponse.success(resourceService.createUploadSession(request))
 
     @GetMapping("/upload-sessions/{uploadSessionId}")

@@ -8,6 +8,7 @@ import com.meow.gateway.query.findMediaWorkspace
 import com.meow.gateway.transaction.ApproveTutorialReviewCommand
 import com.meow.gateway.transaction.ApproveTutorialReviewResult
 import com.meow.gateway.transaction.approveTutorialReview
+import com.meow.media.client.exception.MediaClientException
 import com.meow.media.orchestration.MediaOrchestrationService
 import com.meow.tutorial.dto.ReviewApproveResponse
 import com.meow.tutorial.dto.TutorialWorkspaceResponse
@@ -36,6 +37,8 @@ class TutorialMediaService(
         }
         val submission = try {
             mediaOrchestrationService.submitForVideo(approved.videoId, loginUser.userId, approved.reviewRecordId)
+        } catch (ex: MediaClientException) {
+            throw BusinessException(40937, ex.message ?: "media service unavailable")
         } catch (ex: IllegalStateException) {
             throw BusinessException(40937, ex.message ?: "media pipeline is processing")
         }

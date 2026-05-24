@@ -1,6 +1,7 @@
 package com.meow.common.exception
 
 import com.meow.common.api.ApiResponse
+import com.meow.media.client.exception.MediaClientException
 import jakarta.validation.ConstraintViolationException
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
@@ -60,6 +61,12 @@ class GlobalExceptionHandler {
     fun handleBusinessException(ex: BusinessException): ResponseEntity<ApiResponse<Void>> {
         return ResponseEntity.status(resolveHttpStatus(ex.code))
             .body(ApiResponse.fail(ex.code, ex.message))
+    }
+
+    @ExceptionHandler(MediaClientException::class)
+    fun handleMediaClientException(ex: MediaClientException): ResponseEntity<ApiResponse<Void>> {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(ApiResponse.fail(40937, ex.message ?: "media service unavailable"))
     }
 
     @ExceptionHandler(AuthorizationDeniedException::class)

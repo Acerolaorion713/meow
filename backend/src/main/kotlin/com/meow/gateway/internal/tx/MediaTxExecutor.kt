@@ -36,6 +36,8 @@ import com.meow.gateway.transaction.UpsertMediaOutputResourceCommand
 import com.meow.gateway.transaction.UpsertMediaOutputResourceResult
 import java.time.OffsetDateTime
 import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionStatus
@@ -51,33 +53,41 @@ class MediaTxExecutor(
 ) {
     private val template = TransactionTemplate(transactionManager)
 
-    fun createMediaPipeline(command: CreateMediaPipelineCommand): CreateMediaPipelineResult = inTransaction {
+    fun createMediaPipeline(command: CreateMediaPipelineCommand): CreateMediaPipelineResult = inTransactionWithStatus { transactionStatus ->
         if (mediaPipelinesMapper.countByPipelineId(command.pipelineId) > 0) {
-            return@inTransaction CreateMediaPipelineResult.AlreadyExists
+            return@inTransactionWithStatus CreateMediaPipelineResult.AlreadyExists
         }
         if (mediaPipelinesMapper.countActiveByVideoId(command.videoId) > 0) {
-            return@inTransaction CreateMediaPipelineResult.ActivePipelineExists
+            return@inTransactionWithStatus CreateMediaPipelineResult.ActivePipelineExists
         }
         val video = videosMapper.findById(command.videoId)
-            ?: return@inTransaction CreateMediaPipelineResult.VideoNotFound
+            ?: return@inTransactionWithStatus CreateMediaPipelineResult.VideoNotFound
         if (video.status != STATUS_UPLOADED) {
-            return@inTransaction CreateMediaPipelineResult.InvalidVideoState
+            return@inTransactionWithStatus CreateMediaPipelineResult.InvalidVideoState
         }
         if (video.tutorialId != command.tutorialId || video.sourceUrl != command.sourceUrl) {
-            return@inTransaction CreateMediaPipelineResult.InvalidVideoState
+            return@inTransactionWithStatus CreateMediaPipelineResult.InvalidVideoState
         }
-        mediaPipelinesMapper.insert(
-            MediaPipelines(
-                pipelineId = command.pipelineId,
-                tutorialId = command.tutorialId,
-                videoId = command.videoId,
-                sourceUrl = command.sourceUrl,
-                outputPrefixUrl = command.outputPrefixUrl,
-                status = STATUS_CREATED,
-                submittedBy = command.submittedBy,
-                reviewRecordId = command.reviewRecordId,
+        try {
+            mediaPipelinesMapper.insert(
+                MediaPipelines(
+                    pipelineId = command.pipelineId,
+                    tutorialId = command.tutorialId,
+                    videoId = command.videoId,
+                    sourceUrl = command.sourceUrl,
+                    outputPrefixUrl = command.outputPrefixUrl,
+                    status = STATUS_CREATED,
+                    submittedBy = command.submittedBy,
+                    reviewRecordId = command.reviewRecordId,
+                )
             )
-        )
+        } catch (ex: DuplicateKeyException) {
+            transactionStatus.setRollbackOnly()
+            return@inTransactionWithStatus classifyCreatePipelineConflict(ex)
+        } catch (ex: DataIntegrityViolationException) {
+            transactionStatus.setRollbackOnly()
+            return@inTransactionWithStatus classifyCreatePipelineConflict(ex)
+        }
         CreateMediaPipelineResult.Created
     }
 
@@ -253,6 +263,21 @@ class MediaTxExecutor(
     private fun expectedOutputPrefixUrl(videoId: Long): String = "/file/public/videos/$videoId/"
 
     private fun isUnderPrefix(url: String, prefix: String): Boolean = url.startsWith(prefix)
+
+    private fun classifyCreatePipelineConflict(ex: DataIntegrityViolationException): CreateMediaPipelineResult {
+        val messages = mutableListOf<String>()
+        var current: Throwable? = ex
+        while (current != null) {
+            current.message?.let(messages::add)
+            current = current.cause
+        }
+        val text = messages.joinToString(" ").lowercase()
+        return when {
+            "uk_media_pipelines_video_active" in text -> CreateMediaPipelineResult.ActivePipelineExists
+            "pipeline_id" in text -> CreateMediaPipelineResult.AlreadyExists
+            else -> throw ex
+        }
+    }
 
     private fun <T> inTransaction(block: () -> T): T = template.execute { block() }
         ?: throw IllegalStateException("content transaction returned null")

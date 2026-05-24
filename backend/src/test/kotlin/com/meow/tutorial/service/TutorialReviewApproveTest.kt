@@ -9,6 +9,7 @@ import com.meow.content.entity.Videos
 import com.meow.gateway.internal.mapper.content.TutorialReviewRecordsMapper
 import com.meow.gateway.internal.mapper.content.TutorialsMapper
 import com.meow.gateway.internal.mapper.content.VideosMapper
+import com.meow.media.client.exception.MediaClientException
 import com.meow.media.orchestration.MediaOrchestrationService
 import com.meow.media.orchestration.dto.MediaPipelineSubmissionResult
 import com.meow.security.LoginUser
@@ -74,6 +75,20 @@ class TutorialReviewApproveTest {
         val ex = assertThrows<BusinessException> { service.approveReview(ids.tutorialId) }
 
         assertThat(ex.code).isEqualTo(40920)
+    }
+
+    @Test
+    fun approveShouldMapMediaClientFailureToConflictCode() {
+        val ids = seedTutorialWithVideo("UPLOADED")
+        login(ids.adminUserId, "ADMIN")
+        `when`(mediaOrchestrationService.submitForVideo(eq(ids.videoId), eq(ids.adminUserId), anyLong()))
+            .thenThrow(MediaClientException("media unavailable"))
+
+        val ex = assertThrows<BusinessException> { service.approveReview(ids.tutorialId) }
+
+        assertThat(ex.code).isEqualTo(40937)
+        assertThat(tutorialsMapper.findById(ids.tutorialId)?.reviewStatus).isEqualTo("APPROVED")
+        assertThat(reviewRecordsMapper.countByTutorialIdAndAction(ids.tutorialId, "APPROVE")).isEqualTo(1)
     }
 
     private fun seedTutorialWithVideo(videoStatus: String): SeedIds {
