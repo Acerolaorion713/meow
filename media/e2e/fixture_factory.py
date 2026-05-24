@@ -1,28 +1,14 @@
 from __future__ import annotations
 
-import subprocess
 import time
 from pathlib import Path
 
 FFMPEG_TIMEOUT_SECONDS = 120
 
 
-def ensure_ffmpeg() -> None:
-    print("[e2e] ffmpeg check: start", flush=True)
-    started_at = time.monotonic()
-    try:
-        subprocess.run(["ffmpeg", "-version"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, timeout=30)
-    except subprocess.TimeoutExpired as exc:
-        raise RuntimeError("ffmpeg -version timeout after 30s") from exc
-    except subprocess.CalledProcessError as exc:
-        stderr = (exc.stderr or "").strip()
-        tail = "\n".join(stderr.splitlines()[-20:]) if stderr else "<no stderr>"
-        raise RuntimeError(f"ffmpeg -version failed (exit={exc.returncode})\n{tail}") from exc
-    elapsed = time.monotonic() - started_at
-    print(f"[e2e] ffmpeg check: ok ({elapsed:.2f}s)", flush=True)
-
-
 def generate_source_mp4(path: Path) -> None:
+    import subprocess
+
     path.parent.mkdir(parents=True, exist_ok=True)
     print(f"[e2e] fixture video: generating -> {path}", flush=True)
     started_at = time.monotonic()

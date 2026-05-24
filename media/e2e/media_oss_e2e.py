@@ -9,7 +9,7 @@ from pathlib import Path
 
 from e2e_environment import EnvironmentManager, PgArgs
 from e2e_keys import make_user_jwt, make_write_token
-from fixture_factory import ensure_ffmpeg, generate_source_mp4, generate_zh_srt
+from fixture_factory import generate_source_mp4, generate_zh_srt
 from media_rpc_client import MediaRpcClient
 from oss_client import OssClient
 
@@ -194,8 +194,6 @@ def main() -> int:
     print(f"[e2e] repo_root={repo_root}", flush=True)
     keep_env = os.getenv("MEOW_MEDIA_E2E_KEEP_ENV") == "1"
     print(f"[e2e] keep_env={keep_env}", flush=True)
-    print("[e2e] bootstrap: checking dependencies", flush=True)
-    ensure_ffmpeg()
     print("[e2e] bootstrap: creating runtime env", flush=True)
 
     mgr = EnvironmentManager(
