@@ -74,7 +74,7 @@ def parse_port(backend_url: str) -> int:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run Media upload-to-workspace e2e scenarios.")
-    parser.add_argument("--mode", choices=("fake", "fake-uds", "real-media"), required=True)
+    parser.add_argument("--mode", choices=("fake-uds", "real-media"), required=True)
     parser.add_argument("--platform", choices=("auto", "windows", "linux"), default="auto")
     parser.add_argument("--backend-url", default="http://localhost:18080")
     parser.add_argument("--start-db", action="store_true", help="Recreate and initialize e2e PostgreSQL databases.")

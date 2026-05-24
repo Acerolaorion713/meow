@@ -10,10 +10,6 @@ from common.http_client import HttpClient
 from common.seed import promote_user_to_admin, seed_tutorial
 
 
-def run_fake_media_e2e(config: E2eConfig, *, verify_public_outputs: bool = False) -> None:
-    run_media_upload_to_workspace_flow(config, verify_public_outputs=verify_public_outputs)
-
-
 def run_media_upload_to_workspace_flow(config: E2eConfig, *, verify_public_outputs: bool) -> None:
     client = HttpClient(config.backend_url, verbose=config.verbose, timeout=30)
     unique = str(int(time.time() * 1000))
@@ -102,7 +98,7 @@ def run_media_upload_to_workspace_flow(config: E2eConfig, *, verify_public_outpu
         client.raw_get(video["posterUrl"], expected=200)
         client.raw_get(tracks[0]["url"], expected=200)
     else:
-        print("==> Skipping public output object GET: fake media registers DB outputs only")
+        print("==> Skipping public output object GET: UDS diagnostic server does not write real public media outputs")
 
 
 def source_upload_request(

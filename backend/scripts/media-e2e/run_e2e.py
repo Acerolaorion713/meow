@@ -13,7 +13,6 @@ from common.media_process import cleanup_media_runtime, preflight_media_service,
 from common.process import run_build, start_backend
 from common.process import tail
 from common.seed import recreate_databases
-from suites.fake_media_e2e import run_fake_media_e2e
 from suites.fake_uds_e2e import run_fake_uds_e2e
 from suites.real_media_e2e import run_real_media_e2e
 
@@ -47,9 +46,7 @@ def main() -> int:
         if config.mode == "real-media" and config.start_media:
             media_process = start_media_service(config, reports_dir)
 
-        if config.mode == "fake":
-            run_fake_media_e2e(config)
-        elif config.mode == "fake-uds":
+        if config.mode == "fake-uds":
             run_fake_uds_e2e(config)
         elif config.mode == "real-media":
             run_real_media_e2e(config)
@@ -78,16 +75,9 @@ def main() -> int:
 
 
 def backend_env_for_mode(config) -> dict[str, str]:
-    if config.mode == "fake":
-        return {
-            "MEOW_MEDIA_FAKE_ENABLED": "true",
-            "MEOW_MEDIA_ENABLED": "false",
-            "MEOW_MEDIA_SYNC_ENABLED": "false",
-        }
     if config.mode == "fake-uds":
         socket_path = config.media_socket or config.backend_dir / "target/media-e2e/media.sock"
         return {
-            "MEOW_MEDIA_FAKE_ENABLED": "false",
             "MEOW_MEDIA_ENABLED": "true",
             "MEOW_MEDIA_SYNC_ENABLED": "false",
             "MEOW_MEDIA_SOCKET_PATH": str(socket_path),
@@ -96,7 +86,6 @@ def backend_env_for_mode(config) -> dict[str, str]:
         if config.media_socket is None:
             raise RuntimeError("real-media mode requires --media-socket.")
         return {
-            "MEOW_MEDIA_FAKE_ENABLED": "false",
             "MEOW_MEDIA_ENABLED": "true",
             "MEOW_MEDIA_SYNC_ENABLED": "true",
             "MEOW_MEDIA_SOCKET_PATH": str(config.media_socket),

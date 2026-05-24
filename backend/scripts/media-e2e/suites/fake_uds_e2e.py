@@ -13,7 +13,7 @@ from pathlib import Path
 from types import ModuleType
 
 from common.config import E2eConfig
-from suites.fake_media_e2e import run_media_upload_to_workspace_flow
+from suites.upload_to_workspace_flow import run_media_upload_to_workspace_flow
 
 
 @dataclass

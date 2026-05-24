@@ -5,7 +5,7 @@ import shutil
 from common.config import E2eConfig
 from common.fixtures import generate_tiny_video
 from common.media_process import wait_for_media_socket
-from suites.fake_media_e2e import run_media_upload_to_workspace_flow
+from suites.upload_to_workspace_flow import run_media_upload_to_workspace_flow
 
 
 def run_real_media_e2e(config: E2eConfig) -> None:
