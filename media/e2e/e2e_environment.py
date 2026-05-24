@@ -52,6 +52,8 @@ class EnvironmentManager:
         self._stream_threads: list[threading.Thread] = []
 
     def create(self) -> RuntimeEnv:
+        print("[e2e] runtime: create start", flush=True)
+        started_at = time.monotonic()
         run_id = uuid.uuid4().hex[:12]
         tmp_root = Path(f"/tmp/meow-media-oss-e2e/{run_id}")
         tmp_root.mkdir(parents=True, exist_ok=True)
@@ -59,7 +61,9 @@ class EnvironmentManager:
             (tmp_root / p).mkdir(parents=True, exist_ok=True)
 
         credential_passphrase = f"pass-{uuid.uuid4().hex}"
+        print("[e2e] runtime: generating credential keypair", flush=True)
         credential_key = create_keypair(tmp_root / "keys", "credential", "e2e-credential-key-1", "meow-credential-e2e", credential_passphrase)
+        print("[e2e] runtime: generating media-internal keypair", flush=True)
         media_internal_key = create_keypair(tmp_root / "keys", "media-internal", "e2e-media-internal-key-1", "meow-media-e2e", None)
 
         env = RuntimeEnv(
@@ -78,6 +82,8 @@ class EnvironmentManager:
             media_socket_path=tmp_root / "media/sockets/media.sock",
         )
         self._safety_check(env)
+        elapsed = time.monotonic() - started_at
+        print(f"[e2e] runtime: create done ({elapsed:.2f}s)", flush=True)
         return env
 
     def _safety_check(self, env: RuntimeEnv) -> None:
@@ -95,6 +101,7 @@ class EnvironmentManager:
         env["PGPASSWORD"] = self.pg.password
         sql_preview = " ".join(sql.split())
         print(f"[e2e] psql start: db={database} sql={sql_preview}", flush=True)
+        started_at = time.monotonic()
         try:
             subprocess.run(
                 [
@@ -115,29 +122,46 @@ class EnvironmentManager:
                 check=True,
                 env=env,
                 stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=True,
                 timeout=PSQL_COMMAND_TIMEOUT_SECONDS,
             )
-            print(f"[e2e] psql done: db={database}", flush=True)
+            elapsed = time.monotonic() - started_at
+            print(f"[e2e] psql done: db={database} ({elapsed:.2f}s)", flush=True)
         except subprocess.TimeoutExpired as exc:
             raise RuntimeError(f"psql command timeout after {PSQL_COMMAND_TIMEOUT_SECONDS}s: database={database}") from exc
+        except subprocess.CalledProcessError as exc:
+            stderr = (exc.stderr or "").strip()
+            tail = "\n".join(stderr.splitlines()[-30:]) if stderr else "<no stderr>"
+            raise RuntimeError(
+                f"psql command failed: db={database} sql={sql_preview} exit={exc.returncode}\n{tail}"
+            ) from exc
 
     def _apply_sql_file(self, database: str, path: Path) -> None:
         env = os.environ.copy()
         env["PGPASSWORD"] = self.pg.password
         print(f"[e2e] psql file start: db={database} file={path}", flush=True)
+        started_at = time.monotonic()
         try:
             subprocess.run(
                 ["psql", "-h", self.pg.host, "-p", str(self.pg.port), "-U", self.pg.user, "-d", database, "-v", "ON_ERROR_STOP=1", "-f", str(path)],
                 check=True,
                 env=env,
                 stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=True,
                 timeout=PSQL_SCHEMA_TIMEOUT_SECONDS,
             )
-            print(f"[e2e] psql file done: db={database} file={path.name}", flush=True)
+            elapsed = time.monotonic() - started_at
+            print(f"[e2e] psql file done: db={database} file={path.name} ({elapsed:.2f}s)", flush=True)
         except subprocess.TimeoutExpired as exc:
             raise RuntimeError(f"psql schema apply timeout after {PSQL_SCHEMA_TIMEOUT_SECONDS}s: database={database} file={path}") from exc
+        except subprocess.CalledProcessError as exc:
+            stderr = (exc.stderr or "").strip()
+            tail = "\n".join(stderr.splitlines()[-30:]) if stderr else "<no stderr>"
+            raise RuntimeError(
+                f"psql file failed: db={database} file={path} exit={exc.returncode}\n{tail}"
+            ) from exc
 
     def prepare_databases(self, env: RuntimeEnv) -> None:
         print(f"[e2e] recreate db: {env.main_db}, {env.storage_db}", flush=True)

@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import os
 import random
+import time
 import traceback
 from pathlib import Path
 
@@ -182,10 +183,20 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> int:
+    print("[e2e] bootstrap: script entry", flush=True)
+    boot_started_at = time.monotonic()
     args = parse_args()
+    print(
+        f"[e2e] args: pg_host={args.pg_host} pg_port={args.pg_port} pg_user={args.pg_user} backend_port={args.backend_port} timeout_seconds={args.timeout_seconds}",
+        flush=True,
+    )
     repo_root = Path(__file__).resolve().parents[2]
+    print(f"[e2e] repo_root={repo_root}", flush=True)
     keep_env = os.getenv("MEOW_MEDIA_E2E_KEEP_ENV") == "1"
+    print(f"[e2e] keep_env={keep_env}", flush=True)
+    print("[e2e] bootstrap: checking dependencies", flush=True)
     ensure_ffmpeg()
+    print("[e2e] bootstrap: creating runtime env", flush=True)
 
     mgr = EnvironmentManager(
         repo_root=repo_root,
@@ -193,7 +204,10 @@ def main() -> int:
         backend_port=args.backend_port,
     )
     env = mgr.create()
-    print(f"[e2e] created runtime: run_id={env.run_id} tmp_root={env.tmp_root}", flush=True)
+    print(
+        f"[e2e] created runtime: run_id={env.run_id} tmp_root={env.tmp_root} (bootstrap {time.monotonic() - boot_started_at:.2f}s)",
+        flush=True,
+    )
 
     pipeline_events: list[str] = []
     try:
