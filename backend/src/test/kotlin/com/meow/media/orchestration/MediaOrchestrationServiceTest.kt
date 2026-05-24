@@ -208,7 +208,7 @@ class MediaOrchestrationServiceTest {
         val pipelinePort = FakePipelinePort()
         val resourcePort = FakeResourceRegistryPort()
         val completionPort = FakePipelineCompletionPort(videoPort, trackPort, pipelinePort, resourcePort)
-        val mediaClient = FakeMediaClient()
+        val mediaClient = StubMediaClient()
         private val urlFactory = MediaOutputUrlFactory()
         private val registrar = MediaOutputRegistrar(videoPort, trackPort, resourcePort, urlFactory)
         private val planBuilder = MediaPipelinePlanBuilder(
@@ -385,7 +385,7 @@ class MediaOrchestrationServiceTest {
         }
     }
 
-    private class FakeMediaClient : MediaClient {
+    private class StubMediaClient : MediaClient {
         val submittedCommands = mutableListOf<SubmitMediaPipelineCommand>()
         var submitException: RuntimeException? = null
         var status: MediaPipelineStatus = MediaPipelineStatus.QUEUED
