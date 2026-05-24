@@ -77,7 +77,7 @@ Real media parameters:
 - `--media-home`: `MEOW_MEDIA_HOME`; default is `backend/target/media-e2e/media-home`.
 - `--media-state-path`: `MEOW_MEDIA_STATE_PATH`; default is `<media-home>/state/media.db`.
 - `--media-storage-backend`: `MEOW_MEDIA_STORAGE_BACKEND`; default is `oss`. Only `oss` counts as real-media OSS acceptance.
-- `--keep-media`: leave the auto-started media process running.
+- `--keep-media`: keep the auto-started media process running and preserve its `media_home` and socket.
 - `--keep-env`: preserve backend/media processes, storage, socket, logs, and runtime directories for debugging.
 - `--media-start-timeout-seconds`: wait time for `media.sock` to become connectable; default is 60.
 - `--media-log-dir`: optional log directory; default is `backend/target/media-e2e-reports`.

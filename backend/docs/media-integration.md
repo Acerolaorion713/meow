@@ -906,8 +906,8 @@ New options:
 - `--media-home`, default `backend/target/media-e2e/media-home`
 - `--media-state-path`, default `<media-home>/state/media.db`
 - `--media-storage-backend`, default `oss`
-- `--keep-media`
-- `--keep-env`
+- `--keep-media`, keep the auto-started `media_service` process plus its `media_home` and socket.
+- `--keep-env`, keep backend/media processes, storage, socket, logs, and runtime directories.
 - `--media-start-timeout-seconds`, default 60
 - `--media-log-dir`
 

@@ -101,8 +101,9 @@ def wait_for_media_socket(socket_path: Path, timeout_seconds: int, process: Mana
 
 
 def cleanup_media_runtime(config: E2eConfig) -> None:
-    if config.keep_env:
-        print(f"==> --keep-env set; preserving media runtime: {config.media_home}")
+    if config.keep_env or config.keep_media:
+        flag = "--keep-env" if config.keep_env else "--keep-media"
+        print(f"==> {flag} set; preserving media runtime: {config.media_home}")
         return
     if not config.start_media:
         return

@@ -109,8 +109,8 @@ real-media auto-start 额外支持：
 - `--media-home`，默认 `backend/target/media-e2e/media-home`
 - `--media-state-path`，默认 `<media-home>/state/media.db`
 - `--media-storage-backend`，默认 `oss`；只有 `oss` 可视为 real-media OSS 验收
-- `--keep-media`
-- `--keep-env`
+- `--keep-media`，保留 auto-start 的 `media_service` 进程及其 `media_home`/socket
+- `--keep-env`，保留 backend/media 进程、storage、socket、logs 与运行目录
 - `--media-start-timeout-seconds`，默认 60
 - `--media-log-dir`
 
