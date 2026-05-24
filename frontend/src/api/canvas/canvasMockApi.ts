@@ -15,7 +15,7 @@ import type {
 import { adaptCanvasCommentPage, adaptCanvasWorkspace } from '@/api/canvas/canvasAdapter'
 
 const MOCK_ROOT = '/mock/canvas'
-const DEFAULT_TUTORIAL_ID = 101
+const DEFAULT_TUTORIAL_ID = 'rag-course-intro'
 const CURRENT_USER = {
     id: 'mock-current-user',
     nickname: 'Me',
@@ -83,6 +83,10 @@ function writeStorage(key: string, value: unknown): void {
 
 function resolveMockTutorialId(tutorialId: string | number): string | number {
     return tutorialId || DEFAULT_TUTORIAL_ID
+}
+
+function mockTutorialRoot(tutorialId: string | number): string {
+    return `${MOCK_ROOT}/${encodeURIComponent(String(resolveMockTutorialId(tutorialId)))}`
 }
 
 function mergeViewerState(
@@ -160,7 +164,12 @@ function appendReply(
 
 export async function getMockCanvasWorkspace(tutorialId: string | number): Promise<CanvasWorkspaceViewModel> {
     const resolvedTutorialId = resolveMockTutorialId(tutorialId)
-    const workspace = await fetchJson<CanvasWorkspaceDTO>(`${MOCK_ROOT}/workspace.json`)
+    let workspace: CanvasWorkspaceDTO
+    try {
+        workspace = await fetchJson<CanvasWorkspaceDTO>(`${mockTutorialRoot(resolvedTutorialId)}/workspace.json`)
+    } catch {
+        throw new Error('\u8be5\u6559\u7a0b\u6682\u672a\u51c6\u5907\u64ad\u653e\u6570\u636e')
+    }
     const merged = mergeWorkspaceState(resolvedTutorialId, workspace)
     const tutorialSource = await fetchText(merged.source.url)
     return adaptCanvasWorkspace(merged, tutorialSource)
@@ -172,7 +181,7 @@ export async function getMockCanvasComments(
     size = 20,
 ): Promise<CanvasCommentPage> {
     const resolvedTutorialId = resolveMockTutorialId(tutorialId)
-    const base = await fetchJson<PageResponse<CanvasCommentDTO>>(`${MOCK_ROOT}/comments.json`)
+    const base = await fetchJson<PageResponse<CanvasCommentDTO>>(`${mockTutorialRoot(resolvedTutorialId)}/comments.json`)
     const localItems = (readStorage(commentsKey(resolvedTutorialId)) as CanvasCommentDTO[] | null) ?? []
     const normalizedBase = base.items.map(updateCommentReplyCounts)
     const dtoPage: PageResponse<CanvasCommentDTO> = {
@@ -204,7 +213,7 @@ export async function getMockCanvasMyNote(tutorialId: string | number): Promise<
     if (stored) return stored
 
     try {
-        return await fetchJson<CanvasNote | null>('/mock/canvas/my-note.json')
+        return await fetchJson<CanvasNote | null>(`${mockTutorialRoot(tutorialId)}/my-note.json`)
     } catch {
         return null
     }
