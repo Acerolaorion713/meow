@@ -11,9 +11,14 @@ from pathlib import Path
 import requests
 
 from common.config import E2eConfig, PgConfig
-DEFAULT_CREDENTIAL_ISSUER = "meow-oss-e2e"
-DEFAULT_CREDENTIAL_KID = "e2e-credential-key-1"
-DEFAULT_CREDENTIAL_PASSPHRASE = "MeowE2eCredentialPassphrase123!"
+from common.credential_keys import (
+    DEFAULT_CREDENTIAL_ISSUER,
+    DEFAULT_CREDENTIAL_KID,
+    DEFAULT_CREDENTIAL_PASSPHRASE,
+    DEFAULT_MEDIA_INTERNAL_AUDIENCE,
+    DEFAULT_MEDIA_INTERNAL_ISSUER,
+    DEFAULT_MEDIA_INTERNAL_KID,
+)
 DEFAULT_JWT_ISSUER = "meow-server-e2e"
 DEFAULT_JWT_SECRET = "TestSecretKeyForJwtNeedsAtLeast32Chars123456"
 DEFAULT_STORAGE_TOKEN_SECRET = "TestStorageTokenSecretNeedsAtLeast32Chars123"
@@ -88,8 +93,10 @@ def start_backend(config: E2eConfig, reports_dir: Path, extra_env: dict[str, str
     key_dir = config.backend_dir / "e2e/keys"
     private_key = key_dir / "credential-private-encrypted.pem"
     jwks = key_dir / "credential-jwks.json"
+    media_private_key = key_dir / "media-internal-private.pem"
+    media_jwks = key_dir / "media-internal-jwks.json"
     try:
-        from common.credential_keys import ensure_credential_keys
+        from common.credential_keys import ensure_credential_keys, ensure_media_internal_keys
     except ModuleNotFoundError as exc:
         if exc.name == "cryptography":
             raise RuntimeError(
@@ -98,6 +105,7 @@ def start_backend(config: E2eConfig, reports_dir: Path, extra_env: dict[str, str
             ) from exc
         raise
     ensure_credential_keys(private_key, jwks)
+    ensure_media_internal_keys(media_private_key, media_jwks)
 
     reports_dir.mkdir(parents=True, exist_ok=True)
     stdout_log = reports_dir / "backend.out.log"
@@ -106,7 +114,7 @@ def start_backend(config: E2eConfig, reports_dir: Path, extra_env: dict[str, str
     stderr_handle = stderr_log.open("wb")
 
     env = os.environ.copy()
-    env.update(_backend_env(config, config.pg, private_key, jwks))
+    env.update(_backend_env(config, config.pg, private_key, jwks, media_jwks))
     env.update(extra_env)
 
     command = [
@@ -151,7 +159,7 @@ def _file_uri(path: Path) -> str:
     return path.resolve().as_uri()
 
 
-def _backend_env(config: E2eConfig, pg: PgConfig, private_key: Path, jwks: Path) -> dict[str, str]:
+def _backend_env(config: E2eConfig, pg: PgConfig, private_key: Path, jwks: Path, media_jwks: Path) -> dict[str, str]:
     return {
         "SPRING_PROFILES_ACTIVE": config.profile,
         "MEOW_E2E_SERVER_PORT": str(config.server_port),
@@ -178,4 +186,22 @@ def _backend_env(config: E2eConfig, pg: PgConfig, private_key: Path, jwks: Path)
         "MEOW_E2E_CREDENTIAL_PRIVATE_KEY_PASSPHRASE": DEFAULT_CREDENTIAL_PASSPHRASE,
         "MEOW_E2E_OSS_WRITE_TOKEN_ISSUER": DEFAULT_CREDENTIAL_ISSUER,
         "MEOW_E2E_OSS_WRITE_TOKEN_JWKS_URL": _file_uri(jwks),
+        "MEOW_OSS_INTERNAL_TOKEN_ISSUER": DEFAULT_MEDIA_INTERNAL_ISSUER,
+        "MEOW_OSS_INTERNAL_TOKEN_AUDIENCE": DEFAULT_MEDIA_INTERNAL_AUDIENCE,
+        "MEOW_OSS_INTERNAL_TOKEN_JWKS_URL": _file_uri(media_jwks),
+        "MEOW_OSS_INTERNAL_TOKEN_JWKS_CACHE_SECONDS": "5",
+    }
+
+
+def e2e_media_internal_key_paths(config: E2eConfig) -> tuple[Path, Path]:
+    key_dir = config.backend_dir / "e2e/keys"
+    return key_dir / "media-internal-private.pem", key_dir / "media-internal-jwks.json"
+
+
+def e2e_media_internal_env() -> dict[str, str]:
+    return {
+        "MEOW_MEDIA_OSS_TOKEN_ISSUER": DEFAULT_MEDIA_INTERNAL_ISSUER,
+        "MEOW_MEDIA_OSS_TOKEN_AUDIENCE": DEFAULT_MEDIA_INTERNAL_AUDIENCE,
+        "MEOW_MEDIA_OSS_KEY_ID": DEFAULT_MEDIA_INTERNAL_KID,
+        "MEOW_MEDIA_OSS_TOKEN_TTL_SECONDS": "300",
     }

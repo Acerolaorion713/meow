@@ -80,7 +80,7 @@ def run_media_upload_to_workspace_flow(config: E2eConfig, *, verify_public_outpu
     pipeline_id = approve["pipelineId"]
     assert pipeline_id, "approve response must include pipelineId"
     client.post(f"/api/media/pipelines/{pipeline_id}/sync", token=author.access_token, expected=403)
-    sync = api_data(client.post(f"/api/media/pipelines/{pipeline_id}/sync", token=admin.access_token))
+    sync = sync_pipeline_until_succeeded(client, config, pipeline_id, admin.access_token)
     assert_equal(sync["status"], "SUCCEEDED", "pipeline sync status")
 
     print("==> Verifying workspace playback DTO")
@@ -149,3 +149,20 @@ def subtitle_upload_request(
             "label": "Chinese",
         },
     }
+
+
+def sync_pipeline_until_succeeded(client: HttpClient, config: E2eConfig, pipeline_id: str, admin_token: str) -> dict:
+    deadline = time.monotonic() + config.timeout_seconds
+    last_sync = None
+    while time.monotonic() < deadline:
+        last_sync = api_data(client.post(f"/api/media/pipelines/{pipeline_id}/sync", token=admin_token))
+        status = last_sync["status"]
+        if status == "SUCCEEDED":
+            return last_sync
+        if status in ("FAILED", "CANCELED"):
+            raise RuntimeError(f"pipeline reached terminal failure status={status}: {last_sync}")
+        if config.mode != "real-media":
+            break
+        print(f"==> Pipeline {pipeline_id} is {status}; waiting before next sync")
+        time.sleep(2)
+    raise RuntimeError(f"pipeline did not reach SUCCEEDED before timeout; last_sync={last_sync}")
