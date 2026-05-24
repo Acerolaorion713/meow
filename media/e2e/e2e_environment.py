@@ -5,7 +5,6 @@ import shutil
 import signal
 import socket
 import subprocess
-import threading
 import time
 import uuid
 from dataclasses import dataclass
@@ -49,7 +48,6 @@ class EnvironmentManager:
         self.backend_port = backend_port
         self.backend_proc: subprocess.Popen | None = None
         self.media_proc: subprocess.Popen | None = None
-        self._stream_threads: list[threading.Thread] = []
 
     def create(self) -> RuntimeEnv:
         print("[e2e] runtime: create start", flush=True)
@@ -219,15 +217,11 @@ class EnvironmentManager:
             [str(backend_dir / "mvnw"), "spring-boot:run", "-Dspring-boot.run.profiles=e2e"],
             cwd=backend_dir,
             env=e,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            bufsize=1,
+            stdout=None,
+            stderr=None,
             preexec_fn=os.setsid,
         )
         print(f"[e2e] backend pid={self.backend_proc.pid} waiting for port={env.backend_port}", flush=True)
-        self._attach_stream_tee(self.backend_proc, env.backend_stdout, "backend", is_stderr=False)
-        self._attach_stream_tee(self.backend_proc, env.backend_stderr, "backend", is_stderr=True)
         deadline = time.time() + 120
         next_heartbeat = time.time() + 5
         while time.time() < deadline:
@@ -270,15 +264,11 @@ class EnvironmentManager:
             ["go", "run", "./cmd/media_service"],
             cwd=media_dir,
             env=e,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            bufsize=1,
+            stdout=None,
+            stderr=None,
             preexec_fn=os.setsid,
         )
         print(f"[e2e] media pid={self.media_proc.pid} waiting for socket={env.media_socket_path}", flush=True)
-        self._attach_stream_tee(self.media_proc, env.media_stdout, "media", is_stderr=False)
-        self._attach_stream_tee(self.media_proc, env.media_stderr, "media", is_stderr=True)
         deadline = time.time() + 60
         next_heartbeat = time.time() + 5
         while time.time() < deadline:
@@ -318,29 +308,3 @@ class EnvironmentManager:
             except Exception as exc:
                 print(f"[WARN] drop db failed: {env.storage_db}: {exc}")
             shutil.rmtree(env.tmp_root, ignore_errors=True)
-        for t in self._stream_threads:
-            t.join(timeout=1)
-
-    @staticmethod
-    def tail_log(path: Path, lines: int = 120) -> str:
-        if not path.exists():
-            return f"{path} not found"
-        content = path.read_text(encoding="utf-8", errors="replace").splitlines()
-        return "\n".join(content[-lines:])
-
-    def _attach_stream_tee(self, process: subprocess.Popen, target_path: Path, name: str, is_stderr: bool) -> None:
-        stream = process.stderr if is_stderr else process.stdout
-        if stream is None:
-            return
-        prefix = f"[{name}:{'err' if is_stderr else 'out'}] "
-
-        def pump() -> None:
-            with target_path.open("a", encoding="utf-8", errors="replace") as f:
-                for line in stream:
-                    f.write(line)
-                    f.flush()
-                    print(prefix + line.rstrip("\n"), flush=True)
-
-        t = threading.Thread(target=pump, daemon=True)
-        t.start()
-        self._stream_threads.append(t)
