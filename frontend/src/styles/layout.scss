@@ -14,9 +14,10 @@
 
 .app-main {
     padding-top: var(--v-layout-top);
-    padding-bottom: 32px;
+    padding-bottom: 0;
     overflow-y: auto;
-    height: calc(100vh - var(--v-layout-top));
+    height: 100vh;
+    box-sizing: border-box;
 }
 
 .btn-create {

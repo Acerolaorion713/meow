@@ -1,5 +1,5 @@
 .profile-page {
-    min-height: calc(100vh - var(--v-layout-top));
+    min-height: 100%;
     background: rgb(var(--v-theme-background));
 }
 
@@ -29,7 +29,7 @@
 .profile-content {
     width: min(1120px, calc(100% - 32px));
     margin: 0 auto;
-    padding-bottom: 56px;
+    padding-bottom: 24px;
 }
 
 .profile-summary-card {
