@@ -5,17 +5,23 @@ import { useRoute } from 'vue-router'
 const route = useRoute()
 
 const mainLinks = [
-    { title: '首页', icon: 'mdi-home-outline', activeIcon: 'mdi-home', to: '/', match: 'home' },
+    { title: '\u9996\u9875', icon: 'mdi-home-outline', activeIcon: 'mdi-home', to: '/', match: 'home' },
     {
-        title: '社区',
+        title: '\u793e\u533a',
         icon: 'mdi-account-group-outline',
         activeIcon: 'mdi-account-group',
         to: '/category/community',
         match: 'community',
     },
-    { title: '个人中心', icon: 'mdi-account-outline', activeIcon: 'mdi-account', to: '/profile', match: 'profile' },
     {
-        title: '个人中心 Mock',
+        title: '\u4e2a\u4eba\u4e2d\u5fc3',
+        icon: 'mdi-account-outline',
+        activeIcon: 'mdi-account',
+        to: '/profile',
+        match: 'profile',
+    },
+    {
+        title: '\u4e2a\u4eba\u4e2d\u5fc3 Mock',
         icon: 'mdi-account-box-outline',
         activeIcon: 'mdi-account-box',
         to: '/profile-mock',
@@ -45,15 +51,5 @@ const activeKey = computed(() => {
                 class="sidebar-item"
             />
         </v-list>
-
-        <div class="sidebar-footer">
-            <div class="sidebar-footer-links">
-                About Press Copyright Contact us Creators Advertise Developers
-            </div>
-            <div class="sidebar-footer-links">
-                Terms Privacy Policy &amp; Safety How Meow works Test new features
-            </div>
-            <div class="sidebar-copyright">© 2026 Meow LLC</div>
-        </div>
     </div>
 </template>

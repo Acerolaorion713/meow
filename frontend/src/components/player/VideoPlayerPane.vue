@@ -185,7 +185,7 @@ onBeforeUnmount(() => {
                 </div>
             </transition>
             <div v-if="!playerReady" class="video-player-pane__empty">
-                Loading player resources
+                &#27491;&#22312;&#21152;&#36733;&#25773;&#25918;&#22120;&#36164;&#28304;
             </div>
         </div>
     </section>
