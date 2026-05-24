@@ -182,3 +182,71 @@ fake UDS server 支持：
 ## 与 JUnit 的关系
 
 JUnit 覆盖 service、DataGateway、MockMvc 和 fake service-level 行为。Python Media E2E 覆盖真实 backend 进程、真实 HTTP、真实 `/file/**` PUT。`real-media` 是显式 opt-in，不进入普通 `mvnw test`。
+
+## 2026-05-24 WSL 验证记录
+
+### Clean Test 基线
+
+WSL/Linux 下 `SocketMediaClientContractTest` 应运行 Unix Domain Socket 合约测试，因此 skipped 数量比 Windows 少 1 是正常现象：
+
+- Windows clean test：231 tests，skipped 3。
+- WSL/Linux clean test：`SocketMediaClientContractTest` 运行，`SchemaConstraintsIntegrationTest` skipped 2。
+- 本轮最终 WSL/Linux `./mvnw clean test`：235 tests，failures 0，errors 0，skipped 2。
+
+`MediaDataGatewayQueryTest.activeMediaPipelineQueryShouldFilterSortAndClampLimit` 已修正测试夹具：
+
+- 不再使用固定 `pipeline_id`，每个 pipeline id 带本轮唯一后缀。
+- 不再在同一个 video 下构造 `CREATED`、`QUEUED`、`RUNNING` 多个 active pipeline。
+- 每个 pipeline 使用不同 video，测试状态与 PostgreSQL `uk_media_pipelines_video_active` 生产约束一致。
+- 断言继续覆盖 active 状态过滤、terminal 状态排除、`updated_at` 排序、`limit=2`、`limit=0` clamp 到 1、`limit=999` clamp 到最大值。
+
+### Python Media E2E 实测结果
+
+环境：WSL/Linux，真实 PostgreSQL，真实 backend 进程，真实 Auth API。主链路通过 Resource API 获取 writeToken，使用 writeToken PUT `/file/**`，随后 complete、approve、sync，并验证 workspace playable。
+
+fake mode：
+
+```bash
+python3 backend/scripts/media-e2e/run_e2e.py --mode fake --platform linux --start-db --start-backend --pg-user postgres --pg-password funare --verbose
+```
+
+结果：PASS。该模式使用 backend `FakeMediaClient`，fake media 只登记数据库输出；public output GET 不作为 fake mode 的通过条件。
+
+fake-uds mode：
+
+```bash
+python3 -m venv backend/target/media-e2e-venv
+backend/target/media-e2e-venv/bin/python -m pip install -r backend/scripts/e2e/requirements.txt grpcio-tools
+backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --mode fake-uds --platform linux --start-db --start-backend --pg-user postgres --pg-password funare --verbose
+```
+
+结果：PASS。脚本通过 `grpcio-tools` 生成 Python protobuf，启动 fake UDS server，创建 `backend/target/media-e2e/media.sock`，backend 使用 `MEOW_MEDIA_ENABLED=true` 和真实 `SocketMediaClient` 连接 fake socket。`submit_pipeline`、`get_pipeline_status`、`cancel_pipeline` 的 4-byte big-endian frame 通信正常，sync 后 DB 为 READY，workspace playable。
+
+real-media entry check：
+
+```bash
+backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --mode real-media --platform linux --start-db --start-backend --media-socket /tmp/meow-media.sock --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4 --pg-user postgres --pg-password funare --verbose
+```
+
+结果：未通过，入口已提供，真实环境待验收。当前阻塞为 `/tmp/meow-media.sock` 不存在，即本机未启动真实 `media_service` / 未提供真实 `media.sock`。未将 real-media 记录为验收通过。
+
+### P0 行为约定
+
+`MediaClientException` 不返回 500。全局异常处理兜底映射为 HTTP 409、API code `40937`；`TutorialMediaService.approveReview` 在 review approve 事务提交后调用 media submit，若 submit 失败也转换为 `40937`。审核 `APPROVED` 是已经落库的业务事实，media submit 失败由后续 retry/admin repair 处理；当前不把外部 Media RPC 放进 review DB transaction。
+
+active pipeline 并发保护分两层：
+
+- 应用层 `countActiveByVideoId` 是快速预检查。
+- PostgreSQL partial unique index `uk_media_pipelines_video_active` 是最终并发保护。
+- `MediaTxExecutor.createMediaPipeline` 会把 active video unique conflict 转为 `ActivePipelineExists`，把 `pipeline_id` unique conflict 转为 `AlreadyExists`，上层按业务冲突返回 409，不让 DB duplicate conflict 冒泡成 500。
+
+Resource upload session DTO 增加基础 Jakarta Validation：
+
+- `resourceType`、`ownerType`、`purpose`、`fileName` 必填且非空。
+- `ownerId` 必须为正数。
+- `fileName`、`contentType` 最大长度 255。
+- `sizeBytes` 必须大于等于 0。
+- `sha256` 必须为 64 位十六进制字符串。
+- `metadata` 仍允许为空，source video 最小请求不需要 metadata。
+
+Service 层继续负责 purpose、owner、subtitle language/format 等语义校验；DTO 层只做基础形状校验。

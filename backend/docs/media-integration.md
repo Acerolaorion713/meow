@@ -835,3 +835,53 @@ Stable URL and transaction safety:
 - `resource_upload_sessions.url` is not unique; multiple sessions may reuse the same stable URL.
 - `completeUploadSession` checks every critical DB update row count. If resource, session, video, or subtitle-track updates do not match, the content transaction rolls back and returns an invalid state/purpose result.
 - `ResourceReader` no longer converts a null `videos.tutorial_id` to `0`; null tutorial ownership is treated as dirty data.
+
+## 2026-05-24 WSL Media Validation
+
+Clean test behavior:
+
+- Windows clean test currently skips 3 tests.
+- WSL/Linux clean test skips 2 tests because `SocketMediaClientContractTest` runs on Linux/UDS; the remaining expected skips are `SchemaConstraintsIntegrationTest` skipped 2.
+- Final WSL/Linux result in this round: `./mvnw clean test` -> 235 tests, failures 0, errors 0, skipped 2.
+
+`MediaDataGatewayQueryTest.activeMediaPipelineQueryShouldFilterSortAndClampLimit` was hardened to match production constraints:
+
+- pipeline ids are unique per run instead of fixed strings such as `pipeline-failed`;
+- the test no longer creates several active pipelines for the same video;
+- each `CREATED`/`QUEUED`/`RUNNING`/terminal fixture uses a different video;
+- assertions still verify active status filtering, terminal exclusion, `updated_at` ordering, and limit clamp behavior.
+
+Python Media E2E WSL/Linux results:
+
+```bash
+python3 backend/scripts/media-e2e/run_e2e.py --mode fake --platform linux --start-db --start-backend --pg-user postgres --pg-password funare --verbose
+```
+
+Result: PASS. The run used a real PostgreSQL database, real backend process, real Auth register/login APIs, Resource API-issued writeToken, real `/file/**` PUT, complete, approve, sync, and workspace playback DTO validation.
+
+```bash
+python3 -m venv backend/target/media-e2e-venv
+backend/target/media-e2e-venv/bin/python -m pip install -r backend/scripts/e2e/requirements.txt grpcio-tools
+backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --mode fake-uds --platform linux --start-db --start-backend --pg-user postgres --pg-password funare --verbose
+```
+
+Result: PASS. The run generated protobuf with `grpcio-tools`, started the Python fake Unix Domain Socket server, created `backend/target/media-e2e/media.sock`, and exercised backend `SocketMediaClient` over the 4-byte big-endian protobuf frame protocol.
+
+```bash
+backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --mode real-media --platform linux --start-db --start-backend --media-socket /tmp/meow-media.sock --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4 --pg-user postgres --pg-password funare --verbose
+```
+
+Result: not passed. The real-media entry is available, but the real environment is still pending validation because `/tmp/meow-media.sock` was missing. A passing real-media result still requires a running `media_service`, real `media.sock`, valid internal-token configuration, fixture video, and compatible storage paths.
+
+Media failure and conflict mapping:
+
+- `MediaClientException` is mapped to HTTP 409 with API code `40937`, not 500.
+- Review approve and media submit are intentionally not one database transaction. `APPROVED` is a persisted business fact; media submit failure is surfaced as `40937` and repaired later through retry/admin repair.
+- Active pipeline creation keeps the application-level `countActiveByVideoId` precheck, while PostgreSQL `uk_media_pipelines_video_active` remains the final concurrent-write guard.
+- DB duplicate conflicts from active video unique index become `ActivePipelineExists`; duplicate `pipeline_id` becomes `AlreadyExists`; both are business conflicts rather than server errors.
+
+Resource upload session validation:
+
+- DTO validation covers required string fields, positive `ownerId`, non-negative `sizeBytes`, max 255 filename/content-type length, and 64-hex `sha256`.
+- `metadata` remains nullable so a source video minimal request can omit it.
+- Service validation remains responsible for semantic checks such as purpose, owner authorization, subtitle language, and subtitle format.

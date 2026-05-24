@@ -38,7 +38,7 @@ def run_media_upload_to_workspace_flow(config: E2eConfig, *, verify_public_outpu
 
     client.post(
         "/api/resources/upload-sessions",
-        source_upload_request(seed.tutorial_id, b"other", "other-sha"),
+        source_upload_request(seed.tutorial_id, b"other", sha256_hex(b"other")),
         token=other.access_token,
         expected=403,
     )
