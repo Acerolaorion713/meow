@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import type { ContinueLearningViewModel, HomeCommunityViewModel } from '@/types/home'
 
-defineProps<{
+const props = defineProps<{
     continueLearning: ContinueLearningViewModel | null
     continueLearningLoading?: boolean
     followedCommunities: HomeCommunityViewModel[]
@@ -12,29 +12,11 @@ defineProps<{
 
 const isCommunitiesExpanded = ref(false)
 
-const referenceCommunities = [
-    { name: 'r/reactjs', members: '345K members', initial: 'R', tone: 'blue' },
-    { name: 'r/webdev', members: '1.2M members', initial: 'W', tone: 'purple' },
-    { name: 'r/UI_Design', members: '89K members', initial: 'U', tone: 'pink' },
-    { name: 'r/javascript', members: '2.1M members', initial: 'J', tone: 'yellow' },
-    { name: 'r/typescript', members: '150K members', initial: 'T', tone: 'blue-strong' },
-    { name: 'r/nextjs', members: '75K members', initial: 'N', tone: 'neutral' },
-    { name: 'r/TailwindCSS', members: '45K members', initial: 'T', tone: 'teal' },
-    { name: 'r/FigmaDesign', members: '120K members', initial: 'F', tone: 'orange' },
-    { name: 'r/Frontend', members: '800K members', initial: 'F', tone: 'red' },
-    { name: 'r/vuejs', members: '95K members', initial: 'V', tone: 'green' },
-]
+const referenceFollowedCommunities = computed(() =>
+    isCommunitiesExpanded.value ? props.followedCommunities : props.followedCommunities.slice(0, 3),
+)
 
-const referenceFollowedCommunities = computed(() => {
-    return isCommunitiesExpanded.value ? referenceCommunities : referenceCommunities.slice(0, 3)
-})
-
-const canToggleFollowedCommunities = computed(() => referenceCommunities.length > 3)
-
-const referenceTrendingCommunities = [
-    { name: 'r/baking', growth: '+12% this week', initial: 'B', tone: 'orange' },
-    { name: 'r/woodworking', growth: '+5% this week', initial: 'W', tone: 'amber' },
-]
+const canToggleFollowedCommunities = computed(() => props.followedCommunities.length > 3)
 </script>
 
 <template>
@@ -52,7 +34,7 @@ const referenceTrendingCommunities = [
         >
             <div class="widget-heading">
                 <v-icon icon="mdi-clock-outline" color="primary" size="18" />
-                <span>Continue Watching</span>
+                <span>&#32487;&#32493;&#23398;&#20064;</span>
             </div>
 
             <div class="continue-thumb">
@@ -82,21 +64,22 @@ const referenceTrendingCommunities = [
 
         <v-card class="reference-widget communities-widget pa-5" variant="flat">
             <div class="widget-heading text-only">
-                <span>Followed Communities</span>
+                <span>&#20851;&#27880;&#30340;&#31038;&#21306;</span>
             </div>
 
             <div class="reference-community-list">
                 <div
                     v-for="community in referenceFollowedCommunities"
-                    :key="community.name"
+                    :key="community.id"
                     class="reference-community-row"
                 >
                     <div class="reference-community-avatar" :class="`is-${community.tone}`">
-                        {{ community.initial }}
+                        <v-img v-if="community.avatarUrl" :src="community.avatarUrl" :alt="community.name" cover />
+                        <span v-else>{{ community.initial }}</span>
                     </div>
                     <div class="reference-community-copy">
                         <div class="reference-community-name">{{ community.name }}</div>
-                        <div class="reference-community-meta">{{ community.members }}</div>
+                        <div class="reference-community-meta">{{ community.memberLabel }}</div>
                     </div>
                 </div>
             </div>
@@ -109,58 +92,51 @@ const referenceTrendingCommunities = [
                 class="see-all-reference"
                 @click="isCommunitiesExpanded = !isCommunitiesExpanded"
             >
-                {{ isCommunitiesExpanded ? 'Show Less' : 'See All' }}
+                <span v-if="isCommunitiesExpanded">&#25910;&#36215;</span>
+                <span v-else>&#26597;&#30475;&#20840;&#37096;</span>
             </v-btn>
         </v-card>
 
         <v-card class="reference-widget communities-widget pa-5" variant="flat">
             <div class="widget-heading">
                 <v-icon icon="mdi-fire" color="error" size="18" />
-                <span>Trending Communities</span>
+                <span>&#28909;&#38376;&#31038;&#21306;</span>
             </div>
 
             <div class="reference-community-list">
                 <div
-                    v-for="community in referenceTrendingCommunities"
-                    :key="community.name"
+                    v-for="community in trendingCommunities"
+                    :key="community.id"
                     class="reference-community-row"
                 >
                     <div class="reference-community-avatar" :class="`is-${community.tone}`">
-                        {{ community.initial }}
+                        <v-img v-if="community.avatarUrl" :src="community.avatarUrl" :alt="community.name" cover />
+                        <span v-else>{{ community.initial }}</span>
                     </div>
                     <div class="reference-community-copy">
                         <div class="reference-community-name">{{ community.name }}</div>
-                        <div class="reference-community-meta">{{ community.growth }}</div>
+                        <div class="reference-community-meta">{{ community.growthLabel }}</div>
                     </div>
                     <v-btn color="on-surface" variant="flat" size="small" class="join-reference">
-                        Join
+                        &#21152;&#20837;
                     </v-btn>
                 </div>
             </div>
         </v-card>
-
-        <div class="reference-footnote">
-            <div>Meow Tutorial Platform © 2026</div>
-            <div class="reference-footnote-links">
-                <span>Privacy</span>
-                <span>Terms</span>
-                <span>Help</span>
-            </div>
-        </div>
     </aside>
 </template>
 
 <style scoped>
 .reference-side-column {
     position: sticky;
-    top: 0;
+    top: 32px;
     display: flex;
     flex: 0 0 320px;
     flex-direction: column;
     gap: 24px;
     width: 320px;
-    height: 100%;
-    max-height: 100%;
+    height: calc(100vh - var(--v-layout-top) - 48px);
+    max-height: calc(100vh - var(--v-layout-top) - 48px);
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-bottom: 32px;
@@ -274,64 +250,34 @@ const referenceTrendingCommunities = [
     flex: 0 0 38px;
     width: 38px;
     height: 38px;
+    overflow: hidden;
     border-radius: 999px;
     font-size: 0.82rem;
     font-weight: 900;
 }
 
+.reference-community-avatar.is-primary,
 .reference-community-avatar.is-blue {
     background: #dbeafe;
     color: #2563eb;
 }
 
-.reference-community-avatar.is-blue-strong {
-    background: #dbeafe;
-    color: #1d4ed8;
-}
-
+.reference-community-avatar.is-secondary,
 .reference-community-avatar.is-purple {
     background: #f3e8ff;
     color: #9333ea;
 }
 
-.reference-community-avatar.is-pink {
-    background: #fce7f3;
-    color: #db2777;
-}
-
-.reference-community-avatar.is-yellow {
-    background: #fef3c7;
-    color: #ca8a04;
-}
-
-.reference-community-avatar.is-neutral {
-    background: #f1f5f9;
-    color: #0f172a;
-}
-
+.reference-community-avatar.is-info,
 .reference-community-avatar.is-teal {
     background: #ccfbf1;
     color: #0d9488;
 }
 
-.reference-community-avatar.is-orange {
-    background: #ffedd5;
-    color: #ea580c;
-}
-
+.reference-community-avatar.is-warning,
 .reference-community-avatar.is-amber {
     background: #fef3c7;
     color: #d97706;
-}
-
-.reference-community-avatar.is-red {
-    background: #fee2e2;
-    color: #dc2626;
-}
-
-.reference-community-avatar.is-green {
-    background: #dcfce7;
-    color: #16a34a;
 }
 
 .reference-community-copy {
