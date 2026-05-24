@@ -63,7 +63,10 @@ def check_env(backend_dir: Path, server_port: int, pg: PgConfig) -> None:
             missing.append("mvnw executable permission; run: chmod +x mvnw scripts/e2e/run-all.sh")
 
     required_files = [
-        backend_dir / "src/main/resources/sql/schema.sql",
+        backend_dir / "src/main/resources/sql/schema-identity.sql",
+        backend_dir / "src/main/resources/sql/schema-content.sql",
+        backend_dir / "src/main/resources/sql/schema-content-postgresql.sql",
+        backend_dir / "src/main/resources/sql/schema-record.sql",
         backend_dir / "src/main/resources/sql/schema-storage.sql",
     ]
     for path in required_files:

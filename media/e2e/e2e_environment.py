@@ -169,8 +169,14 @@ class EnvironmentManager:
         self._run_psql("postgres", f"DROP DATABASE IF EXISTS {env.storage_db} WITH (FORCE)")
         self._run_psql("postgres", f"CREATE DATABASE {env.main_db}")
         self._run_psql("postgres", f"CREATE DATABASE {env.storage_db}")
-        print("[e2e] apply schema.sql", flush=True)
-        self._apply_sql_file(env.main_db, self.repo_root / "backend/src/main/resources/sql/schema.sql")
+        print("[e2e] apply schema-identity.sql", flush=True)
+        self._apply_sql_file(env.main_db, self.repo_root / "backend/src/main/resources/sql/schema-identity.sql")
+        print("[e2e] apply schema-content.sql", flush=True)
+        self._apply_sql_file(env.main_db, self.repo_root / "backend/src/main/resources/sql/schema-content.sql")
+        print("[e2e] apply schema-content-postgresql.sql", flush=True)
+        self._apply_sql_file(env.main_db, self.repo_root / "backend/src/main/resources/sql/schema-content-postgresql.sql")
+        print("[e2e] apply schema-record.sql", flush=True)
+        self._apply_sql_file(env.main_db, self.repo_root / "backend/src/main/resources/sql/schema-record.sql")
         print("[e2e] apply schema-storage.sql", flush=True)
         self._apply_sql_file(env.storage_db, self.repo_root / "backend/src/main/resources/sql/schema-storage.sql")
 
@@ -184,6 +190,12 @@ class EnvironmentManager:
                 "MEOW_E2E_DB_URL": f"jdbc:postgresql://{self.pg.host}:{self.pg.port}/{env.main_db}",
                 "MEOW_E2E_DB_USERNAME": self.pg.user,
                 "MEOW_E2E_DB_PASSWORD": self.pg.password,
+                "MEOW_E2E_CONTENT_DB_URL": f"jdbc:postgresql://{self.pg.host}:{self.pg.port}/{env.main_db}",
+                "MEOW_E2E_CONTENT_DB_USERNAME": self.pg.user,
+                "MEOW_E2E_CONTENT_DB_PASSWORD": self.pg.password,
+                "MEOW_E2E_RECORD_DB_URL": f"jdbc:postgresql://{self.pg.host}:{self.pg.port}/{env.main_db}",
+                "MEOW_E2E_RECORD_DB_USERNAME": self.pg.user,
+                "MEOW_E2E_RECORD_DB_PASSWORD": self.pg.password,
                 "MEOW_E2E_STORAGE_DB_URL": f"jdbc:postgresql://{self.pg.host}:{self.pg.port}/{env.storage_db}",
                 "MEOW_E2E_STORAGE_DB_USERNAME": self.pg.user,
                 "MEOW_E2E_STORAGE_DB_PASSWORD": self.pg.password,

@@ -9,6 +9,8 @@ from pathlib import Path
 
 
 MAIN_DB = "meow_e2e"
+CONTENT_DB = "meow_content_e2e"
+RECORD_DB = "meow_record_e2e"
 STORAGE_DB = "meow_storage_e2e"
 _IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
@@ -103,18 +105,27 @@ def create_database(config: PgConfig, database: str) -> None:
 def recreate_e2e_databases(config: PgConfig) -> None:
     print("==> Recreating e2e PostgreSQL databases")
     drop_database(config, MAIN_DB)
+    drop_database(config, CONTENT_DB)
+    drop_database(config, RECORD_DB)
     drop_database(config, STORAGE_DB)
     create_database(config, MAIN_DB)
+    create_database(config, CONTENT_DB)
+    create_database(config, RECORD_DB)
     create_database(config, STORAGE_DB)
 
 
 def initialize_schemas(config: PgConfig, backend_dir: Path) -> None:
     print("==> Applying e2e schemas")
-    exec_file(config, MAIN_DB, backend_dir / "src/main/resources/sql/schema.sql")
+    exec_file(config, MAIN_DB, backend_dir / "src/main/resources/sql/schema-identity.sql")
+    exec_file(config, CONTENT_DB, backend_dir / "src/main/resources/sql/schema-content.sql")
+    exec_file(config, CONTENT_DB, backend_dir / "src/main/resources/sql/schema-content-postgresql.sql")
+    exec_file(config, RECORD_DB, backend_dir / "src/main/resources/sql/schema-record.sql")
     exec_file(config, STORAGE_DB, backend_dir / "src/main/resources/sql/schema-storage.sql")
 
 
 def drop_e2e_databases(config: PgConfig) -> None:
     print("==> Dropping e2e PostgreSQL databases")
     drop_database(config, MAIN_DB)
+    drop_database(config, CONTENT_DB)
+    drop_database(config, RECORD_DB)
     drop_database(config, STORAGE_DB)

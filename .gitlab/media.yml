@@ -46,6 +46,15 @@ media:e2e:
     PGPORT: "5432"
     PGPASSWORD: postgres
   before_script:
+    - |
+      echo "[ci] media:e2e heartbeat process start $(date -Iseconds)"
+      (
+        while true; do
+          echo "[ci] media:e2e heartbeat $(date -Iseconds)"
+          sleep 30
+        done
+      ) &
+      echo "$!" >/tmp/media_e2e_heartbeat.pid
     - apt-get update
     - apt-get install -y openjdk-17-jdk postgresql-client ffmpeg
     - cd backend
@@ -54,7 +63,12 @@ media:e2e:
     - python -m pip install --upgrade pip
     - pip install -r media/e2e/requirements.txt
   script:
-    - python media/e2e/media_oss_e2e.py --pg-host postgres --pg-port 5432 --pg-user postgres --pg-password postgres --timeout-seconds 180
+    - |
+      export PYTHONUNBUFFERED=1
+      export PYTHONFAULTHANDLER=1
+      trap 'if [ -f /tmp/media_e2e_heartbeat.pid ]; then kill "$(cat /tmp/media_e2e_heartbeat.pid)" >/dev/null 2>&1 || true; fi' EXIT
+      echo "[ci] media:e2e start $(date -Iseconds)"
+      python -u media/e2e/media_oss_e2e.py --pg-host postgres --pg-port 5432 --pg-user postgres --pg-password postgres --timeout-seconds 180
   timeout: 25m
   rules:
     # e2e 不自动跑，需要人工批准/点击后运行
