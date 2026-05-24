@@ -167,6 +167,69 @@ fake UDS server 支持：
 
 该模式会验证 workspace 返回的播放 URL，并尝试通过 public `/file/**` GET 读取 playback、poster、subtitle 输出对象。
 
+### 自动启动 media_service
+
+`real-media` 支持通过 `--start-media` 自动启动真实 Go `media_service`。未传 `--start-media` 时仍沿用手动 socket 模式，要求 `--media-socket` 已存在并可连接。
+
+新增参数：
+
+- `--start-media`：自动启动真实 `media_service`。
+- `--media-command`：从 `media/` 目录执行的启动命令，默认 `go run ./cmd/media_service`。
+- `--media-home`：`MEOW_MEDIA_HOME`，默认 `backend/target/media-e2e/media-home`。
+- `--media-state-path`：`MEOW_MEDIA_STATE_PATH`，默认 `<media-home>/state/media.db`。
+- `--media-storage-backend`：`MEOW_MEDIA_STORAGE_BACKEND`，默认 `oss`；只有 `oss` 可视为 real-media OSS 验收。
+- `--keep-media`：测试后保留 media 进程。
+- `--keep-env`：保留 backend/media 进程、storage、socket、logs 和运行目录。
+- `--media-start-timeout-seconds`：等待 socket ready 的时间，默认 60。
+- `--media-log-dir`：media 日志目录，默认 `backend/target/media-e2e-reports`。
+
+自动启动会对齐：
+
+- backend：`MEOW_MEDIA_ENABLED=true`、`MEOW_MEDIA_SYNC_ENABLED=true`、`MEOW_MEDIA_SOCKET_PATH=<media.sock>`。
+- media：`MEOW_MEDIA_HOME`、`MEOW_MEDIA_SOCKET_PATH`、`MEOW_MEDIA_STATE_PATH`、`MEOW_MEDIA_STORAGE_BACKEND=oss`。
+- OSS backend：`MEOW_MEDIA_OSS_ENDPOINT=<backend-url>`、`MEOW_MEDIA_OSS_INTERNAL_BASE_URL=<backend-url>/internal/file`。
+- Resource writeToken：继续使用 e2e credential key。
+- Media internal token：使用独立 e2e media key，issuer `meow-media-e2e`，audience `meow-oss-internal`，kid `e2e-media-internal-key-1`。
+- backend `/internal/file/**` verifier：使用同一套 media internal JWKS。
+
+自动启动命令示例：
+
+```bash
+backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py \
+  --mode real-media \
+  --platform linux \
+  --start-db \
+  --start-backend \
+  --start-media \
+  --media-socket "$(pwd)/backend/target/media-e2e/media.sock" \
+  --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4 \
+  --pg-user postgres \
+  --pg-password "$PGPASSWORD" \
+  --verbose
+```
+
+通过标准：
+
+- `media.sock` 存在且可连接。
+- backend 使用真实 `SocketMediaClient`。
+- `submit_pipeline` 成功。
+- media 通过 `/internal/file/**` 读取 private raw source。
+- media 写出 public HLS、poster、WebVTT。
+- sync 后 DB video 为 READY。
+- workspace 返回 playback/poster/vtt。
+- playback/poster/vtt 均可通过 public `/file/**` GET。
+
+失败诊断重点：
+
+- Go toolchain 缺失。
+- media service build/start failed。
+- socket 未创建或不可连接。
+- internal token issuer/audience/kid/JWKS/private key 不匹配。
+- storage backend 不是 `oss` 或 backend URL 不可达。
+- fixture 缺失或不是有效视频；当前 generator 会生成 8 秒 320x180 H.264/AAC MP4，以保证封面抽取和 HLS 生成稳定。
+- pipeline FAILED。
+- public output missing 或 `/file/**` GET 失败。
+
 ## 常见问题
 
 - `psql` 不存在或连接失败：先启动 PostgreSQL，并传入正确的 `--pg-*` 参数。
@@ -191,7 +254,7 @@ WSL/Linux 下 `SocketMediaClientContractTest` 应运行 Unix Domain Socket 合�
 
 - Windows clean test：231 tests，skipped 3。
 - WSL/Linux clean test：`SocketMediaClientContractTest` 运行，`SchemaConstraintsIntegrationTest` skipped 2。
-- 本轮最终 WSL/Linux `./mvnw clean test`：235 tests，failures 0，errors 0，skipped 2。
+- 本轮最终 WSL/Linux `./mvnw clean test`：237 tests，failures 0，errors 0，skipped 2。
 
 `MediaDataGatewayQueryTest.activeMediaPipelineQueryShouldFilterSortAndClampLimit` 已修正测试夹具：
 
@@ -222,13 +285,13 @@ backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --
 
 结果：PASS。脚本通过 `grpcio-tools` 生成 Python protobuf，启动 fake UDS server，创建 `backend/target/media-e2e/media.sock`，backend 使用 `MEOW_MEDIA_ENABLED=true` 和真实 `SocketMediaClient` 连接 fake socket。`submit_pipeline`、`get_pipeline_status`、`cancel_pipeline` 的 4-byte big-endian frame 通信正常，sync 后 DB 为 READY，workspace playable。
 
-real-media entry check：
+real-media manual socket entry check：
 
 ```bash
 backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --mode real-media --platform linux --start-db --start-backend --media-socket /tmp/meow-media.sock --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4 --pg-user postgres --pg-password funare --verbose
 ```
 
-结果：未通过，入口已提供，真实环境待验收。当前阻塞为 `/tmp/meow-media.sock` 不存在，即本机未启动真实 `media_service` / 未提供真实 `media.sock`。未将 real-media 记录为验收通过。
+结果：该手动 socket 入口按预期失败，原因是 `/tmp/meow-media.sock` 不存在。该记录只说明未提供现成 socket 时脚本会严格失败；真实验收结果以后续 `--start-media` auto-start PASS 记录为准。
 
 ### P0 行为约定
 
@@ -239,6 +302,7 @@ active pipeline 并发保护分两层：
 - 应用层 `countActiveByVideoId` 是快速预检查。
 - PostgreSQL partial unique index `uk_media_pipelines_video_active` 是最终并发保护。
 - `MediaTxExecutor.createMediaPipeline` 会把 active video unique conflict 转为 `ActivePipelineExists`，把 `pipeline_id` unique conflict 转为 `AlreadyExists`，上层按业务冲突返回 409，不让 DB duplicate conflict 冒泡成 500。
+- `DataGatewayMediaPipelinePort.create` 不再把 `AlreadyExists` 当成成功；duplicate `pipeline_id` 会和 active pipeline conflict 一样转为业务冲突，approve review 返回 `40937`，不会继续静默调用 media submit。
 
 Resource upload session DTO 增加基础 Jakarta Validation：
 
@@ -250,3 +314,17 @@ Resource upload session DTO 增加基础 Jakarta Validation：
 - `metadata` 仍允许为空，source video 最小请求不需要 metadata。
 
 Service 层继续负责 purpose、owner、subtitle language/format 等语义校验；DTO 层只做基础形状校验。
+
+### 2026-05-24 real-media auto-start 记录
+
+本轮执行：
+
+```bash
+env PATH=/usr/local/go/bin:/usr/bin:/bin:/usr/sbin:/sbin backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --mode real-media --platform linux --start-db --start-backend --start-media --media-socket /home/funare/Meow/backend/target/media-e2e/media.sock --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4 --pg-user postgres --pg-password funare --verbose
+```
+
+结果：PASS。
+
+该运行启动真实 backend 与真实 Go `media_service`，创建并连接 `media.sock`，通过真实 `SocketMediaClient` submit pipeline，media 通过 `/internal/file/**` 读取 private source/subtitle，写出 public HLS/poster/WebVTT，sync 后 DB 为 READY，workspace 返回 playback/poster/vtt，且 public `/file/**` GET playback、poster、subtitle 均返回 200。
+
+脚本也从单次 sync 改为 real-media 下轮询 sync，避免真实 pipeline 尚处于 `RUNNING` 时误判失败。

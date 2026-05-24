@@ -842,7 +842,7 @@ Clean test behavior:
 
 - Windows clean test currently skips 3 tests.
 - WSL/Linux clean test skips 2 tests because `SocketMediaClientContractTest` runs on Linux/UDS; the remaining expected skips are `SchemaConstraintsIntegrationTest` skipped 2.
-- Final WSL/Linux result in this round: `./mvnw clean test` -> 235 tests, failures 0, errors 0, skipped 2.
+- Final WSL/Linux result in this round: `./mvnw clean test` -> 237 tests, failures 0, errors 0, skipped 2.
 
 `MediaDataGatewayQueryTest.activeMediaPipelineQueryShouldFilterSortAndClampLimit` was hardened to match production constraints:
 
@@ -871,7 +871,7 @@ Result: PASS. The run generated protobuf with `grpcio-tools`, started the Python
 backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --mode real-media --platform linux --start-db --start-backend --media-socket /tmp/meow-media.sock --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4 --pg-user postgres --pg-password funare --verbose
 ```
 
-Result: not passed. The real-media entry is available, but the real environment is still pending validation because `/tmp/meow-media.sock` was missing. A passing real-media result still requires a running `media_service`, real `media.sock`, valid internal-token configuration, fixture video, and compatible storage paths.
+Result: failed as expected for manual socket mode because `/tmp/meow-media.sock` was missing. This records the strict precondition check only; the real acceptance result is the later `--start-media` auto-start PASS.
 
 Media failure and conflict mapping:
 
@@ -879,9 +879,93 @@ Media failure and conflict mapping:
 - Review approve and media submit are intentionally not one database transaction. `APPROVED` is a persisted business fact; media submit failure is surfaced as `40937` and repaired later through retry/admin repair.
 - Active pipeline creation keeps the application-level `countActiveByVideoId` precheck, while PostgreSQL `uk_media_pipelines_video_active` remains the final concurrent-write guard.
 - DB duplicate conflicts from active video unique index become `ActivePipelineExists`; duplicate `pipeline_id` becomes `AlreadyExists`; both are business conflicts rather than server errors.
+- `DataGatewayMediaPipelinePort.create` treats `AlreadyExists` as a conflict, not as idempotent success. A duplicate generated `pipeline_id` therefore becomes `40937` through approve-review conflict handling instead of silently continuing to media submit.
 
 Resource upload session validation:
 
 - DTO validation covers required string fields, positive `ownerId`, non-negative `sizeBytes`, max 255 filename/content-type length, and 64-hex `sha256`.
 - `metadata` remains nullable so a source video minimal request can omit it.
 - Service validation remains responsible for semantic checks such as purpose, owner authorization, subtitle language, and subtitle format.
+
+## Real Media Auto Start
+
+`backend/scripts/media-e2e/run_e2e.py` can now auto-start the Go media service for `real-media`:
+
+```bash
+backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py \
+  --mode real-media \
+  --platform linux \
+  --start-db \
+  --start-backend \
+  --start-media \
+  --media-socket "$(pwd)/backend/target/media-e2e/media.sock" \
+  --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4 \
+  --pg-user postgres \
+  --pg-password "$PGPASSWORD" \
+  --verbose
+```
+
+New options:
+
+- `--start-media`
+- `--media-command`, default `go run ./cmd/media_service`
+- `--media-home`, default `backend/target/media-e2e/media-home`
+- `--media-state-path`, default `<media-home>/state/media.db`
+- `--media-storage-backend`, default `oss`
+- `--keep-media`
+- `--keep-env`
+- `--media-start-timeout-seconds`, default 60
+- `--media-log-dir`
+
+Preconditions:
+
+- Linux/WSL.
+- Go toolchain for default `go run ./cmd/media_service`.
+- PostgreSQL reachable by `psql`.
+- `tiny.mp4` fixture, or `ffmpeg` so the script can generate it.
+- backend e2e credential key for Resource writeToken signing.
+- separate Media internal-token key aligned between media signer and backend `/internal/file/**` verifier.
+- backend URL reachable from `media_service`.
+- `MEOW_MEDIA_STORAGE_BACKEND=oss` for true `/internal/file/**` validation.
+
+Auto-start env alignment:
+
+- backend media client: `MEOW_MEDIA_ENABLED=true`, `MEOW_MEDIA_SYNC_ENABLED=true`, `MEOW_MEDIA_SOCKET_PATH=<media.sock>`.
+- media runtime: `MEOW_MEDIA_HOME`, `MEOW_MEDIA_SOCKET_PATH`, `MEOW_MEDIA_STATE_PATH`.
+- media OSS backend: `MEOW_MEDIA_OSS_ENDPOINT=<backend-url>`, `MEOW_MEDIA_OSS_INTERNAL_BASE_URL=<backend-url>/internal/file`.
+- media internal JWT: issuer `meow-media-e2e`, audience `meow-oss-internal`, kid `e2e-media-internal-key-1`, private key file from `backend/e2e/keys/media-internal-private.pem`.
+- backend internal verifier: matching `backend/e2e/keys/media-internal-jwks.json`.
+
+Pass criteria:
+
+- socket exists and accepts a UDS connection;
+- backend uses `SocketMediaClient`;
+- `submit_pipeline` succeeds;
+- media reads private raw source via `/internal/file/**`;
+- media writes public HLS, poster, and VTT;
+- sync makes DB READY;
+- workspace returns playback/poster/vtt;
+- public `/file/**` GET succeeds for all returned output URLs.
+
+Failure diagnosis:
+
+- missing Go toolchain;
+- media service build/start failure;
+- socket missing or not connectable;
+- internal token issuer/audience/kid/JWKS/private-key mismatch;
+- storage root or backend URL mismatch;
+- invalid fixture video; the local generator now creates an 8-second 320x180 H.264/AAC MP4 so cover extraction and HLS generation are stable;
+- pipeline FAILED;
+- output URL missing or public GET failure.
+
+2026-05-24 WSL real-media auto-start result:
+
+```bash
+env PATH=/usr/local/go/bin:/usr/bin:/bin:/usr/sbin:/sbin backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py --mode real-media --platform linux --start-db --start-backend --start-media --media-socket /home/funare/Meow/backend/target/media-e2e/media.sock --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4 --pg-user postgres --pg-password funare --verbose
+```
+
+Result: PASS.
+
+The run started a real backend and real Go `media_service`, created and connected `media.sock`, submitted the pipeline over `SocketMediaClient`, read private source/subtitle through `/internal/file/**`, wrote public HLS/poster/WebVTT outputs, synced DB video state to READY, returned workspace playback/poster/vtt URLs, and fetched playback, poster, and subtitle through public `/file/**` with HTTP 200.
+
+The script now polls real-media sync until a terminal status so a legitimate in-progress `RUNNING` state is not treated as failure.
