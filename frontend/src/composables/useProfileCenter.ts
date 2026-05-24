@@ -1,5 +1,5 @@
 import { computed, onMounted, ref } from 'vue'
-import { getProfileCenter } from '@/api/profileRepository'
+import { getProfileCenter } from '@/api/profile/profileRepository'
 import type { ProfileCenterViewModel } from '@/types/profile'
 
 export type ProfileTab = 'learning' | 'notes' | 'favorites' | 'submissions' | 'settings'
@@ -23,7 +23,7 @@ export function useProfileCenter() {
         try {
             profile.value = await getProfileCenter()
         } catch (error) {
-            errorMessage.value = error instanceof Error ? error.message : 'Failed to load profile'
+            errorMessage.value = error instanceof Error ? error.message : '\u4e2a\u4eba\u4e2d\u5fc3\u52a0\u8f7d\u5931\u8d25'
         } finally {
             isLoading.value = false
         }

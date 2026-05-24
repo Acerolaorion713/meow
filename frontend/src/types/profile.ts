@@ -9,7 +9,7 @@ export interface ProfileStatsDTO {
 }
 
 export interface ProfileUserDTO {
-    id: number
+    id: number | string
     displayName: string
     username: string
     bio: string
@@ -19,12 +19,12 @@ export interface ProfileUserDTO {
 }
 
 export interface ProfileTutorialDTO {
-    id: number
+    id: number | string
     title: string
     summary: string
     cover: HomeResourceRefDTO | null
     author: {
-        id: number
+        id: number | string
         nickname: string
         avatar: HomeResourceRefDTO | null
     }
@@ -58,8 +58,8 @@ export interface ProfileFavoriteDTO {
 }
 
 export interface ProfileSubmissionDTO {
-    id: number
-    tutorialId: number
+    id: number | string
+    tutorialId: number | string
     title: string
     status: 'DRAFT' | 'PUBLISHED'
     stepCount: number
