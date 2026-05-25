@@ -1,6 +1,7 @@
 package com.meow.tutorial.service
 
 import com.meow.auth.fixture.AuthTestDataFactory
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.BusinessException
 import com.meow.common.util.TestSql
 import com.meow.community.fixture.CommunityTestDataFactory
@@ -74,7 +75,7 @@ class TutorialReviewApproveTest {
 
         val ex = assertThrows<BusinessException> { service.approveReview(ids.tutorialId) }
 
-        assertThat(ex.code).isEqualTo(40920)
+        assertThat(ex.code).isEqualTo(ApiErrorCodes.STATUS_INVALID)
     }
 
     @Test
@@ -86,7 +87,7 @@ class TutorialReviewApproveTest {
 
         val ex = assertThrows<BusinessException> { service.approveReview(ids.tutorialId) }
 
-        assertThat(ex.code).isEqualTo(40937)
+        assertThat(ex.code).isEqualTo(ApiErrorCodes.RESOURCE_PROCESSING)
         assertThat(tutorialsMapper.findById(ids.tutorialId)?.reviewStatus).isEqualTo("APPROVED")
         assertThat(reviewRecordsMapper.countByTutorialIdAndAction(ids.tutorialId, "APPROVE")).isEqualTo(1)
     }
@@ -100,7 +101,7 @@ class TutorialReviewApproveTest {
 
         val ex = assertThrows<BusinessException> { service.approveReview(ids.tutorialId) }
 
-        assertThat(ex.code).isEqualTo(40937)
+        assertThat(ex.code).isEqualTo(ApiErrorCodes.RESOURCE_PROCESSING)
         assertThat(ex.message).contains("Media pipeline already exists")
         assertThat(tutorialsMapper.findById(ids.tutorialId)?.reviewStatus).isEqualTo("APPROVED")
         assertThat(reviewRecordsMapper.countByTutorialIdAndAction(ids.tutorialId, "APPROVE")).isEqualTo(1)

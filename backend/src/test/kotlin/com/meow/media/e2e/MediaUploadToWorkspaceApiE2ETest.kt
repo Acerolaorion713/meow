@@ -2,6 +2,7 @@ package com.meow.media.e2e
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.meow.auth.fixture.AuthTestDataFactory
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.support.TestTokenHelper
 import com.meow.common.util.TestSql
 import com.meow.community.fixture.CommunityTestDataFactory
@@ -171,21 +172,21 @@ class MediaUploadToWorkspaceApiE2ETest {
                 ),
         )
             .andExpect(status().isForbidden)
-            .andExpect(jsonPath("$.code").value(40300))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
 
         mockMvc.perform(
             post("/api/tutorials/${ids.tutorialId}/review/approve")
                 .header("Authorization", authorToken),
         )
             .andExpect(status().isForbidden)
-            .andExpect(jsonPath("$.code").value(40300))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
 
         mockMvc.perform(
             post("/api/media/pipelines/test-pipeline/sync")
                 .header("Authorization", authorToken),
         )
             .andExpect(status().isForbidden)
-            .andExpect(jsonPath("$.code").value(40300))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
     }
 
     @Test
@@ -213,7 +214,7 @@ class MediaUploadToWorkspaceApiE2ETest {
                 .header("Authorization", adminToken),
         )
             .andExpect(status().isConflict)
-            .andExpect(jsonPath("$.code").value(40937))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_PROCESSING))
     }
 
     @Test
@@ -239,7 +240,7 @@ class MediaUploadToWorkspaceApiE2ETest {
                 .header("Authorization", adminToken),
         )
             .andExpect(status().isConflict)
-            .andExpect(jsonPath("$.code").value(40937))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_PROCESSING))
 
         `when`(mediaClient.cancelPipeline(pipelineId)).thenThrow(MediaClientException("media unavailable"))
         mockMvc.perform(
@@ -247,7 +248,7 @@ class MediaUploadToWorkspaceApiE2ETest {
                 .header("Authorization", adminToken),
         )
             .andExpect(status().isConflict)
-            .andExpect(jsonPath("$.code").value(40937))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_PROCESSING))
     }
 
     @Test
@@ -280,7 +281,7 @@ class MediaUploadToWorkspaceApiE2ETest {
                     .content(payload),
             )
                 .andExpect(status().isBadRequest)
-                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.code").value(ApiErrorCodes.PARAM_INVALID))
         }
 
         val videoId = uploadSourceVideo(ids, authorToken)
@@ -302,7 +303,7 @@ class MediaUploadToWorkspaceApiE2ETest {
                 ),
         )
             .andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.code").value(40002))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PARAM_INVALID))
     }
 
     private fun seedTutorial(): SeedIds {

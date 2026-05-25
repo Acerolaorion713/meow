@@ -1,5 +1,6 @@
 package com.meow.oss.integration
 
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.ErrorCode
 import java.util.Base64
 import org.junit.jupiter.api.AfterEach
@@ -294,7 +295,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
             post("/api/storage/admin/gc")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken)),
         ).andExpect(status().isForbidden)
-            .andExpect(jsonPath("$.code").value(ErrorCode.FORBIDDEN.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
     }
 
     @Test

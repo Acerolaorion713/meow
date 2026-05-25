@@ -1,6 +1,7 @@
 package com.meow.tutorial.service
 
 import com.meow.common.exception.BusinessException
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.util.SecurityUtil
 import com.meow.gateway.DataGateway
 import com.meow.gateway.query.CountTutorialEngagementQuery
@@ -65,22 +66,22 @@ class TutorialMediaService(
     fun approveReview(tutorialId: Long): ReviewApproveResponse {
         val loginUser = SecurityUtil.getCurrentLoginUser()
         if (loginUser.authorities.none { it.authority == "ROLE_ADMIN" }) {
-            throw BusinessException(40300, "admin role is required")
+            throw BusinessException(ApiErrorCodes.FORBIDDEN, "admin role is required")
         }
         val approved = when (val result = dataGateway.transaction.approveTutorialReview(
             ApproveTutorialReviewCommand(tutorialId, loginUser.userId)
         )) {
             is ApproveTutorialReviewResult.Approved -> result
             ApproveTutorialReviewResult.TutorialNotFound,
-            ApproveTutorialReviewResult.PrimaryVideoNotFound -> throw BusinessException(40400, "tutorial primary video not found")
-            ApproveTutorialReviewResult.InvalidVideoState -> throw BusinessException(40920, "primary video must be UPLOADED")
+            ApproveTutorialReviewResult.PrimaryVideoNotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial primary video not found")
+            ApproveTutorialReviewResult.InvalidVideoState -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "primary video must be UPLOADED")
         }
         val submission = try {
             mediaOrchestrationService.submitForVideo(approved.videoId, loginUser.userId, approved.reviewRecordId)
         } catch (ex: MediaClientException) {
-            throw BusinessException(40937, ex.message ?: "media service unavailable")
+            throw BusinessException(ApiErrorCodes.RESOURCE_PROCESSING, ex.message ?: "media service unavailable")
         } catch (ex: IllegalStateException) {
-            throw BusinessException(40937, ex.message ?: "media pipeline is processing")
+            throw BusinessException(ApiErrorCodes.RESOURCE_PROCESSING, ex.message ?: "media pipeline is processing")
         }
         return ReviewApproveResponse(
             tutorialId = tutorialId,
@@ -93,15 +94,15 @@ class TutorialMediaService(
 
     fun getWorkspace(tutorialId: Long): TutorialWorkspaceResponse {
         val snapshot = dataGateway.query.findMediaWorkspace(FindMediaWorkspaceQuery(tutorialId))
-            ?: throw BusinessException(40400, "tutorial not found")
+            ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
         val tutorial = snapshot.tutorial
         val video = snapshot.video
         val viewerUserId = currentUserIdOrNull()
         if (tutorial.status != "PUBLISHED" && viewerUserId != tutorial.authorUserId) {
-            throw BusinessException(40300, "forbidden")
+            throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
         }
         val author = dataGateway.query.findUserById(FindUserByIdQuery(tutorial.authorUserId))
-            ?: throw BusinessException(40400, "author not found")
+            ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "author not found")
         val urls = listOfNotNull(tutorial.coverUrl, author.avatarUrl, video?.playbackUrl, tutorial.publicSourceUrl).toSet()
         val resources = dataGateway.query.findResourcesByUrls(FindResourcesByUrlsQuery(urls))
         val engagement = dataGateway.query.countTutorialEngagement(CountTutorialEngagementQuery(setOf(tutorialId)))
@@ -180,12 +181,12 @@ class TutorialMediaService(
 
     fun updateProgress(tutorialId: Long, request: ProgressPatchRequest): ProgressResponse {
         if (request.lastPositionMs < 0 || request.progressPercent < 0.0 || request.progressPercent > 1.0 || (request.currentStepIndex != null && request.currentStepIndex < 0)) {
-            throw BusinessException(40070, "progress payload invalid")
+            throw BusinessException(ApiErrorCodes.PROGRESS_PAYLOAD_INVALID, "progress payload invalid")
         }
         val userId = SecurityUtil.getCurrentUserId()
         val access = dataGateway.query.findTutorialAccess(FindTutorialAccessQuery(tutorialId))
-            ?: throw BusinessException(40400, "tutorial not found")
-        if (access.deleted || access.status != "PUBLISHED") throw BusinessException(40300, "forbidden")
+            ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
+        if (access.deleted || access.status != "PUBLISHED") throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
         val updated = dataGateway.transaction.upsertTutorialProgress(
             UpsertTutorialProgressCommand(
                 userId = userId,
@@ -265,7 +266,7 @@ class TutorialMediaService(
     private fun normalizeSort(sort: String?): String {
         val normalized = sort?.uppercase() ?: "RECOMMENDED"
         if (normalized !in ALLOWED_HOME_SORTS) {
-            throw BusinessException(40002, "invalid sort")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "invalid sort")
         }
         return normalized
     }

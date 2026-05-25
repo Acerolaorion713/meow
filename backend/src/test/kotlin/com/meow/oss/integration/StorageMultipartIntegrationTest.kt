@@ -1,6 +1,7 @@
 package com.meow.oss.integration
 
 import com.meow.common.exception.ErrorCode
+import com.meow.common.exception.ApiErrorCodes
 import java.nio.file.Files
 import java.nio.file.Path
 import org.assertj.core.api.Assertions.assertThat
@@ -297,7 +298,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("partNumber", "abc")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.code").value(ErrorCode.BAD_REQUEST.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PARAM_INVALID))
 
         val first = MockMultipartFile("file", "part", MediaType.APPLICATION_OCTET_STREAM_VALUE, "abc".toByteArray())
         val second = MockMultipartFile("file", "part", MediaType.APPLICATION_OCTET_STREAM_VALUE, "xyz".toByteArray())
