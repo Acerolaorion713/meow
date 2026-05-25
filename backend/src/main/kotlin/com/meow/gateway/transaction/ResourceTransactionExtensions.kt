@@ -30,6 +30,35 @@ data class CreateSubtitleUploadSessionCommand(
     val expiresAt: OffsetDateTime,
 )
 
+data class CreateTutorialAssetUploadSessionCommand(
+    val uploadSessionId: String,
+    val tutorialId: Long,
+    val userId: Long,
+    val purpose: String,
+    val resourceType: String,
+    val visibility: String,
+    val uploadUrl: String,
+    val fileName: String?,
+    val contentType: String?,
+    val sizeBytes: Long?,
+    val sha256: String?,
+    val writeTokenExpiresAt: OffsetDateTime,
+    val expiresAt: OffsetDateTime,
+)
+
+data class CreateAvatarUploadSessionCommand(
+    val uploadSessionId: String,
+    val userId: Long,
+    val ownerUserId: Long,
+    val uploadUrl: String,
+    val fileName: String?,
+    val contentType: String?,
+    val sizeBytes: Long?,
+    val sha256: String?,
+    val writeTokenExpiresAt: OffsetDateTime,
+    val expiresAt: OffsetDateTime,
+)
+
 data class UploadSessionCreatedResult(
     val uploadSessionId: String,
     val resourceId: Long,
@@ -80,6 +109,12 @@ fun DataTransaction.createSourceVideoUploadSession(command: CreateSourceVideoUpl
 
 fun DataTransaction.createSubtitleUploadSession(command: CreateSubtitleUploadSessionCommand): CreateUploadSessionResult =
     resourceTxExecutor.createSubtitleUploadSession(command)
+
+fun DataTransaction.createTutorialAssetUploadSession(command: CreateTutorialAssetUploadSessionCommand): CreateUploadSessionResult =
+    resourceTxExecutor.createTutorialAssetUploadSession(command)
+
+fun DataTransaction.createAvatarUploadSession(command: CreateAvatarUploadSessionCommand): CreateUploadSessionResult =
+    resourceTxExecutor.createAvatarUploadSession(command)
 
 fun DataTransaction.completeUploadSession(command: CompleteUploadSessionCommand): CompleteUploadSessionResult =
     resourceTxExecutor.completeUploadSession(command)

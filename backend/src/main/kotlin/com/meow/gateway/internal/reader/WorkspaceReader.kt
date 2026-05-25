@@ -1,10 +1,13 @@
 package com.meow.gateway.internal.reader
 
+import com.meow.gateway.internal.mapper.content.CommentsMapper
 import com.meow.gateway.internal.mapper.content.TutorialsMapper
 import com.meow.gateway.internal.mapper.content.VideoTracksMapper
 import com.meow.gateway.internal.mapper.content.VideosMapper
 import com.meow.gateway.query.FindMediaWorkspaceQuery
+import com.meow.gateway.query.HomeTutorialSnapshot
 import com.meow.gateway.query.MediaWorkspaceSnapshot
+import com.meow.gateway.query.TutorialAccessSnapshot
 import com.meow.gateway.query.WorkspaceTrackSnapshot
 import com.meow.gateway.query.WorkspaceTutorialSnapshot
 import com.meow.gateway.query.WorkspaceVideoSnapshot
@@ -15,6 +18,7 @@ class WorkspaceReader(
     private val tutorialsMapper: TutorialsMapper,
     private val videosMapper: VideosMapper,
     private val videoTracksMapper: VideoTracksMapper,
+    private val commentsMapper: CommentsMapper,
 ) {
     fun findMediaWorkspace(query: FindMediaWorkspaceQuery): MediaWorkspaceSnapshot? {
         val tutorial = tutorialsMapper.findById(query.tutorialId) ?: return null
@@ -25,6 +29,11 @@ class WorkspaceReader(
                 id = requireNotNull(tutorial.id),
                 title = tutorial.title,
                 summary = tutorial.summary,
+                coverUrl = tutorial.coverUrl,
+                sourceUrl = tutorial.sourceUrl,
+                publicSourceUrl = tutorial.publicSourceUrl,
+                sourceUpdatedAt = tutorial.publicSourceUpdatedAt ?: tutorial.sourceUpdatedAt,
+                publishedAt = tutorial.publishedAt,
                 status = tutorial.status,
                 reviewStatus = tutorial.reviewStatus,
                 authorUserId = tutorial.authorUserId,
@@ -37,6 +46,7 @@ class WorkspaceReader(
                     playbackType = it.playbackType,
                     playbackUrl = it.playbackUrl.takeIf { ready },
                     posterUrl = it.posterUrl.takeIf { ready },
+                    durationMs = it.durationMs,
                     tracks = if (ready) {
                         videoTracksMapper.listByVideoId(requireNotNull(it.id))
                             .filter { track -> track.kind == "SUBTITLE" && track.status == "READY" && !track.vttUrl.isNullOrBlank() }
@@ -48,4 +58,41 @@ class WorkspaceReader(
             },
         )
     }
+
+    fun listHomeTutorials(keyword: String?, offset: Int, limit: Int): List<HomeTutorialSnapshot> {
+        val tutorials = tutorialsMapper.listPublishedPlayableCandidates(keyword, offset, limit)
+        if (tutorials.isEmpty()) return emptyList()
+        val tutorialIds = tutorials.map { requireNotNull(it.id) }
+        val videos = videosMapper.findReadyPrimaryByTutorialIds(tutorialIds).associateBy { requireNotNull(it.tutorialId) }
+        return tutorials.mapNotNull { tutorial ->
+            val tutorialId = requireNotNull(tutorial.id)
+            val video = videos[tutorialId] ?: return@mapNotNull null
+            HomeTutorialSnapshot(
+                id = tutorialId,
+                title = tutorial.title,
+                summary = tutorial.summary,
+                coverUrl = tutorial.coverUrl,
+                authorUserId = tutorial.authorUserId,
+                publishedAt = tutorial.publishedAt,
+                videoId = requireNotNull(video.id),
+                playbackUrl = video.playbackUrl,
+                posterUrl = video.posterUrl,
+                durationMs = video.durationMs,
+            )
+        }
+    }
+
+    fun countHomeTutorials(keyword: String?): Long = tutorialsMapper.countPublishedCandidates(keyword)
+
+    fun countComments(tutorialIds: Set<Long>): Map<Long, Long> =
+        if (tutorialIds.isEmpty()) emptyMap() else commentsMapper.countByTutorialIds(tutorialIds.toList()).associate { it.tutorialId to it.count }
+
+    fun findTutorialAccess(tutorialId: Long): TutorialAccessSnapshot? =
+        tutorialsMapper.findById(tutorialId)?.let {
+            TutorialAccessSnapshot(
+                id = requireNotNull(it.id),
+                status = it.status,
+                deleted = it.deletedAt != null,
+            )
+        }
 }

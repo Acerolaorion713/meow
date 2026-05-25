@@ -4,6 +4,7 @@ import com.meow.gateway.internal.reader.IdentityReader
 import com.meow.gateway.internal.reader.CommunityReader
 import com.meow.gateway.internal.reader.CommunityFollowReader
 import com.meow.gateway.internal.reader.MediaReader
+import com.meow.gateway.internal.reader.RecordReader
 import com.meow.gateway.internal.reader.ResourceReader
 import com.meow.gateway.internal.reader.WorkspaceReader
 import com.meow.gateway.internal.assembler.CommunityAssembler
@@ -15,6 +16,7 @@ class DataQuery internal constructor(
     internal val communityReader: CommunityReader,
     internal val communityFollowReader: CommunityFollowReader,
     internal val mediaReader: MediaReader,
+    internal val recordReader: RecordReader,
     internal val resourceReader: ResourceReader,
     internal val workspaceReader: WorkspaceReader,
     internal val communityAssembler: CommunityAssembler,
