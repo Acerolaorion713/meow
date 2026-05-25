@@ -19,6 +19,8 @@ import com.meow.gateway.transaction.CompleteUploadSessionCommand
 import com.meow.gateway.transaction.CompleteUploadSessionResult
 import com.meow.gateway.transaction.CreateSourceVideoUploadSessionCommand
 import com.meow.gateway.transaction.CreateSubtitleUploadSessionCommand
+import com.meow.gateway.transaction.CreateAvatarUploadSessionCommand
+import com.meow.gateway.transaction.CreateTutorialAssetUploadSessionCommand
 import com.meow.gateway.transaction.CreateUploadSessionResult
 import com.meow.gateway.transaction.UploadSessionCreatedResult
 import java.time.OffsetDateTime
@@ -141,6 +143,76 @@ class ResourceTxExecutor(
         CreateUploadSessionResult.Created(UploadSessionCreatedResult(command.uploadSessionId, requireNotNull(resource.id), "VIDEO", command.videoId, command.uploadUrl))
     }
 
+    fun createTutorialAssetUploadSession(command: CreateTutorialAssetUploadSessionCommand): CreateUploadSessionResult = inTransaction {
+        tutorialsMapper.findById(command.tutorialId)
+            ?: return@inTransaction CreateUploadSessionResult.TutorialNotFound
+        val resource = findOrCreateResource(
+            url = command.uploadUrl,
+            resourceType = command.resourceType,
+            ownerType = "TUTORIAL",
+            ownerId = command.tutorialId,
+            visibility = command.visibility,
+            fileName = command.fileName,
+            contentType = command.contentType,
+            sizeBytes = command.sizeBytes,
+            sha256 = command.sha256,
+            createdBy = command.userId,
+        )
+        uploadSessionsMapper.insert(
+            ResourceUploadSessions(
+                id = command.uploadSessionId,
+                resourceId = requireNotNull(resource.id),
+                userId = command.userId,
+                resourceType = command.resourceType,
+                ownerType = "TUTORIAL",
+                ownerId = command.tutorialId,
+                purpose = command.purpose,
+                url = command.uploadUrl,
+                fileName = command.fileName,
+                contentType = command.contentType,
+                sizeBytes = command.sizeBytes,
+                sha256 = command.sha256,
+                writeTokenExpiresAt = command.writeTokenExpiresAt,
+                expiresAt = command.expiresAt,
+            )
+        )
+        CreateUploadSessionResult.Created(UploadSessionCreatedResult(command.uploadSessionId, requireNotNull(resource.id), "TUTORIAL", command.tutorialId, command.uploadUrl))
+    }
+
+    fun createAvatarUploadSession(command: CreateAvatarUploadSessionCommand): CreateUploadSessionResult = inTransaction {
+        val resource = findOrCreateResource(
+            url = command.uploadUrl,
+            resourceType = "AVATAR",
+            ownerType = "USER",
+            ownerId = command.ownerUserId,
+            visibility = "PUBLIC",
+            fileName = command.fileName,
+            contentType = command.contentType,
+            sizeBytes = command.sizeBytes,
+            sha256 = command.sha256,
+            createdBy = command.userId,
+        )
+        uploadSessionsMapper.insert(
+            ResourceUploadSessions(
+                id = command.uploadSessionId,
+                resourceId = requireNotNull(resource.id),
+                userId = command.userId,
+                resourceType = "AVATAR",
+                ownerType = "USER",
+                ownerId = command.ownerUserId,
+                purpose = "upload_avatar",
+                url = command.uploadUrl,
+                fileName = command.fileName,
+                contentType = command.contentType,
+                sizeBytes = command.sizeBytes,
+                sha256 = command.sha256,
+                writeTokenExpiresAt = command.writeTokenExpiresAt,
+                expiresAt = command.expiresAt,
+            )
+        )
+        CreateUploadSessionResult.Created(UploadSessionCreatedResult(command.uploadSessionId, requireNotNull(resource.id), "USER", command.ownerUserId, command.uploadUrl))
+    }
+
     fun completeUploadSession(command: CompleteUploadSessionCommand): CompleteUploadSessionResult = inTransactionWithStatus { tx ->
         val session = uploadSessionsMapper.findById(command.uploadSessionId)
             ?: return@inTransactionWithStatus CompleteUploadSessionResult.NotFound
@@ -175,6 +247,19 @@ class ResourceTxExecutor(
                     return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
                 }
             }
+            "upload_tutorial_source" -> {
+                if (tutorialsMapper.updateSource(session.ownerId, session.url, session.url, now) == 0) {
+                    tx.setRollbackOnly()
+                    return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
+                }
+            }
+            "upload_cover" -> {
+                if (session.ownerType != "TUTORIAL" || tutorialsMapper.updateCover(session.ownerId, session.url, now) == 0) {
+                    tx.setRollbackOnly()
+                    return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
+                }
+            }
+            "upload_avatar" -> Unit
             else -> {
                 tx.setRollbackOnly()
                 return@inTransactionWithStatus CompleteUploadSessionResult.InvalidPurpose

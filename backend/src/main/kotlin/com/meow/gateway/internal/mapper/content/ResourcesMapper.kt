@@ -16,6 +16,20 @@ interface ResourcesMapper {
     @Select("SELECT id, url, resource_type, owner_type, owner_id, file_name, content_type, size_bytes, sha256, visibility, status, created_by, created_at, updated_at, deleted_at FROM resources WHERE url = #{url} LIMIT 1")
     fun findByUrl(url: String): Resources?
 
+    @Select(
+        """
+        <script>
+        SELECT id, url, resource_type, owner_type, owner_id, file_name, content_type, size_bytes, sha256, visibility, status, created_by, created_at, updated_at, deleted_at
+        FROM resources
+        WHERE url IN
+        <foreach item="url" collection="urls" open="(" separator="," close=")">
+            #{url}
+        </foreach>
+        </script>
+        """
+    )
+    fun findByUrls(@Param("urls") urls: List<String>): List<Resources>
+
     @Insert("INSERT INTO resources (url, resource_type, owner_type, owner_id, file_name, content_type, size_bytes, sha256, visibility, status, created_by) VALUES (#{url}, #{resourceType}, #{ownerType}, #{ownerId}, #{fileName}, #{contentType}, #{sizeBytes}, #{sha256}, #{visibility}, #{status}, #{createdBy})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     fun insert(entity: Resources): Int

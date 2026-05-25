@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper
 import org.apache.ibatis.annotations.Options
 import org.apache.ibatis.annotations.Param
 import org.apache.ibatis.annotations.Select
+import org.apache.ibatis.annotations.Update
 
 @Mapper
 interface UserMapper {
@@ -71,4 +72,7 @@ interface UserMapper {
     )
     @Options(useGeneratedKeys = true, keyProperty = "id")
     fun insert(user: User): Int
+
+    @Update("UPDATE users SET avatar_url = #{avatarUrl}, updated_at = CURRENT_TIMESTAMP WHERE id = #{userId}")
+    fun updateAvatar(@Param("userId") userId: Long, @Param("avatarUrl") avatarUrl: String): Int
 }

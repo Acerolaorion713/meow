@@ -27,4 +27,6 @@ class IdentityRepository(
     fun createSession(session: Session): Int = sessionMapper.insert(session)
 
     fun updateSession(session: Session): Int = sessionMapper.updateById(session)
+
+    fun updateUserAvatar(userId: Long, avatarUrl: String): Int = userMapper.updateAvatar(userId, avatarUrl)
 }

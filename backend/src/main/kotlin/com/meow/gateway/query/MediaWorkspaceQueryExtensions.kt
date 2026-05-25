@@ -11,6 +11,11 @@ data class WorkspaceTutorialSnapshot(
     val id: Long,
     val title: String,
     val summary: String?,
+    val coverUrl: String?,
+    val sourceUrl: String?,
+    val publicSourceUrl: String?,
+    val sourceUpdatedAt: java.time.OffsetDateTime?,
+    val publishedAt: java.time.OffsetDateTime?,
     val status: String,
     val reviewStatus: String,
     val authorUserId: Long,
@@ -22,6 +27,7 @@ data class WorkspaceVideoSnapshot(
     val playbackType: String,
     val playbackUrl: String?,
     val posterUrl: String?,
+    val durationMs: Long?,
     val tracks: List<WorkspaceTrackSnapshot>,
 )
 

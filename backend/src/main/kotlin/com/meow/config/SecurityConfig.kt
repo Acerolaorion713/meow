@@ -53,6 +53,7 @@ class SecurityConfig(
                 it.requestMatchers(HttpMethod.HEAD, "/file/**").permitAll()
                 it.requestMatchers("/internal/file/**").permitAll()
                 it.requestMatchers(HttpMethod.GET, "/api/communities/**").permitAll()
+                it.requestMatchers(HttpMethod.GET, "/api/tutorials").permitAll()
                 it.requestMatchers(HttpMethod.GET, "/api/tutorials/*/workspace").permitAll()
                 it.anyRequest().authenticated()
             }

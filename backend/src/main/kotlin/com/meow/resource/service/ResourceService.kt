@@ -8,21 +8,30 @@ import com.meow.gateway.DataGateway
 import com.meow.gateway.query.FindUploadSessionQuery
 import com.meow.gateway.query.FindUploadTutorialQuery
 import com.meow.gateway.query.FindUploadVideoQuery
+import com.meow.gateway.query.FindUserByIdQuery
 import com.meow.gateway.query.UploadSessionSnapshot
 import com.meow.gateway.query.findTutorialForUpload
 import com.meow.gateway.query.findUploadSession
 import com.meow.gateway.query.findVideoForUpload
+import com.meow.gateway.query.findUserById
 import com.meow.gateway.transaction.CancelUploadSessionCommand
 import com.meow.gateway.transaction.CancelUploadSessionResult
 import com.meow.gateway.transaction.CompleteUploadSessionCommand
 import com.meow.gateway.transaction.CompleteUploadSessionResult
+import com.meow.gateway.transaction.CreateAvatarUploadSessionCommand
 import com.meow.gateway.transaction.CreateSourceVideoUploadSessionCommand
 import com.meow.gateway.transaction.CreateSubtitleUploadSessionCommand
+import com.meow.gateway.transaction.CreateTutorialAssetUploadSessionCommand
 import com.meow.gateway.transaction.CreateUploadSessionResult
+import com.meow.gateway.transaction.UpdateUserAvatarCommand
+import com.meow.gateway.transaction.UpdateUserAvatarResult
 import com.meow.gateway.transaction.cancelUploadSession
 import com.meow.gateway.transaction.completeUploadSession
+import com.meow.gateway.transaction.createAvatarUploadSession
 import com.meow.gateway.transaction.createSourceVideoUploadSession
 import com.meow.gateway.transaction.createSubtitleUploadSession
+import com.meow.gateway.transaction.createTutorialAssetUploadSession
+import com.meow.gateway.transaction.updateUserAvatar
 import com.meow.resource.dto.CreateUploadSessionRequest
 import com.meow.resource.dto.StorageObjectHead
 import com.meow.resource.dto.UploadSessionResponse
@@ -89,6 +98,75 @@ class ResourceService(
                         sizeBytes = request.sizeBytes,
                         sha256 = request.sha256,
                         uploadUrl = uploadUrl,
+                        writeTokenExpiresAt = tokenExpiresAt,
+                        expiresAt = expiresAt,
+                    )
+                )
+            }
+            PURPOSE_TUTORIAL_SOURCE -> {
+                requireParam(request.resourceType == "TUTORIAL_SOURCE" && request.ownerType == "TUTORIAL")
+                requireTutorialUploadAccess(request.ownerId, userId, isAdmin)
+                requireParam(ext in setOf("md", "markdown", "txt", "meow"))
+                request.contentType?.let { requireParam(it in SOURCE_CONTENT_TYPES) }
+                val uploadUrl = "/file/public/tutorials/${request.ownerId}/source/${safeFileName(request.fileName)}"
+                dataGateway.transaction.createTutorialAssetUploadSession(
+                    CreateTutorialAssetUploadSessionCommand(
+                        uploadSessionId = uploadSessionId,
+                        tutorialId = request.ownerId,
+                        userId = userId,
+                        purpose = PURPOSE_TUTORIAL_SOURCE,
+                        resourceType = "TUTORIAL_SOURCE",
+                        visibility = "PUBLIC",
+                        uploadUrl = uploadUrl,
+                        fileName = request.fileName,
+                        contentType = request.contentType,
+                        sizeBytes = request.sizeBytes,
+                        sha256 = request.sha256,
+                        writeTokenExpiresAt = tokenExpiresAt,
+                        expiresAt = expiresAt,
+                    )
+                )
+            }
+            PURPOSE_COVER -> {
+                requireParam(request.resourceType == "IMAGE" && request.ownerType == "TUTORIAL")
+                requireTutorialUploadAccess(request.ownerId, userId, isAdmin)
+                requireParam(ext in IMAGE_EXTENSIONS)
+                val uploadUrl = "/file/public/tutorials/${request.ownerId}/cover.$ext"
+                dataGateway.transaction.createTutorialAssetUploadSession(
+                    CreateTutorialAssetUploadSessionCommand(
+                        uploadSessionId = uploadSessionId,
+                        tutorialId = request.ownerId,
+                        userId = userId,
+                        purpose = PURPOSE_COVER,
+                        resourceType = "IMAGE",
+                        visibility = "PUBLIC",
+                        uploadUrl = uploadUrl,
+                        fileName = request.fileName,
+                        contentType = request.contentType,
+                        sizeBytes = request.sizeBytes,
+                        sha256 = request.sha256,
+                        writeTokenExpiresAt = tokenExpiresAt,
+                        expiresAt = expiresAt,
+                    )
+                )
+            }
+            PURPOSE_AVATAR -> {
+                requireParam(request.resourceType == "AVATAR" && request.ownerType == "USER")
+                if (!isAdmin && request.ownerId != userId) throw BusinessException(40300, "forbidden")
+                dataGateway.query.findUserById(FindUserByIdQuery(request.ownerId))
+                    ?: throw BusinessException(40400, "owner not found")
+                requireParam(ext in IMAGE_EXTENSIONS)
+                val uploadUrl = "/file/public/avatars/${request.ownerId}/avatar.$ext"
+                dataGateway.transaction.createAvatarUploadSession(
+                    CreateAvatarUploadSessionCommand(
+                        uploadSessionId = uploadSessionId,
+                        userId = userId,
+                        ownerUserId = request.ownerId,
+                        uploadUrl = uploadUrl,
+                        fileName = request.fileName,
+                        contentType = request.contentType,
+                        sizeBytes = request.sizeBytes,
+                        sha256 = request.sha256,
                         writeTokenExpiresAt = tokenExpiresAt,
                         expiresAt = expiresAt,
                     )
@@ -161,7 +239,14 @@ class ResourceService(
             CompleteUploadSessionResult.InvalidState -> throw BusinessException(40931, "upload session is not completable")
             CompleteUploadSessionResult.InvalidPurpose -> throw BusinessException(40002, "invalid upload session purpose")
         }
-        return requireOwnedSession(uploadSessionId).toResponse()
+        val completed = requireOwnedSession(uploadSessionId)
+        if (completed.purpose == PURPOSE_AVATAR) {
+            when (dataGateway.transaction.updateUserAvatar(UpdateUserAvatarCommand(completed.ownerId, completed.url))) {
+                UpdateUserAvatarResult.Updated -> Unit
+                UpdateUserAvatarResult.UserNotFound -> throw BusinessException(40400, "owner not found")
+            }
+        }
+        return completed.toResponse()
     }
 
     fun cancelUploadSession(uploadSessionId: String): UploadSessionResponse {
@@ -220,6 +305,12 @@ class ResourceService(
         return ext
     }
 
+    private fun safeFileName(fileName: String): String {
+        val normalized = fileName.substringAfterLast('/').substringAfterLast('\\')
+        if (normalized.isBlank() || normalized.contains("..")) throw BusinessException(40002, "file name is invalid")
+        return normalized
+    }
+
     private fun parseFileUrl(url: String): Pair<String, String> {
         val rest = url.removePrefix("/file/")
         return rest.substringBefore('/') to rest.substringAfter('/')
@@ -232,7 +323,12 @@ class ResourceService(
     private companion object {
         const val PURPOSE_SOURCE_VIDEO = "upload_source_video"
         const val PURPOSE_SUBTITLE = "upload_subtitle"
+        const val PURPOSE_TUTORIAL_SOURCE = "upload_tutorial_source"
+        const val PURPOSE_COVER = "upload_cover"
+        const val PURPOSE_AVATAR = "upload_avatar"
         val LANGUAGE_REGEX = Regex("[a-zA-Z0-9_-]+")
         val EXT_REGEX = Regex("[a-z0-9]{1,12}")
+        val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp", "gif")
+        val SOURCE_CONTENT_TYPES = setOf("text/markdown", "text/plain", "application/octet-stream", "application/x-meow")
     }
 }
