@@ -61,6 +61,16 @@ class WorkspaceReader(
 
     fun listHomeTutorials(keyword: String?, offset: Int, limit: Int): List<HomeTutorialSnapshot> {
         val tutorials = tutorialsMapper.listPublishedPlayableCandidates(keyword, offset, limit)
+        return toHomeTutorialSnapshots(tutorials)
+    }
+
+    fun findPlayableHomeTutorialsByIds(tutorialIds: List<Long>): Map<Long, HomeTutorialSnapshot> {
+        if (tutorialIds.isEmpty()) return emptyMap()
+        return toHomeTutorialSnapshots(tutorialsMapper.findPublishedPlayableByIds(tutorialIds.distinct()))
+            .associateBy { it.id }
+    }
+
+    private fun toHomeTutorialSnapshots(tutorials: List<com.meow.content.entity.Tutorials>): List<HomeTutorialSnapshot> {
         if (tutorials.isEmpty()) return emptyList()
         val tutorialIds = tutorials.map { requireNotNull(it.id) }
         val videos = videosMapper.findReadyPrimaryByTutorialIds(tutorialIds).associateBy { requireNotNull(it.tutorialId) }
