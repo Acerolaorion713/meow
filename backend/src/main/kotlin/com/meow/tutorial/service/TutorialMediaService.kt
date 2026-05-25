@@ -8,8 +8,8 @@ import com.meow.gateway.query.CountUserFollowersQuery
 import com.meow.gateway.query.FindResourceByUrlQuery
 import com.meow.gateway.query.FindResourcesByUrlsQuery
 import com.meow.gateway.query.FindMediaWorkspaceQuery
+import com.meow.gateway.query.FindPlayableHomeTutorialsByIdsQuery
 import com.meow.gateway.query.FindTutorialAccessQuery
-import com.meow.gateway.query.FindTutorialProgressByIdsQuery
 import com.meow.gateway.query.FindTutorialProgressQuery
 import com.meow.gateway.query.FindUserByIdQuery
 import com.meow.gateway.query.FindViewerFollowStateQuery
@@ -21,9 +21,9 @@ import com.meow.gateway.query.countTutorialEngagement
 import com.meow.gateway.query.countUserFollowers
 import com.meow.gateway.query.findResourceByUrl
 import com.meow.gateway.query.findResourcesByUrls
+import com.meow.gateway.query.findPlayableHomeTutorialsByIds
 import com.meow.gateway.query.findTutorialAccess
 import com.meow.gateway.query.findTutorialProgress
-import com.meow.gateway.query.findTutorialProgressByIds
 import com.meow.gateway.query.findUserById
 import com.meow.gateway.query.findViewerFollowState
 import com.meow.gateway.query.findViewerTutorialState
@@ -102,7 +102,7 @@ class TutorialMediaService(
         }
         val author = dataGateway.query.findUserById(FindUserByIdQuery(tutorial.authorUserId))
             ?: throw BusinessException(40400, "author not found")
-        val urls = listOfNotNull(tutorial.coverUrl, author.avatarUrl, video?.playbackUrl, tutorial.publicSourceUrl ?: tutorial.sourceUrl).toSet()
+        val urls = listOfNotNull(tutorial.coverUrl, author.avatarUrl, video?.playbackUrl, tutorial.publicSourceUrl).toSet()
         val resources = dataGateway.query.findResourcesByUrls(FindResourcesByUrlsQuery(urls))
         val engagement = dataGateway.query.countTutorialEngagement(CountTutorialEngagementQuery(setOf(tutorialId)))
         val followerCount = dataGateway.query.countUserFollowers(CountUserFollowersQuery(setOf(tutorial.authorUserId)))[tutorial.authorUserId] ?: 0L
@@ -120,7 +120,7 @@ class TutorialMediaService(
                 currentStepIndex = progress?.currentStepIndex,
             )
         }
-        val sourceUrl = tutorial.publicSourceUrl ?: tutorial.sourceUrl
+        val sourceUrl = tutorial.publicSourceUrl
         val sourceResource = sourceUrl?.let { resources[it] ?: dataGateway.query.findResourceByUrl(FindResourceByUrlQuery(it)) }
         return TutorialWorkspaceResponse(
             tutorial = WorkspaceTutorialDto(
@@ -199,14 +199,15 @@ class TutorialMediaService(
     }
 
     fun listHomeTutorials(keyword: String?, sort: String?, page: Int, size: Int): PageResponse<HomeTutorialDto> {
+        val normalizedSort = normalizeSort(sort)
         val viewerUserId = currentUserIdOrNull()
-        val result = dataGateway.query.listHomeTutorials(ListHomeTutorialsQuery(keyword, sort, page, size))
+        val result = dataGateway.query.listHomeTutorials(ListHomeTutorialsQuery(keyword, normalizedSort, page, size))
         val tutorialIds = result.items.map { it.id }.toSet()
         val authorIds = result.items.map { it.authorUserId }.toSet()
-        val urls = result.items.flatMap { listOfNotNull(it.coverUrl) }.toSet()
+        val users = authorIds.associateWith { dataGateway.query.findUserById(FindUserByIdQuery(it)) }
+        val urls = result.items.flatMap { item -> listOfNotNull(item.coverUrl, users[item.authorUserId]?.avatarUrl) }.toSet()
         val resources = dataGateway.query.findResourcesByUrls(FindResourcesByUrlsQuery(urls))
         val engagement = dataGateway.query.countTutorialEngagement(CountTutorialEngagementQuery(tutorialIds))
-        val users = authorIds.associateWith { dataGateway.query.findUserById(FindUserByIdQuery(it)) }
         val viewer = viewerUserId?.let { dataGateway.query.findViewerTutorialState(FindViewerTutorialStateQuery(it, tutorialIds)) }
         val items = result.items.map { item ->
             val author = users[item.authorUserId]
@@ -217,7 +218,7 @@ class TutorialMediaService(
                 cover = item.coverUrl?.let { ResourceRefDto(resources[it]?.id, it) },
                 durationMs = item.durationMs,
                 publishedAt = item.publishedAt?.toString(),
-                author = HomeAuthorDto(item.authorUserId, author?.nickname ?: "Unknown", author?.avatarUrl?.let { ResourceRefDto(null, it) }),
+                author = HomeAuthorDto(item.authorUserId, author?.nickname ?: "Unknown", author?.avatarUrl?.let { ResourceRefDto(resources[it]?.id, it) }),
                 stats = TutorialStatsDto(
                     viewCount = 0,
                     likeCount = engagement.likeCounts[item.id] ?: 0,
@@ -234,8 +235,9 @@ class TutorialMediaService(
         val userId = SecurityUtil.getCurrentUserId()
         val recent = dataGateway.query.listRecentProgress(ListRecentProgressQuery(userId, 20))
         if (recent.isEmpty()) return null
-        val page = dataGateway.query.listHomeTutorials(ListHomeTutorialsQuery(null, "LATEST", 1, 100))
-        val playable = page.items.associateBy { it.id }
+        val playable = dataGateway.query.findPlayableHomeTutorialsByIds(
+            FindPlayableHomeTutorialsByIdsQuery(recent.map { it.tutorialId })
+        )
         val progress = recent.firstOrNull { playable.containsKey(it.tutorialId) } ?: return null
         val tutorial = playable[progress.tutorialId] ?: return null
         val author = dataGateway.query.findUserById(FindUserByIdQuery(tutorial.authorUserId))
@@ -257,5 +259,17 @@ class TutorialMediaService(
     private fun currentUserIdOrNull(): Long? {
         val principal = SecurityContextHolder.getContext().authentication?.principal
         return (principal as? com.meow.security.LoginUser)?.userId
+    }
+
+    private fun normalizeSort(sort: String?): String {
+        val normalized = sort?.uppercase() ?: "RECOMMENDED"
+        if (normalized !in ALLOWED_HOME_SORTS) {
+            throw BusinessException(40002, "invalid sort")
+        }
+        return normalized
+    }
+
+    private companion object {
+        val ALLOWED_HOME_SORTS = setOf("RECOMMENDED", "LATEST", "HOT")
     }
 }

@@ -16,6 +16,8 @@ import com.meow.oss.service.StorageService
 import com.meow.resource.dto.StorageObjectHead
 import com.meow.resource.service.StorageHeadClient
 import java.io.ByteArrayInputStream
+import org.hamcrest.Matchers.greaterThanOrEqualTo
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
@@ -57,6 +59,7 @@ class P0PlaybackHomeApiTest {
     @Autowired private lateinit var videosMapper: VideosMapper
     @Autowired private lateinit var storageService: StorageService
     @Autowired @Qualifier("contentJdbcTemplate") private lateinit var contentJdbc: JdbcTemplate
+    @Autowired @Qualifier("recordJdbcTemplate") private lateinit var recordJdbc: JdbcTemplate
 
     @MockBean private lateinit var credentialService: CredentialService
     @MockBean private lateinit var storageHeadClient: StorageHeadClient
@@ -126,6 +129,50 @@ class P0PlaybackHomeApiTest {
     }
 
     @Test
+    fun continueLearningShouldNotDependOnFirstHomePageLimit() {
+        val unique = System.nanoTime().toString()
+        val author = authFactory.createUserWithPassword("p0_many_$unique", "P0 Many", "p0_many_$unique@test.com", "123456")
+        val community = communityFactory.createCommunity("P0 Many $unique", "p0-many-$unique", author.id!!)
+        val target = seedPublishedReadyTutorial(author, community.id!!, "Older Target", "target summary")
+        contentJdbc.update("UPDATE tutorials SET published_at = '2020-01-01T00:00:00Z' WHERE id = ?", target.tutorialId)
+        repeat(101) { index ->
+            seedPublishedReadyTutorial(author, community.id!!, "Fresh $index", "fresh summary")
+        }
+        recordJdbc.update(
+            """
+            INSERT INTO user_tutorial_progress (user_id, tutorial_id, last_position_ms, progress_percent, current_step_index, first_viewed_at, last_viewed_at, status)
+            VALUES (?, ?, 456000, 0.66, 7, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'IN_PROGRESS')
+            """.trimIndent(),
+            author.id!!,
+            target.tutorialId,
+        )
+
+        mockMvc.perform(get("/api/me/continue-learning").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.tutorialId").value(target.tutorialId))
+            .andExpect(jsonPath("$.data.lastPositionMs").value(456000))
+    }
+
+    @Test
+    fun workspaceShouldNotExposePrivateSourceUrlWhenPublicSourceMissing() {
+        val seed = seedPublishedReadyTutorial()
+        contentJdbc.update(
+            "UPDATE tutorials SET source_url = ?, public_source_url = NULL, source_updated_at = CURRENT_TIMESTAMP, public_source_updated_at = NULL WHERE id = ?",
+            "/file/private/tutorials/${seed.tutorialId}/source/tutorial.md",
+            seed.tutorialId,
+        )
+
+        val body = mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/workspace"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.source").doesNotExist())
+            .andReturn()
+            .response
+            .contentAsString
+
+        assertThat(body).doesNotContain("/file/private/")
+    }
+
+    @Test
     fun progressValidationAndInvalidAuthorizationAreRejected() {
         val seed = seedPublishedReadyTutorial()
         val token = bearer(seed.author)
@@ -133,9 +180,31 @@ class P0PlaybackHomeApiTest {
             .andExpect(status().isUnauthorized)
         mockMvc.perform(
             patch("/api/tutorials/${seed.tutorialId}/progress")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"lastPositionMs":1,"progressPercent":0.5,"currentStepIndex":0}"""),
+        )
+            .andExpect(status().isUnauthorized)
+        mockMvc.perform(
+            patch("/api/tutorials/${seed.tutorialId}/progress")
                 .header("Authorization", token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"lastPositionMs":-1,"progressPercent":0.5,"currentStepIndex":0}"""),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(40070))
+        mockMvc.perform(
+            patch("/api/tutorials/${seed.tutorialId}/progress")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"lastPositionMs":1,"progressPercent":1.01,"currentStepIndex":0}"""),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(40070))
+        mockMvc.perform(
+            patch("/api/tutorials/${seed.tutorialId}/progress")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"lastPositionMs":1,"progressPercent":0.5,"currentStepIndex":-1}"""),
         )
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value(40070))
@@ -152,6 +221,71 @@ class P0PlaybackHomeApiTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.tutorial.cover.url").value("/file/public/tutorials/${seed.tutorialId}/cover.png"))
             .andExpect(jsonPath("$.data.author.avatar.url").value("/file/public/avatars/${seed.author.id}/avatar.png"))
+    }
+
+    @Test
+    fun resourceUploadSessionShouldRejectUnauthorizedSourceCoverAndAvatarUploads() {
+        val seed = seedPublishedReadyTutorial()
+        val other = authFactory.createUserWithPassword("p0_other_${System.nanoTime()}", "Other", "p0_other_${System.nanoTime()}@test.com", "123456")
+        val otherToken = bearer(other)
+
+        mockMvc.perform(
+            post("/api/resources/upload-sessions")
+                .header("Authorization", otherToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"resourceType":"TUTORIAL_SOURCE","ownerType":"TUTORIAL","ownerId":${seed.tutorialId},"purpose":"upload_tutorial_source","fileName":"tutorial.md","contentType":"text/markdown","sha256":"$SHA"}"""),
+        )
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(40300))
+
+        mockMvc.perform(
+            post("/api/resources/upload-sessions")
+                .header("Authorization", otherToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"resourceType":"IMAGE","ownerType":"TUTORIAL","ownerId":${seed.tutorialId},"purpose":"upload_cover","fileName":"cover.png","contentType":"image/png","sha256":"$SHA"}"""),
+        )
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(40300))
+
+        mockMvc.perform(
+            post("/api/resources/upload-sessions")
+                .header("Authorization", otherToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"resourceType":"AVATAR","ownerType":"USER","ownerId":${seed.author.id},"purpose":"upload_avatar","fileName":"avatar.png","contentType":"image/png","sha256":"$SHA"}"""),
+        )
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(40300))
+    }
+
+    @Test
+    fun homeFeedShouldSupportPaginationKeywordAndRejectInvalidAuthAndSort() {
+        val unique = System.nanoTime().toString()
+        val author = authFactory.createUserWithPassword("p0_home_$unique", "Home Author", "p0_home_$unique@test.com", "123456")
+        val community = communityFactory.createCommunity("P0 Home $unique", "p0-home-$unique", author.id!!)
+        val alpha = seedPublishedReadyTutorial(author, community.id!!, "Alpha Kotlin", "needle summary")
+        seedPublishedReadyTutorial(author, community.id!!, "Beta Java", "plain summary")
+        seedPublishedReadyTutorial(author, community.id!!, "Gamma Rust", "plain summary")
+
+        mockMvc.perform(get("/api/tutorials").param("page", "1").param("size", "2"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items.length()").value(2))
+            .andExpect(jsonPath("$.data.total").value(greaterThanOrEqualTo(3)))
+            .andExpect(jsonPath("$.data.hasNext").value(true))
+
+        val keywordBody = mockMvc.perform(get("/api/tutorials").param("keyword", "needle").param("page", "1").param("size", "20"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items[0].id").value(alpha.tutorialId))
+            .andReturn()
+            .response
+            .contentAsString
+        assertThat(keywordBody).doesNotContain("Beta Java").doesNotContain("Gamma Rust")
+
+        mockMvc.perform(get("/api/tutorials").header("Authorization", "Bearer invalid"))
+            .andExpect(status().isUnauthorized)
+
+        mockMvc.perform(get("/api/tutorials").param("sort", "BAD_SORT"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(40002))
     }
 
     private fun createAndCompleteUpload(token: String, resourceType: String, ownerType: String, ownerId: Long, purpose: String, fileName: String, url: String, contentType: String) {
@@ -174,7 +308,11 @@ class P0PlaybackHomeApiTest {
         val unique = System.nanoTime().toString()
         val author = authFactory.createUserWithPassword("p0_$unique", "P0 Author", "p0_$unique@test.com", "123456")
         val community = communityFactory.createCommunity("P0 $unique", "p0-$unique", author.id!!)
-        val tutorial = Tutorials(communityId = community.id!!, authorUserId = author.id!!, title = "P0 Tutorial", summary = "P0 Summary")
+        return seedPublishedReadyTutorial(author, community.id!!, "P0 Tutorial", "P0 Summary")
+    }
+
+    private fun seedPublishedReadyTutorial(author: com.meow.auth.entity.User, communityId: Long, title: String, summary: String): Seed {
+        val tutorial = Tutorials(communityId = communityId, authorUserId = author.id!!, title = title, summary = summary)
         tutorialsMapper.insert(tutorial)
         val video = Videos(tutorialId = tutorial.id!!, role = "PRIMARY", sortOrder = 0, playbackType = "HLS", status = "READY")
         videosMapper.insert(video)

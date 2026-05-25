@@ -67,6 +67,7 @@ interface TutorialsMapper {
           AND EXISTS (
             SELECT 1 FROM videos v
             WHERE v.tutorial_id = tutorials.id
+              AND v.id = tutorials.primary_video_id
               AND v.role = 'PRIMARY'
               AND v.status = 'READY'
               AND v.deleted_at IS NULL
@@ -88,6 +89,30 @@ interface TutorialsMapper {
     @Select(
         """
         <script>
+        SELECT id, community_id, author_user_id, title, summary, cover_url, cover_updated_at, source_url, source_updated_at, public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at, status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at
+        FROM tutorials
+        WHERE status = 'PUBLISHED'
+          AND deleted_at IS NULL
+          AND id IN
+        <foreach item="tutorialId" collection="tutorialIds" open="(" separator="," close=")">
+            #{tutorialId}
+        </foreach>
+          AND EXISTS (
+            SELECT 1 FROM videos v
+            WHERE v.tutorial_id = tutorials.id
+              AND v.id = tutorials.primary_video_id
+              AND v.role = 'PRIMARY'
+              AND v.status = 'READY'
+              AND v.deleted_at IS NULL
+          )
+        </script>
+        """
+    )
+    fun findPublishedPlayableByIds(@Param("tutorialIds") tutorialIds: List<Long>): List<Tutorials>
+
+    @Select(
+        """
+        <script>
         SELECT COUNT(1)
         FROM tutorials
         WHERE status = 'PUBLISHED'
@@ -95,6 +120,7 @@ interface TutorialsMapper {
           AND EXISTS (
             SELECT 1 FROM videos v
             WHERE v.tutorial_id = tutorials.id
+              AND v.id = tutorials.primary_video_id
               AND v.role = 'PRIMARY'
               AND v.status = 'READY'
               AND v.deleted_at IS NULL

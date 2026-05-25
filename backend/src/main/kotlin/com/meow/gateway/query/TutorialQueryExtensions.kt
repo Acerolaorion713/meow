@@ -9,6 +9,10 @@ data class ListHomeTutorialsQuery(
     val size: Int,
 )
 
+data class FindPlayableHomeTutorialsByIdsQuery(
+    val tutorialIds: List<Long>,
+)
+
 data class HomeTutorialSnapshot(
     val id: Long,
     val title: String,
@@ -48,3 +52,6 @@ fun DataQuery.listHomeTutorials(query: ListHomeTutorialsQuery): PageResult<HomeT
 
 fun DataQuery.findTutorialAccess(query: FindTutorialAccessQuery): TutorialAccessSnapshot? =
     workspaceReader.findTutorialAccess(query.tutorialId)
+
+fun DataQuery.findPlayableHomeTutorialsByIds(query: FindPlayableHomeTutorialsByIdsQuery): Map<Long, HomeTutorialSnapshot> =
+    workspaceReader.findPlayableHomeTutorialsByIds(query.tutorialIds)
