@@ -94,6 +94,34 @@ P0 当前只接受以下 `sort`：
 - `upload_tutorial_source` 当前直接落 public source URL，`source_url` 和 `public_source_url` 当前同值。private canonical source、signed URL、read-token access-url 属于后续增强。
 - `RECOMMENDED` 和 `HOT` 当前只是合法参数，实际排序仍退化为 latest。真正推荐算法和热度排序后续单独优化。
 
+## 错误码对齐
+
+当前阶段 API 错误码采用五位码：
+
+- 格式为 `HTTP status * 100 + 两位业务码`。
+- HTTP status 与 response body code 前三位应一致，例如 `40400 -> HTTP 404`、`40040 -> HTTP 400`、`40970 -> HTTP 409`。
+- 目标不存在统一返回 `40400 NOT_FOUND`，不暴露 `TUTORIAL_NOT_FOUND`、`RESOURCE_NOT_FOUND`、`COMMENT_NOT_FOUND`、`USER_NOT_FOUND` 这类模块化 404。
+
+本分支已落地：
+
+- `ApiErrorCodes` 当前阶段错误码常量。
+- `GlobalExceptionHandler` 对五位码的 HTTP status 映射。
+- P0 Home / Workspace / Progress / Resource 新增代码优先使用 `ApiErrorCodes`，避免继续散落裸数字。
+
+兼容策略：
+
+- 旧 `ErrorCode` enum 暂时保留。
+- Auth / Storage 旧路径仍可能返回旧码，例如旧登录态或 OSS 错误码。
+- 本分支不做大范围旧模块错误码迁移；后续可单独做 backward-compatible migration。
+
+下个 P0 interaction/comments 分支应直接使用：
+
+- `40040 COMMENT_CONTENT_INVALID`
+- `40041 COMMENT_PARENT_INVALID`
+- `40060 SELF_OPERATION_NOT_ALLOWED`
+- `40400 NOT_FOUND`
+- `40300 FORBIDDEN`
+
 ## 测试策略
 
 本分支优先使用 MockMvc 和 DataGateway/service 集成测试：

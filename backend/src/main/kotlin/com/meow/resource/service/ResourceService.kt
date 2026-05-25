@@ -1,5 +1,6 @@
 package com.meow.resource.service
 
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.BusinessException
 import com.meow.common.util.SecurityUtil
 import com.meow.credential.dto.IssueResourceCredentialRequest
@@ -79,10 +80,10 @@ class ResourceService(
             PURPOSE_SUBTITLE -> {
                 requireParam(request.resourceType == "SUBTITLE" && request.ownerType == "VIDEO")
                 val video = dataGateway.query.findVideoForUpload(FindUploadVideoQuery(request.ownerId))
-                    ?: throw BusinessException(40400, "owner not found")
+                    ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
                 requireTutorialUploadAccess(video.tutorialId, userId, isAdmin)
                 val language = metadata["language"]?.takeIf { LANGUAGE_REGEX.matches(it) }
-                    ?: throw BusinessException(40002, "metadata.language is invalid")
+                    ?: throw BusinessException(ApiErrorCodes.PARAM_INVALID, "metadata.language is invalid")
                 val format = (metadata["format"] ?: ext).lowercase()
                 requireParam(format in setOf("srt", "vtt"))
                 val uploadUrl = "/file/private/videos/${request.ownerId}/raw/subtitles/$language.$format"
@@ -152,9 +153,9 @@ class ResourceService(
             }
             PURPOSE_AVATAR -> {
                 requireParam(request.resourceType == "AVATAR" && request.ownerType == "USER")
-                if (!isAdmin && request.ownerId != userId) throw BusinessException(40300, "forbidden")
+                if (!isAdmin && request.ownerId != userId) throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
                 dataGateway.query.findUserById(FindUserByIdQuery(request.ownerId))
-                    ?: throw BusinessException(40400, "owner not found")
+                    ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
                 requireParam(ext in IMAGE_EXTENSIONS)
                 val uploadUrl = "/file/public/avatars/${request.ownerId}/avatar.$ext"
                 dataGateway.transaction.createAvatarUploadSession(
@@ -172,12 +173,12 @@ class ResourceService(
                     )
                 )
             }
-            else -> throw BusinessException(40002, "unsupported upload purpose")
+            else -> throw BusinessException(ApiErrorCodes.PARAM_INVALID, "unsupported upload purpose")
         }
         val created = when (result) {
             is CreateUploadSessionResult.Created -> result.session
             CreateUploadSessionResult.TutorialNotFound,
-            CreateUploadSessionResult.VideoNotFound -> throw BusinessException(40400, "owner not found")
+            CreateUploadSessionResult.VideoNotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
         }
         val (bucket, key) = parseFileUrl(created.uploadUrl)
         val credential = credentialService.issueResourceCredential(
@@ -211,9 +212,9 @@ class ResourceService(
 
     private fun requireTutorialUploadAccess(tutorialId: Long, userId: Long, isAdmin: Boolean) {
         val tutorial = dataGateway.query.findTutorialForUpload(FindUploadTutorialQuery(tutorialId))
-            ?: throw BusinessException(40400, "owner not found")
+            ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
         if (!isAdmin && tutorial.authorUserId != userId) {
-            throw BusinessException(40300, "forbidden")
+            throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
         }
     }
 
@@ -222,9 +223,9 @@ class ResourceService(
 
     fun completeUploadSession(uploadSessionId: String): UploadSessionResponse {
         val session = requireOwnedSession(uploadSessionId)
-        if (session.status != "CREATED") throw BusinessException(40931, "upload session is not completable")
-        if (session.expiresAt.isBefore(OffsetDateTime.now())) throw BusinessException(40930, "upload session expired")
-        val head = storageHeadClient.head(session.url) ?: throw BusinessException(40932, "uploaded object not found")
+        if (session.status != "CREATED") throw BusinessException(ApiErrorCodes.UPLOAD_SESSION_INVALID, "upload session is not completable")
+        if (session.expiresAt.isBefore(OffsetDateTime.now())) throw BusinessException(ApiErrorCodes.UPLOAD_SESSION_EXPIRED, "upload session expired")
+        val head = storageHeadClient.head(session.url) ?: throw BusinessException(ApiErrorCodes.UPLOAD_VERIFY_FAILED, "uploaded object not found")
         verifyHead(session, head)
         when (val result = dataGateway.transaction.completeUploadSession(
             CompleteUploadSessionCommand(
@@ -235,15 +236,15 @@ class ResourceService(
             )
         )) {
             CompleteUploadSessionResult.Completed -> Unit
-            CompleteUploadSessionResult.NotFound -> throw BusinessException(40400, "upload session not found")
-            CompleteUploadSessionResult.InvalidState -> throw BusinessException(40931, "upload session is not completable")
-            CompleteUploadSessionResult.InvalidPurpose -> throw BusinessException(40002, "invalid upload session purpose")
+            CompleteUploadSessionResult.NotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "upload session not found")
+            CompleteUploadSessionResult.InvalidState -> throw BusinessException(ApiErrorCodes.UPLOAD_SESSION_INVALID, "upload session is not completable")
+            CompleteUploadSessionResult.InvalidPurpose -> throw BusinessException(ApiErrorCodes.PARAM_INVALID, "invalid upload session purpose")
         }
         val completed = requireOwnedSession(uploadSessionId)
         if (completed.purpose == PURPOSE_AVATAR) {
             when (dataGateway.transaction.updateUserAvatar(UpdateUserAvatarCommand(completed.ownerId, completed.url))) {
                 UpdateUserAvatarResult.Updated -> Unit
-                UpdateUserAvatarResult.UserNotFound -> throw BusinessException(40400, "owner not found")
+                UpdateUserAvatarResult.UserNotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
             }
         }
         return completed.toResponse()
@@ -253,19 +254,19 @@ class ResourceService(
         requireOwnedSession(uploadSessionId)
         when (val result = dataGateway.transaction.cancelUploadSession(CancelUploadSessionCommand(uploadSessionId))) {
             CancelUploadSessionResult.Canceled -> Unit
-            CancelUploadSessionResult.NotFound -> throw BusinessException(40400, "upload session not found")
-            CancelUploadSessionResult.InvalidState -> throw BusinessException(40931, "upload session cannot be canceled")
+            CancelUploadSessionResult.NotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "upload session not found")
+            CancelUploadSessionResult.InvalidState -> throw BusinessException(ApiErrorCodes.UPLOAD_SESSION_INVALID, "upload session cannot be canceled")
         }
         return requireOwnedSession(uploadSessionId).toResponse()
     }
 
     private fun requireOwnedSession(uploadSessionId: String): UploadSessionSnapshot {
         val session = dataGateway.query.findUploadSession(FindUploadSessionQuery(uploadSessionId))
-            ?: throw BusinessException(40400, "upload session not found")
+            ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "upload session not found")
         val current = SecurityUtil.getCurrentLoginUser()
         val isAdmin = current.authorities.any { it.authority == "ROLE_ADMIN" }
         if (!isAdmin && session.userId != current.userId) {
-            throw BusinessException(40300, "forbidden")
+            throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
         }
         return session
     }
@@ -290,24 +291,24 @@ class ResourceService(
     )
 
     private fun verifyHead(session: UploadSessionSnapshot, head: StorageObjectHead) {
-        session.sizeBytes?.let { if (it != head.sizeBytes) throw BusinessException(40934, "size mismatch") }
+        session.sizeBytes?.let { if (it != head.sizeBytes) throw BusinessException(ApiErrorCodes.RESOURCE_SIZE_MISMATCH, "size mismatch") }
         session.sha256?.let { expected ->
-            if (!head.sha256.equals(expected, ignoreCase = true)) throw BusinessException(40935, "sha256 mismatch")
+            if (!head.sha256.equals(expected, ignoreCase = true)) throw BusinessException(ApiErrorCodes.RESOURCE_SHA256_MISMATCH, "sha256 mismatch")
         }
         session.contentType?.let { expected ->
-            if (head.contentType != null && head.contentType != expected) throw BusinessException(40932, "content type mismatch")
+            if (head.contentType != null && head.contentType != expected) throw BusinessException(ApiErrorCodes.UPLOAD_VERIFY_FAILED, "content type mismatch")
         }
     }
 
     private fun safeExt(fileName: String): String {
         val ext = fileName.substringAfterLast('.', missingDelimiterValue = "").lowercase()
-        if (!EXT_REGEX.matches(ext)) throw BusinessException(40002, "file extension is invalid")
+        if (!EXT_REGEX.matches(ext)) throw BusinessException(ApiErrorCodes.PARAM_INVALID, "file extension is invalid")
         return ext
     }
 
     private fun safeFileName(fileName: String): String {
         val normalized = fileName.substringAfterLast('/').substringAfterLast('\\')
-        if (normalized.isBlank() || normalized.contains("..")) throw BusinessException(40002, "file name is invalid")
+        if (normalized.isBlank() || normalized.contains("..")) throw BusinessException(ApiErrorCodes.PARAM_INVALID, "file name is invalid")
         return normalized
     }
 
@@ -317,7 +318,7 @@ class ResourceService(
     }
 
     private fun requireParam(value: Boolean) {
-        if (!value) throw BusinessException(40002, "invalid upload request")
+        if (!value) throw BusinessException(ApiErrorCodes.PARAM_INVALID, "invalid upload request")
     }
 
     private companion object {

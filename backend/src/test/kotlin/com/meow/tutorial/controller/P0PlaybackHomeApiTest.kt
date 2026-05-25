@@ -2,6 +2,7 @@ package com.meow.tutorial.controller
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.meow.auth.fixture.AuthTestDataFactory
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.support.TestTokenHelper
 import com.meow.common.util.TestSql
 import com.meow.community.fixture.CommunityTestDataFactory
@@ -194,7 +195,7 @@ class P0PlaybackHomeApiTest {
                 .content("""{"lastPositionMs":-1,"progressPercent":0.5,"currentStepIndex":0}"""),
         )
             .andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.code").value(40070))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PROGRESS_PAYLOAD_INVALID))
         mockMvc.perform(
             patch("/api/tutorials/${seed.tutorialId}/progress")
                 .header("Authorization", token)
@@ -202,7 +203,7 @@ class P0PlaybackHomeApiTest {
                 .content("""{"lastPositionMs":1,"progressPercent":1.01,"currentStepIndex":0}"""),
         )
             .andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.code").value(40070))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PROGRESS_PAYLOAD_INVALID))
         mockMvc.perform(
             patch("/api/tutorials/${seed.tutorialId}/progress")
                 .header("Authorization", token)
@@ -210,7 +211,7 @@ class P0PlaybackHomeApiTest {
                 .content("""{"lastPositionMs":1,"progressPercent":0.5,"currentStepIndex":-1}"""),
         )
             .andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.code").value(40070))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PROGRESS_PAYLOAD_INVALID))
     }
 
     @Test
@@ -239,7 +240,7 @@ class P0PlaybackHomeApiTest {
                 .content("""{"resourceType":"TUTORIAL_SOURCE","ownerType":"TUTORIAL","ownerId":${seed.tutorialId},"purpose":"upload_tutorial_source","fileName":"tutorial.md","contentType":"text/markdown","sha256":"$SHA"}"""),
         )
             .andExpect(status().isForbidden)
-            .andExpect(jsonPath("$.code").value(40300))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
 
         mockMvc.perform(
             post("/api/resources/upload-sessions")
@@ -248,7 +249,7 @@ class P0PlaybackHomeApiTest {
                 .content("""{"resourceType":"IMAGE","ownerType":"TUTORIAL","ownerId":${seed.tutorialId},"purpose":"upload_cover","fileName":"cover.png","contentType":"image/png","sha256":"$SHA"}"""),
         )
             .andExpect(status().isForbidden)
-            .andExpect(jsonPath("$.code").value(40300))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
 
         mockMvc.perform(
             post("/api/resources/upload-sessions")
@@ -257,7 +258,7 @@ class P0PlaybackHomeApiTest {
                 .content("""{"resourceType":"AVATAR","ownerType":"USER","ownerId":${seed.author.id},"purpose":"upload_avatar","fileName":"avatar.png","contentType":"image/png","sha256":"$SHA"}"""),
         )
             .andExpect(status().isForbidden)
-            .andExpect(jsonPath("$.code").value(40300))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
     }
 
     @Test
@@ -288,7 +289,7 @@ class P0PlaybackHomeApiTest {
 
         mockMvc.perform(get("/api/tutorials").param("sort", "BAD_SORT"))
             .andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.code").value(40002))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PARAM_INVALID))
     }
 
     private fun createAndCompleteUpload(token: String, resourceType: String, ownerType: String, ownerId: Long, purpose: String, fileName: String, url: String, contentType: String) {

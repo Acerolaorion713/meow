@@ -1,6 +1,7 @@
 package com.meow.media.controller
 
 import com.meow.common.api.ApiResponse
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.BusinessException
 import com.meow.common.util.SecurityUtil
 import com.meow.gateway.DataGateway
@@ -27,7 +28,7 @@ class MediaPipelineController(
         requireAdmin()
         return ApiResponse.success(
             dataGateway.query.findMediaPipeline(FindMediaPipelineQuery(pipelineId))
-                ?: throw BusinessException(40400, "media pipeline not found")
+                ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "media pipeline not found")
         )
     }
 
@@ -46,7 +47,7 @@ class MediaPipelineController(
     private fun requireAdmin() {
         val loginUser = SecurityUtil.getCurrentLoginUser()
         if (loginUser.authorities.none { it.authority == "ROLE_ADMIN" }) {
-            throw BusinessException(40300, "admin role is required")
+            throw BusinessException(ApiErrorCodes.FORBIDDEN, "admin role is required")
         }
     }
 }
