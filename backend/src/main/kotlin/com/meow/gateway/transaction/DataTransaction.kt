@@ -3,6 +3,8 @@ package com.meow.gateway.transaction
 import com.meow.gateway.internal.tx.IdentityTxExecutor
 import com.meow.gateway.internal.tx.CommunityTxExecutor
 import com.meow.gateway.internal.tx.CommunityFollowTxExecutor
+import com.meow.gateway.internal.tx.MediaTxExecutor
+import com.meow.gateway.internal.tx.ResourceTxExecutor
 import org.springframework.stereotype.Component
 
 @Component
@@ -10,4 +12,6 @@ class DataTransaction internal constructor(
     internal val identityTxExecutor: IdentityTxExecutor,
     internal val communityTxExecutor: CommunityTxExecutor,
     internal val communityFollowTxExecutor: CommunityFollowTxExecutor,
+    internal val mediaTxExecutor: MediaTxExecutor,
+    internal val resourceTxExecutor: ResourceTxExecutor,
 )

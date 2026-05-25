@@ -80,3 +80,52 @@ backend:oss-e2e:
     # e2e 不自动跑，需要人工批准/点击后运行
     - when: manual
       allow_failure: true
+
+
+backend:media-e2e:
+  stage: e2e
+  image: golang:1.24-bookworm
+  services:
+    - name: postgres:16
+      alias: postgres
+  needs:
+    - backend:test
+  variables:
+    PGHOST: postgres
+    PGPORT: "5432"
+    PGPASSWORD: postgres
+  before_script:
+    - apt-get update
+    - apt-get install -y python3 python3-venv python3-pip openjdk-17-jdk postgresql-client ffmpeg
+    - chmod +x backend/mvnw
+    - python3 -m venv backend/target/media-e2e-venv
+    - backend/target/media-e2e-venv/bin/python -m pip install --upgrade pip
+    - backend/target/media-e2e-venv/bin/python -m pip install -r backend/scripts/e2e/requirements.txt grpcio-tools
+  script:
+    - >
+      backend/target/media-e2e-venv/bin/python backend/scripts/media-e2e/run_e2e.py
+      --mode real-media
+      --platform linux
+      --start-db
+      --start-backend
+      --start-media
+      --media-socket "$CI_PROJECT_DIR/backend/target/media-e2e/media.sock"
+      --fixture-video backend/scripts/media-e2e/fixtures/tiny.mp4
+      --pg-host postgres
+      --pg-port 5432
+      --pg-user postgres
+      --pg-password postgres
+      --verbose
+  artifacts:
+    when: always
+    paths:
+      - backend/target/media-e2e-reports/
+      - backend/target/media-e2e/
+      - backend/target/media-e2e-media-home/
+      - backend/target/media-e2e-*.log
+    expire_in: 14 days
+  timeout: 45m
+  rules:
+    # real-media e2e 较重，默认人工批准后运行
+    - when: manual
+      allow_failure: true

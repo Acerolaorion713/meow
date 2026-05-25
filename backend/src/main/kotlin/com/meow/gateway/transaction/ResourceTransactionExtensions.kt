@@ -1,0 +1,91 @@
+package com.meow.gateway.transaction
+
+import java.time.OffsetDateTime
+
+data class CreateSourceVideoUploadSessionCommand(
+    val uploadSessionId: String,
+    val tutorialId: Long,
+    val userId: Long,
+    val fileName: String?,
+    val contentType: String?,
+    val sizeBytes: Long?,
+    val sha256: String?,
+    val extension: String,
+    val writeTokenExpiresAt: OffsetDateTime,
+    val expiresAt: OffsetDateTime,
+)
+
+data class CreateSubtitleUploadSessionCommand(
+    val uploadSessionId: String,
+    val videoId: Long,
+    val userId: Long,
+    val language: String,
+    val label: String?,
+    val fileName: String?,
+    val contentType: String?,
+    val sizeBytes: Long?,
+    val sha256: String?,
+    val uploadUrl: String,
+    val writeTokenExpiresAt: OffsetDateTime,
+    val expiresAt: OffsetDateTime,
+)
+
+data class UploadSessionCreatedResult(
+    val uploadSessionId: String,
+    val resourceId: Long,
+    val ownerType: String,
+    val ownerId: Long,
+    val uploadUrl: String,
+)
+
+sealed interface CreateUploadSessionResult {
+    data class Created(val session: UploadSessionCreatedResult) : CreateUploadSessionResult
+    data object TutorialNotFound : CreateUploadSessionResult
+    data object VideoNotFound : CreateUploadSessionResult
+}
+
+data class CompleteUploadSessionCommand(
+    val uploadSessionId: String,
+    val sizeBytes: Long,
+    val sha256: String?,
+    val contentType: String?,
+)
+
+sealed interface CompleteUploadSessionResult {
+    data object Completed : CompleteUploadSessionResult
+    data object NotFound : CompleteUploadSessionResult
+    data object InvalidState : CompleteUploadSessionResult
+    data object InvalidPurpose : CompleteUploadSessionResult
+}
+
+data class CancelUploadSessionCommand(val uploadSessionId: String)
+
+sealed interface CancelUploadSessionResult {
+    data object Canceled : CancelUploadSessionResult
+    data object NotFound : CancelUploadSessionResult
+    data object InvalidState : CancelUploadSessionResult
+}
+
+data class ApproveTutorialReviewCommand(val tutorialId: Long, val actorUserId: Long)
+
+sealed interface ApproveTutorialReviewResult {
+    data class Approved(val reviewRecordId: Long, val videoId: Long, val videoStatus: String) : ApproveTutorialReviewResult
+    data object TutorialNotFound : ApproveTutorialReviewResult
+    data object PrimaryVideoNotFound : ApproveTutorialReviewResult
+    data object InvalidVideoState : ApproveTutorialReviewResult
+}
+
+fun DataTransaction.createSourceVideoUploadSession(command: CreateSourceVideoUploadSessionCommand): CreateUploadSessionResult =
+    resourceTxExecutor.createSourceVideoUploadSession(command)
+
+fun DataTransaction.createSubtitleUploadSession(command: CreateSubtitleUploadSessionCommand): CreateUploadSessionResult =
+    resourceTxExecutor.createSubtitleUploadSession(command)
+
+fun DataTransaction.completeUploadSession(command: CompleteUploadSessionCommand): CompleteUploadSessionResult =
+    resourceTxExecutor.completeUploadSession(command)
+
+fun DataTransaction.cancelUploadSession(command: CancelUploadSessionCommand): CancelUploadSessionResult =
+    resourceTxExecutor.cancelUploadSession(command)
+
+fun DataTransaction.approveTutorialReview(command: ApproveTutorialReviewCommand): ApproveTutorialReviewResult =
+    resourceTxExecutor.approveTutorialReview(command)

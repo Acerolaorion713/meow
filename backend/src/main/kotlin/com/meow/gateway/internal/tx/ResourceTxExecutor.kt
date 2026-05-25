@@ -1,0 +1,255 @@
+package com.meow.gateway.internal.tx
+
+import com.meow.content.entity.ResourceUploadSessions
+import com.meow.content.entity.Resources
+import com.meow.content.entity.TutorialReviewRecords
+import com.meow.content.entity.VideoTracks
+import com.meow.content.entity.Videos
+import com.meow.gateway.internal.mapper.content.ResourceUploadSessionsMapper
+import com.meow.gateway.internal.mapper.content.ResourcesMapper
+import com.meow.gateway.internal.mapper.content.TutorialReviewRecordsMapper
+import com.meow.gateway.internal.mapper.content.TutorialsMapper
+import com.meow.gateway.internal.mapper.content.VideoTracksMapper
+import com.meow.gateway.internal.mapper.content.VideosMapper
+import com.meow.gateway.transaction.ApproveTutorialReviewCommand
+import com.meow.gateway.transaction.ApproveTutorialReviewResult
+import com.meow.gateway.transaction.CancelUploadSessionCommand
+import com.meow.gateway.transaction.CancelUploadSessionResult
+import com.meow.gateway.transaction.CompleteUploadSessionCommand
+import com.meow.gateway.transaction.CompleteUploadSessionResult
+import com.meow.gateway.transaction.CreateSourceVideoUploadSessionCommand
+import com.meow.gateway.transaction.CreateSubtitleUploadSessionCommand
+import com.meow.gateway.transaction.CreateUploadSessionResult
+import com.meow.gateway.transaction.UploadSessionCreatedResult
+import java.time.OffsetDateTime
+import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.stereotype.Component
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionStatus
+import org.springframework.transaction.support.TransactionTemplate
+
+@Component
+class ResourceTxExecutor(
+    @Qualifier("contentTransactionManager") transactionManager: PlatformTransactionManager,
+    private val tutorialsMapper: TutorialsMapper,
+    private val videosMapper: VideosMapper,
+    private val videoTracksMapper: VideoTracksMapper,
+    private val resourcesMapper: ResourcesMapper,
+    private val uploadSessionsMapper: ResourceUploadSessionsMapper,
+    private val reviewRecordsMapper: TutorialReviewRecordsMapper,
+) {
+    private val template = TransactionTemplate(transactionManager)
+
+    fun createSourceVideoUploadSession(command: CreateSourceVideoUploadSessionCommand): CreateUploadSessionResult = inTransaction {
+        val tutorial = tutorialsMapper.findById(command.tutorialId)
+            ?: return@inTransaction CreateUploadSessionResult.TutorialNotFound
+        val video = tutorial.primaryVideoId?.let { videosMapper.findById(it) }
+            ?: videosMapper.findPrimaryByTutorialId(command.tutorialId)
+            ?: Videos(
+                tutorialId = command.tutorialId,
+                role = "PRIMARY",
+                sortOrder = 0,
+                playbackType = "HLS",
+                status = "CREATED",
+            ).also {
+                videosMapper.insert(it)
+                tutorialsMapper.updatePrimaryVideo(command.tutorialId, requireNotNull(it.id))
+            }
+        if (tutorial.primaryVideoId == null && video.id != null) {
+            tutorialsMapper.updatePrimaryVideo(command.tutorialId, requireNotNull(video.id))
+        }
+        val videoId = requireNotNull(video.id)
+        val uploadUrl = "/file/private/videos/$videoId/raw/source.${command.extension}"
+        val resource = findOrCreateResource(
+            url = uploadUrl,
+            resourceType = "VIDEO",
+            ownerType = "VIDEO",
+            ownerId = videoId,
+            visibility = "PRIVATE",
+            fileName = command.fileName,
+            contentType = command.contentType,
+            sizeBytes = command.sizeBytes,
+            sha256 = command.sha256,
+            createdBy = command.userId,
+        )
+        uploadSessionsMapper.insert(
+            ResourceUploadSessions(
+                id = command.uploadSessionId,
+                resourceId = requireNotNull(resource.id),
+                userId = command.userId,
+                resourceType = "VIDEO",
+                ownerType = "VIDEO",
+                ownerId = videoId,
+                purpose = "upload_source_video",
+                url = uploadUrl,
+                fileName = command.fileName,
+                contentType = command.contentType,
+                sizeBytes = command.sizeBytes,
+                sha256 = command.sha256,
+                writeTokenExpiresAt = command.writeTokenExpiresAt,
+                expiresAt = command.expiresAt,
+            )
+        )
+        CreateUploadSessionResult.Created(UploadSessionCreatedResult(command.uploadSessionId, requireNotNull(resource.id), "VIDEO", videoId, uploadUrl))
+    }
+
+    fun createSubtitleUploadSession(command: CreateSubtitleUploadSessionCommand): CreateUploadSessionResult = inTransaction {
+        videosMapper.findById(command.videoId)
+            ?: return@inTransaction CreateUploadSessionResult.VideoNotFound
+        val existingTrack = videoTracksMapper.findByVideoLanguageKind(command.videoId, command.language, "SUBTITLE")
+        if (existingTrack == null) {
+            videoTracksMapper.insert(
+                VideoTracks(
+                    videoId = command.videoId,
+                    language = command.language,
+                    label = command.label ?: command.language,
+                    kind = "SUBTITLE",
+                    status = "CREATED",
+                )
+            )
+        }
+        val resource = findOrCreateResource(
+            url = command.uploadUrl,
+            resourceType = "SUBTITLE",
+            ownerType = "VIDEO",
+            ownerId = command.videoId,
+            visibility = "PRIVATE",
+            fileName = command.fileName,
+            contentType = command.contentType,
+            sizeBytes = command.sizeBytes,
+            sha256 = command.sha256,
+            createdBy = command.userId,
+        )
+        uploadSessionsMapper.insert(
+            ResourceUploadSessions(
+                id = command.uploadSessionId,
+                resourceId = requireNotNull(resource.id),
+                userId = command.userId,
+                resourceType = "SUBTITLE",
+                ownerType = "VIDEO",
+                ownerId = command.videoId,
+                purpose = "upload_subtitle",
+                url = command.uploadUrl,
+                fileName = command.fileName,
+                contentType = command.contentType,
+                sizeBytes = command.sizeBytes,
+                sha256 = command.sha256,
+                writeTokenExpiresAt = command.writeTokenExpiresAt,
+                expiresAt = command.expiresAt,
+            )
+        )
+        CreateUploadSessionResult.Created(UploadSessionCreatedResult(command.uploadSessionId, requireNotNull(resource.id), "VIDEO", command.videoId, command.uploadUrl))
+    }
+
+    fun completeUploadSession(command: CompleteUploadSessionCommand): CompleteUploadSessionResult = inTransactionWithStatus { tx ->
+        val session = uploadSessionsMapper.findById(command.uploadSessionId)
+            ?: return@inTransactionWithStatus CompleteUploadSessionResult.NotFound
+        if (session.status != "CREATED") {
+            return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
+        }
+        val resourceId = session.resourceId ?: return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
+        val now = OffsetDateTime.now()
+        if (resourcesMapper.markReadyFromUpload(resourceId, command.contentType, command.sizeBytes, command.sha256) == 0) {
+            tx.setRollbackOnly()
+            return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
+        }
+        if (uploadSessionsMapper.markCompleted(session.id, now) == 0) {
+            tx.setRollbackOnly()
+            return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
+        }
+        when (session.purpose) {
+            "upload_source_video" -> {
+                if (videosMapper.markSourceUploaded(session.ownerId, session.url, now) == 0) {
+                    tx.setRollbackOnly()
+                    return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
+                }
+            }
+            "upload_subtitle" -> {
+                val language = subtitleLanguageFromUrl(session.url)
+                    ?: run {
+                        tx.setRollbackOnly()
+                        return@inTransactionWithStatus CompleteUploadSessionResult.InvalidPurpose
+                    }
+                if (videoTracksMapper.markSubtitleRawUploaded(session.ownerId, language, session.url, now) == 0) {
+                    tx.setRollbackOnly()
+                    return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
+                }
+            }
+            else -> {
+                tx.setRollbackOnly()
+                return@inTransactionWithStatus CompleteUploadSessionResult.InvalidPurpose
+            }
+        }
+        CompleteUploadSessionResult.Completed
+    }
+
+    fun cancelUploadSession(command: CancelUploadSessionCommand): CancelUploadSessionResult = inTransaction {
+        val session = uploadSessionsMapper.findById(command.uploadSessionId)
+            ?: return@inTransaction CancelUploadSessionResult.NotFound
+        if (session.status != "CREATED") {
+            return@inTransaction CancelUploadSessionResult.InvalidState
+        }
+        uploadSessionsMapper.markCanceled(command.uploadSessionId, OffsetDateTime.now())
+        CancelUploadSessionResult.Canceled
+    }
+
+    fun approveTutorialReview(command: ApproveTutorialReviewCommand): ApproveTutorialReviewResult = inTransaction {
+        val tutorial = tutorialsMapper.findById(command.tutorialId)
+            ?: return@inTransaction ApproveTutorialReviewResult.TutorialNotFound
+        val videoId = tutorial.primaryVideoId
+            ?: return@inTransaction ApproveTutorialReviewResult.PrimaryVideoNotFound
+        val video = videosMapper.findById(videoId)
+            ?: return@inTransaction ApproveTutorialReviewResult.PrimaryVideoNotFound
+        if (video.status != "UPLOADED") {
+            return@inTransaction ApproveTutorialReviewResult.InvalidVideoState
+        }
+        val record = TutorialReviewRecords(
+            tutorialId = command.tutorialId,
+            communityId = tutorial.communityId,
+            actorUserId = command.actorUserId,
+            action = "APPROVE",
+        )
+        reviewRecordsMapper.insert(record)
+        tutorialsMapper.approveReview(command.tutorialId, command.actorUserId)
+        ApproveTutorialReviewResult.Approved(requireNotNull(record.id), videoId, video.status)
+    }
+
+    private fun findOrCreateResource(
+        url: String,
+        resourceType: String,
+        ownerType: String,
+        ownerId: Long,
+        visibility: String,
+        fileName: String?,
+        contentType: String?,
+        sizeBytes: Long?,
+        sha256: String?,
+        createdBy: Long,
+    ): Resources {
+        val resource = Resources(
+            url = url,
+            resourceType = resourceType,
+            ownerType = ownerType,
+            ownerId = ownerId,
+            fileName = fileName,
+            contentType = contentType,
+            sizeBytes = sizeBytes,
+            sha256 = sha256,
+            visibility = visibility,
+            status = "CREATED",
+            createdBy = createdBy,
+        )
+        resourcesMapper.upsertCreatedUploadResource(resource)
+        return resourcesMapper.findByUrl(url)
+            ?: throw IllegalStateException("resource upsert did not create or return url=$url")
+    }
+
+    private fun subtitleLanguageFromUrl(url: String): String? =
+        url.substringAfterLast('/').substringBeforeLast('.', missingDelimiterValue = "").takeIf { it.isNotBlank() }
+
+    private fun <T> inTransaction(block: () -> T): T = template.execute { block() }
+        ?: throw IllegalStateException("content transaction returned null")
+
+    private fun <T> inTransactionWithStatus(block: (TransactionStatus) -> T): T = template.execute { status -> block(status) }
+        ?: throw IllegalStateException("content transaction returned null")
+}

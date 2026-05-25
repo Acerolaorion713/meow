@@ -1,6 +1,7 @@
 package com.meow.common.exception
 
 import com.meow.common.api.ApiResponse
+import com.meow.media.client.exception.MediaClientException
 import jakarta.validation.ConstraintViolationException
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
@@ -62,6 +63,12 @@ class GlobalExceptionHandler {
             .body(ApiResponse.fail(ex.code, ex.message))
     }
 
+    @ExceptionHandler(MediaClientException::class)
+    fun handleMediaClientException(ex: MediaClientException): ResponseEntity<ApiResponse<Void>> {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(ApiResponse.fail(40937, ex.message ?: "media service unavailable"))
+    }
+
     @ExceptionHandler(AuthorizationDeniedException::class)
     fun handleAuthorizationDeniedException(): ResponseEntity<ApiResponse<Void>> {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
@@ -96,6 +103,11 @@ class GlobalExceptionHandler {
     private fun formatFieldError(fieldError: FieldError): String = "${fieldError.field}: ${fieldError.defaultMessage}"
 
     private fun resolveHttpStatus(code: Int): HttpStatus = when (code) {
+        40002 -> HttpStatus.BAD_REQUEST
+        40300 -> HttpStatus.FORBIDDEN
+        40400 -> HttpStatus.NOT_FOUND
+        40920, 40930, 40931, 40932, 40934, 40935, 40937 -> HttpStatus.CONFLICT
+
         ErrorCode.UNAUTHORIZED.code,
         ErrorCode.TOKEN_INVALID.code,
         ErrorCode.TOKEN_EXPIRED.code -> HttpStatus.UNAUTHORIZED
