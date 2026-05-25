@@ -242,12 +242,13 @@ class TutorialMediaService(
         val tutorial = playable[progress.tutorialId] ?: return null
         val author = dataGateway.query.findUserById(FindUserByIdQuery(tutorial.authorUserId))
         val coverResource = tutorial.coverUrl?.let { dataGateway.query.findResourceByUrl(FindResourceByUrlQuery(it)) }
+        val avatarResource = author?.avatarUrl?.let { dataGateway.query.findResourceByUrl(FindResourceByUrlQuery(it)) }
         return ContinueLearningDto(
             tutorialId = tutorial.id,
             title = tutorial.title,
             summary = tutorial.summary,
             cover = tutorial.coverUrl?.let { ResourceRefDto(coverResource?.id, it) },
-            author = HomeAuthorDto(tutorial.authorUserId, author?.nickname ?: "Unknown", author?.avatarUrl?.let { ResourceRefDto(null, it) }),
+            author = HomeAuthorDto(tutorial.authorUserId, author?.nickname ?: "Unknown", author?.avatarUrl?.let { ResourceRefDto(avatarResource?.id, it) }),
             durationMs = tutorial.durationMs,
             lastPositionMs = progress.lastPositionMs,
             progressPercent = progress.progressPercent,

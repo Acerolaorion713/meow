@@ -64,6 +64,7 @@ P0 currently uses a public source strategy.
 - `Workspace.source.url` reads only `public_source_url`.
 - If `public_source_url` is empty, Workspace does not fall back to `source_url` and must not expose a bare `/file/private/**` path.
 - Browser `fetchText` must be able to GET `Workspace.source.url` directly.
+- A normal P0 published tutorial should have source data. If legacy or abnormal data has no `public_source_url`, the backend omits `source`; the frontend should treat that as source unavailable.
 - Private canonical source is a later enhancement. It should use either a private `source_url` plus public copy, or `POST /api/resources/{resourceId}/access-url` / read-token signed URL support.
 - This branch does not implement `POST /api/resources/{resourceId}/access-url`.
 
