@@ -108,6 +108,7 @@ class P0PlaybackHomeApiTest {
     fun progressContinueLearningAndHomeFeedUseRealApis() {
         val seed = seedPublishedReadyTutorial()
         val token = bearer(seed.author)
+        createAndCompleteUpload(token, "AVATAR", "USER", seed.author.id!!, "upload_avatar", "avatar.png", "/file/public/avatars/${seed.author.id}/avatar.png", "image/png")
         mockMvc.perform(
             patch("/api/tutorials/${seed.tutorialId}/progress")
                 .header("Authorization", token)
@@ -121,6 +122,8 @@ class P0PlaybackHomeApiTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.tutorialId").value(seed.tutorialId))
             .andExpect(jsonPath("$.data.lastPositionMs").value(312000))
+            .andExpect(jsonPath("$.data.author.avatar.resourceId").isNumber)
+            .andExpect(jsonPath("$.data.author.avatar.url").value("/file/public/avatars/${seed.author.id}/avatar.png"))
 
         mockMvc.perform(get("/api/tutorials").param("sort", "RECOMMENDED").param("page", "1").param("size", "20"))
             .andExpect(status().isOk)
