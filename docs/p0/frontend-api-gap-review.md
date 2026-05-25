@@ -1,24 +1,24 @@
-# P0 Frontend API Gap Review
+# P0 前端 API 差异评审
 
-## Current Backend Baseline
+## 当前后端基线
 
-The current `main` backend already has enough foundation for the P0 Home and playback API vertical slice:
+当前 `main` 分支的后端已具备 P0 首页和播放 API 纵向切片的足够基础：
 
-- `DataGateway` exposes query and transaction entry points, keeping controllers and application services away from mapper/database details.
-- Content schema includes `tutorials`, `videos`, `video_tracks`, `resources`, `resource_upload_sessions`, `comments`, and tutorial media publication fields.
-- Record schema includes `likes`, `saves`, `user_follows`, and `user_tutorial_progress`.
-- Identity schema includes `users.avatar_url`.
-- The missing piece is not table design, but P0 business API implementation across Resource, Workspace, Progress, Continue Learning, Home feed, and publish-on-media-ready.
+- `DataGateway` 暴露了查询和事务入口，使控制器和应用服务无需关注 mapper/数据库细节。
+- 内容模型包括 `tutorials`、`videos`、`video_tracks`、`resources`、`resource_upload_sessions`、`comments` 以及教程媒体发布字段。
+- 记录模型包括 `likes`、`saves`、`user_follows` 和 `user_tutorial_progress`。
+- 身份模型包括 `users.avatar_url`。
+- 缺失的部分不是表设计，而是跨 Resource、Workspace、Progress、继续学习、首页推荐流以及媒体就绪时发布的 P0 业务 API 实现。
 
-## Current Frontend Calls
+## 当前前端调用
 
-Home currently expects:
+首页目前期望：
 
 - `GET /api/tutorials?sort=RECOMMENDED&page=1&size=20`
 - `GET /api/tutorials?keyword=xxx&sort=RECOMMENDED&page=1&size=20`
 - `GET /api/me/continue-learning`
 
-Workspace/Canvas currently expects:
+工作区/画布目前期望：
 
 - `GET /api/tutorials/{tutorialId}/workspace`
 - `PATCH /api/tutorials/{tutorialId}/progress`
@@ -31,57 +31,57 @@ Workspace/Canvas currently expects:
 - `POST /api/users/{userId}/follow`
 - `DELETE /api/users/{userId}/follow`
 
-## This Branch Scope
+## 本分支范围
 
-This branch implements the first P0 closed loop:
+本分支实现首个 P0 闭环：
 
-- Resource upload support for tutorial source, tutorial cover, and user avatar.
-- Full Workspace DTO for Canvas playback.
-- Playback Progress API.
-- Continue Learning API.
-- Home feed API.
-- Publish-on-media-ready.
+- 支持教程源文件、教程封面和用户头像的资源上传。
+- 用于画布播放的完整 Workspace DTO。
+- 播放进度 API。
+- 继续学习 API。
+- 首页推荐流 API。
+- 媒体就绪时发布。
 
-The following mutation APIs remain P0 follow-up work:
+以下变更类 API 属于 P0 后续工作：
 
 - `POST/DELETE /api/tutorials/{tutorialId}/like`
 - `POST/DELETE /api/tutorials/{tutorialId}/save`
 - `POST/DELETE /api/users/{userId}/follow`
 - `GET/POST /api/tutorials/{tutorialId}/comments`
 
-Until those mutations land, Workspace/Home DTOs may return default or aggregated state:
+在以上变更类 API 落地之前，Workspace/Home DTO 可返回默认值或聚合状态：
 
-- `likeCount`, `saveCount`, `commentCount`, and `followerCount` use real aggregation when available, otherwise `0`.
-- `liked`, `saved`, and `followed` use real records when available; anonymous or missing records return `false` or `null` depending on the DTO.
-- Backend naming remains `saved`, `followed`, `saveCount`, and `followerCount`. It must not introduce `favorited`, `subscribed`, `favoriteCount`, or `subscriberCount`.
+- `likeCount`、`saveCount`、`commentCount` 和 `followerCount` 在可用时使用真实聚合，否则返回 `0`。
+- `liked`、`saved` 和 `followed` 在可用时使用真实记录；匿名或缺失记录根据 DTO 不同返回 `false` 或 `null`。
+- 后端命名保持 `saved`、`followed`、`saveCount` 和 `followerCount`，不得引入 `favorited`、`subscribed`、`favoriteCount` 或 `subscriberCount`。
 
-## Frontend Integration Notes
+## 前端集成注意事项
 
-- The axios request interceptor must read `accessToken` from `localStorage["meow-auth"]` and inject `Authorization: Bearer <token>` for API requests.
-- Do not attach the user JWT to `/file/**` OSS write-token requests. Those requests use resource write tokens.
-- If an endpoint permits anonymous access but the request carries an invalid `Authorization` header, backend must return `401`; it must not silently downgrade to anonymous.
-- `Workspace.source.url` must be directly fetchable by the browser. It must not be a bare private `/file/private/**` path without a read token or signed URL.
-- Comments replies must always be `[]`, never omitted or `null`, when comments are implemented.
-- Backend response fields are `saved`, `followed`, `saveCount`, and `followerCount`; frontend adapters should not expect `favorited` or `subscribed`.
+- axios 请求拦截器必须从 `localStorage["meow-auth"]` 读取 `accessToken`，并为 API 请求注入 `Authorization: Bearer <token>`。
+- 不要将用户 JWT 附加到 `/file/**` 的 OSS 写入令牌请求中。这些请求使用资源写入令牌。
+- 如果端点允许匿名访问，但请求携带了无效的 `Authorization` 头，后端必须返回 `401`，不得静默降级为匿名访问。
+- `Workspace.source.url` 必须可由浏览器直接获取，不能是一个没有读取令牌或签名 URL 的裸 `/file/private/**` 私有路径。
+- 评论回复在实现评论之后必须始终为 `[]`，不得省略或为 `null`。
+- 后端响应字段为 `saved`、`followed`、`saveCount` 和 `followerCount`；前端适配器不应期望 `favorited` 或 `subscribed`。
 
-## Source URL Strategy
+## 源文件 URL 策略
 
-P0 uses the `public_source_url` strategy:
+P0 采用 `public_source_url` 策略：
 
-- `tutorials.source_url` keeps the canonical uploaded source URL.
-- `tutorials.public_source_url` is the browser-fetchable URL returned by Workspace.
-- For P0, tutorial DSL/markdown source uploaded with `upload_tutorial_source` is stored under a public `/file/public/tutorials/{tutorialId}/source/...` URL so the frontend can fetch it directly.
-- A private-source read-token or signed access URL strategy can be added later using the existing storage read-signing foundation.
+- `tutorials.source_url` 保留上传的规范源文件 URL。
+- `tutorials.public_source_url` 是 Workspace 返回的、浏览器可直接获取的 URL。
+- 在 P0 中，通过 `upload_tutorial_source` 上传的教程 DSL/markdown 源文件存储在公共的 `/file/public/tutorials/{tutorialId}/source/...` URL 下，以便前端直接获取。
+- 私有源文件的读取令牌或签名访问 URL 策略可在之后利用现有的存储读取签名基础进行添加。
 
-This means P0 does not require `POST /api/resources/{resourceId}/access-url` for Workspace source fetch. If access-url is added later, it must return a URL that can actually be fetched, not just a placeholder string.
+这意味着 P0 不需要 `POST /api/resources/{resourceId}/access-url` 来获取 Workspace 源文件。如果后续添加 access-url，它必须返回一个实际可获取的 URL，而不仅仅是一个占位字符串。
 
-## Test Strategy
+## 测试策略
 
-This branch should prefer MockMvc and DataGateway/service integration tests:
+本分支应优先采用 MockMvc 和 DataGateway/service 集成测试：
 
-- Home feed pagination and filtering should seed enough tutorials to verify page metadata.
-- Workspace tests should verify DTO aggregation and that `source.url` is fetchable.
-- Progress and Continue Learning tests should verify the user journey from progress write to Home resume card.
-- Resource tests should keep existing source video/subtitle behavior passing while adding source/cover/avatar coverage.
+- 首页推荐流分页和过滤应填充足够的教程以验证分页元数据。
+- Workspace 测试应验证 DTO 聚合以及 `source.url` 可被获取。
+- 进度和继续学习测试应验证从进度写入到首页继续学习卡片的完整用户旅程。
+- Resource 测试应在保持现有源视频/字幕行为通过的同时，增加源文件/封面/头像的覆盖。
 
-Heavy real-media E2E remains manual for this branch. The media runtime path is already covered by backend-media work, and this branch mainly adds business aggregation APIs. If needed, real-media can be run manually in WSL with `backend/scripts/media-e2e --mode real-media`.
+重型真实媒体 E2E 测试在本分支中仍保持手动测试。媒体运行时路径已被 backend-media 工作覆盖，本分支主要添加业务聚合 API。如有需要，可在 WSL 中通过 `backend/scripts/media-e2e --mode real-media` 手动运行真实媒体测试。
