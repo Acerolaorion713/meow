@@ -7,7 +7,7 @@ import ProfileNotesTab from '@/components/profile/ProfileNotesTab.vue'
 import ProfileSettingsTab from '@/components/profile/ProfileSettingsTab.vue'
 import ProfileSubmissionsTab from '@/components/profile/ProfileSubmissionsTab.vue'
 import ProfileTabs from '@/components/profile/ProfileTabs.vue'
-import { useProfileCenter } from '@/composables/useProfileCenter'
+import { useProfilePage } from '@/composables/useProfilePage'
 import '@/styles/profile.scss'
 
 const router = useRouter()
@@ -23,7 +23,7 @@ const {
     submissions,
     settings,
     loadProfile,
-} = useProfileCenter()
+} = useProfilePage()
 
 function openTutorial(id: string | number): void {
     void router.push(`/canvas/${String(id)}`)

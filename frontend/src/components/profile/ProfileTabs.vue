@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ProfileTab } from '@/composables/useProfileCenter'
+import type { ProfileTab } from '@/composables/useProfilePage'
 
 defineProps<{
     activeTab: ProfileTab
