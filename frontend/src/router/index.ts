@@ -2,6 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 import AppShell from '@/layouts/app/AppShell.vue'
 import AuthView from '@/layouts/auth/AuthView.vue'
 import CanvasView from '@/layouts/canvas/CanvasView.vue'
+import CommunityCategoryView from '@/layouts/community/CommunityCategoryView.vue'
+import CommunityView from '@/layouts/community/CommunityView.vue'
 import HomeView from '@/layouts/home/HomeView.vue'
 import ProfileView from '@/layouts/profile/ProfileView.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -17,6 +19,16 @@ const router = createRouter({
                     path: '',
                     name: 'home',
                     component: HomeView,
+                },
+                {
+                    path: 'community',
+                    name: 'community',
+                    component: CommunityCategoryView,
+                },
+                {
+                    path: 'community/:id',
+                    name: 'community-detail',
+                    component: CommunityView,
                 },
                 {
                     path: 'profile',

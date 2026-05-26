@@ -5,12 +5,18 @@ import { useRoute } from 'vue-router'
 const route = useRoute()
 
 const mainLinks = [
-    { title: '\u9996\u9875', icon: 'mdi-home-outline', activeIcon: 'mdi-home', to: '/', match: 'home' },
+    {
+        title: '\u9996\u9875',
+        icon: 'mdi-home-outline',
+        activeIcon: 'mdi-home',
+        to: '/',
+        match: 'home',
+    },
     {
         title: '\u793e\u533a',
         icon: 'mdi-account-group-outline',
         activeIcon: 'mdi-account-group',
-        to: '/category/community',
+        to: '/community',
         match: 'community',
     },
     {
@@ -31,7 +37,7 @@ const mainLinks = [
 
 const activeKey = computed(() => {
     if (route.path === '/') return 'home'
-    if (route.path.startsWith('/category')) return 'community'
+    if (route.path.startsWith('/community')) return 'community'
     if (route.path === '/profile-mock') return 'profile-mock'
     if (route.path === '/profile') return 'profile'
     return ''
