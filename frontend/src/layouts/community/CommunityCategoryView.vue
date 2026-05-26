@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import CommunityDirectoryCard from '@/components/community/CommunityDirectoryCard.vue'
-import { useCommunityDirectory } from '@/composables/useCommunityFeed'
+import { useCommunityDirectory } from '@/composables/useCommunityDirectory'
 import '@/styles/community.scss'
 
 const { activeCategory, categoryTabs, visibleCategories, toggleCategory, isCategoryExpanded } =
@@ -16,7 +16,7 @@ const { activeCategory, categoryTabs, visibleCategories, toggleCategory, isCateg
                 </div>
                 <div>
                     <h1 class="text-h5 meow-heading">探索社区分类</h1>
-                    <p class="text-body-2 meow-muted">发现新兴趣，参与更多讨论</p>
+                    <p class="text-body-2 meow-muted">发现新的兴趣主题，参与更多讨论</p>
                 </div>
             </header>
 

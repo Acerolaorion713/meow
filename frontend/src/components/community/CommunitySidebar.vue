@@ -7,8 +7,8 @@ defineProps<{
 </script>
 
 <template>
-    <aside class="reference-side-column">
-        <v-card class="reference-widget community-about-card pa-5" variant="flat">
+    <aside class="community-side-column">
+        <v-card class="community-widget community-about-card pa-5" variant="flat">
             <div class="community-about-heading">
                 <div class="community-avatar size-lg" :class="`is-${community.tone}`">
                     {{ community.icon }}
@@ -45,7 +45,7 @@ defineProps<{
             </div>
         </v-card>
 
-        <v-card class="reference-widget pa-5" variant="flat">
+        <v-card class="community-widget pa-5" variant="flat">
             <div class="widget-heading">
                 <v-icon icon="mdi-shield-check-outline" color="primary" size="18" />
                 <h3>Rules</h3>

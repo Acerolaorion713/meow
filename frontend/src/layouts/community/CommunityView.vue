@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import CommunityFeedToolbar from '@/components/community/CommunityFeedToolbar.vue'
+import CommunityPostList from '@/components/community/CommunityPostList.vue'
 import CommunitySidebar from '@/components/community/CommunitySidebar.vue'
-import HomeCompactVideoItem from '@/components/home/HomeCompactVideoItem.vue'
-import HomeVideoCard from '@/components/home/HomeVideoCard.vue'
 import { useCommunityFeed } from '@/composables/useCommunityFeed'
 import '@/styles/home.scss'
 import '@/styles/community.scss'
@@ -34,7 +33,7 @@ function openVideo(id: string | number): void {
     >
         <div class="home-grid community-detail-grid">
             <section class="feed-column community-feed-column">
-                <div class="community-mobile-summary">
+                <div v-if="currentCommunity" class="community-mobile-summary">
                     <div class="community-avatar size-lg" :class="`is-${currentCommunity.tone}`">
                         {{ currentCommunity.icon }}
                     </div>
@@ -56,29 +55,24 @@ function openVideo(id: string | number): void {
                 <v-skeleton-loader v-else-if="isLoading" class="mt-4" type="card, card, card" />
 
                 <template v-else>
-                    <div v-if="viewMode === 'card'" class="card-list">
-                        <HomeVideoCard
-                            v-for="video in communityPosts"
-                            :key="video.id"
-                            :video="video"
-                            @open-video="openVideo"
-                        />
+                    <div v-if="communityPosts.length === 0" class="community-empty-state">
+                        <v-icon icon="mdi-post-outline" size="28" />
+                        <strong>No posts yet</strong>
+                        <span>This community does not have tutorials to show yet.</span>
                     </div>
 
-                    <div v-else class="compact-list">
-                        <HomeCompactVideoItem
-                            v-for="video in communityPosts"
-                            :key="video.id"
-                            :video="video"
-                            :expanded="isSummaryOpen(video.id)"
-                            @open-video="openVideo"
-                            @toggle-summary="toggleSummary"
-                        />
-                    </div>
+                    <CommunityPostList
+                        v-else
+                        :posts="communityPosts"
+                        :view-mode="viewMode"
+                        :is-summary-open="isSummaryOpen"
+                        @open-video="openVideo"
+                        @toggle-summary="toggleSummary"
+                    />
                 </template>
             </section>
 
-            <CommunitySidebar :community="currentCommunity" />
+            <CommunitySidebar v-if="currentCommunity" :community="currentCommunity" />
         </div>
     </v-container>
 </template>
