@@ -126,7 +126,7 @@ class P0PlaybackHomeApiTest {
             .andExpect(jsonPath("$.data.author.avatar.resourceId").isNumber)
             .andExpect(jsonPath("$.data.author.avatar.url").value("/file/public/avatars/${seed.author.id}/avatar.png"))
 
-        mockMvc.perform(get("/api/tutorials").param("sort", "RECOMMENDED").param("page", "1").param("size", "20"))
+        mockMvc.perform(get("/api/tutorials").param("keyword", seed.summary).param("sort", "RECOMMENDED").param("page", "1").param("size", "20"))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.items[0].id").value(seed.tutorialId))
             .andExpect(jsonPath("$.data.items[0].stats.saveCount").value(0))
@@ -312,7 +312,7 @@ class P0PlaybackHomeApiTest {
         val unique = System.nanoTime().toString()
         val author = authFactory.createUserWithPassword("p0_$unique", "P0 Author", "p0_$unique@test.com", "123456")
         val community = communityFactory.createCommunity("P0 $unique", "p0-$unique", author.id!!)
-        return seedPublishedReadyTutorial(author, community.id!!, "P0 Tutorial", "P0 Summary")
+        return seedPublishedReadyTutorial(author, community.id!!, "P0 Tutorial $unique", "P0 Summary $unique")
     }
 
     private fun seedPublishedReadyTutorial(author: com.meow.auth.entity.User, communityId: Long, title: String, summary: String): Seed {
@@ -323,7 +323,7 @@ class P0PlaybackHomeApiTest {
         tutorialsMapper.updatePrimaryVideo(tutorial.id!!, video.id!!)
         videosMapper.markReady(video.id!!, "/file/public/videos/${video.id}/hls/master.m3u8", "/file/public/videos/${video.id}/poster/cover.jpg", java.time.OffsetDateTime.now())
         contentJdbc.update("UPDATE tutorials SET status = 'PUBLISHED', review_status = 'APPROVED', published_at = CURRENT_TIMESTAMP WHERE id = ?", tutorial.id)
-        return Seed(author, tutorial.id!!)
+        return Seed(author, tutorial.id!!, title, summary)
     }
 
     private fun bearer(user: com.meow.auth.entity.User): String = tokenHelper.bearer(tokenHelper.createAccessToken(user, 3600))
@@ -332,7 +332,7 @@ class P0PlaybackHomeApiTest {
         any(IssueResourceCredentialRequest::class.java)
             ?: IssueResourceCredentialRequest("oss:PutObject", "public", "dummy", "1", "upload_tutorial_source")
 
-    private data class Seed(val author: com.meow.auth.entity.User, val tutorialId: Long)
+    private data class Seed(val author: com.meow.auth.entity.User, val tutorialId: Long, val title: String, val summary: String)
 
     private companion object {
         const val SHA = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"

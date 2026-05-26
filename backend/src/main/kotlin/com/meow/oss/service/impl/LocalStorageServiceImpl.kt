@@ -1,7 +1,7 @@
 package com.meow.oss.service.impl
 
 import com.meow.common.exception.BusinessException
-import com.meow.common.exception.ErrorCode
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.oss.config.StorageProperties
 import com.meow.oss.dto.response.MultipartUploadPartItem
 import com.meow.oss.dto.response.MultipartUploadPartsResponse
@@ -121,7 +121,7 @@ class LocalStorageServiceImpl(
             if (wroteNewFile && finalPhysicalPath != null && objectMetaDataMapper.countByFileHash(hashFromPath(finalPhysicalPath)) == 0L) {
                 Files.deleteIfExists(finalPhysicalPath)
             }
-            throw BusinessException(ErrorCode.STORAGE_IO_ERROR, "文件上传失败: ${ex.message}")
+            throw BusinessException(ApiErrorCodes.IO_ERROR, "文件上传失败: ${ex.message}")
         }
     }
 
@@ -129,7 +129,7 @@ class LocalStorageServiceImpl(
         val safeBucket = normalizeBucket(bucketName)
         val safeKey = normalizeObjectKey(objectKey)
         return objectMetaDataMapper.findByBucketAndKey(safeBucket, safeKey)
-            ?: throw BusinessException(ErrorCode.STORAGE_OBJECT_NOT_FOUND)
+            ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "文件不存在")
     }
 
     override fun writeObjectRange(bucketName: String, objectKey: String, start: Long, end: Long, outputStream: OutputStream) {
@@ -138,7 +138,7 @@ class LocalStorageServiceImpl(
             STORAGE_TYPE_FILE -> {
                 val path = Path.of(meta.physicalPath)
                 if (!Files.exists(path)) {
-                    throw BusinessException(ErrorCode.STORAGE_OBJECT_NOT_FOUND)
+                    throw BusinessException(ApiErrorCodes.NOT_FOUND, "文件不存在")
                 }
                 Files.newInputStream(path).use { input ->
                     copyRange(input, outputStream, start, end)
@@ -148,7 +148,7 @@ class LocalStorageServiceImpl(
                 val parts = resolveManifestParts(meta)
                 streamParts(parts, start, end, outputStream)
             }
-            else -> throw BusinessException(ErrorCode.STORAGE_IO_ERROR, "未知存储类型")
+            else -> throw BusinessException(ApiErrorCodes.IO_ERROR, "未知存储类型")
         }
     }
 
@@ -158,7 +158,7 @@ class LocalStorageServiceImpl(
         val safeKey = normalizeObjectKey(objectKey)
         objectMetaDataMapper.lockObjectKey(safeBucket, safeKey)
         val metadata = objectMetaDataMapper.findByBucketAndKey(safeBucket, safeKey)
-            ?: throw BusinessException(ErrorCode.STORAGE_OBJECT_NOT_FOUND)
+            ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "文件不存在")
         try {
             objectMetaDataMapper.deleteByBucketAndKey(safeBucket, safeKey)
             if (objectMetaDataMapper.countByFileHash(metadata.fileHash) == 0L) {
@@ -175,7 +175,7 @@ class LocalStorageServiceImpl(
                 }
             }
         } catch (ex: Exception) {
-            throw BusinessException(ErrorCode.STORAGE_IO_ERROR, "文件删除失败: ${ex.message}")
+            throw BusinessException(ApiErrorCodes.IO_ERROR, "文件删除失败: ${ex.message}")
         }
     }
 
@@ -189,13 +189,13 @@ class LocalStorageServiceImpl(
         val safeBucket = normalizeBucket(bucketName)
         val safeKey = normalizeObjectKey(objectKey)
         if (totalSize < 0) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "文件总大小不能为负数")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "文件总大小不能为负数")
         }
         val normalizedHash = normalizeSha256(fileHash)
         val partSize = storageProperties.multipartPartSize
         val totalParts = calculateTotalParts(totalSize, partSize)
         if (totalParts > storageProperties.multipartMaxPartCount) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "分片数量超过最大限制: ${storageProperties.multipartMaxPartCount}")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "分片数量超过最大限制: ${storageProperties.multipartMaxPartCount}")
         }
         val uploadId = UUID.randomUUID().toString()
         val upload = MultipartUpload(
@@ -215,7 +215,7 @@ class LocalStorageServiceImpl(
             Files.createDirectories(uploadDir)
             return uploadId
         } catch (ex: Exception) {
-            throw BusinessException(ErrorCode.STORAGE_UPLOAD_INIT_FAILED, "初始化分片上传失败: ${ex.message}")
+            throw BusinessException(ApiErrorCodes.UPLOAD_INIT_FAILED, "初始化分片上传失败: ${ex.message}")
         }
     }
 
@@ -225,18 +225,18 @@ class LocalStorageServiceImpl(
         val upload = findUpload(uploadId, safeBucket, safeKey)
 
         if (partNumber <= 0 || partNumber > storageProperties.multipartMaxPartCount) {
-            throw BusinessException(ErrorCode.STORAGE_PART_INVALID)
+            throw BusinessException(ApiErrorCodes.PART_INVALID, "分片编号无效")
         }
         if (upload.totalParts <= 0) {
-            throw BusinessException(ErrorCode.STORAGE_UPLOAD_NOT_FOUND, "上传任务未初始化完整")
+            throw BusinessException(ApiErrorCodes.NOT_FOUND, "上传任务未初始化完整")
         }
         if (partNumber > upload.totalParts) {
-            throw BusinessException(ErrorCode.STORAGE_PART_INVALID, "分片编号超过声明的分片总数")
+            throw BusinessException(ApiErrorCodes.PART_INVALID, "分片编号超过声明的分片总数")
         }
 
         val uploadDir = tempPath.resolve(uploadId)
         if (!Files.isDirectory(uploadDir)) {
-            throw BusinessException(ErrorCode.STORAGE_UPLOAD_NOT_FOUND)
+            throw BusinessException(ApiErrorCodes.NOT_FOUND, "上传任务不存在")
         }
 
         val tempFile = Files.createTempFile(tempPath, "chunk-", ".tmp")
@@ -260,7 +260,7 @@ class LocalStorageServiceImpl(
             if (partNumber < upload.totalParts && size < minPartSize) {
                 Files.deleteIfExists(tempFile)
                 throw BusinessException(
-                    ErrorCode.STORAGE_PART_TOO_SMALL,
+                    ApiErrorCodes.PART_TOO_SMALL,
                     "分片大小未达到最小阈值(${minPartSize} bytes)",
                 )
             }
@@ -296,7 +296,7 @@ class LocalStorageServiceImpl(
             throw ex
         } catch (ex: Exception) {
             Files.deleteIfExists(tempFile)
-            throw BusinessException(ErrorCode.STORAGE_IO_ERROR, "分片上传失败: ${ex.message}")
+            throw BusinessException(ApiErrorCodes.IO_ERROR, "分片上传失败: ${ex.message}")
         }
     }
 
@@ -313,26 +313,26 @@ class LocalStorageServiceImpl(
 
         val uploadDir = tempPath.resolve(uploadId)
         if (!Files.isDirectory(uploadDir)) {
-            throw BusinessException(ErrorCode.STORAGE_UPLOAD_NOT_FOUND)
+            throw BusinessException(ApiErrorCodes.NOT_FOUND, "上传任务不存在")
         }
 
         val partRecords = multipartUploadPartMapper.findByUploadId(uploadId).sortedBy { it.partNumber }
         if (partRecords.isEmpty()) {
-            throw BusinessException(ErrorCode.STORAGE_MULTIPART_INCOMPLETE)
+            throw BusinessException(ApiErrorCodes.MULTIPART_INCOMPLETE, "分片上传不完整")
         }
         if (upload.totalParts <= 0 || upload.fileHash.isNullOrBlank()) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "上传任务缺少完整校验信息")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "上传任务缺少完整校验信息")
         }
         validateContiguousParts(partRecords.map { it.partNumber }, upload.totalParts)
         if (partRecords.size != upload.totalParts) {
-            throw BusinessException(ErrorCode.STORAGE_MULTIPART_INCOMPLETE, "分片数量与声明不一致")
+            throw BusinessException(ApiErrorCodes.MULTIPART_INCOMPLETE, "分片数量与声明不一致")
         }
         val minPartSize = storageProperties.multipartMinPartSize
         for (i in 0 until partRecords.size - 1) {
             val part = partRecords[i]
             if (part.size < minPartSize) {
                 throw BusinessException(
-                    ErrorCode.STORAGE_PART_TOO_SMALL,
+                    ApiErrorCodes.PART_TOO_SMALL,
                     "分片大小未达到最小阈值(${minPartSize} bytes): part-${part.partNumber}",
                 )
             }
@@ -345,7 +345,7 @@ class LocalStorageServiceImpl(
                 val partPath = resolvePartPath(part.partHash)
                 if (!Files.exists(partPath)) {
                     throw BusinessException(
-                        ErrorCode.STORAGE_MULTIPART_INCOMPLETE,
+                        ApiErrorCodes.MULTIPART_INCOMPLETE,
                         "分片缺失: part-${part.partNumber}",
                     )
                 }
@@ -366,18 +366,18 @@ class LocalStorageServiceImpl(
                 val actualHash = partDigest.toHexString()
                 if (actualHash != part.partHash) {
                     throw BusinessException(
-                        ErrorCode.STORAGE_MULTIPART_INCOMPLETE,
+                        ApiErrorCodes.MULTIPART_INCOMPLETE,
                         "分片校验失败: part-${part.partNumber}",
                     )
                 }
             }
 
             if (upload.totalSize != totalBytes) {
-                throw BusinessException(ErrorCode.STORAGE_SIZE_MISMATCH, "文件总大小与声明不符")
+                throw BusinessException(ApiErrorCodes.SIZE_MISMATCH, "文件总大小与声明不符")
             }
             val mergedHash = digest.toHexString()
             if (!constantTimeEquals(mergedHash, upload.fileHash!!.lowercase())) {
-                throw BusinessException(ErrorCode.STORAGE_HASH_MISMATCH, "文件哈希校验失败")
+                throw BusinessException(ApiErrorCodes.HASH_MISMATCH, "文件哈希校验失败")
             }
 
             val manifest = Manifest(
@@ -433,7 +433,7 @@ class LocalStorageServiceImpl(
         } catch (ex: BusinessException) {
             throw ex
         } catch (ex: Exception) {
-            throw BusinessException(ErrorCode.STORAGE_IO_ERROR, "分片合并失败: ${ex.message}")
+            throw BusinessException(ApiErrorCodes.IO_ERROR, "分片合并失败: ${ex.message}")
         }
         } finally {
             completionLock.unlock()
@@ -531,12 +531,12 @@ class LocalStorageServiceImpl(
     }
 
     private fun findUpload(uploadId: String, bucketName: String, objectKey: String): MultipartUpload {
-        val upload = multipartUploadMapper.findByUploadId(uploadId) ?: throw BusinessException(ErrorCode.STORAGE_UPLOAD_NOT_FOUND)
+        val upload = multipartUploadMapper.findByUploadId(uploadId) ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "上传任务不存在")
         if (upload.bucketName != bucketName || upload.objectKey != objectKey) {
-            throw BusinessException(ErrorCode.STORAGE_UPLOAD_NOT_FOUND)
+            throw BusinessException(ApiErrorCodes.NOT_FOUND, "上传任务不存在")
         }
         if (upload.expiresAt.isBefore(LocalDateTime.now())) {
-            throw BusinessException(ErrorCode.STORAGE_UPLOAD_NOT_FOUND, "上传任务已过期")
+            throw BusinessException(ApiErrorCodes.NOT_FOUND, "上传任务已过期")
         }
         return upload
     }
@@ -555,7 +555,7 @@ class LocalStorageServiceImpl(
     private fun normalizeSha256(hash: String): String {
         val normalized = hash.trim().lowercase()
         if (!normalized.matches(Regex("^[a-f0-9]{64}$"))) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "SHA-256 格式非法")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "SHA-256 格式非法")
         }
         return normalized
     }
@@ -563,7 +563,7 @@ class LocalStorageServiceImpl(
     private fun normalizeBucket(bucketName: String): String {
         val normalized = bucketName.trim().lowercase()
         if (normalized != "public" && normalized != "private") {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "bucket 仅支持 public/private")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "bucket 仅支持 public/private")
         }
         return normalized
     }
@@ -571,35 +571,35 @@ class LocalStorageServiceImpl(
     private fun normalizeObjectKey(objectKey: String): String {
         val normalized = objectKey.trim().trim('/')
         if (normalized.isBlank()) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 不能为空")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "对象 key 不能为空")
         }
         if (Regex("(?i)%2e|%2f|%5c").containsMatchIn(normalized)) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 含有危险编码")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "对象 key 含有危险编码")
         }
         if (normalized.contains('\\')) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 不允许包含反斜杠")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "对象 key 不允许包含反斜杠")
         }
         val segments = normalized.split('/')
         if (segments.any { it.isBlank() || it == "." || it == ".." }) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 非法")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "对象 key 非法")
         }
         return normalized
     }
 
     private fun validateContiguousParts(partNumbers: List<Int>, expectedTotalParts: Int) {
         if (partNumbers.isEmpty()) {
-            throw BusinessException(ErrorCode.STORAGE_MULTIPART_INCOMPLETE)
+            throw BusinessException(ApiErrorCodes.MULTIPART_INCOMPLETE, "分片上传不完整")
         }
         val sorted = partNumbers.sorted()
         if (sorted.first() != 1) {
-            throw BusinessException(ErrorCode.STORAGE_MULTIPART_INCOMPLETE, "分片不完整，必须从 part 1 开始")
+            throw BusinessException(ApiErrorCodes.MULTIPART_INCOMPLETE, "分片不完整，必须从 part 1 开始")
         }
         val hasGap = sorted.zipWithNext().any { (left, right) -> right != left + 1 }
         if (hasGap) {
-            throw BusinessException(ErrorCode.STORAGE_MULTIPART_INCOMPLETE, "分片不完整，存在缺失分片")
+            throw BusinessException(ApiErrorCodes.MULTIPART_INCOMPLETE, "分片不完整，存在缺失分片")
         }
         if (sorted.last() != expectedTotalParts) {
-            throw BusinessException(ErrorCode.STORAGE_MULTIPART_INCOMPLETE, "分片不完整，末尾分片缺失")
+            throw BusinessException(ApiErrorCodes.MULTIPART_INCOMPLETE, "分片不完整，末尾分片缺失")
         }
     }
 
@@ -640,7 +640,7 @@ class LocalStorageServiceImpl(
 
     private fun calculateTotalParts(totalSize: Long, partSize: Long): Int {
         if (partSize <= 0) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "分片大小配置非法")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "分片大小配置非法")
         }
         if (totalSize == 0L) {
             return 1
@@ -675,7 +675,7 @@ class LocalStorageServiceImpl(
 
         val manifestFile = Path.of(meta.physicalPath)
         if (!Files.exists(manifestFile)) {
-            throw BusinessException(ErrorCode.STORAGE_OBJECT_NOT_FOUND)
+            throw BusinessException(ApiErrorCodes.NOT_FOUND, "文件不存在")
         }
         val manifest = objectMapper.readValue(manifestFile.toFile(), Manifest::class.java)
         return manifest.parts.sortedBy { it.partNumber }.map { ObjectPart(fileHash = manifest.fileHash, partNumber = it.partNumber, partHash = it.partHash, size = it.size) }
@@ -698,7 +698,7 @@ class LocalStorageServiceImpl(
             val readEnd = minOf(part.size - 1, end - partStart)
             val partPath = resolvePartPath(part.partHash)
             if (!Files.exists(partPath)) {
-                throw BusinessException(ErrorCode.STORAGE_MULTIPART_INCOMPLETE, "分片缺失: part-${part.partNumber}")
+                throw BusinessException(ApiErrorCodes.MULTIPART_INCOMPLETE, "分片缺失: part-${part.partNumber}")
             }
             Files.newInputStream(partPath).use { input ->
                 copyRange(input, outputStream, readStart, readEnd)

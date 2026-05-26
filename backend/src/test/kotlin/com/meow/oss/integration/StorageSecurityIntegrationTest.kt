@@ -1,7 +1,6 @@
 package com.meow.oss.integration
 
 import com.meow.common.exception.ApiErrorCodes
-import com.meow.common.exception.ErrorCode
 import java.util.Base64
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
@@ -52,7 +51,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
 
         mockMvc.perform(get("/file/private/$key"))
             .andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_MISSING))
 
         val (expires, sign) = createReadSignature(accessToken, "private", key)
 
@@ -82,7 +81,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer("bad.token")),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_INVALID))
 
         mockMvc.perform(
             multipart("/file/private/$key")
@@ -95,7 +94,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
 
         mockMvc.perform(get("/file/private/$key").param("expires", "1").param("sign", sign))
             .andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_EXPIRED.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_EXPIRED))
     }
 
     @Test
@@ -111,7 +110,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .header("X-Write-Token", writeToken),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_MISSING))
 
         mockMvc.perform(
             multipart("/file/public/$key")
@@ -119,14 +118,14 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(accessToken)),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_INVALID))
 
         mockMvc.perform(
             multipart("/file/public/$key")
                 .file(uploadFile)
                 .with { request -> request.method = "PUT"; request },
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_MISSING))
     }
 
     @Test
@@ -145,7 +144,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(tokenForA)),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_INVALID))
 
         mockMvc.perform(
             multipart("/file/private/$keyA")
@@ -153,7 +152,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(tokenForA)),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_INVALID))
 
         val declaredContent = "part-data".toByteArray()
         val initiateResult = mockMvc.perform(
@@ -175,7 +174,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
                 .param("partNumber", "1")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(tokenForB)),
         ).andExpect(status().isNotFound)
-            .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_UPLOAD_NOT_FOUND.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
     }
 
     @Test
@@ -209,7 +208,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
                 .with { request -> request.method = "PUT"; request }
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(deleteToken)),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_INVALID))
 
         mockMvc.perform(
             multipart("/file/public/$key")
@@ -222,7 +221,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
             delete("/file/public/$key")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(putToken)),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_INVALID))
 
         mockMvc.perform(
             delete("/file/public/$key")
@@ -251,22 +250,22 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
                 .param("expires", expires.toString())
                 .param("sign", sign),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_INVALID))
 
         mockMvc.perform(
             get("/file/private/$key")
                 .param("expires", (expires + 60).toString())
                 .param("sign", sign),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_INVALID))
 
         mockMvc.perform(get("/file/private/$key").param("expires", expires.toString()))
             .andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_MISSING))
 
         mockMvc.perform(get("/file/private/$key").param("sign", sign))
             .andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_MISSING))
     }
 
     @Test
@@ -337,13 +336,13 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
         mockMvc.perform(
             get("/internal/file/private/$key"),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_MISSING))
 
         mockMvc.perform(
             get("/internal/file/private/$key")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer bad.token"),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_INVALID))
     }
 
     @Test
@@ -358,7 +357,7 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
             get("/internal/file/public/$key")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(putToken)),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_INVALID))
 
         mockMvc.perform(
             put("/internal/file/public/$key")
@@ -366,19 +365,19 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
                 .content("scope")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(getToken)),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_INVALID))
 
         mockMvc.perform(
             get("/internal/file/public/$key")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(wrongBucket)),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_INVALID))
 
         mockMvc.perform(
             get("/internal/file/public/$key")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(wrongKey)),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.TOKEN_INVALID.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_INVALID))
     }
 
     @Test
@@ -391,14 +390,14 @@ class StorageSecurityIntegrationTest : StorageIntegrationTestSupport() {
                 .content("x")
                 .header("X-Write-Token", "some-token"),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_MISSING))
 
         mockMvc.perform(
             get("/internal/file/public/$key")
                 .param("expires", "9999999999")
                 .param("sign", "not-used"),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_MISSING))
     }
 
     @Test

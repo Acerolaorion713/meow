@@ -22,6 +22,11 @@ object ApiErrorCodes {
     const val CONFLICT = 40900
     const val INTERNAL_SERVER_ERROR = 50000
 
+    // Auth conflict/state
+    const val USERNAME_ALREADY_EXISTS = 40901
+    const val EMAIL_ALREADY_EXISTS = 40902
+    const val ACCOUNT_LOCKED = 40903
+
     // Storage / OSS
     const val PART_INVALID = 40010
     const val PART_TOO_SMALL = 40011

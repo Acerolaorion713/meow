@@ -1,7 +1,7 @@
 package com.meow.common.util
 
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.BusinessException
-import com.meow.common.exception.ErrorCode
 import com.meow.security.LoginUser
 import org.springframework.security.core.context.SecurityContextHolder
 
@@ -10,7 +10,7 @@ object SecurityUtil {
         val authentication = SecurityContextHolder.getContext().authentication
         val principal = authentication?.principal
         if (principal !is LoginUser) {
-            throw BusinessException(ErrorCode.UNAUTHORIZED)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_MISSING, "未登录或登录已失效")
         }
         return principal
     }

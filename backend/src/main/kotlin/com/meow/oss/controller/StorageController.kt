@@ -1,8 +1,8 @@
 package com.meow.oss.controller
 
 import com.meow.common.api.ApiResponse
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.BusinessException
-import com.meow.common.exception.ErrorCode
 import com.meow.oss.dto.response.MultipartUploadPartsResponse
 import com.meow.oss.dto.response.ObjectMetaResponse
 import com.meow.oss.dto.response.StorageUploadResponse
@@ -239,7 +239,7 @@ class StorageController(
             return
         }
         if (expires == null || sign.isNullOrBlank()) {
-            throw BusinessException(ErrorCode.UNAUTHORIZED, "private 对象必须提供签名")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_MISSING, "private 对象必须提供签名")
         }
         privateReadUrlSigner.verifySignature(bucket, key, expires, sign)
     }
@@ -255,11 +255,11 @@ class StorageController(
     private fun resolveWriteToken(authorization: String?): String {
         val authorizationValue = authorization?.trim().orEmpty()
         if (!authorizationValue.startsWith(BEARER_PREFIX)) {
-            throw BusinessException(ErrorCode.UNAUTHORIZED, "写操作缺少写令牌")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_MISSING, "写操作缺少写令牌")
         }
         val writeToken = authorizationValue.removePrefix(BEARER_PREFIX).trim()
         if (writeToken.isBlank()) {
-            throw BusinessException(ErrorCode.UNAUTHORIZED, "写操作缺少写令牌")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_MISSING, "写操作缺少写令牌")
         }
         return writeToken
     }
@@ -286,23 +286,23 @@ class StorageController(
             requestUri.startsWith(internalPrefix) -> internalPrefix
             else -> null
         } ?: run {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "无法解析对象路径")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "无法解析对象路径")
         }
         val bucketEnd = requestUri.indexOf('/', prefix.length)
         if (bucketEnd < 0 || bucketEnd + 1 >= requestUri.length) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "无法解析对象路径")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "无法解析对象路径")
         }
         val key = requestUri.substring(bucketEnd + 1)
         if (RAW_DANGEROUS_KEY_ENCODING.containsMatchIn(key)) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 含有危险编码")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "对象 key 含有危险编码")
         }
         val decodedKey = try {
             UriUtils.decode(key, StandardCharsets.UTF_8)
         } catch (_: IllegalArgumentException) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 编码非法")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "对象 key 编码非法")
         }
         if (decodedKey.isBlank()) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 不能为空")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "对象 key 不能为空")
         }
         return decodedKey
     }

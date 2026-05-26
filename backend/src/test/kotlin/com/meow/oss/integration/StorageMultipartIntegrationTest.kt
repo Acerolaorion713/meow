@@ -1,6 +1,5 @@
 package com.meow.oss.integration
 
-import com.meow.common.exception.ErrorCode
 import com.meow.common.exception.ApiErrorCodes
 import java.nio.file.Files
 import java.nio.file.Path
@@ -193,8 +192,8 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("uploadId", uploadId)
                 .param("complete", "1")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
-        ).andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_MULTIPART_INCOMPLETE.code))
+        ).andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.MULTIPART_INCOMPLETE))
     }
 
     @Test
@@ -242,8 +241,8 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("uploadId", uploadId)
                 .param("complete", "1")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
-        ).andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_MULTIPART_INCOMPLETE.code))
+        ).andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.MULTIPART_INCOMPLETE))
 
         val uploadDir = Path.of(storageTempPath, uploadId)
         assertThat(Files.exists(uploadDir)).isTrue()
@@ -278,7 +277,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("partNumber", "0")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_PART_INVALID.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PART_INVALID))
 
         mockMvc.perform(
             multipart("/file/public/$key")
@@ -288,7 +287,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("partNumber", "-1")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_PART_INVALID.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PART_INVALID))
 
         mockMvc.perform(
             multipart("/file/public/$key")
@@ -353,7 +352,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("partNumber", "1")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isNotFound)
-            .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_UPLOAD_NOT_FOUND.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
 
         val initiateResult = mockMvc.perform(
             post("/file/public/$key")
@@ -394,7 +393,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("partNumber", "2")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isNotFound)
-            .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_UPLOAD_NOT_FOUND.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
 
         mockMvc.perform(
             post("/file/public/$key")
@@ -402,7 +401,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("complete", "1")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isNotFound)
-            .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_UPLOAD_NOT_FOUND.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
     }
 
     @Test
@@ -435,7 +434,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("partNumber", "10001")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_PART_INVALID.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PART_INVALID))
     }
 
     @Test
@@ -468,7 +467,7 @@ class StorageMultipartIntegrationTest : StorageIntegrationTestSupport() {
                 .param("uploadId", uploadId).param("partNumber", "1")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isBadRequest)
-            .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_PART_TOO_SMALL.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PART_TOO_SMALL))
 
         mockMvc.perform(
             multipart("/file/public/$key").file(finalPart).with { it.method = "PUT"; it }

@@ -198,7 +198,7 @@ class MediaUploadToWorkspaceApiE2ETest {
                 .header("Authorization", "Bearer invalid-token"),
         )
             .andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(401))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_INVALID))
     }
 
     @Test

@@ -107,12 +107,24 @@ P0 当前只接受以下 `sort`：
 - `ApiErrorCodes` 当前阶段错误码常量。
 - `GlobalExceptionHandler` 对五位码的 HTTP status 映射。
 - P0 Home / Workspace / Progress / Resource 新增代码优先使用 `ApiErrorCodes`，避免继续散落裸数字。
+- Auth / Credential / OSS 主要外部出口已迁移到五位错误码。
+- OSS multipart incomplete / size mismatch / hash mismatch 归入 HTTP 409，body code 分别为 `40910` / `40911` / `40912`。
+- 405 统一返回 `40500`，404 统一返回 `40400`。
 
 兼容策略：
 
 - 旧 `ErrorCode` enum 暂时保留。
-- Auth / Storage 旧路径仍可能返回旧码，例如旧登录态或 OSS 错误码。
-- 本分支不做大范围旧模块错误码迁移；后续可单独做 backward-compatible migration。
+- 新代码不推荐继续使用旧 `ErrorCode` enum。
+- `GlobalExceptionHandler` 仍保留旧 enum fallback，避免历史内部路径抛旧码时破坏 HTTP status。
+- Community 等非本阶段范围的历史业务路径仍可能使用旧 enum，后续可单独做 backward-compatible migration。
+
+OSS E2E 当前使用拆分 schema：
+
+- `schema-identity.sql`
+- `schema-content.sql`
+- `schema-content-postgresql.sql`
+- `schema-record.sql`
+- `schema-storage.sql`
 
 下个 P0 interaction/comments 分支应直接使用：
 

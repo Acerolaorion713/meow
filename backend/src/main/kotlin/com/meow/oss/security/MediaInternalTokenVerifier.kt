@@ -1,8 +1,8 @@
 package com.meow.oss.security
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.BusinessException
-import com.meow.common.exception.ErrorCode
 import com.meow.oss.config.StorageInternalAuthProperties
 import io.jsonwebtoken.Claims
 import io.jsonwebtoken.ExpiredJwtException
@@ -44,7 +44,7 @@ class MediaInternalTokenVerifier(
                 claims.issuer,
                 rawAudience,
             )
-            throw BusinessException(ErrorCode.TOKEN_INVALID, "Media internal token scope does not match")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Media internal token scope does not match")
         }
     }
 
@@ -70,19 +70,19 @@ class MediaInternalTokenVerifier(
             parseClaimsWithKey(token, refreshed)
         } catch (_: ExpiredJwtException) {
             logger.warn("Media internal token expired: kid={}", kid)
-            throw BusinessException(ErrorCode.TOKEN_EXPIRED)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_EXPIRED, "Token 已过期")
         } catch (_: UnsupportedJwtException) {
             logger.warn("Media internal token unsupported: kid={}", kid)
-            throw BusinessException(ErrorCode.TOKEN_INVALID)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Token 无效")
         } catch (_: MalformedJwtException) {
             logger.warn("Media internal token malformed: kid={}", kid)
-            throw BusinessException(ErrorCode.TOKEN_INVALID)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Token 无效")
         } catch (ex: JwtException) {
             logger.warn("Media internal token jwt exception: kid={} detail={}", kid, ex.message)
-            throw BusinessException(ErrorCode.TOKEN_INVALID)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Token 无效")
         } catch (_: IllegalArgumentException) {
             logger.warn("Media internal token illegal argument: kid={}", kid)
-            throw BusinessException(ErrorCode.TOKEN_INVALID)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Token 无效")
         }
     }
 
@@ -97,27 +97,27 @@ class MediaInternalTokenVerifier(
                 .parseClaimsJws(token)
                 .body
         } catch (_: ExpiredJwtException) {
-            throw BusinessException(ErrorCode.TOKEN_EXPIRED)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_EXPIRED, "Token 已过期")
         } catch (_: Exception) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Token 无效")
         }
     }
 
     private fun extractKid(token: String): String {
         val parts = token.split('.')
         if (parts.size < 2) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID, "Media internal token format is invalid")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Media internal token format is invalid")
         }
         return try {
             val headerBytes = Decoders.BASE64URL.decode(parts[0])
             val header = objectMapper.readTree(headerBytes)
             header.path("kid").asText().ifBlank {
-                throw BusinessException(ErrorCode.TOKEN_INVALID, "Media internal token kid is missing")
+                throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Media internal token kid is missing")
             }
         } catch (_: BusinessException) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID, "Media internal token kid is missing")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Media internal token kid is missing")
         } catch (_: Exception) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID, "Media internal token format is invalid")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Media internal token format is invalid")
         }
     }
 }

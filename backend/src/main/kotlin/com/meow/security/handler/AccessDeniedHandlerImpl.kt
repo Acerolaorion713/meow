@@ -2,7 +2,7 @@ package com.meow.security.handler
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.meow.common.api.ApiResponse
-import com.meow.common.exception.ErrorCode
+import com.meow.common.exception.ApiErrorCodes
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.MediaType
@@ -24,7 +24,7 @@ class AccessDeniedHandlerImpl(private val objectMapper: ObjectMapper) : AccessDe
         response.contentType = MediaType.APPLICATION_JSON_VALUE
         response.writer.write(
             objectMapper.writeValueAsString(
-                ApiResponse.fail(ErrorCode.FORBIDDEN.code, ErrorCode.FORBIDDEN.message),
+                ApiResponse.fail(ApiErrorCodes.FORBIDDEN, "无权限访问"),
             ),
         )
     }

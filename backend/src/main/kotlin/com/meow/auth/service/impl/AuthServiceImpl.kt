@@ -12,8 +12,8 @@ import com.meow.auth.enums.TokenType
 import com.meow.auth.enums.UserRole
 import com.meow.auth.enums.UserStatus
 import com.meow.auth.service.AuthService
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.BusinessException
-import com.meow.common.exception.ErrorCode
 import com.meow.common.util.PasswordUtil
 import com.meow.common.util.TokenHashUtil
 import com.meow.gateway.DataGateway
@@ -69,10 +69,10 @@ class AuthServiceImpl(
 
     override fun register(request: RegisterRequest) {
         if (dataGateway.query.findUserByUsername(FindUserByUsernameQuery(request.username)) != null) {
-            throw BusinessException(ErrorCode.USERNAME_ALREADY_EXISTS)
+            throw BusinessException(ApiErrorCodes.USERNAME_ALREADY_EXISTS, "用户名已存在")
         }
         if (dataGateway.query.findUserByEmail(FindUserByEmailQuery(request.email)) != null) {
-            throw BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS)
+            throw BusinessException(ApiErrorCodes.EMAIL_ALREADY_EXISTS, "邮箱已存在")
         }
 
         val passwordHash = passwordUtil.encode(request.password)
@@ -90,22 +90,22 @@ class AuthServiceImpl(
             )
         ) {
             is CreateUserWithAuthResult.Created -> Unit
-            CreateUserWithAuthResult.UserIdMissing -> throw BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "注册用户失败")
+            CreateUserWithAuthResult.UserIdMissing -> throw BusinessException(ApiErrorCodes.INTERNAL_SERVER_ERROR, "注册用户失败")
         }
     }
 
     override fun login(request: LoginRequest): LoginResponse {
         val user = dataGateway.query.findUserByAccount(FindUserByAccountQuery(request.account))
-            ?: throw BusinessException(ErrorCode.ACCOUNT_OR_PASSWORD_ERROR)
+            ?: throw BusinessException(ApiErrorCodes.ACCOUNT_OR_PASSWORD_ERROR, "账号或密码错误")
         validateUserStatus(user)
 
         val credential = dataGateway.query.findLoginCredentialByUserId(FindLoginCredentialByUserIdQuery(user.userId))
-            ?: throw BusinessException(ErrorCode.AUTH_RECORD_NOT_FOUND)
+            ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "认证信息不存在")
 
         val now = LocalDateTime.now()
         val lockedUntil = credential.lockedUntil
         if (lockedUntil != null && lockedUntil.isAfter(now)) {
-            throw BusinessException(ErrorCode.ACCOUNT_LOCKED, "账号已锁定，请于 $lockedUntil 后重试")
+            throw BusinessException(ApiErrorCodes.ACCOUNT_LOCKED, "账号已锁定，请于 $lockedUntil 后重试")
         }
 
         if (!passwordUtil.matches(request.password, credential.passwordHash)) {
@@ -120,14 +120,14 @@ class AuthServiceImpl(
                 )
             ) {
                 is RecordLoginFailureResult.Recorded -> Unit
-                RecordLoginFailureResult.AuthNotFound -> throw BusinessException(ErrorCode.AUTH_RECORD_NOT_FOUND)
+                RecordLoginFailureResult.AuthNotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "认证信息不存在")
             }
-            throw BusinessException(ErrorCode.ACCOUNT_OR_PASSWORD_ERROR)
+            throw BusinessException(ApiErrorCodes.ACCOUNT_OR_PASSWORD_ERROR, "账号或密码错误")
         }
 
         when (dataGateway.transaction.recordLoginSuccess(RecordLoginSuccessCommand(userId = user.userId, loginAt = now))) {
             RecordLoginSuccessResult.Recorded -> Unit
-            RecordLoginSuccessResult.AuthNotFound -> throw BusinessException(ErrorCode.AUTH_RECORD_NOT_FOUND)
+            RecordLoginSuccessResult.AuthNotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "认证信息不存在")
         }
 
         val jwtUser = user.toJwtUser()
@@ -146,7 +146,7 @@ class AuthServiceImpl(
             )
         ) {
             is CreateSessionResult.Created -> Unit
-            CreateSessionResult.SessionIdMissing -> throw BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "创建会话失败")
+            CreateSessionResult.SessionIdMissing -> throw BusinessException(ApiErrorCodes.INTERNAL_SERVER_ERROR, "创建会话失败")
         }
 
         return LoginResponse(
@@ -162,27 +162,27 @@ class AuthServiceImpl(
         val claims = jwtTokenProvider.parseRefreshToken(request.refreshToken)
         val tokenHash = TokenHashUtil.sha256(request.refreshToken)
         val session = dataGateway.query.findRefreshSessionByTokenHash(FindRefreshSessionByTokenHashQuery(tokenHash))
-            ?: throw BusinessException(ErrorCode.SESSION_INVALID)
+            ?: throw BusinessException(ApiErrorCodes.SESSION_INVALID, "会话无效或已登出")
 
         if (session.revoked) {
-            throw BusinessException(ErrorCode.SESSION_INVALID)
+            throw BusinessException(ApiErrorCodes.SESSION_INVALID, "会话无效或已登出")
         }
         val now = LocalDateTime.now()
         if (session.expiresAt.isBefore(now)) {
-            throw BusinessException(ErrorCode.TOKEN_EXPIRED)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_EXPIRED, "Token 已过期")
         }
 
         val claimJti = claims["jti", String::class.java]
         if (claimJti == null || session.jti.toString() != claimJti) {
-            throw BusinessException(ErrorCode.SESSION_INVALID)
+            throw BusinessException(ApiErrorCodes.SESSION_INVALID, "会话无效或已登出")
         }
 
         val userId = claims["userId", Number::class.java]?.toLong()
-            ?: throw BusinessException(ErrorCode.TOKEN_INVALID)
+            ?: throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Token 无效")
         if (session.userId != userId) {
-            throw BusinessException(ErrorCode.SESSION_INVALID)
+            throw BusinessException(ApiErrorCodes.SESSION_INVALID, "会话无效或已登出")
         }
-        val user = dataGateway.query.findUserById(FindUserByIdQuery(userId)) ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
+        val user = dataGateway.query.findUserById(FindUserByIdQuery(userId)) ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "用户不存在")
         validateUserStatus(user)
 
         when (
@@ -194,7 +194,7 @@ class AuthServiceImpl(
             )
         ) {
             MarkSessionUsedResult.Updated -> Unit
-            MarkSessionUsedResult.SessionNotFound -> throw BusinessException(ErrorCode.SESSION_INVALID)
+            MarkSessionUsedResult.SessionNotFound -> throw BusinessException(ApiErrorCodes.SESSION_INVALID, "会话无效或已登出")
         }
 
         return RefreshTokenResponse(
@@ -223,7 +223,7 @@ class AuthServiceImpl(
 
     private fun validateUserStatus(user: UserAccountSnapshot) {
         if (user.status != UserStatus.ACTIVE.name) {
-            throw BusinessException(ErrorCode.USER_STATUS_INVALID, "当前用户状态为 ${user.status}，不可登录")
+            throw BusinessException(ApiErrorCodes.STATUS_INVALID, "当前用户状态为 ${user.status}，不可登录")
         }
     }
 

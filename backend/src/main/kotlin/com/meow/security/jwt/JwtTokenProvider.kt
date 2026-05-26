@@ -2,8 +2,8 @@ package com.meow.security.jwt
 
 import com.meow.auth.entity.User
 import com.meow.auth.enums.TokenType
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.BusinessException
-import com.meow.common.exception.ErrorCode
 import io.jsonwebtoken.Claims
 import io.jsonwebtoken.ExpiredJwtException
 import io.jsonwebtoken.Jwts
@@ -72,22 +72,22 @@ class JwtTokenProvider(private val jwtProperties: JwtProperties) {
                 .parseClaimsJws(token)
                 .body
         } catch (_: ExpiredJwtException) {
-            throw BusinessException(ErrorCode.TOKEN_EXPIRED)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_EXPIRED, "Token 已过期")
         } catch (_: UnsupportedJwtException) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Token 无效")
         } catch (_: MalformedJwtException) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Token 无效")
         } catch (_: SignatureException) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Token 无效")
         } catch (_: IllegalArgumentException) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Token 无效")
         }
     }
 
     fun parseRefreshToken(token: String): Claims {
         val claims = parseClaims(token)
         if (claims["type", String::class.java] != TokenType.REFRESH.name) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Token 无效")
         }
         return claims
     }

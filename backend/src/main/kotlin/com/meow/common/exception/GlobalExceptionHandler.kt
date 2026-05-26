@@ -129,6 +129,9 @@ class GlobalExceptionHandler {
         ApiErrorCodes.METHOD_NOT_ALLOWED -> HttpStatus.METHOD_NOT_ALLOWED
 
         ApiErrorCodes.CONFLICT,
+        ApiErrorCodes.USERNAME_ALREADY_EXISTS,
+        ApiErrorCodes.EMAIL_ALREADY_EXISTS,
+        ApiErrorCodes.ACCOUNT_LOCKED,
         ApiErrorCodes.MULTIPART_INCOMPLETE,
         ApiErrorCodes.SIZE_MISMATCH,
         ApiErrorCodes.HASH_MISMATCH,
@@ -157,10 +160,11 @@ class GlobalExceptionHandler {
         ErrorCode.STORAGE_UPLOAD_NOT_FOUND.code -> HttpStatus.NOT_FOUND
 
         ErrorCode.STORAGE_PART_INVALID.code,
+        ErrorCode.STORAGE_PART_TOO_SMALL.code -> HttpStatus.BAD_REQUEST
+
         ErrorCode.STORAGE_MULTIPART_INCOMPLETE.code,
-        ErrorCode.STORAGE_PART_TOO_SMALL.code,
         ErrorCode.STORAGE_SIZE_MISMATCH.code,
-        ErrorCode.STORAGE_HASH_MISMATCH.code -> HttpStatus.BAD_REQUEST
+        ErrorCode.STORAGE_HASH_MISMATCH.code -> HttpStatus.CONFLICT
 
         ErrorCode.STORAGE_IO_ERROR.code,
         ErrorCode.STORAGE_UPLOAD_INIT_FAILED.code -> HttpStatus.INTERNAL_SERVER_ERROR

@@ -72,9 +72,19 @@ class GlobalExceptionHandlerTest {
         assertBusinessCode(ApiErrorCodes.COMMENT_PARENT_INVALID, 400)
         assertBusinessCode(ApiErrorCodes.SELF_OPERATION_NOT_ALLOWED, 400)
         assertBusinessCode(ApiErrorCodes.PROGRESS_PAYLOAD_INVALID, 400)
+        assertBusinessCode(ApiErrorCodes.MULTIPART_INCOMPLETE, 409)
+        assertBusinessCode(ApiErrorCodes.SIZE_MISMATCH, 409)
+        assertBusinessCode(ApiErrorCodes.HASH_MISMATCH, 409)
+        assertBusinessCode(ApiErrorCodes.UPLOAD_SESSION_EXPIRED, 409)
+        assertBusinessCode(ApiErrorCodes.UPLOAD_NOT_COMPLETED, 409)
         assertBusinessCode(ApiErrorCodes.PROGRESS_STATE_INVALID, 409)
+        assertBusinessCode(ApiErrorCodes.UPLOAD_INIT_FAILED, 500)
+        assertBusinessCode(ApiErrorCodes.IO_ERROR, 500)
         assertBusinessCode(ApiErrorCodes.NOT_FOUND, 404)
         assertBusinessCode(ApiErrorCodes.FORBIDDEN, 403)
+        assertBusinessCode(ErrorCode.STORAGE_MULTIPART_INCOMPLETE.code, 409)
+        assertBusinessCode(ErrorCode.STORAGE_SIZE_MISMATCH.code, 409)
+        assertBusinessCode(ErrorCode.STORAGE_HASH_MISMATCH.code, 409)
     }
 
     private fun assertBusinessCode(code: Int, status: Int) {
