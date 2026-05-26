@@ -116,3 +116,5 @@ __pycache__/
 *.py[cod]
 
 media/.runtime/
+
+.deploy/

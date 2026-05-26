@@ -1,0 +1,57 @@
+FROM debian:12-slim
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV TZ=Etc/UTC
+
+# Unified build+runtime image:
+# - Runtime: JRE, ffmpeg/ffprobe, tini
+# - Build: JDK, Maven wrapper deps, Go 1.22, Node + pnpm
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    git \
+    openssl \
+    bash \
+    tini \
+    xz-utils \
+    unzip \
+    ffmpeg \
+    openjdk-17-jdk-headless \
+  && rm -rf /var/lib/apt/lists/*
+
+# Install Go 1.22.x to match media/go.mod
+ARG GO_VERSION=1.22.12
+RUN curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" -o /tmp/go.tgz \
+  && tar -C /usr/local -xzf /tmp/go.tgz \
+  && rm -f /tmp/go.tgz
+ENV PATH="/usr/local/go/bin:${PATH}"
+
+# Install pinned Node.js + pnpm for deterministic frontend builds.
+# frontend/package.json requires: ^20.19.0 || >=22.12.0
+ARG NODE_VERSION=22.12.0
+RUN arch="$(dpkg --print-architecture)" \
+  && case "${arch}" in \
+      amd64) node_arch='x64' ;; \
+      arm64) node_arch='arm64' ;; \
+      *) echo "unsupported architecture: ${arch}" >&2; exit 1 ;; \
+    esac \
+  && curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.xz" -o /tmp/node.tar.xz \
+  && tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 \
+  && rm -f /tmp/node.tar.xz \
+  && node --version \
+  && npm --version \
+  && npm i -g pnpm \
+  && pnpm --version
+
+# Runtime defaults (can be overridden by compose env)
+ENV WORKSPACE=/workspace
+ENV ARTIFACTS_DIR=/workspace/.deploy/artifacts
+ENV MEOW_MEDIA_SOCKET_PATH=/run/meow/internal/media.sock
+ENV MEOW_MEDIA_HOME=/deploy/data/media
+ENV MEOW_MEDIA_STATE_PATH=/deploy/data/media/state/media.db
+
+COPY docker/entrypoint.sh /usr/local/bin/meow-entrypoint
+RUN chmod +x /usr/local/bin/meow-entrypoint
+
+WORKDIR /workspace
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/meow-entrypoint"]

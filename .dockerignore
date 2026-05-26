@@ -1,0 +1,9 @@
+.git
+.gitlab
+.vscode
+**/target
+**/node_modules
+**/.pnpm-store
+**/.DS_Store
+.deploy/test-data
+.deploy/artifacts
