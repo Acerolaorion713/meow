@@ -11,7 +11,7 @@ MEDIA_STATE_PATH="${MEOW_MEDIA_STATE_PATH:-$MEDIA_HOME/state/media.db}"
 
 build_all() {
   echo "[build] workspace: $WORKSPACE"
-  mkdir -p "$ARTIFACTS_DIR/server" "$ARTIFACTS_DIR/media"
+  mkdir -p "$ARTIFACTS_DIR/server" "$ARTIFACTS_DIR/media" "$ARTIFACTS_DIR/frontend-dist"
 
   echo "[build] backend jar"
   cd "$WORKSPACE/backend"
@@ -28,8 +28,17 @@ build_all() {
   cd "$WORKSPACE/media"
   go build -buildvcs=false -o "$ARTIFACTS_DIR/media/media_service" ./cmd/media_service
 
+  echo "[build] frontend dist"
+  cd "$WORKSPACE/frontend"
+  pnpm install --frozen-lockfile --config.confirmModulesPurge=false --store-dir /root/.local/share/pnpm/store || true
+  pnpm approve-builds --all
+  pnpm run build
+  rm -rf "$ARTIFACTS_DIR/frontend-dist"
+  cp -a dist "$ARTIFACTS_DIR/frontend-dist"
+
   echo "[build] done:"
   ls -lah "$ARTIFACTS_DIR/server/meow-api.jar" "$ARTIFACTS_DIR/media/media_service"
+  ls -lah "$ARTIFACTS_DIR/frontend-dist"
 }
 
 run_all() {

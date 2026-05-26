@@ -118,3 +118,4 @@ __pycache__/
 media/.runtime/
 
 .deploy/
+.pnpm-store/

@@ -27,7 +27,18 @@ services:
       ARTIFACTS_DIR: /workspace/.deploy/artifacts
     volumes:
       - ./:/workspace
+      - pnpm_store:/root/.local/share/pnpm/store
 
+
+
+  meow-keys-gen:
+    image: meow-runtime:test
+    profiles: ["keys-generate"]
+    working_dir: /workspace
+    entrypoint: ["python3", "/workspace/docker/gen-test-keys.py"]
+    volumes:
+      - ./:/workspace:ro
+      - ./.deploy/artifacts/keys:/out
   meow-runtime:
     image: meow-runtime:test
     restart: unless-stopped
@@ -56,6 +67,9 @@ services:
     volumes:
       - ./.deploy/artifacts/server/meow-api.jar:/deploy/artifacts/server/meow-api.jar:ro
       - ./.deploy/artifacts/media/media_service:/deploy/artifacts/media/media_service:ro
-      - ./backend/e2e/keys:/deploy/keys:ro
+      - ./.deploy/artifacts/keys:/deploy/artifacts/keys:ro
       - ./.deploy/test-data/oss:/deploy/data/oss
       - ./.deploy/test-data/media:/deploy/data/media
+
+volumes:
+  pnpm_store:
