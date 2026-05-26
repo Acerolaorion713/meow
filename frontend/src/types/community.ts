@@ -18,6 +18,8 @@ export type CommunityTone =
     | 'cyan'
     | 'stone'
 
+import type { HomeTutorialDTO } from '@/types/home'
+
 export interface CommunityCategory {
     id: Exclude<CommunityCategoryId, 'all'>
     title: string
@@ -51,3 +53,7 @@ export interface CommunityCategoriesDTO {
 }
 
 export interface CommunityDirectoryViewModel extends CommunityCategoriesDTO {}
+
+export interface CommunityTutorialDTO extends HomeTutorialDTO {
+    communityIds: string[]
+}
