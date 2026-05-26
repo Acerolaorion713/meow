@@ -151,4 +151,10 @@ Interaction / Comments 当前使用：
 - Interaction/Comments 测试覆盖 like/save/follow 幂等、comment/reply 创建、replies 数组、commentCount 与 viewerState 回流。
 - Publish 测试覆盖 approved primary video ready 时发布，以及非 approved、非 primary、已 published 等不应发布或不应刷新 `published_at` 的场景。
 
-本分支不新增 perf/stress/E2E。重型 real-media E2E 保持手动，因为 backend-media 已覆盖 Media runtime 链路。如需验证，可在 WSL 中运行 `backend/scripts/media-e2e --mode real-media`。
+Perf/stress 不进入默认 `./mvnw test`，需手动通过 profile 运行：
+
+- `./mvnw test -Pperf-tests -Dtest=HomeFeedPerformanceTest`
+- `./mvnw test -Pperf-tests -Dtest=WorkspacePerformanceTest`
+- `./mvnw test -Pstress-tests -Dtest=TutorialProgressStressTest,ResourceStableUrlStressTest,InteractionStressTest,CommentsStressTest`
+
+P0 Python 黑盒 E2E 位于 `backend/scripts/p0-e2e`，复用 OSS E2E 的 PostgreSQL schema/server helpers，覆盖真实 backend process + HTTP + PostgreSQL + `/file/**` 上传路径。该 E2E 直接 seed READY playback，不重复验收 real-media；Media runtime 仍由 `backend/scripts/media-e2e` 独立覆盖。
