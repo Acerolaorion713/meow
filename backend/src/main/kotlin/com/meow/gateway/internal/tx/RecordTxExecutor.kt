@@ -35,22 +35,21 @@ class RecordTxExecutor(
         val now = OffsetDateTime.now()
         val status = if (command.progressPercent >= 1.0) "COMPLETED" else "IN_PROGRESS"
         val completedAt = if (status == "COMPLETED") now else null
-        val existing = progressMapper.findByUserAndTutorial(command.userId, command.tutorialId)
         val entity = UserTutorialProgress(
-            id = existing?.id,
             userId = command.userId,
             tutorialId = command.tutorialId,
             lastPositionMs = command.lastPositionMs,
             progressPercent = command.progressPercent,
             currentStepIndex = command.currentStepIndex,
-            firstViewedAt = existing?.firstViewedAt ?: now,
+            firstViewedAt = now,
             lastViewedAt = now,
             completedAt = completedAt,
             status = status,
         )
-        if (existing == null) {
-            progressMapper.insert(entity)
-        } else {
+        try {
+            progressMapper.upsertByUserAndTutorial(entity)
+        } catch (_: DuplicateKeyException) {
+            // H2 can still race on MERGE under stress; the target row exists, so update it.
             progressMapper.updateByUserAndTutorial(entity)
         }
         UpsertTutorialProgressResult.Updated(

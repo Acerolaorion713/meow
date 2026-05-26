@@ -31,6 +31,7 @@ import com.meow.gateway.transaction.DeleteResourceResult
 import com.meow.gateway.transaction.UploadSessionCreatedResult
 import java.time.OffsetDateTime
 import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionStatus
@@ -356,7 +357,11 @@ class ResourceTxExecutor(
             status = "CREATED",
             createdBy = createdBy,
         )
-        resourcesMapper.upsertCreatedUploadResource(resource)
+        try {
+            resourcesMapper.upsertCreatedUploadResource(resource)
+        } catch (_: DuplicateKeyException) {
+            // H2 MERGE can race on the unique url index; a concurrent session already created it.
+        }
         return resourcesMapper.findByUrl(url)
             ?: throw IllegalStateException("resource upsert did not create or return url=$url")
     }
