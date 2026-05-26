@@ -67,6 +67,10 @@ P0 当前采用 public source 策略。
   - public resource 返回原始 `/file/public/**` URL，`expiresAt=null`。
   - private resource 使用现有 OSS private read signature，返回 `/file/private/**?expires=...&sign=...`，可被 `/file/**` 读取鉴权验证。
   - private resource metadata/access-url 需要 owner 或 admin；无权限返回 `40300`，未登录返回 `40101`，invalid Authorization 由 JWT filter 返回 `40102/40103`。
+- `DELETE /api/resources/{resourceId}` 当前只 soft delete resource metadata：
+  - resources 记录标记为 `DELETED` 并写入 `deleted_at`。
+  - 不物理删除 OSS object。
+  - 不自动清空 `tutorials.cover_url`、`tutorials.source_url`、`users.avatar_url`、`videos.playback_url` 等业务表 URL 引用；删除后 resource lookup 会把已删除 metadata 视为不存在。
 
 ## 首页排序语义
 
@@ -86,13 +90,14 @@ P0 当前只接受以下 `sort`：
 - `Workspace.source.url` 必须可由浏览器 fetch，不能是裸 `/file/private/**`。
 - Comments replies 始终返回数组；没有回复时返回 `[]`，不会省略或返回 `null`。
 - 后端响应字段使用 `saved`、`followed`、`saveCount`、`followerCount`；前端适配器不应期望 `favorited` 或 `subscribed`。
+- like/save/follow 写入按唯一约束做并发幂等：并发重复 insert 视为成功，重复 delete 也视为成功。
 
 ## 交付说明
 
 本轮没有新的 blocker，但交审时需要主动说明两个设计取舍：
 
 - `upload_tutorial_source` 当前直接落 public source URL，`source_url` 和 `public_source_url` 当前同值。private canonical source 仍属于后续增强；private resource access-url 已支持 OSS signed URL。
-- `RECOMMENDED` 和 `HOT` 当前只是合法参数，实际排序仍退化为 latest。真正推荐算法和热度排序后续单独优化。
+- `RECOMMENDED` 和 `HOT` 当前只是合法参数，实际排序仍退化为 latest；它们是 P0 fallback，不作为推荐算法验收项。真正推荐算法和热度排序后续单独优化。
 
 ## 错误码对齐
 

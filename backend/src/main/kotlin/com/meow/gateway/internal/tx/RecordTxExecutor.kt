@@ -15,6 +15,7 @@ import com.meow.record.entity.Saves
 import com.meow.record.entity.UserFollows
 import com.meow.record.entity.UserTutorialProgress
 import java.time.OffsetDateTime
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
@@ -62,33 +63,44 @@ class RecordTxExecutor(
     }
 
     fun setTutorialLike(command: SetTutorialLikeCommand): ToggleRecordResult = inTransaction {
-        val existing = likesMapper.findByUserAndTutorial(command.userId, command.tutorialId)
-        if (command.liked && existing == null) {
-            likesMapper.insert(Likes(userId = command.userId, tutorialId = command.tutorialId))
-        } else if (!command.liked && existing != null) {
+        if (command.liked) {
+            runIdempotentInsert {
+                likesMapper.insert(Likes(userId = command.userId, tutorialId = command.tutorialId))
+            }
+        } else {
             likesMapper.deleteByUserAndTutorial(command.userId, command.tutorialId)
         }
         ToggleRecordResult.Updated
     }
 
     fun setTutorialSave(command: SetTutorialSaveCommand): ToggleRecordResult = inTransaction {
-        val existing = savesMapper.findByUserAndTutorial(command.userId, command.tutorialId)
-        if (command.saved && existing == null) {
-            savesMapper.insert(Saves(userId = command.userId, tutorialId = command.tutorialId))
-        } else if (!command.saved && existing != null) {
+        if (command.saved) {
+            runIdempotentInsert {
+                savesMapper.insert(Saves(userId = command.userId, tutorialId = command.tutorialId))
+            }
+        } else {
             savesMapper.deleteByUserAndTutorial(command.userId, command.tutorialId)
         }
         ToggleRecordResult.Updated
     }
 
     fun setUserFollow(command: SetUserFollowCommand): ToggleRecordResult = inTransaction {
-        val existing = userFollowsMapper.findByFollowerAndTarget(command.followerUserId, command.targetUserId)
-        if (command.followed && existing == null) {
-            userFollowsMapper.insert(UserFollows(followerUserId = command.followerUserId, targetUserId = command.targetUserId))
-        } else if (!command.followed && existing != null) {
+        if (command.followed) {
+            runIdempotentInsert {
+                userFollowsMapper.insert(UserFollows(followerUserId = command.followerUserId, targetUserId = command.targetUserId))
+            }
+        } else {
             userFollowsMapper.deleteByFollowerAndTarget(command.followerUserId, command.targetUserId)
         }
         ToggleRecordResult.Updated
+    }
+
+    private fun runIdempotentInsert(block: () -> Int) {
+        try {
+            block()
+        } catch (_: DuplicateKeyException) {
+            // A concurrent request already created the target row; the requested state is satisfied.
+        }
     }
 
     private fun <T> inTransaction(block: () -> T): T = template.execute { block() }

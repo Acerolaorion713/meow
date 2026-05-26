@@ -31,7 +31,7 @@ class ResourceController(
     @DeleteMapping("/{resourceId}")
     fun deleteResource(@PathVariable resourceId: Long): ApiResponse<Void> {
         resourceService.deleteResource(resourceId)
-        return ApiResponse.success("删除成功")
+        return ApiResponse(0, "success", null)
     }
 
     @PostMapping("/upload-sessions")
