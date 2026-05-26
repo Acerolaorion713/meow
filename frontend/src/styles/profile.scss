@@ -9,7 +9,11 @@
     width: 100%;
     height: clamp(220px, 28vw, 300px);
     background:
-        linear-gradient(120deg, rgba(var(--v-theme-primary), 0.84), rgba(var(--v-theme-secondary), 0.74)),
+        linear-gradient(
+            120deg,
+            rgba(var(--v-theme-primary), 0.84),
+            rgba(var(--v-theme-secondary), 0.74)
+        ),
         rgb(var(--v-theme-surface-variant));
 }
 
@@ -348,9 +352,22 @@
     margin-top: 22px;
 }
 
-.password-fields {
-    max-width: 420px;
-    margin-top: 18px;
+.password-action-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.password-action-row h3 {
+    margin-top: 0;
+}
+
+.password-action-row p {
+    margin: 8px 0 0;
+    color: rgba(var(--v-theme-on-surface), 0.56);
+    font-size: 0.9rem;
+    font-weight: 650;
 }
 
 .preference-row {
@@ -417,6 +434,11 @@
 
     .submission-actions {
         display: none;
+    }
+
+    .password-action-row {
+        align-items: flex-start;
+        flex-direction: column;
     }
 }
 
