@@ -1,4 +1,11 @@
 services:
+  meow-base:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.meow-base
+    image: meow-base:test
+    profiles: ["build-base"]
+
   postgres:
     image: postgres:16
     restart: unless-stopped
@@ -19,6 +26,8 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.meow-runtime
+      args:
+        BASE_IMAGE: meow-base:test
     image: meow-runtime:test
     profiles: ["build"]
     environment:
@@ -29,6 +38,7 @@ services:
     volumes:
       - ./:/src:ro
       - ./.deploy/artifacts:/artifacts
+      - ./docker/entrypoint.sh:/usr/local/bin/meow-entrypoint:ro
       - pnpm_store:/root/.local/share/pnpm/store
 
 
@@ -67,6 +77,7 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
+      - ./docker/entrypoint.sh:/usr/local/bin/meow-entrypoint:ro
       - ./.deploy/artifacts/server/meow-api.jar:/deploy/artifacts/server/meow-api.jar:ro
       - ./.deploy/artifacts/media/media_service:/deploy/artifacts/media/media_service:ro
       - ./.deploy/artifacts/frontend-dist:/deploy/artifacts/frontend-dist:ro

@@ -13,16 +13,22 @@ MEDIA_STATE_PATH="${MEOW_MEDIA_STATE_PATH:-$MEDIA_HOME/state/media.db}"
 build_all() {
   echo "[build] workspace: $WORKSPACE"
   mkdir -p "$ARTIFACTS_DIR/server" "$ARTIFACTS_DIR/media" "$ARTIFACTS_DIR/frontend-dist"
+  case "$BUILD_WORKDIR" in
+    "$WORKSPACE"/*)
+      echo "[build] BUILD_WORKDIR must not be under WORKSPACE (ro mount): $BUILD_WORKDIR" >&2
+      exit 1
+      ;;
+  esac
   echo "[build] stage source with git archive to isolated workdir: $BUILD_WORKDIR"
   rm -rf "$BUILD_WORKDIR"
   mkdir -p "$BUILD_WORKDIR"
-  git -C "$WORKSPACE" archive --format=tar HEAD | tar -xf - -C "$BUILD_WORKDIR"
+  trap 'rm -rf "$BUILD_WORKDIR"' RETURN
+  git -c safe.directory="$WORKSPACE" -C "$WORKSPACE" archive --format=tar HEAD | tar -xf - -C "$BUILD_WORKDIR"
   BUILD_ROOT="$BUILD_WORKDIR"
 
   echo "[build] backend jar"
   cd "$BUILD_ROOT/backend"
-  chmod +x ./mvnw
-  ./mvnw -DskipTests package
+  sh ./mvnw -DskipTests package
   backend_jar="$(ls -1 target/*.jar | grep -v '\.original$' | head -n 1 || true)"
   if [[ -z "$backend_jar" ]]; then
     echo "[build] no backend jar found in target/" >&2
