@@ -23,10 +23,12 @@ services:
     profiles: ["build"]
     environment:
       MODE: build
-      WORKSPACE: /workspace
-      ARTIFACTS_DIR: /workspace/.deploy/artifacts
+      WORKSPACE: /src
+      ARTIFACTS_DIR: /artifacts
+      BUILD_WORKDIR: /tmp/meow-build
     volumes:
-      - ./:/workspace
+      - ./:/src:ro
+      - ./.deploy/artifacts:/artifacts
       - pnpm_store:/root/.local/share/pnpm/store
 
 
@@ -67,6 +69,7 @@ services:
     volumes:
       - ./.deploy/artifacts/server/meow-api.jar:/deploy/artifacts/server/meow-api.jar:ro
       - ./.deploy/artifacts/media/media_service:/deploy/artifacts/media/media_service:ro
+      - ./.deploy/artifacts/frontend-dist:/deploy/artifacts/frontend-dist:ro
       - ./.deploy/artifacts/keys:/deploy/artifacts/keys:ro
       - ./.deploy/test-data/oss:/deploy/data/oss
       - ./.deploy/test-data/media:/deploy/data/media

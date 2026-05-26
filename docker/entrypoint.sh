@@ -4,6 +4,7 @@ set -euo pipefail
 MODE="${MODE:-run}"
 WORKSPACE="${WORKSPACE:-/workspace}"
 ARTIFACTS_DIR="${ARTIFACTS_DIR:-$WORKSPACE/.deploy/artifacts}"
+BUILD_WORKDIR="${BUILD_WORKDIR:-/tmp/meow-build}"
 
 MEDIA_SOCKET_PATH="${MEOW_MEDIA_SOCKET_PATH:-/run/meow/internal/media.sock}"
 MEDIA_HOME="${MEOW_MEDIA_HOME:-/deploy/data/media}"
@@ -12,9 +13,14 @@ MEDIA_STATE_PATH="${MEOW_MEDIA_STATE_PATH:-$MEDIA_HOME/state/media.db}"
 build_all() {
   echo "[build] workspace: $WORKSPACE"
   mkdir -p "$ARTIFACTS_DIR/server" "$ARTIFACTS_DIR/media" "$ARTIFACTS_DIR/frontend-dist"
+  echo "[build] stage source with git archive to isolated workdir: $BUILD_WORKDIR"
+  rm -rf "$BUILD_WORKDIR"
+  mkdir -p "$BUILD_WORKDIR"
+  git -C "$WORKSPACE" archive --format=tar HEAD | tar -xf - -C "$BUILD_WORKDIR"
+  BUILD_ROOT="$BUILD_WORKDIR"
 
   echo "[build] backend jar"
-  cd "$WORKSPACE/backend"
+  cd "$BUILD_ROOT/backend"
   chmod +x ./mvnw
   ./mvnw -DskipTests package
   backend_jar="$(ls -1 target/*.jar | grep -v '\.original$' | head -n 1 || true)"
@@ -25,11 +31,11 @@ build_all() {
   cp -f "$backend_jar" "$ARTIFACTS_DIR/server/meow-api.jar"
 
   echo "[build] media binary"
-  cd "$WORKSPACE/media"
+  cd "$BUILD_ROOT/media"
   go build -buildvcs=false -o "$ARTIFACTS_DIR/media/media_service" ./cmd/media_service
 
   echo "[build] frontend dist"
-  cd "$WORKSPACE/frontend"
+  cd "$BUILD_ROOT/frontend"
   pnpm install --frozen-lockfile --config.confirmModulesPurge=false --store-dir /root/.local/share/pnpm/store || true
   pnpm approve-builds --all
   pnpm run build
