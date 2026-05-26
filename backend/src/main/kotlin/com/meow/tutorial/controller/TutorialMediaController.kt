@@ -3,12 +3,18 @@ package com.meow.tutorial.controller
 import com.meow.common.api.ApiResponse
 import com.meow.tutorial.dto.ReviewApproveResponse
 import com.meow.tutorial.dto.ContinueLearningDto
+import com.meow.tutorial.dto.CanvasCommentDto
+import com.meow.tutorial.dto.CreateCommentRequest
 import com.meow.tutorial.dto.HomeTutorialDto
 import com.meow.tutorial.dto.PageResponse
 import com.meow.tutorial.dto.ProgressPatchRequest
 import com.meow.tutorial.dto.ProgressResponse
+import com.meow.tutorial.dto.TutorialLikeResponse
+import com.meow.tutorial.dto.TutorialSaveResponse
 import com.meow.tutorial.dto.TutorialWorkspaceResponse
+import com.meow.tutorial.dto.UserFollowResponse
 import com.meow.tutorial.service.TutorialMediaService
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -38,6 +44,37 @@ class TutorialMediaController(
     ): ApiResponse<ProgressResponse> =
         ApiResponse.success(service.updateProgress(tutorialId, request))
 
+    @PostMapping("/{tutorialId}/like")
+    fun likeTutorial(@PathVariable tutorialId: Long): ApiResponse<TutorialLikeResponse> =
+        ApiResponse.success(service.likeTutorial(tutorialId))
+
+    @DeleteMapping("/{tutorialId}/like")
+    fun unlikeTutorial(@PathVariable tutorialId: Long): ApiResponse<TutorialLikeResponse> =
+        ApiResponse.success(service.unlikeTutorial(tutorialId))
+
+    @PostMapping("/{tutorialId}/save")
+    fun saveTutorial(@PathVariable tutorialId: Long): ApiResponse<TutorialSaveResponse> =
+        ApiResponse.success(service.saveTutorial(tutorialId))
+
+    @DeleteMapping("/{tutorialId}/save")
+    fun unsaveTutorial(@PathVariable tutorialId: Long): ApiResponse<TutorialSaveResponse> =
+        ApiResponse.success(service.unsaveTutorial(tutorialId))
+
+    @GetMapping("/{tutorialId}/comments")
+    fun listComments(
+        @PathVariable tutorialId: Long,
+        @RequestParam(required = false, defaultValue = "1") page: Int,
+        @RequestParam(required = false, defaultValue = "20") size: Int,
+    ): ApiResponse<PageResponse<CanvasCommentDto>> =
+        ApiResponse.success(service.listComments(tutorialId, page, size))
+
+    @PostMapping("/{tutorialId}/comments")
+    fun createComment(
+        @PathVariable tutorialId: Long,
+        @RequestBody request: CreateCommentRequest,
+    ): ApiResponse<CanvasCommentDto> =
+        ApiResponse.success(service.createComment(tutorialId, request))
+
     @GetMapping
     fun listTutorials(
         @RequestParam(required = false) keyword: String?,
@@ -46,6 +83,20 @@ class TutorialMediaController(
         @RequestParam(required = false, defaultValue = "20") size: Int,
     ): ApiResponse<PageResponse<HomeTutorialDto>> =
         ApiResponse.success(service.listHomeTutorials(keyword, sort, page, size))
+}
+
+@RestController
+@RequestMapping("/api/users")
+class UserFollowController(
+    private val service: TutorialMediaService,
+) {
+    @PostMapping("/{userId}/follow")
+    fun followUser(@PathVariable userId: Long): ApiResponse<UserFollowResponse> =
+        ApiResponse.success(service.followUser(userId))
+
+    @DeleteMapping("/{userId}/follow")
+    fun unfollowUser(@PathVariable userId: Long): ApiResponse<UserFollowResponse> =
+        ApiResponse.success(service.unfollowUser(userId))
 }
 
 @RestController

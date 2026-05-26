@@ -58,6 +58,9 @@ data class ResourceSnapshot(
     val sha256: String?,
     val visibility: String,
     val status: String,
+    val createdBy: Long,
+    val createdAt: OffsetDateTime?,
+    val updatedAt: OffsetDateTime?,
 )
 
 fun DataQuery.findTutorialForUpload(query: FindUploadTutorialQuery): UploadTutorialSnapshot? =

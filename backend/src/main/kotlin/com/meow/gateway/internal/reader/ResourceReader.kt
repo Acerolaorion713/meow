@@ -96,5 +96,8 @@ class ResourceReader(
         sha256 = sha256,
         visibility = visibility,
         status = status,
+        createdBy = createdBy,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
     )
 }

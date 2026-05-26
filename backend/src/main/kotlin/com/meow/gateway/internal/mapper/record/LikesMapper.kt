@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper
 import org.apache.ibatis.annotations.Options
 import org.apache.ibatis.annotations.Param
 import org.apache.ibatis.annotations.Select
+import org.apache.ibatis.annotations.Delete
 
 @Mapper
 interface LikesMapper {
@@ -15,6 +16,12 @@ interface LikesMapper {
     @Insert("INSERT INTO likes (user_id, tutorial_id) VALUES (#{userId}, #{tutorialId})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     fun insert(entity: Likes): Int
+
+    @Select("SELECT id, user_id, tutorial_id, created_at FROM likes WHERE user_id = #{userId} AND tutorial_id = #{tutorialId} LIMIT 1")
+    fun findByUserAndTutorial(@Param("userId") userId: Long, @Param("tutorialId") tutorialId: Long): Likes?
+
+    @Delete("DELETE FROM likes WHERE user_id = #{userId} AND tutorial_id = #{tutorialId}")
+    fun deleteByUserAndTutorial(@Param("userId") userId: Long, @Param("tutorialId") tutorialId: Long): Int
 
     @Select(
         """

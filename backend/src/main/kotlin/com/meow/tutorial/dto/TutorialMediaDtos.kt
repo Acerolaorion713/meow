@@ -98,6 +98,45 @@ data class ProgressResponse(
     val updatedAt: String,
 )
 
+data class TutorialLikeResponse(
+    val tutorialId: Long,
+    val liked: Boolean,
+    val likeCount: Long,
+)
+
+data class TutorialSaveResponse(
+    val tutorialId: Long,
+    val saved: Boolean,
+    val saveCount: Long,
+)
+
+data class UserFollowResponse(
+    val userId: Long,
+    val followed: Boolean,
+    val followerCount: Long,
+)
+
+data class CreateCommentRequest(
+    val content: String,
+    val parentId: Long? = null,
+)
+
+data class CommentAuthorDto(
+    val id: Long,
+    val nickname: String,
+    val avatar: ResourceRefDto?,
+)
+
+data class CanvasCommentDto(
+    val id: Long,
+    val content: String,
+    val createdAt: String?,
+    val parentId: Long?,
+    val replyCount: Long,
+    val author: CommentAuthorDto,
+    val replies: List<CanvasCommentDto>,
+)
+
 data class PageResponse<T>(
     val items: List<T>,
     val page: Int,

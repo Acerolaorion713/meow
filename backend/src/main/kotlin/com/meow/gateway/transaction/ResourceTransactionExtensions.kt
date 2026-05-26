@@ -95,6 +95,25 @@ sealed interface CancelUploadSessionResult {
     data object InvalidState : CancelUploadSessionResult
 }
 
+data class DeleteResourceCommand(val resourceId: Long)
+
+sealed interface DeleteResourceResult {
+    data object Deleted : DeleteResourceResult
+    data object NotFound : DeleteResourceResult
+}
+
+data class CreateCommentCommand(
+    val tutorialId: Long,
+    val authorUserId: Long,
+    val parentId: Long?,
+    val content: String,
+)
+
+sealed interface CreateCommentResult {
+    data class Created(val comment: com.meow.content.entity.Comments) : CreateCommentResult
+    data object ParentInvalid : CreateCommentResult
+}
+
 data class ApproveTutorialReviewCommand(val tutorialId: Long, val actorUserId: Long)
 
 sealed interface ApproveTutorialReviewResult {
@@ -121,6 +140,12 @@ fun DataTransaction.completeUploadSession(command: CompleteUploadSessionCommand)
 
 fun DataTransaction.cancelUploadSession(command: CancelUploadSessionCommand): CancelUploadSessionResult =
     resourceTxExecutor.cancelUploadSession(command)
+
+fun DataTransaction.deleteResource(command: DeleteResourceCommand): DeleteResourceResult =
+    resourceTxExecutor.deleteResource(command)
+
+fun DataTransaction.createComment(command: CreateCommentCommand): CreateCommentResult =
+    resourceTxExecutor.createComment(command)
 
 fun DataTransaction.approveTutorialReview(command: ApproveTutorialReviewCommand): ApproveTutorialReviewResult =
     resourceTxExecutor.approveTutorialReview(command)

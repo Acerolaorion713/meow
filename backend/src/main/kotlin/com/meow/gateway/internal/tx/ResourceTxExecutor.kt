@@ -5,6 +5,8 @@ import com.meow.content.entity.Resources
 import com.meow.content.entity.TutorialReviewRecords
 import com.meow.content.entity.VideoTracks
 import com.meow.content.entity.Videos
+import com.meow.content.entity.Comments
+import com.meow.gateway.internal.mapper.content.CommentsMapper
 import com.meow.gateway.internal.mapper.content.ResourceUploadSessionsMapper
 import com.meow.gateway.internal.mapper.content.ResourcesMapper
 import com.meow.gateway.internal.mapper.content.TutorialReviewRecordsMapper
@@ -20,8 +22,12 @@ import com.meow.gateway.transaction.CompleteUploadSessionResult
 import com.meow.gateway.transaction.CreateSourceVideoUploadSessionCommand
 import com.meow.gateway.transaction.CreateSubtitleUploadSessionCommand
 import com.meow.gateway.transaction.CreateAvatarUploadSessionCommand
+import com.meow.gateway.transaction.CreateCommentCommand
+import com.meow.gateway.transaction.CreateCommentResult
 import com.meow.gateway.transaction.CreateTutorialAssetUploadSessionCommand
 import com.meow.gateway.transaction.CreateUploadSessionResult
+import com.meow.gateway.transaction.DeleteResourceCommand
+import com.meow.gateway.transaction.DeleteResourceResult
 import com.meow.gateway.transaction.UploadSessionCreatedResult
 import java.time.OffsetDateTime
 import org.springframework.beans.factory.annotation.Qualifier
@@ -39,6 +45,7 @@ class ResourceTxExecutor(
     private val resourcesMapper: ResourcesMapper,
     private val uploadSessionsMapper: ResourceUploadSessionsMapper,
     private val reviewRecordsMapper: TutorialReviewRecordsMapper,
+    private val commentsMapper: CommentsMapper,
 ) {
     private val template = TransactionTemplate(transactionManager)
 
@@ -276,6 +283,31 @@ class ResourceTxExecutor(
         }
         uploadSessionsMapper.markCanceled(command.uploadSessionId, OffsetDateTime.now())
         CancelUploadSessionResult.Canceled
+    }
+
+    fun deleteResource(command: DeleteResourceCommand): DeleteResourceResult = inTransaction {
+        if (resourcesMapper.softDelete(command.resourceId) == 0) {
+            DeleteResourceResult.NotFound
+        } else {
+            DeleteResourceResult.Deleted
+        }
+    }
+
+    fun createComment(command: CreateCommentCommand): CreateCommentResult = inTransaction {
+        val parent = command.parentId?.let { commentsMapper.findById(it) }
+        if (command.parentId != null && (parent == null || parent.tutorialId != command.tutorialId || parent.status != "NORMAL" || parent.deletedAt != null)) {
+            return@inTransaction CreateCommentResult.ParentInvalid
+        }
+        val comment = Comments(
+            tutorialId = command.tutorialId,
+            parentId = command.parentId,
+            rootId = parent?.rootId ?: parent?.id,
+            authorUserId = command.authorUserId,
+            content = command.content,
+            status = "NORMAL",
+        )
+        commentsMapper.insert(comment)
+        CreateCommentResult.Created(requireNotNull(commentsMapper.findById(requireNotNull(comment.id))))
     }
 
     fun approveTutorialReview(command: ApproveTutorialReviewCommand): ApproveTutorialReviewResult = inTransaction {

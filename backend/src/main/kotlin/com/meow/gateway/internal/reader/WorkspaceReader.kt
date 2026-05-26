@@ -97,6 +97,18 @@ class WorkspaceReader(
     fun countComments(tutorialIds: Set<Long>): Map<Long, Long> =
         if (tutorialIds.isEmpty()) emptyMap() else commentsMapper.countByTutorialIds(tutorialIds.toList()).associate { it.tutorialId to it.count }
 
+    fun listTopLevelComments(tutorialId: Long, page: Int, size: Int): List<com.meow.content.entity.Comments> =
+        commentsMapper.listTopLevelNormal(tutorialId, (page - 1) * size, size)
+
+    fun countTopLevelComments(tutorialId: Long): Long =
+        commentsMapper.countTopLevelNormal(tutorialId)
+
+    fun listReplies(rootIds: Set<Long>): List<com.meow.content.entity.Comments> =
+        if (rootIds.isEmpty()) emptyList() else commentsMapper.listNormalRepliesByRootIds(rootIds.toList())
+
+    fun countReplies(rootIds: Set<Long>): Map<Long, Long> =
+        if (rootIds.isEmpty()) emptyMap() else commentsMapper.countRepliesByRootIds(rootIds.toList()).associate { it.commentId to it.count }
+
     fun findTutorialAccess(tutorialId: Long): TutorialAccessSnapshot? =
         tutorialsMapper.findById(tutorialId)?.let {
             TutorialAccessSnapshot(

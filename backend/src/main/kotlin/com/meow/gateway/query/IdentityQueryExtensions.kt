@@ -4,6 +4,7 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 class FindUserByIdQuery(val userId: Long)
+class FindUsersByIdsQuery(val userIds: Set<Long>)
 
 class FindUserByUsernameQuery(val username: String)
 
@@ -42,6 +43,8 @@ data class RefreshSessionSnapshot(
 )
 
 fun DataQuery.findUserById(query: FindUserByIdQuery): UserAccountSnapshot? = identityReader.findUserById(query.userId)
+
+fun DataQuery.findUsersByIds(query: FindUsersByIdsQuery): Map<Long, UserAccountSnapshot> = identityReader.findUsersByIds(query.userIds)
 
 fun DataQuery.findUserByUsername(query: FindUserByUsernameQuery): UserAccountSnapshot? =
     identityReader.findUserByUsername(query.username)

@@ -2,13 +2,13 @@
 
 ## 后端基线
 
-当前后端底座已经足够支撑 P0 首页和播放 API 的第一阶段闭环：
+当前后端底座已经足够支撑 P0 首页、播放、资源控制、互动和评论 API 闭环：
 
 - `DataGateway` 已提供 query/transaction 入口，Controller 和 Application Service 不需要直接依赖 mapper。
 - 内容库已有 `tutorials`、`videos`、`video_tracks`、`resources`、`resource_upload_sessions`、媒体 pipeline 字段，以及 tutorial source/cover 相关字段。
 - 记录库已有 `likes`、`saves`、`user_follows`、`user_tutorial_progress` 和 `comments`。
 - 身份库已有 `users.avatar_url`。
-- 当前缺口不是表结构，而是 Resource、Workspace、Progress、Continue Learning、Home Feed、publish-on-media-ready 这些 P0 业务 API 的纵向实现。
+- 当前 P0 缺口不再是 Home/Workspace/Progress/Resource/Interaction/Comments 主链路，而是推荐排序、复杂权限模型、以及后续非 P0 业务 API。
 
 ## 当前前端调用
 
@@ -33,26 +33,24 @@ Workspace/Canvas 当前调用：
 
 ## 本分支范围
 
-本分支只实现第一阶段 P0 闭环：
+本分支实现 P0 主链路闭环：
 
 - 支持教程源文件、教程封面、用户头像的 Resource 上传。
+- 支持 `GET /api/resources/{resourceId}`、`POST /api/resources/{resourceId}/access-url`、`DELETE /api/resources/{resourceId}`。
 - 返回播放画布所需的完整 Workspace DTO。
 - 支持 `PATCH /api/tutorials/{tutorialId}/progress`。
 - 支持 `GET /api/me/continue-learning`。
 - 支持 `GET /api/tutorials` 首页 feed。
 - 支持 approved primary video ready 后自动 publish。
+- 支持 `POST/DELETE /api/tutorials/{tutorialId}/like`。
+- 支持 `POST/DELETE /api/tutorials/{tutorialId}/save`。
+- 支持 `POST/DELETE /api/users/{userId}/follow`。
+- 支持 `GET/POST /api/tutorials/{tutorialId}/comments`。
 
-以下 mutation API 仍属于 P0 后续阶段：
+Workspace/Home DTO 已接入真实聚合：
 
-- `POST/DELETE /api/tutorials/{tutorialId}/like`
-- `POST/DELETE /api/tutorials/{tutorialId}/save`
-- `POST/DELETE /api/users/{userId}/follow`
-- `GET/POST /api/tutorials/{tutorialId}/comments`
-
-在这些 mutation API 落地前，Workspace/Home DTO 可以返回默认值或真实聚合值：
-
-- `likeCount`、`saveCount`、`commentCount`、`followerCount` 可用真实聚合则返回真实聚合，否则返回 `0`。
-- `liked`、`saved`、`followed` 可用真实记录则返回真实记录；匿名或无记录时按 DTO 语义返回 `false` 或 `null`。
+- `likeCount`、`saveCount`、`commentCount`、`followerCount` 来自 record/content 聚合。
+- `liked`、`saved`、`followed` 来自当前登录用户状态；匿名时 viewerState 为 `null` 或 author follow 为 `false`。
 - 后端命名保持 `saved`、`followed`、`saveCount`、`followerCount`，不引入 `favorited`、`subscribed`、`favoriteCount`、`subscriberCount`。
 
 ## 源文件 URL 策略
@@ -65,8 +63,10 @@ P0 当前采用 public source 策略。
 - 如果 `public_source_url` 为空，Workspace 不会 fallback 到 `source_url`，也不会裸返回 `/file/private/**`。
 - 浏览器必须可以直接 GET `Workspace.source.url`，用于前端 `fetchText`。
 - 正常 P0 published tutorial 应该有 source。对于历史或异常数据，如果没有 `public_source_url`，后端会省略 `source`；前端应将其视为 source unavailable。
-- private canonical source 是后续增强。后续可以采用 private `source_url` + public copy，或者实现 `POST /api/resources/{resourceId}/access-url` / read-token signed URL。
-- 本分支不实现 `POST /api/resources/{resourceId}/access-url`。
+- Resource access-url 已实现：
+  - public resource 返回原始 `/file/public/**` URL，`expiresAt=null`。
+  - private resource 使用现有 OSS private read signature，返回 `/file/private/**?expires=...&sign=...`，可被 `/file/**` 读取鉴权验证。
+  - private resource metadata/access-url 需要 owner 或 admin；无权限返回 `40300`，未登录返回 `40101`，invalid Authorization 由 JWT filter 返回 `40102/40103`。
 
 ## 首页排序语义
 
@@ -84,14 +84,14 @@ P0 当前只接受以下 `sort`：
 - 不要把用户 JWT 附加到 `/file/**` OSS writeToken 请求上；这些请求使用 Resource 写凭证。
 - 如果接口允许匿名访问，但请求携带 invalid `Authorization` header，后端必须返回 `401`，不能静默降级为匿名。
 - `Workspace.source.url` 必须可由浏览器 fetch，不能是裸 `/file/private/**`。
-- Comments replies 在评论 API 实现后必须始终返回 `[]`，不能省略或返回 `null`。
+- Comments replies 始终返回数组；没有回复时返回 `[]`，不会省略或返回 `null`。
 - 后端响应字段使用 `saved`、`followed`、`saveCount`、`followerCount`；前端适配器不应期望 `favorited` 或 `subscribed`。
 
 ## 交付说明
 
 本轮没有新的 blocker，但交审时需要主动说明两个设计取舍：
 
-- `upload_tutorial_source` 当前直接落 public source URL，`source_url` 和 `public_source_url` 当前同值。private canonical source、signed URL、read-token access-url 属于后续增强。
+- `upload_tutorial_source` 当前直接落 public source URL，`source_url` 和 `public_source_url` 当前同值。private canonical source 仍属于后续增强；private resource access-url 已支持 OSS signed URL。
 - `RECOMMENDED` 和 `HOT` 当前只是合法参数，实际排序仍退化为 latest。真正推荐算法和热度排序后续单独优化。
 
 ## 错误码对齐
@@ -126,7 +126,7 @@ OSS E2E 当前使用拆分 schema：
 - `schema-record.sql`
 - `schema-storage.sql`
 
-下个 P0 interaction/comments 分支应直接使用：
+Interaction / Comments 当前使用：
 
 - `40040 COMMENT_CONTENT_INVALID`
 - `40041 COMMENT_PARENT_INVALID`
@@ -142,6 +142,8 @@ OSS E2E 当前使用拆分 schema：
 - Workspace 测试覆盖 DTO 聚合、public source 可 fetch，以及只有 private source 时不泄漏 `/file/private/**`。
 - Progress 和 Continue Learning 测试覆盖从进度写入到继续学习卡片的完整路径。
 - Resource 测试保持现有 source video/subtitle 行为不破坏，并覆盖 source/cover/avatar 正向与权限负例。
+- Resource 控制面测试覆盖 public metadata/access-url、private metadata/access-url 权限、soft delete 后 404。
+- Interaction/Comments 测试覆盖 like/save/follow 幂等、comment/reply 创建、replies 数组、commentCount 与 viewerState 回流。
 - Publish 测试覆盖 approved primary video ready 时发布，以及非 approved、非 primary、已 published 等不应发布或不应刷新 `published_at` 的场景。
 
 本分支不新增 perf/stress/E2E。重型 real-media E2E 保持手动，因为 backend-media 已覆盖 Media runtime 链路。如需验证，可在 WSL 中运行 `backend/scripts/media-e2e --mode real-media`。

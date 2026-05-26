@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper
 import org.apache.ibatis.annotations.Options
 import org.apache.ibatis.annotations.Param
 import org.apache.ibatis.annotations.Select
+import org.apache.ibatis.annotations.Delete
 
 @Mapper
 interface SavesMapper {
@@ -15,6 +16,12 @@ interface SavesMapper {
     @Insert("INSERT INTO saves (user_id, tutorial_id) VALUES (#{userId}, #{tutorialId})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     fun insert(entity: Saves): Int
+
+    @Select("SELECT id, user_id, tutorial_id, created_at FROM saves WHERE user_id = #{userId} AND tutorial_id = #{tutorialId} LIMIT 1")
+    fun findByUserAndTutorial(@Param("userId") userId: Long, @Param("tutorialId") tutorialId: Long): Saves?
+
+    @Delete("DELETE FROM saves WHERE user_id = #{userId} AND tutorial_id = #{tutorialId}")
+    fun deleteByUserAndTutorial(@Param("userId") userId: Long, @Param("tutorialId") tutorialId: Long): Int
 
     @Select(
         """

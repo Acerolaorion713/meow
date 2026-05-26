@@ -10,11 +10,14 @@ import com.meow.gateway.query.FindUploadSessionQuery
 import com.meow.gateway.query.FindUploadTutorialQuery
 import com.meow.gateway.query.FindUploadVideoQuery
 import com.meow.gateway.query.FindUserByIdQuery
+import com.meow.gateway.query.FindResourceByIdQuery
+import com.meow.gateway.query.ResourceSnapshot
 import com.meow.gateway.query.UploadSessionSnapshot
 import com.meow.gateway.query.findTutorialForUpload
 import com.meow.gateway.query.findUploadSession
 import com.meow.gateway.query.findVideoForUpload
 import com.meow.gateway.query.findUserById
+import com.meow.gateway.query.findResourceById
 import com.meow.gateway.transaction.CancelUploadSessionCommand
 import com.meow.gateway.transaction.CancelUploadSessionResult
 import com.meow.gateway.transaction.CompleteUploadSessionCommand
@@ -24,6 +27,8 @@ import com.meow.gateway.transaction.CreateSourceVideoUploadSessionCommand
 import com.meow.gateway.transaction.CreateSubtitleUploadSessionCommand
 import com.meow.gateway.transaction.CreateTutorialAssetUploadSessionCommand
 import com.meow.gateway.transaction.CreateUploadSessionResult
+import com.meow.gateway.transaction.DeleteResourceCommand
+import com.meow.gateway.transaction.DeleteResourceResult
 import com.meow.gateway.transaction.UpdateUserAvatarCommand
 import com.meow.gateway.transaction.UpdateUserAvatarResult
 import com.meow.gateway.transaction.cancelUploadSession
@@ -32,10 +37,14 @@ import com.meow.gateway.transaction.createAvatarUploadSession
 import com.meow.gateway.transaction.createSourceVideoUploadSession
 import com.meow.gateway.transaction.createSubtitleUploadSession
 import com.meow.gateway.transaction.createTutorialAssetUploadSession
+import com.meow.gateway.transaction.deleteResource
 import com.meow.gateway.transaction.updateUserAvatar
 import com.meow.resource.dto.CreateUploadSessionRequest
+import com.meow.resource.dto.ResourceAccessUrlResponse
+import com.meow.resource.dto.ResourceMetadataResponse
 import com.meow.resource.dto.StorageObjectHead
 import com.meow.resource.dto.UploadSessionResponse
+import com.meow.oss.security.PrivateReadUrlSigner
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -47,6 +56,7 @@ class ResourceService(
     private val dataGateway: DataGateway,
     private val credentialService: CredentialService,
     private val storageHeadClient: StorageHeadClient,
+    private val privateReadUrlSigner: PrivateReadUrlSigner,
 ) {
     fun createUploadSession(request: CreateUploadSessionRequest): UploadSessionResponse {
         val current = SecurityUtil.getCurrentLoginUser()
@@ -260,6 +270,37 @@ class ResourceService(
         return requireOwnedSession(uploadSessionId).toResponse()
     }
 
+    fun getResource(resourceId: Long): ResourceMetadataResponse {
+        val resource = requireVisibleResource(resourceId, requireReady = false)
+        return resource.toMetadataResponse()
+    }
+
+    fun createAccessUrl(resourceId: Long): ResourceAccessUrlResponse {
+        val resource = requireVisibleResource(resourceId, requireReady = true)
+        if (resource.visibility == "PUBLIC") {
+            return ResourceAccessUrlResponse(resource.id, resource.url, null)
+        }
+        val (bucket, key) = parseFileUrl(resource.url)
+        val (signature, expiresAt) = privateReadUrlSigner.createSignature(bucket, key, null)
+        return ResourceAccessUrlResponse(
+            resourceId = resource.id,
+            url = "${resource.url}?expires=$expiresAt&sign=$signature",
+            expiresAt = OffsetDateTime.ofInstant(Instant.ofEpochSecond(expiresAt), ZoneOffset.UTC).toString(),
+        )
+    }
+
+    fun deleteResource(resourceId: Long) {
+        val resource = requireVisibleResource(resourceId, requireReady = false)
+        if (resource.status == "PROCESSING") {
+            throw BusinessException(ApiErrorCodes.RESOURCE_PROCESSING, "resource is processing")
+        }
+        requireResourceOwner(resource)
+        when (dataGateway.transaction.deleteResource(DeleteResourceCommand(resourceId))) {
+            DeleteResourceResult.Deleted -> Unit
+            DeleteResourceResult.NotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "resource not found")
+        }
+    }
+
     private fun requireOwnedSession(uploadSessionId: String): UploadSessionSnapshot {
         val session = dataGateway.query.findUploadSession(FindUploadSessionQuery(uploadSessionId))
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "upload session not found")
@@ -269,6 +310,43 @@ class ResourceService(
             throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
         }
         return session
+    }
+
+    private fun requireVisibleResource(resourceId: Long, requireReady: Boolean): ResourceSnapshot {
+        val resource = dataGateway.query.findResourceById(FindResourceByIdQuery(resourceId))
+            ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "resource not found")
+        if (requireReady && resource.status != "READY") {
+            throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "resource not ready")
+        }
+        if (resource.visibility == "PUBLIC") {
+            return resource
+        }
+        requireResourceOwner(resource)
+        return resource
+    }
+
+    private fun requireResourceOwner(resource: ResourceSnapshot) {
+        val current = SecurityUtil.getCurrentLoginUser()
+        val isAdmin = current.authorities.any { it.authority == "ROLE_ADMIN" }
+        if (isAdmin || resource.createdBy == current.userId) {
+            return
+        }
+        when (resource.ownerType) {
+            "USER" -> if (resource.ownerId == current.userId) return
+            "TUTORIAL" -> {
+                val tutorial = dataGateway.query.findTutorialForUpload(FindUploadTutorialQuery(resource.ownerId))
+                    ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
+                if (tutorial.authorUserId == current.userId) return
+            }
+            "VIDEO" -> {
+                val video = dataGateway.query.findVideoForUpload(FindUploadVideoQuery(resource.ownerId))
+                    ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
+                val tutorial = dataGateway.query.findTutorialForUpload(FindUploadTutorialQuery(video.tutorialId))
+                    ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
+                if (tutorial.authorUserId == current.userId) return
+            }
+        }
+        throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
     }
 
     private fun UploadSessionSnapshot.toResponse() = UploadSessionResponse(
@@ -288,6 +366,20 @@ class ResourceService(
         expiresAt = expiresAt,
         completedAt = completedAt,
         canceledAt = canceledAt,
+    )
+
+    private fun ResourceSnapshot.toMetadataResponse() = ResourceMetadataResponse(
+        id = id,
+        url = url,
+        resourceType = resourceType,
+        ownerType = ownerType,
+        ownerId = ownerId,
+        status = status,
+        contentType = contentType,
+        sizeBytes = sizeBytes,
+        sha256 = sha256,
+        createdAt = createdAt?.toString(),
+        updatedAt = updatedAt?.toString(),
     )
 
     private fun verifyHead(session: UploadSessionSnapshot, head: StorageObjectHead) {

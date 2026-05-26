@@ -10,10 +10,10 @@ import org.apache.ibatis.annotations.Param
 
 @Mapper
 interface ResourcesMapper {
-    @Select("SELECT id, url, resource_type, owner_type, owner_id, file_name, content_type, size_bytes, sha256, visibility, status, created_by, created_at, updated_at, deleted_at FROM resources WHERE id = #{id} LIMIT 1")
+    @Select("SELECT id, url, resource_type, owner_type, owner_id, file_name, content_type, size_bytes, sha256, visibility, status, created_by, created_at, updated_at, deleted_at FROM resources WHERE id = #{id} AND deleted_at IS NULL AND status != 'DELETED' LIMIT 1")
     fun findById(id: Long): Resources?
 
-    @Select("SELECT id, url, resource_type, owner_type, owner_id, file_name, content_type, size_bytes, sha256, visibility, status, created_by, created_at, updated_at, deleted_at FROM resources WHERE url = #{url} LIMIT 1")
+    @Select("SELECT id, url, resource_type, owner_type, owner_id, file_name, content_type, size_bytes, sha256, visibility, status, created_by, created_at, updated_at, deleted_at FROM resources WHERE url = #{url} AND deleted_at IS NULL AND status != 'DELETED' LIMIT 1")
     fun findByUrl(url: String): Resources?
 
     @Select(
@@ -21,7 +21,9 @@ interface ResourcesMapper {
         <script>
         SELECT id, url, resource_type, owner_type, owner_id, file_name, content_type, size_bytes, sha256, visibility, status, created_by, created_at, updated_at, deleted_at
         FROM resources
-        WHERE url IN
+        WHERE deleted_at IS NULL
+          AND status != 'DELETED'
+          AND url IN
         <foreach item="url" collection="urls" open="(" separator="," close=")">
             #{url}
         </foreach>
@@ -290,5 +292,16 @@ interface ResourcesMapper {
         @Param("sizeBytes") sizeBytes: Long?,
         @Param("sha256") sha256: String?,
     ): Int
+
+    @Update(
+        """
+        UPDATE resources
+        SET status = 'DELETED', deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{resourceId}
+          AND deleted_at IS NULL
+          AND status != 'DELETED'
+        """
+    )
+    fun softDelete(@Param("resourceId") resourceId: Long): Int
 
 }

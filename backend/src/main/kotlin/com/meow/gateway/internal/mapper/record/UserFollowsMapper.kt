@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper
 import org.apache.ibatis.annotations.Options
 import org.apache.ibatis.annotations.Param
 import org.apache.ibatis.annotations.Select
+import org.apache.ibatis.annotations.Delete
 
 @Mapper
 interface UserFollowsMapper {
@@ -15,6 +16,12 @@ interface UserFollowsMapper {
     @Insert("INSERT INTO user_follows (follower_user_id, target_user_id) VALUES (#{followerUserId}, #{targetUserId})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     fun insert(entity: UserFollows): Int
+
+    @Select("SELECT id, follower_user_id, target_user_id, created_at FROM user_follows WHERE follower_user_id = #{followerUserId} AND target_user_id = #{targetUserId} LIMIT 1")
+    fun findByFollowerAndTarget(@Param("followerUserId") followerUserId: Long, @Param("targetUserId") targetUserId: Long): UserFollows?
+
+    @Delete("DELETE FROM user_follows WHERE follower_user_id = #{followerUserId} AND target_user_id = #{targetUserId}")
+    fun deleteByFollowerAndTarget(@Param("followerUserId") followerUserId: Long, @Param("targetUserId") targetUserId: Long): Int
 
     @Select(
         """

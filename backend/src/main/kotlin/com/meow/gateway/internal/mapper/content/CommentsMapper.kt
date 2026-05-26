@@ -12,6 +12,66 @@ interface CommentsMapper {
     @Select("SELECT id, tutorial_id, parent_id, root_id, author_user_id, content, status, created_at, updated_at, deleted_at FROM comments WHERE id = #{id} LIMIT 1")
     fun findById(id: Long): Comments?
 
+    @Select(
+        """
+        SELECT id, tutorial_id, parent_id, root_id, author_user_id, content, status, created_at, updated_at, deleted_at
+        FROM comments
+        WHERE tutorial_id = #{tutorialId}
+          AND parent_id IS NULL
+          AND status = 'NORMAL'
+          AND deleted_at IS NULL
+        ORDER BY created_at DESC, id DESC
+        LIMIT #{limit} OFFSET #{offset}
+        """
+    )
+    fun listTopLevelNormal(@Param("tutorialId") tutorialId: Long, @Param("offset") offset: Int, @Param("limit") limit: Int): List<Comments>
+
+    @Select(
+        """
+        SELECT COUNT(1)
+        FROM comments
+        WHERE tutorial_id = #{tutorialId}
+          AND parent_id IS NULL
+          AND status = 'NORMAL'
+          AND deleted_at IS NULL
+        """
+    )
+    fun countTopLevelNormal(@Param("tutorialId") tutorialId: Long): Long
+
+    @Select(
+        """
+        <script>
+        SELECT id, tutorial_id, parent_id, root_id, author_user_id, content, status, created_at, updated_at, deleted_at
+        FROM comments
+        WHERE status = 'NORMAL'
+          AND deleted_at IS NULL
+          AND root_id IN
+        <foreach item="rootId" collection="rootIds" open="(" separator="," close=")">
+            #{rootId}
+        </foreach>
+        ORDER BY created_at ASC, id ASC
+        </script>
+        """
+    )
+    fun listNormalRepliesByRootIds(@Param("rootIds") rootIds: List<Long>): List<Comments>
+
+    @Select(
+        """
+        <script>
+        SELECT root_id AS commentId, COUNT(1) AS count
+        FROM comments
+        WHERE status = 'NORMAL'
+          AND deleted_at IS NULL
+          AND root_id IN
+        <foreach item="rootId" collection="rootIds" open="(" separator="," close=")">
+            #{rootId}
+        </foreach>
+        GROUP BY root_id
+        </script>
+        """
+    )
+    fun countRepliesByRootIds(@Param("rootIds") rootIds: List<Long>): List<CommentCountRow>
+
     @Insert("INSERT INTO comments (tutorial_id, parent_id, root_id, author_user_id, content, status) VALUES (#{tutorialId}, #{parentId}, #{rootId}, #{authorUserId}, #{content}, #{status})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     fun insert(entity: Comments): Int
@@ -36,5 +96,10 @@ interface CommentsMapper {
 
 data class TutorialCountRow(
     val tutorialId: Long,
+    val count: Long,
+)
+
+data class CommentCountRow(
+    val commentId: Long,
     val count: Long,
 )
