@@ -54,7 +54,7 @@ const emit = defineEmits<{
                 </v-btn>
                 <v-btn size="small" variant="text" class="action-btn" @click.stop.prevent>
                     <v-icon start icon="mdi-share-variant" />
-                    Share
+                    分享
                 </v-btn>
             </div>
         </div>

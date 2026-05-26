@@ -128,17 +128,15 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
 
 <style scoped>
 .reference-side-column {
-    position: fixed;
-    top: calc(var(--v-layout-top) + 32px);
-    right: max(32px, calc((100vw - 272px - 1240px) / 2));
+    position: sticky;
+    top: 20px;
     display: flex;
     align-self: start;
     flex: 0 0 320px;
     flex-direction: column;
     gap: 24px;
     width: 320px;
-    height: calc(100vh - var(--v-layout-top) - 48px);
-    max-height: calc(100vh - var(--v-layout-top) - 48px);
+    max-height: calc(100vh - var(--v-layout-top) - 36px);
     z-index: 2;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -336,7 +334,6 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
 @media (max-width: 1264px) {
     .reference-side-column {
         position: static;
-        right: auto;
         flex-basis: auto;
         width: 100%;
         height: auto;

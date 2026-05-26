@@ -29,14 +29,14 @@ function communityInitial(name: string): string {
 
 function inferCategory(dto: HomeTutorialDTO): string {
     const text = `${dto.title} ${dto.summary}`.toLowerCase()
-    if (text.includes('figma') || text.includes('design') || text.includes('ui/ux')) return 'Design'
-    if (text.includes('bake') || text.includes('cake') || text.includes('kitchen')) return 'Baking'
-    if (text.includes('wood')) return 'Woodworking'
-    if (text.includes('music') || text.includes('theory') || text.includes('chord')) return 'Music'
+    if (text.includes('figma') || text.includes('design') || text.includes('ui/ux') || text.includes('设计')) return '设计'
+    if (text.includes('bake') || text.includes('cake') || text.includes('kitchen') || text.includes('烘焙')) return '烘焙'
+    if (text.includes('wood') || text.includes('木工')) return '木工'
+    if (text.includes('music') || text.includes('theory') || text.includes('chord') || text.includes('乐理')) return '音乐'
     if (text.includes('react') || text.includes('node') || text.includes('typescript') || text.includes('code')) {
-        return 'Programming'
+        return '编程'
     }
-    return 'Tutorials'
+    return '教程'
 }
 
 export function adaptHomeTutorial(dto: HomeTutorialDTO): HomeTutorialViewModel {
@@ -102,7 +102,7 @@ export function adaptContinueLearning(dto: ContinueLearningDTO | null): Continue
         progressPercent: dto.progressPercent,
         progressValue: Math.round(Math.min(Math.max(dto.progressPercent, 0), 1) * 100),
         currentStepIndex: dto.currentStepIndex,
-        currentStepLabel: dto.currentStepIndex === null ? null : `Step ${String(dto.currentStepIndex)}`,
+        currentStepLabel: dto.currentStepIndex === null ? null : `第 ${String(dto.currentStepIndex)} 步`,
         updatedAt: dto.updatedAt,
         updatedLabel: formatPublishedLabel(dto.updatedAt),
         authorId: dto.author.id,

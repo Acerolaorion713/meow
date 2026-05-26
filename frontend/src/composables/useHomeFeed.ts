@@ -16,15 +16,15 @@ export type ContinueLearning = ContinueLearningViewModel
 export type HomeCommunity = HomeCommunityViewModel
 
 const tags = [
-    'All',
-    'Tutorials',
-    'Programming',
-    'Baking',
-    'Design',
-    'Woodworking',
-    'Music',
-    'Live',
-    'Recently Uploaded',
+    '全部',
+    '教程',
+    '编程',
+    '烘焙',
+    '设计',
+    '木工',
+    '音乐',
+    '直播',
+    '最近上传',
 ]
 
 export function useHomeFeed() {
@@ -32,7 +32,7 @@ export function useHomeFeed() {
     const authStore = useAuthStore()
     const useMock = isMockEnabled()
     const viewMode = ref<HomeViewMode>('card')
-    const activeCategory = ref('All')
+    const activeCategory = ref('全部')
     const expandedSummaries = ref<Record<string, boolean>>({})
     const videos = ref<HomeVideo[]>([])
     const isLoading = ref(false)
@@ -52,7 +52,7 @@ export function useHomeFeed() {
     const sort = ref<HomeTutorialSort>('RECOMMENDED')
 
     const filteredVideos = computed(() => {
-        if (activeCategory.value === 'All') {
+        if (activeCategory.value === '全部') {
             return videos.value
         }
         return videos.value.filter((video) => video.category === activeCategory.value)
