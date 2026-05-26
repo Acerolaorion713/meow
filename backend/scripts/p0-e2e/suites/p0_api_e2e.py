@@ -83,7 +83,10 @@ class P0ApiE2eRunner:
         self._assert(workspace_state["author"]["followed"], "workspace author followed should be true")
 
         self._ok("GET", f"/api/resources/{cover['resourceId']}", token=None)
-        self._ok("POST", f"/api/resources/{cover['resourceId']}/access-url", token=None)
+        cover_access = self._ok("POST", f"/api/resources/{cover['resourceId']}/access-url", token=None)["data"]
+        cover_get = self.session.get(self.base_url + cover_access["url"], timeout=30)
+        self._assert(cover_get.status_code == 200, f"GET access-url failed: {cover_get.status_code} {cover_get.text[:200]}")
+        self._record("GET resource access-url", status=cover_get.status_code, url=cover_access["url"])
         self._ok("GET", f"/api/resources/{avatar['resourceId']}", token=None)
         self._ok("DELETE", f"/api/resources/{avatar['resourceId']}", token=author["token"])
         deleted = self._request("GET", f"/api/resources/{avatar['resourceId']}", token=None)

@@ -16,6 +16,7 @@ import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 
 @Tag("stress")
 @SpringBootTest
@@ -84,6 +85,28 @@ class ResourceStableUrlStressTest : P0ApiLoadTestSupport() {
             val stillReadyData = objectMapper.readTree(stillReady.response.contentAsString)["data"]
             assertThat(stillReadyData["status"].asText()).isEqualTo("READY")
             assertThat(stillReadyData["contentType"].asText()).isEqualTo(uploadCase.contentType)
+
+            val deleted = perform(delete("/api/resources/${resourceIds.first()}").header("Authorization", token))
+            assertThat(deleted.response.status).isEqualTo(200)
+            assertThat(
+                contentJdbc.queryForObject(
+                    "SELECT status FROM resources WHERE id = ?",
+                    String::class.java,
+                    resourceIds.first(),
+                ),
+            ).isEqualTo("DELETED")
+
+            val recreated = perform(jsonRequest(post("/api/resources/upload-sessions").header("Authorization", token), uploadCase.requestBody()))
+            assertThat(recreated.response.status).isEqualTo(200)
+            val recreatedData = objectMapper.readTree(recreated.response.contentAsString)["data"]
+            assertThat(recreatedData["resourceId"].asLong()).isEqualTo(resourceIds.first())
+            assertThat(
+                contentJdbc.queryForObject(
+                    "SELECT status FROM resources WHERE url = ? AND deleted_at IS NULL",
+                    String::class.java,
+                    recreatedData["url"].asText(),
+                ),
+            ).isEqualTo("CREATED")
         }
     }
 

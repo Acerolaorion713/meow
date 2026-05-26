@@ -195,6 +195,7 @@ interface ResourcesMapper {
           size_bytes = CASE WHEN resources.status = 'CREATED' THEN COALESCE(EXCLUDED.size_bytes, resources.size_bytes) ELSE resources.size_bytes END,
           sha256 = CASE WHEN resources.status = 'CREATED' THEN COALESCE(EXCLUDED.sha256, resources.sha256) ELSE resources.sha256 END,
           visibility = EXCLUDED.visibility,
+          status = CASE WHEN resources.status = 'DELETED' THEN EXCLUDED.status ELSE resources.status END,
           updated_at = CURRENT_TIMESTAMP,
           deleted_at = NULL
             """,
@@ -242,6 +243,7 @@ interface ResourcesMapper {
           size_bytes = CASE WHEN target.status = 'CREATED' THEN COALESCE(source.size_bytes, target.size_bytes) ELSE target.size_bytes END,
           sha256 = CASE WHEN target.status = 'CREATED' THEN COALESCE(source.sha256, target.sha256) ELSE target.sha256 END,
           visibility = source.visibility,
+          status = CASE WHEN target.status = 'DELETED' THEN source.status ELSE target.status END,
           updated_at = CURRENT_TIMESTAMP,
           deleted_at = NULL
         WHEN NOT MATCHED THEN INSERT (
