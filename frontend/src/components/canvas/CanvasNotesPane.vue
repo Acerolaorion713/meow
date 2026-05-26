@@ -35,12 +35,12 @@ watch(content, (next) => {
 
 const renderedHtml = computed(() => renderToHtml(content.value))
 const statusText = computed(() => {
-    if (props.loading) return 'Loading'
-    if (props.saving) return 'Saving'
-    if (props.error) return 'Failed'
-    if (saveState.value === 'dirty') return 'Unsaved'
-    if (saveState.value === 'saved') return 'Saved'
-    return `${String(content.value.length)} chars`
+    if (props.loading) return '\u52a0\u8f7d\u4e2d'
+    if (props.saving) return '\u4fdd\u5b58\u4e2d'
+    if (props.error) return '\u5931\u8d25'
+    if (saveState.value === 'dirty') return '\u672a\u4fdd\u5b58'
+    if (saveState.value === 'saved') return '\u5df2\u4fdd\u5b58'
+    return `${String(content.value.length)} \u5b57`
 })
 
 function save(): void {
@@ -60,11 +60,11 @@ function save(): void {
             <v-btn-toggle v-model="mode" mandatory density="compact" class="canvas-notes__toggle">
                 <v-btn value="edit" size="small">
                     <v-icon icon="mdi-pencil-outline" size="13" />
-                    Edit
+                    &#32534;&#36753;
                 </v-btn>
                 <v-btn value="preview" size="small">
                     <v-icon icon="mdi-eye-outline" size="13" />
-                    Preview
+                    &#39044;&#35272;
                 </v-btn>
             </v-btn-toggle>
             <div class="canvas-notes__status">
@@ -77,7 +77,7 @@ function save(): void {
                     :disabled="loading || saving || saveState !== 'dirty'"
                     @click="save"
                 >
-                    Save
+                    &#20445;&#23384;
                 </v-btn>
             </div>
         </div>

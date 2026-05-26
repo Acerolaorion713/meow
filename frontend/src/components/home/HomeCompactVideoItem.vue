@@ -7,8 +7,8 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
-    openVideo: [id: string]
-    toggleSummary: [id: string]
+    openVideo: [id: string | number]
+    toggleSummary: [id: string | number]
 }>()
 </script>
 
@@ -26,7 +26,7 @@ const emit = defineEmits<{
                 {{ video.title }}
             </div>
             <div class="text-caption meow-muted">
-                {{ video.channel }} • {{ video.publishedAt }}
+                {{ video.channel }} &middot; {{ video.publishedLabel }}
             </div>
             <div class="text-caption meow-muted">{{ video.views }}</div>
             <div class="compact-actions">
@@ -40,7 +40,7 @@ const emit = defineEmits<{
                 </v-btn>
                 <v-btn size="x-small" variant="text" class="compact-action" @click.stop.prevent>
                     <v-icon start icon="mdi-share-variant" />
-                    Share
+                    &#20998;&#20139;
                 </v-btn>
                 <v-btn
                     size="x-small"
@@ -49,7 +49,8 @@ const emit = defineEmits<{
                     @click.stop.prevent="emit('toggleSummary', video.id)"
                 >
                     <v-icon start :icon="expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'" />
-                    {{ expanded ? 'Collapse' : 'Expand' }}
+                    <span v-if="expanded">&#25910;&#36215;</span>
+                    <span v-else>&#23637;&#24320;</span>
                 </v-btn>
             </div>
             <v-expand-transition>

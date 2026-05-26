@@ -57,13 +57,13 @@ function submitReply(): void {
         </v-alert>
 
         <div class="canvas-comments__header">
-            <span>{{ total }} Comments</span>
-            <v-chip size="x-small" class="canvas-comments__sort">Top</v-chip>
+            <span>{{ total }} &#26465;&#35780;&#35770;</span>
+            <v-chip size="x-small" class="canvas-comments__sort">&#28909;&#38376;</v-chip>
         </div>
 
         <div class="canvas-comments__list">
-            <div v-if="loading" class="canvas-comments__state">Loading comments</div>
-            <div v-else-if="items.length === 0" class="canvas-comments__state">No comments yet</div>
+            <div v-if="loading" class="canvas-comments__state">&#27491;&#22312;&#21152;&#36733;&#35780;&#35770;</div>
+            <div v-else-if="items.length === 0" class="canvas-comments__state">&#26242;&#26080;&#35780;&#35770;</div>
 
             <template v-else>
                 <div v-for="comment in items" :key="comment.id" class="canvas-comments__thread">
@@ -76,8 +76,8 @@ function submitReply(): void {
                             </p>
                             <p class="canvas-comments__text">{{ comment.content }}</p>
                             <div class="canvas-comments__actions">
-                                <span>{{ comment.likeCount }} likes</span>
-                                <button type="button" @click="replyingTo = comment">Reply</button>
+                                <span>{{ comment.likeCount }} &#20010;&#36190;</span>
+                                <button type="button" @click="replyingTo = comment">&#22238;&#22797;</button>
                             </div>
                         </div>
                     </div>
@@ -96,8 +96,8 @@ function submitReply(): void {
                                 </p>
                                 <p class="canvas-comments__text">{{ reply.content }}</p>
                                 <div class="canvas-comments__actions">
-                                    <span>{{ reply.likeCount }} likes</span>
-                                    <button type="button" @click="replyingTo = reply">Reply</button>
+                                    <span>{{ reply.likeCount }} &#20010;&#36190;</span>
+                                    <button type="button" @click="replyingTo = reply">&#22238;&#22797;</button>
                                 </div>
                             </div>
                         </div>
@@ -111,11 +111,11 @@ function submitReply(): void {
                             v-model="replyDraft"
                             class="canvas-comments__input"
                             type="text"
-                            :placeholder="`Reply to ${replyingTo.author.nickname}`"
+                            :placeholder="`\u56de\u590d ${replyingTo.author.nickname}`"
                             @keyup.enter="submitReply"
                         />
-                        <v-btn size="x-small" variant="tonal" :loading="posting" @click="submitReply">Send</v-btn>
-                        <v-btn size="x-small" variant="text" @click="replyingTo = null">Cancel</v-btn>
+                        <v-btn size="x-small" variant="tonal" :loading="posting" @click="submitReply">&#21457;&#36865;</v-btn>
+                        <v-btn size="x-small" variant="text" @click="replyingTo = null">&#21462;&#28040;</v-btn>
                     </div>
                 </div>
             </template>
@@ -127,10 +127,10 @@ function submitReply(): void {
                 v-model="draft"
                 class="canvas-comments__input"
                 type="text"
-                placeholder="Add a comment..."
+                placeholder="&#28155;&#21152;&#35780;&#35770;..."
                 @keyup.enter="submitRoot"
             />
-            <v-btn size="x-small" variant="tonal" :loading="posting" @click="submitRoot">Send</v-btn>
+            <v-btn size="x-small" variant="tonal" :loading="posting" @click="submitRoot">&#21457;&#36865;</v-btn>
         </div>
     </div>
 </template>

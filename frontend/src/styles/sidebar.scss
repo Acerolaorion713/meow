@@ -1,27 +1,66 @@
+.app-sidebar {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+    padding: 12px 12px 16px;
+}
+
+.sidebar-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
 .sidebar-item {
+    min-height: 42px !important;
+    border-radius: 14px !important;
     background-color: transparent !important;
-    transition: all 0.2s ease-in-out;
-    margin-bottom: 4px !important;
+    color: rgba(var(--v-theme-on-surface), 0.78) !important;
+    transition:
+        background-color 0.18s ease,
+        color 0.18s ease;
 
     &:hover {
-        background-color: color-mix(in srgb, var(--v-theme-primary), transparent 92%) !important;
+        background-color: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 5%, transparent) !important;
+        color: rgb(var(--v-theme-on-surface)) !important;
     }
 
     &.v-list-item--active {
-        background-color: color-mix(in srgb, var(--v-theme-primary), transparent 88%) !important;
+        background-color: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 6%, transparent) !important;
+        color: rgb(var(--v-theme-on-surface)) !important;
 
         .v-list-item__prepend > .v-icon,
         .v-list-item-title {
-            color: rgb(var(--v-theme-primary)) !important;
-            font-weight: 600;
+            color: rgb(var(--v-theme-on-surface)) !important;
+            font-weight: 800;
         }
     }
 }
 
 .sidebar-list .v-list-item-title {
-    font-size: 0.85rem;
+    font-size: 0.9rem;
+    font-weight: 800;
 }
 
 .sidebar-list .v-icon {
-    font-size: 20px;
+    font-size: 21px;
+}
+
+.sidebar-footer {
+    margin-top: auto;
+    padding: 18px 8px 0;
+    color: rgba(var(--v-theme-on-surface), 0.54);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.sidebar-footer-links {
+    margin-bottom: 10px;
+    cursor: default;
+}
+
+.sidebar-copyright {
+    margin-top: 16px;
+    color: rgba(var(--v-theme-on-surface), 0.36);
 }

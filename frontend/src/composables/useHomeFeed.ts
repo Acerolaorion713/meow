@@ -1,179 +1,190 @@
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { getContinueLearning, getHomeCommunities, getHomeTutorials } from '@/api/home/homeRepository'
+import { useAuthStore } from '@/stores/auth'
+import { isMockEnabled } from '@/utils/env'
+import type {
+    ContinueLearningViewModel,
+    HomeCommunityViewModel,
+    HomeTutorialSort,
+    HomeTutorialViewModel,
+} from '@/types/home'
 
 export type HomeViewMode = 'card' | 'compact'
-
-export interface HomeVideo {
-    id: string
-    title: string
-    summary: string
-    thumbnail: string
-    duration: string
-    channel: string
-    channelAvatar: string
-    views: string
-    likes: string
-    comments: string
-    publishedAt: string
-    category: string
-}
-
-export interface HomeCommunity {
-    id: string
-    name: string
-    members?: string
-    growth?: string
-    tone: string
-}
+export type HomeVideo = HomeTutorialViewModel
+export type ContinueLearning = ContinueLearningViewModel
+export type HomeCommunity = HomeCommunityViewModel
 
 const tags = [
-    'All',
-    'Tutorials',
-    'Programming',
-    'Baking',
-    'Design',
-    'Woodworking',
-    'Music',
-    'Live',
-    'Recently Uploaded',
-]
-
-const videos: HomeVideo[] = [
-    {
-        id: 'v1',
-        title: 'Full Stack React & Node.js Tutorial for Beginners',
-        summary:
-            'Learn how to build a full-stack app from scratch using React, Node.js, and MongoDB. This tutorial walks through setup, APIs, and deployment.',
-        thumbnail: 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=1200&q=80',
-        duration: '45:20',
-        channel: 'CodeMaster',
-        channelAvatar: 'https://i.pravatar.cc/150?img=15',
-        views: '1.2M views',
-        likes: '4.2K',
-        comments: '342',
-        publishedAt: '2 months ago',
-        category: 'Programming',
-    },
-    {
-        id: 'v2',
-        title: 'Mastering UI/UX Design in Figma: Complete Guide',
-        summary:
-            'A complete guide to building a consistent design system in Figma with components, tokens, and handoff tips.',
-        thumbnail: 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?w=1200&q=80',
-        duration: '32:15',
-        channel: 'DesignPro',
-        channelAvatar: 'https://i.pravatar.cc/150?img=32',
-        views: '850K views',
-        likes: '869',
-        comments: '189',
-        publishedAt: '1 week ago',
-        category: 'Design',
-    },
-    {
-        id: 'v3',
-        title: 'How to Bake the Perfect Chocolate Cake',
-        summary:
-            'From ingredients to frosting, bake a moist chocolate cake with pro tips for texture and flavor.',
-        thumbnail: 'https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?w=1200&q=80',
-        duration: '18:40',
-        channel: 'Sweet Kitchen',
-        channelAvatar: 'https://i.pravatar.cc/150?img=48',
-        views: '2.5M views',
-        likes: '713',
-        comments: '132',
-        publishedAt: '5 months ago',
-        category: 'Baking',
-    },
-    {
-        id: 'v4',
-        title: 'Advanced Video Editing in Premiere Pro',
-        summary:
-            'Advanced editing techniques covering color grading, motion graphics, and efficient timeline workflows.',
-        thumbnail: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=1200&q=80',
-        duration: '25:10',
-        channel: 'CineTools',
-        channelAvatar: 'https://i.pravatar.cc/150?img=12',
-        views: '420K views',
-        likes: '639',
-        comments: '33',
-        publishedAt: '3 weeks ago',
-        category: 'Tutorials',
-    },
-    {
-        id: 'v5',
-        title: 'DIY Woodworking: Build a Coffee Table',
-        summary:
-            'Measure, cut, and finish a modern coffee table with beginner-friendly tools and joinery tips.',
-        thumbnail: 'https://images.unsplash.com/photo-1505852679233-d9fd70aff56d?w=1200&q=80',
-        duration: '40:12',
-        channel: 'WoodWorks',
-        channelAvatar: 'https://i.pravatar.cc/150?img=24',
-        views: '640K views',
-        likes: '486',
-        comments: '58',
-        publishedAt: '3 days ago',
-        category: 'Woodworking',
-    },
-    {
-        id: 'v6',
-        title: 'Music Theory for Beginners',
-        summary:
-            'Understand scales, chords, and rhythm with practical examples you can apply immediately.',
-        thumbnail: 'https://images.unsplash.com/photo-1464375117522-1311d6a5b81f?w=1200&q=80',
-        duration: '22:30',
-        channel: 'Harmony Lab',
-        channelAvatar: 'https://i.pravatar.cc/150?img=40',
-        views: '300K views',
-        likes: '300',
-        comments: '27',
-        publishedAt: '6 days ago',
-        category: 'Music',
-    },
-]
-
-const followedCommunities: HomeCommunity[] = [
-    { id: 'r/reactjs', name: 'r/reactjs', members: '345K members', tone: 'primary' },
-    { id: 'r/webdev', name: 'r/webdev', members: '1.2M members', tone: 'secondary' },
-    { id: 'r/ui_design', name: 'r/UI_Design', members: '89K members', tone: 'info' },
-]
-
-const trendingCommunities: HomeCommunity[] = [
-    { id: 'r/baking', name: 'r/baking', growth: '+12% this week', tone: 'warning' },
-    { id: 'r/woodworking', name: 'r/woodworking', growth: '+5% this week', tone: 'amber' },
+    '全部',
+    '教程',
+    '编程',
+    '烘焙',
+    '设计',
+    '木工',
+    '音乐',
+    '直播',
+    '最近上传',
 ]
 
 export function useHomeFeed() {
+    const route = useRoute()
+    const authStore = useAuthStore()
+    const useMock = isMockEnabled()
     const viewMode = ref<HomeViewMode>('card')
-    const activeCategory = ref('All')
+    const activeCategory = ref('全部')
     const expandedSummaries = ref<Record<string, boolean>>({})
+    const videos = ref<HomeVideo[]>([])
+    const isLoading = ref(false)
+    const errorMessage = ref<string | null>(null)
+    const continueLearning = ref<ContinueLearningViewModel | null>(null)
+    const continueLearningLoading = ref(false)
+    const continueLearningError = ref<string | null>(null)
+    const followedCommunities = ref<HomeCommunityViewModel[]>([])
+    const trendingCommunities = ref<HomeCommunityViewModel[]>([])
+    const communitiesLoading = ref(false)
+    const communitiesError = ref<string | null>(null)
+    const page = ref(1)
+    const size = ref(20)
+    const total = ref(0)
+    const hasNext = ref(false)
+    const keyword = ref(typeof route.query.q === 'string' ? route.query.q : '')
+    const sort = ref<HomeTutorialSort>('RECOMMENDED')
 
     const filteredVideos = computed(() => {
-        if (activeCategory.value === 'All') {
-            return videos
+        if (activeCategory.value === '全部') {
+            return videos.value
         }
-        return videos.filter((video) => video.category === activeCategory.value)
+        return videos.value.filter((video) => video.category === activeCategory.value)
     })
 
-    const continueWatchingVideo = computed(() => videos[1] ?? videos[0] ?? null)
+    const continueWatchingVideo = computed(() => continueLearning.value)
 
-    function toggleSummary(id: string): void {
-        expandedSummaries.value = {
-            ...expandedSummaries.value,
-            [id]: !expandedSummaries.value[id],
+    async function loadHomeTutorials(): Promise<void> {
+        isLoading.value = true
+        errorMessage.value = null
+        try {
+            const result = await getHomeTutorials({
+                keyword: keyword.value || undefined,
+                sort: sort.value,
+                page: page.value,
+                size: size.value,
+            })
+            videos.value = result.items
+            page.value = result.page
+            size.value = result.size
+            total.value = result.total
+            hasNext.value = result.hasNext
+        } catch (error) {
+            videos.value = []
+            total.value = 0
+            hasNext.value = false
+            errorMessage.value = error instanceof Error ? error.message : 'Failed to load tutorials'
+        } finally {
+            isLoading.value = false
         }
     }
 
-    function isSummaryOpen(id: string): boolean {
-        return Boolean(expandedSummaries.value[id])
+    async function loadContinueLearning(): Promise<void> {
+        if (!authStore.isAuthenticated && !useMock) {
+            continueLearning.value = null
+            continueLearningError.value = null
+            continueLearningLoading.value = false
+            return
+        }
+
+        continueLearningLoading.value = true
+        continueLearningError.value = null
+        try {
+            continueLearning.value = await getContinueLearning()
+        } catch (error) {
+            continueLearning.value = null
+            continueLearningError.value = error instanceof Error ? error.message : 'Failed to load continue learning'
+        } finally {
+            continueLearningLoading.value = false
+        }
     }
+
+    async function loadHomeCommunities(): Promise<void> {
+        communitiesLoading.value = true
+        communitiesError.value = null
+        try {
+            const result = await getHomeCommunities()
+            followedCommunities.value = result.followedCommunities
+            trendingCommunities.value = result.trendingCommunities
+        } catch (error) {
+            followedCommunities.value = []
+            trendingCommunities.value = []
+            communitiesError.value = error instanceof Error ? error.message : 'Failed to load communities'
+        } finally {
+            communitiesLoading.value = false
+        }
+    }
+
+    async function reloadHome(): Promise<void> {
+        await Promise.all([loadHomeTutorials(), loadHomeCommunities(), loadContinueLearning()])
+    }
+
+    function toggleSummary(id: string | number): void {
+        const key = String(id)
+        expandedSummaries.value = {
+            ...expandedSummaries.value,
+            [key]: !expandedSummaries.value[key],
+        }
+    }
+
+    function isSummaryOpen(id: string | number): boolean {
+        return Boolean(expandedSummaries.value[String(id)])
+    }
+
+    watch(
+        () => route.query.q,
+        (value) => {
+            keyword.value = typeof value === 'string' ? value : ''
+            page.value = 1
+            void loadHomeTutorials()
+        },
+    )
+
+    watch(
+        () => authStore.isAuthenticated,
+        () => {
+            void loadContinueLearning()
+        },
+    )
+
+    onMounted(() => {
+        void loadHomeTutorials()
+        void loadHomeCommunities()
+        void loadContinueLearning()
+    })
 
     return {
         viewMode,
         tags,
         activeCategory,
+        videos,
         filteredVideos,
         continueWatchingVideo,
+        continueLearning,
+        isLoading,
+        errorMessage,
+        continueLearningLoading,
+        continueLearningError,
+        communitiesLoading,
+        communitiesError,
+        page,
+        size,
+        total,
+        hasNext,
+        keyword,
+        sort,
         followedCommunities,
         trendingCommunities,
+        loadHomeTutorials,
+        loadContinueLearning,
+        loadHomeCommunities,
+        reloadHome,
         toggleSummary,
         isSummaryOpen,
     }

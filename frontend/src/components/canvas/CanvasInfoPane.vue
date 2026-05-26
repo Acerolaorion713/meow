@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { CanvasAuthorSummary, CanvasTutorialSummary, CanvasViewerState } from '@/types/canvas'
+import { formatCount, formatDate } from '@/utils/format'
 
 defineProps<{
     tutorial: CanvasTutorialSummary | null
@@ -12,16 +13,6 @@ const emit = defineEmits<{
     toggleFavorite: []
     toggleSubscribe: []
 }>()
-
-function formatCount(value = 0): string {
-    if (value >= 10000) return `${(value / 10000).toFixed(value >= 100000 ? 0 : 1)}万`
-    return String(value)
-}
-
-function formatDate(value?: string): string {
-    if (!value) return ''
-    return new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(value))
-}
 </script>
 
 <template>
@@ -38,18 +29,25 @@ function formatDate(value?: string): string {
                         <span>{{ author.nickname }}</span>
                         <v-icon icon="mdi-check-circle" size="14" color="primary" />
                     </div>
-                    <p>{{ formatCount(author.subscriberCount) }} subscribers</p>
+                    <p>{{ formatCount(author.subscriberCount) }} &#20301;&#35746;&#38405;&#32773;</p>
                 </div>
 
-                <v-btn class="canvas-info__subscribe" variant="flat" size="small" rounded="pill" @click="emit('toggleSubscribe')">
-                    {{ author.subscribed || viewerState?.subscribed ? 'Subscribed' : 'Subscribe' }}
+                <v-btn
+                    class="canvas-info__subscribe"
+                    variant="flat"
+                    size="small"
+                    rounded="pill"
+                    @click="emit('toggleSubscribe')"
+                >
+                    <span v-if="author.subscribed || viewerState?.subscribed">&#24050;&#35746;&#38405;</span>
+                    <span v-else>&#35746;&#38405;</span>
                 </v-btn>
             </div>
 
             <h1 class="canvas-info__title">{{ tutorial.title }}</h1>
             <p class="canvas-info__meta">
-                {{ formatCount(tutorial.stats.viewCount) }} views
-                <span v-if="tutorial.publishedAt"> · {{ formatDate(tutorial.publishedAt) }}</span>
+                {{ formatCount(tutorial.stats.viewCount) }} &#27425;&#35266;&#30475;
+                <span v-if="tutorial.publishedAt"> &middot; {{ formatDate(tutorial.publishedAt) }}</span>
             </p>
 
             <div class="canvas-info__actions">
@@ -89,7 +87,7 @@ function formatDate(value?: string): string {
             <p v-if="author.bio" class="canvas-info__description canvas-info__description--bio">{{ author.bio }}</p>
         </template>
 
-        <div v-else class="canvas-info__state">Loading video information</div>
+        <div v-else class="canvas-info__state">&#27491;&#22312;&#21152;&#36733;&#35270;&#39057;&#20449;&#24687;</div>
     </div>
 </template>
 

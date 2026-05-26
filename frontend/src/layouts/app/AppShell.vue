@@ -27,7 +27,7 @@ function toggleDrawer(): void {
             <v-navigation-drawer
                 v-model="drawer"
                 :temporary="mdAndDown"
-                width="228"
+                width="272"
                 class="meow-surface"
             >
                 <AppSidebar />
