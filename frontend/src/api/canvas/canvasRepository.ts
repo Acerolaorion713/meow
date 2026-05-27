@@ -1,31 +1,10 @@
-import {
-    createMockCanvasComment,
-    followMockCanvasAuthor,
-    getMockCanvasComments,
-    getMockCanvasMyNote,
-    getMockCanvasWorkspace,
-    likeMockCanvasTutorial,
-    reportMockCanvasProgress,
-    saveMockCanvasMyNote,
-    saveMockCanvasTutorial,
-    unfollowMockCanvasAuthor,
-    unlikeMockCanvasTutorial,
-    unsaveMockCanvasTutorial,
-} from '@/api/canvas/canvasMockApi'
-import {
-    createCanvasComment as createRemoteCanvasComment,
-    followCanvasAuthor as followRemoteCanvasAuthor,
-    getCanvasComments as getRemoteCanvasComments,
-    getCanvasMyNote as getRemoteCanvasMyNote,
-    getCanvasWorkspace as getRemoteCanvasWorkspace,
-    likeCanvasTutorial as likeRemoteCanvasTutorial,
-    reportCanvasProgress as reportRemoteCanvasProgress,
-    saveCanvasMyNote as saveRemoteCanvasMyNote,
-    saveCanvasTutorial as saveRemoteCanvasTutorial,
-    unfollowCanvasAuthor as unfollowRemoteCanvasAuthor,
-    unlikeCanvasTutorial as unlikeRemoteCanvasTutorial,
-    unsaveCanvasTutorial as unsaveRemoteCanvasTutorial,
-} from '@/api/canvas/canvasApi'
+import { getMockCanvasMyNote, saveMockCanvasMyNote } from '@/api/canvas/canvasMockApi'
+import { getCanvasMyNote as getRemoteCanvasMyNote, saveCanvasMyNote as saveRemoteCanvasMyNote } from '@/api/canvas/canvasApi'
+import { commentsApi } from '@/api/commentsApi'
+import { shouldUseRealApi } from '@/api/env'
+import { interactionApi } from '@/api/interactionApi'
+import { progressApi } from '@/api/progressApi'
+import { workspaceApi } from '@/api/workspaceApi'
 import type {
     CanvasCommentItem,
     CanvasCommentPage,
@@ -34,13 +13,8 @@ import type {
     CanvasProgressDTO,
     CanvasWorkspaceViewModel,
 } from '@/types/canvas'
-import { isMockEnabled } from '@/utils/env'
-
-const useMock = isMockEnabled()
-
 export async function getCanvasWorkspace(tutorialId: string | number): Promise<CanvasWorkspaceViewModel> {
-    if (useMock) return getMockCanvasWorkspace(tutorialId)
-    return getRemoteCanvasWorkspace(tutorialId)
+    return workspaceApi.getWorkspace(tutorialId)
 }
 
 export async function reportCanvasProgress(
@@ -51,8 +25,11 @@ export async function reportCanvasProgress(
         currentStepIndex?: number | null
     },
 ): Promise<CanvasProgressDTO> {
-    if (useMock) return reportMockCanvasProgress(tutorialId, input)
-    return reportRemoteCanvasProgress(tutorialId, input)
+    return progressApi.updateProgress(tutorialId, {
+        lastPositionMs: input.lastPositionMs,
+        progressPercent: input.progressPercent,
+        currentStepIndex: input.currentStepIndex ?? null,
+    })
 }
 
 export async function getCanvasComments(
@@ -60,62 +37,54 @@ export async function getCanvasComments(
     page = 1,
     size = 20,
 ): Promise<CanvasCommentPage> {
-    if (useMock) return getMockCanvasComments(tutorialId, page, size)
-    return getRemoteCanvasComments(tutorialId, page, size)
+    return commentsApi.getComments(tutorialId, page, size)
 }
 
 export function createCanvasComment(
     tutorialId: string | number,
     input: { content: string; parentId?: string | number | null; rootId?: string | number | null },
 ): Promise<CanvasCommentItem> {
-    if (useMock) return createMockCanvasComment(tutorialId, input)
-    return createRemoteCanvasComment(tutorialId, input)
+    return commentsApi.createComment(tutorialId, input)
 }
 
 export function likeCanvasTutorial(
     tutorialId: string | number,
 ): Promise<{ tutorialId: string | number; liked: true; likeCount: number }> {
-    if (useMock) return likeMockCanvasTutorial(tutorialId)
-    return likeRemoteCanvasTutorial(tutorialId)
+    return interactionApi.setTutorialLike(tutorialId, true) as Promise<{ tutorialId: string | number; liked: true; likeCount: number }>
 }
 
 export function unlikeCanvasTutorial(
     tutorialId: string | number,
 ): Promise<{ tutorialId: string | number; liked: false; likeCount: number }> {
-    if (useMock) return unlikeMockCanvasTutorial(tutorialId)
-    return unlikeRemoteCanvasTutorial(tutorialId)
+    return interactionApi.setTutorialLike(tutorialId, false) as Promise<{ tutorialId: string | number; liked: false; likeCount: number }>
 }
 
 export function saveCanvasTutorial(
     tutorialId: string | number,
 ): Promise<{ tutorialId: string | number; saved: true; saveCount: number }> {
-    if (useMock) return saveMockCanvasTutorial(tutorialId)
-    return saveRemoteCanvasTutorial(tutorialId)
+    return interactionApi.setTutorialSave(tutorialId, true) as Promise<{ tutorialId: string | number; saved: true; saveCount: number }>
 }
 
 export function unsaveCanvasTutorial(
     tutorialId: string | number,
 ): Promise<{ tutorialId: string | number; saved: false; saveCount: number }> {
-    if (useMock) return unsaveMockCanvasTutorial(tutorialId)
-    return unsaveRemoteCanvasTutorial(tutorialId)
+    return interactionApi.setTutorialSave(tutorialId, false) as Promise<{ tutorialId: string | number; saved: false; saveCount: number }>
 }
 
 export function followCanvasAuthor(
     userId: string | number,
 ): Promise<{ userId: string | number; followed: true; followerCount: number }> {
-    if (useMock) return followMockCanvasAuthor(userId)
-    return followRemoteCanvasAuthor(userId)
+    return interactionApi.setUserFollow(userId, true) as Promise<{ userId: string | number; followed: true; followerCount: number }>
 }
 
 export function unfollowCanvasAuthor(
     userId: string | number,
 ): Promise<{ userId: string | number; followed: false; followerCount: number }> {
-    if (useMock) return unfollowMockCanvasAuthor(userId)
-    return unfollowRemoteCanvasAuthor(userId)
+    return interactionApi.setUserFollow(userId, false) as Promise<{ userId: string | number; followed: false; followerCount: number }>
 }
 
 export function getCanvasMyNote(tutorialId: string | number): Promise<CanvasNote | null> {
-    if (useMock) return getMockCanvasMyNote(tutorialId)
+    if (!shouldUseRealApi('notes')) return getMockCanvasMyNote(tutorialId)
     return getRemoteCanvasMyNote(tutorialId)
 }
 
@@ -123,7 +92,7 @@ export function saveCanvasMyNote(
     tutorialId: string | number,
     input: { content: string; contentType: CanvasNoteContentType },
 ): Promise<CanvasNote> {
-    if (useMock) return saveMockCanvasMyNote(tutorialId, input)
+    if (!shouldUseRealApi('notes')) return saveMockCanvasMyNote(tutorialId, input)
     return saveRemoteCanvasMyNote(tutorialId, input)
 }
 
