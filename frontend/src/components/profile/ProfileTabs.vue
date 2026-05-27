@@ -9,7 +9,7 @@ const emit = defineEmits<{
     'update:activeTab': [value: ProfileTab]
 }>()
 
-const tabs: Array<{ value: ProfileTab; title: string; icon: string }> = [
+const tabs: { value: ProfileTab; title: string; icon: string }[] = [
     { value: 'learning', title: '\u6211\u7684\u5b66\u4e60', icon: 'mdi-book-open-page-variant-outline' },
     { value: 'notes', title: '\u6211\u7684\u7b14\u8bb0', icon: 'mdi-note-text-outline' },
     { value: 'favorites', title: '\u6211\u7684\u6536\u85cf', icon: 'mdi-heart-outline' },

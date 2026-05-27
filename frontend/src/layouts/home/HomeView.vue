@@ -24,7 +24,7 @@ const {
 } = useHomeFeed()
 
 function openVideo(id: string | number): void {
-    void router.push(`/canvas/${id}`)
+    void router.push(`/canvas/${String(id)}`)
 }
 </script>
 
