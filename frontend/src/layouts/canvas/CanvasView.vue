@@ -27,7 +27,7 @@ function toggleDrawer(): void {
 }
 
 const route = useRoute()
-const tutorialId = computed(() => (route.params.id as string | undefined) ?? 'rag-course-intro')
+const tutorialId = computed(() => (route.params.id as string | undefined) ?? '101')
 const { canvasStore } = useCanvasWorkspace(tutorialId)
 const {
     activePage,

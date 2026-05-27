@@ -1,10 +1,12 @@
 import { ref, watch } from 'vue'
+import { useCanvasStore } from '@/stores/canvasStore'
 import { usePlayerStore } from '@/stores/player'
 import { useTutorialPlayerStore } from '@/stores/tutorialPlayer'
 import { findStepByTimeMs } from '@/utils/time'
 
 export function useTutorialPlaybackSync() {
     const playerStore = usePlayerStore()
+    const canvasStore = useCanvasStore()
     const tutorialStore = useTutorialPlayerStore()
     const activePage = ref(1)
     const tldrMode = ref(false)
@@ -29,6 +31,11 @@ export function useTutorialPlaybackSync() {
     function setActivePage(page: number): void {
         activePage.value = page
         tutorialStore.currentStepIndex = page - 1
+        void canvasStore.reportProgress({
+            lastPositionMs: playerStore.currentTimeMs,
+            progressPercent: playerStore.durationMs > 0 ? playerStore.currentTimeMs / playerStore.durationMs : 0,
+            currentStepIndex: tutorialStore.currentStepIndex,
+        })
     }
 
     function seekTutorialStep(step: { order: number; timeStartMs: number | null }): void {
