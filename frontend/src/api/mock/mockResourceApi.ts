@@ -1,7 +1,7 @@
 import type { ResourceDTO, UploadResourceInput, UploadSessionDTO } from '@/types/resource'
 
-export async function uploadMockResource(file: File, input: UploadResourceInput): Promise<ResourceDTO> {
-    return {
+export function uploadMockResource(file: File, input: UploadResourceInput): Promise<ResourceDTO> {
+    return Promise.resolve({
         id: Date.now(),
         resourceType: input.resourceType,
         url: URL.createObjectURL(file),
@@ -9,11 +9,11 @@ export async function uploadMockResource(file: File, input: UploadResourceInput)
         sizeBytes: file.size,
         visibility: 'PUBLIC',
         status: 'READY',
-    }
+    })
 }
 
-export async function getMockUploadSession(uploadSessionId: string): Promise<UploadSessionDTO> {
-    return {
+export function getMockUploadSession(uploadSessionId: string): Promise<UploadSessionDTO> {
+    return Promise.resolve({
         uploadSessionId,
         resourceId: null,
         resourceType: 'ATTACHMENT',
@@ -30,5 +30,5 @@ export async function getMockUploadSession(uploadSessionId: string): Promise<Upl
         status: 'CREATED',
         writeTokenExpiresAt: null,
         expiresAt: new Date(Date.now() + 3600000).toISOString(),
-    }
+    })
 }

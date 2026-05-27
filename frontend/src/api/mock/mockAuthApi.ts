@@ -1,6 +1,6 @@
 import type { AuthTokenDTO, CurrentUserDTO, LoginPayload, LoginResponse, RegisterPayload } from '@/types/auth'
 
-const USERS_URL = '/mock/users.json'
+const USERS_URL = '/mock/data/auth/users.json'
 
 async function loadUsers(): Promise<CurrentUserDTO[]> {
     const response = await fetch(USERS_URL)
@@ -25,19 +25,22 @@ export async function loginMockApi(payload: LoginPayload): Promise<LoginResponse
     return tokenFor(user)
 }
 
-export async function registerMockApi(payload: RegisterPayload): Promise<void> {
+export function registerMockApi(payload: RegisterPayload): Promise<void> {
     if (!payload.username || !payload.email || !payload.password) throw new Error('Invalid register payload')
+    return Promise.resolve()
 }
 
-export async function logoutMockApi(): Promise<void> {}
+export function logoutMockApi(): Promise<void> {
+    return Promise.resolve()
+}
 
-export async function refreshMockApi(refreshToken: string): Promise<AuthTokenDTO> {
-    return {
+export function refreshMockApi(refreshToken: string): Promise<AuthTokenDTO> {
+    return Promise.resolve({
         accessToken: refreshToken.replace('mock-refresh', 'mock-access'),
         refreshToken,
         tokenType: 'Bearer',
         expiresIn: 3600,
-    }
+    })
 }
 
 export async function getCurrentUserMockApi(): Promise<CurrentUserDTO> {

@@ -15,23 +15,23 @@ function writeState(state: InteractionState): void {
     localStorage.setItem(KEY, JSON.stringify(state))
 }
 
-export async function setMockTutorialLike(tutorialId: string | number, liked: boolean) {
+export function setMockTutorialLike(tutorialId: string | number, liked: boolean) {
     const state = readState()
     state.liked[String(tutorialId)] = liked
     writeState(state)
-    return { tutorialId, liked, likeCount: liked ? 13 : 12 }
+    return Promise.resolve({ tutorialId, liked, likeCount: liked ? 13 : 12 })
 }
 
-export async function setMockTutorialSave(tutorialId: string | number, saved: boolean) {
+export function setMockTutorialSave(tutorialId: string | number, saved: boolean) {
     const state = readState()
     state.saved[String(tutorialId)] = saved
     writeState(state)
-    return { tutorialId, saved, saveCount: saved ? 9 : 8 }
+    return Promise.resolve({ tutorialId, saved, saveCount: saved ? 9 : 8 })
 }
 
-export async function setMockUserFollow(userId: string | number, followed: boolean) {
+export function setMockUserFollow(userId: string | number, followed: boolean) {
     const state = readState()
     state.followed[String(userId)] = followed
     writeState(state)
-    return { userId, followed, followerCount: followed ? 57 : 56 }
+    return Promise.resolve({ userId, followed, followerCount: followed ? 57 : 56 })
 }

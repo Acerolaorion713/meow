@@ -2,7 +2,7 @@ import type { ProgressDTO, UpdateProgressRequest } from '@/types/progress'
 
 const KEY = 'meow-mock-progress'
 
-export async function patchMockProgress(
+export function patchMockProgress(
     tutorialId: string | number,
     payload: UpdateProgressRequest,
 ): Promise<ProgressDTO> {
@@ -17,5 +17,5 @@ export async function patchMockProgress(
     }
     map[String(tutorialId)] = dto
     localStorage.setItem(KEY, JSON.stringify(map))
-    return dto
+    return Promise.resolve(dto)
 }

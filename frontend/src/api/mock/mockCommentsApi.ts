@@ -2,11 +2,9 @@ import { adaptCanvasCommentPage } from '@/api/canvas/canvasAdapter'
 import type { CanvasCommentDTO, CanvasCommentItem, CanvasCommentPage } from '@/types/canvas'
 
 async function loadComments(tutorialId: string | number): Promise<CanvasCommentDTO[]> {
-    const response = await fetch(`/mock/comments-${encodeURIComponent(String(tutorialId))}.json`)
+    const response = await fetch(`/mock/data/comments/tutorial-${encodeURIComponent(String(tutorialId))}.comments.json`)
     if (response.ok) return response.json() as Promise<CanvasCommentDTO[]>
-    const fallback = await fetch('/mock/comments-101.json')
-    if (!fallback.ok) return []
-    return fallback.json() as Promise<CanvasCommentDTO[]>
+    return []
 }
 
 export async function getMockComments(
@@ -31,7 +29,7 @@ export async function getMockComments(
     )
 }
 
-export async function createMockComment(
+export function createMockComment(
     tutorialId: string | number,
     input: { content: string; parentId?: string | number | null },
 ): Promise<CanvasCommentItem> {
@@ -44,7 +42,7 @@ export async function createMockComment(
         author: {
             id: 1,
             nickname: 'Alice',
-            avatar: { resourceId: 1, url: '/mock/images/avatar-alice.png' },
+            avatar: { resourceId: 1, url: '/mock/assets/images/avatars/avatar-alice.svg' },
         },
         replies: [],
     }
@@ -54,5 +52,5 @@ export async function createMockComment(
     localStorage.setItem(key, JSON.stringify([dto, ...items]))
     const item = adaptCanvasCommentPage({ items: [dto], page: 1, size: 1, total: 1, hasNext: false }, tutorialId).items[0]
     if (!item) throw new Error('Mock comment response is empty')
-    return item
+    return Promise.resolve(item)
 }
