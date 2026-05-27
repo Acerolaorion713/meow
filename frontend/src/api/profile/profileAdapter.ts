@@ -1,5 +1,7 @@
-import type { ProfileCenterDTO, ProfileCenterViewModel } from '@/types/profile'
-
-export function adaptProfileCenter(dto: ProfileCenterDTO): ProfileCenterViewModel {
-    return dto
-}
+/**
+ * @deprecated
+ * Compatibility layer for legacy page, store, and composable imports.
+ * New code should use src/api/*Api.ts facades.
+ * This file should not choose mock/real mode or read public/mock directly.
+ */
+export { adaptProfileCenter } from '@/api/adapters/profileAdapter'

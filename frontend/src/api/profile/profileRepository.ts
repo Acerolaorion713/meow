@@ -1,12 +1,12 @@
-import { adaptProfileCenter } from '@/api/profile/profileAdapter'
-import { getProfileCenterApi } from '@/api/profile/profileApi'
-import { getProfileCenterMockApi } from '@/api/profile/profileMockApi'
+/**
+ * @deprecated
+ * Compatibility layer for legacy page, store, and composable imports.
+ * New code should use src/api/*Api.ts facades.
+ * This file should not choose mock/real mode or read public/mock directly.
+ */
+import { profileApi } from '@/api/profileApi'
 import type { ProfileCenterViewModel } from '@/types/profile'
-import { isMockEnabled } from '@/utils/env'
-
-const useMock = isMockEnabled()
 
 export async function getProfileCenter(): Promise<ProfileCenterViewModel> {
-    const profile = useMock ? await getProfileCenterMockApi() : await getProfileCenterApi()
-    return adaptProfileCenter(profile)
+    return profileApi.getProfile()
 }

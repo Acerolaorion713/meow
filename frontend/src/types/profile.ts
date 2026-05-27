@@ -80,4 +80,34 @@ export interface ProfileCenterDTO {
     settings: ProfileSettingsDTO
 }
 
+export interface ProfileBackendDTO {
+    user: {
+        id: number | string
+        username: string
+        nickname: string
+        email: string
+        avatarUrl: string | null
+        role: 'USER' | 'ADMIN'
+        status: 'ACTIVE' | 'DISABLED' | 'LOCKED'
+    }
+    stats: {
+        tutorialCount: number
+        likedCount: number
+        savedCount: number
+        followingCount: number
+        followerCount: number
+    }
+    recentLearning: {
+        tutorialId: number | string
+        title: string
+        cover: HomeResourceRefDTO | null
+        lastPositionMs: number
+        progressPercent: number
+        currentStepIndex: number | null
+        updatedAt: string
+    }[]
+    savedTutorials: ProfileFavoriteDTO[]
+    createdTutorials: ProfileSubmissionDTO[]
+}
+
 export type ProfileCenterViewModel = ProfileCenterDTO
