@@ -1,9 +1,7 @@
 import { adaptContinueLearning, adaptHomeCommunities, adaptHomeTutorialPage } from '@/api/home/homeAdapter'
-import { getContinueLearningApi, getHomeTutorialsApi } from '@/api/home/homeApi'
+import { homeApi } from '@/api/homeApi'
 import {
-    getContinueLearningMockApi,
     getHomeCommunitiesMockApi,
-    getHomeTutorialsMockApi,
 } from '@/api/home/homeMockApi'
 import type {
     HomeCommunitiesViewModel,
@@ -12,19 +10,15 @@ import type {
     HomeTutorialViewModel,
     PageResponse,
 } from '@/types/home'
-import { isMockEnabled } from '@/utils/env'
-
-const useMock = isMockEnabled()
-
 export async function getHomeTutorials(
     query?: HomeTutorialQuery,
 ): Promise<PageResponse<HomeTutorialViewModel>> {
-    const page = useMock ? await getHomeTutorialsMockApi(query) : await getHomeTutorialsApi(query)
+    const page = await homeApi.getTutorials(query)
     return adaptHomeTutorialPage(page)
 }
 
 export async function getContinueLearning(): Promise<ContinueLearningViewModel | null> {
-    const item = useMock ? await getContinueLearningMockApi() : await getContinueLearningApi()
+    const item = await homeApi.getContinueLearning()
     return adaptContinueLearning(item)
 }
 
