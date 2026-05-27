@@ -12,6 +12,7 @@ export interface TutorialManifest {
         poster?: string
     }
     subtitles?: {
+        kind?: 'subtitles' | 'captions'
         label: string
         srclang: string
         src: string
@@ -70,6 +71,7 @@ export const useTutorialPlayerStore = defineStore('tutorialPlayer', {
                     poster: workspace.video.posterUrl ?? undefined,
                 },
                 subtitles: workspace.video.subtitles?.map((subtitle) => ({
+                    kind: subtitle.kind,
                     label: subtitle.label,
                     srclang: subtitle.srclang,
                     src: subtitle.src,

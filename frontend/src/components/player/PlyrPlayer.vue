@@ -5,6 +5,7 @@ import 'plyr/dist/plyr.css'
 import { normalizeMs } from '@/utils/time'
 
 export interface PlayerTrack {
+    kind?: 'subtitles' | 'captions'
     label: string
     srclang: string
     src: string
@@ -317,7 +318,7 @@ defineExpose({
             <track
                 v-for="track in tracks"
                 :key="`${track.srclang}-${track.src}`"
-                kind="captions"
+                :kind="track.kind ?? 'subtitles'"
                 :label="track.label"
                 :srclang="track.srclang"
                 :src="track.src"
