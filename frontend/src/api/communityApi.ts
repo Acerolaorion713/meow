@@ -4,6 +4,8 @@ import {
     followMockCommunity,
     getMockCommunityDetail,
     getMockCommunityDirectory,
+    getMockCommunityTutorials,
+    loadMockCommunityPage,
     unfollowMockCommunity,
 } from '@/api/mock/mockCommunityApi'
 import {
@@ -12,13 +14,20 @@ import {
     getRealCommunityPage,
     unfollowRealCommunity,
 } from '@/api/real/communityRealApi'
-import type { HomeTutorialQuery, HomeTutorialViewModel } from '@/types/home'
+import type { HomeTutorialDTO, HomeTutorialQuery } from '@/types/home'
 import type { PageResponse } from '@/types/api'
 import type { CommunityCategoriesDTO, CommunityDetail } from '@/types/community'
+import type { BackendCommunityDTO } from '@/api/adapters/communityAdapter'
+import { request } from '@/utils/api'
+
+export function getCommunityPageApi(page = 1, size = 20): Promise<PageResponse<BackendCommunityDTO>> {
+    if (!shouldUseRealApi('communities')) return loadMockCommunityPage()
+    return getRealCommunityPage(page, size)
+}
 
 export function getCommunityDirectoryApi(): Promise<CommunityCategoriesDTO> {
     if (!shouldUseRealApi('communities')) return getMockCommunityDirectory()
-    return getRealCommunityPage().then(adaptBackendCommunityDirectory)
+    return getCommunityPageApi().then(adaptBackendCommunityDirectory)
 }
 
 export function getCommunityDetailApi(communityId: string | number): Promise<CommunityDetail> {
@@ -35,9 +44,20 @@ export async function unfollowCommunityApi(communityId: string | number): Promis
 }
 
 export async function getCommunityTutorialsApi(
-    _communityId: string | number,
-    _query: HomeTutorialQuery = {},
-): Promise<PageResponse<HomeTutorialViewModel>> {
-    // Hybrid keeps this mocked/stubbed because the backend endpoint is not ready.
-    return { items: [], page: 1, size: 20, total: 0, hasNext: false }
+    communityId: string | number,
+    query: HomeTutorialQuery = {},
+): Promise<PageResponse<HomeTutorialDTO>> {
+    if (!shouldUseRealApi('communityTutorials')) return getMockCommunityTutorials(communityId, query)
+    return request<PageResponse<HomeTutorialDTO>>(`/api/communities/${String(communityId)}/tutorials`, {
+        params: query,
+    })
+}
+
+export const communityApi = {
+    getCommunities: getCommunityDirectoryApi,
+    getCommunityPage: getCommunityPageApi,
+    getCommunity: getCommunityDetailApi,
+    followCommunity: followCommunityApi,
+    unfollowCommunity: unfollowCommunityApi,
+    getCommunityTutorials: getCommunityTutorialsApi,
 }

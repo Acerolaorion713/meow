@@ -1,3 +1,9 @@
+/**
+ * @deprecated
+ * Compatibility layer for legacy page, store, and composable imports.
+ * New code should use src/api/*Api.ts facades.
+ * This file should not choose mock/real mode or read public/mock directly.
+ */
 import type {
     ContinueLearningDTO,
     ContinueLearningViewModel,
@@ -18,9 +24,9 @@ import {
     formatViewLabel,
 } from '@/utils/format'
 
-const FALLBACK_COVER_URL = '/mock/home/assets/placeholders/cover.png'
-const FALLBACK_AVATAR_URL = '/mock/home/assets/placeholders/avatar.png'
-const FALLBACK_COMMUNITY_URL = '/mock/home/assets/placeholders/community.png'
+const FALLBACK_COVER_URL = '/mock/assets/images/covers/tutorial-101-cover.svg'
+const FALLBACK_AVATAR_URL = '/mock/assets/images/avatars/avatar-alice.svg'
+const FALLBACK_COMMUNITY_URL = '/mock/assets/images/communities/community-ai.svg'
 const COMMUNITY_TONES = ['primary', 'secondary', 'info', 'warning', 'amber']
 
 function communityInitial(name: string): string {
@@ -29,14 +35,14 @@ function communityInitial(name: string): string {
 
 function inferCategory(dto: HomeTutorialDTO): string {
     const text = `${dto.title} ${dto.summary}`.toLowerCase()
-    if (text.includes('figma') || text.includes('design') || text.includes('ui/ux') || text.includes('设计')) return '设计'
-    if (text.includes('bake') || text.includes('cake') || text.includes('kitchen') || text.includes('烘焙')) return '烘焙'
-    if (text.includes('wood') || text.includes('木工')) return '木工'
-    if (text.includes('music') || text.includes('theory') || text.includes('chord') || text.includes('乐理')) return '音乐'
+    if (text.includes('figma') || text.includes('design') || text.includes('ui/ux')) return 'Design'
+    if (text.includes('bake') || text.includes('cake') || text.includes('kitchen')) return 'Baking'
+    if (text.includes('wood')) return 'Woodwork'
+    if (text.includes('music') || text.includes('theory') || text.includes('chord')) return 'Music'
     if (text.includes('react') || text.includes('node') || text.includes('typescript') || text.includes('code')) {
-        return '编程'
+        return 'Code'
     }
-    return '教程'
+    return 'Tutorial'
 }
 
 export function adaptHomeTutorial(dto: HomeTutorialDTO): HomeTutorialViewModel {
@@ -75,9 +81,7 @@ export function adaptHomeTutorial(dto: HomeTutorialDTO): HomeTutorialViewModel {
     }
 }
 
-export function adaptHomeTutorialPage(
-    page: PageResponse<HomeTutorialDTO>,
-): PageResponse<HomeTutorialViewModel> {
+export function adaptHomeTutorialPage(page: PageResponse<HomeTutorialDTO>): PageResponse<HomeTutorialViewModel> {
     return {
         items: page.items.map(adaptHomeTutorial),
         page: page.page,
@@ -102,7 +106,7 @@ export function adaptContinueLearning(dto: ContinueLearningDTO | null): Continue
         progressPercent: dto.progressPercent,
         progressValue: Math.round(Math.min(Math.max(dto.progressPercent, 0), 1) * 100),
         currentStepIndex: dto.currentStepIndex,
-        currentStepLabel: dto.currentStepIndex === null ? null : `第 ${String(dto.currentStepIndex)} 步`,
+        currentStepLabel: dto.currentStepIndex === null ? null : `Step ${String(dto.currentStepIndex)}`,
         updatedAt: dto.updatedAt,
         updatedLabel: formatPublishedLabel(dto.updatedAt),
         authorId: dto.author.id,
@@ -112,7 +116,12 @@ export function adaptContinueLearning(dto: ContinueLearningDTO | null): Continue
 }
 
 export function adaptHomeCommunity(dto: HomeCommunityDTO): HomeCommunityViewModel {
-    const toneIndex = typeof dto.id === 'number' ? dto.id : Math.abs([...String(dto.id)].reduce((sum, char) => sum + char.charCodeAt(0), 0))
+    let toneIndex = typeof dto.id === 'number' ? dto.id : 0
+    if (typeof dto.id !== 'number') {
+        for (let index = 0; index < dto.id.length; index += 1) {
+            toneIndex += dto.id.charCodeAt(index)
+        }
+    }
     return {
         id: dto.id,
         name: dto.name,

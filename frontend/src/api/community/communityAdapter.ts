@@ -1,11 +1,16 @@
+/**
+ * @deprecated
+ * Compatibility layer for legacy page, store, and composable imports.
+ * New code should use src/api/*Api.ts facades.
+ * This file should not choose mock/real mode or read public/mock directly.
+ */
 import { adaptHomeTutorial, adaptHomeTutorialPage } from '@/api/home/homeAdapter'
-import type { HomeTutorialViewModel, PageResponse } from '@/types/home'
+import type { HomeTutorialDTO, HomeTutorialViewModel, PageResponse } from '@/types/home'
 import type {
     CommunityCategoriesDTO,
     CommunityDetail,
     CommunityDirectoryViewModel,
     CommunitySummary,
-    CommunityTutorialDTO,
 } from '@/types/community'
 
 const defaultCommunity: CommunityDetail = {
@@ -41,12 +46,12 @@ export function adaptCommunityDetail(
     }
 }
 
-export function adaptCommunityTutorial(dto: CommunityTutorialDTO): HomeTutorialViewModel {
+export function adaptCommunityTutorial(dto: HomeTutorialDTO): HomeTutorialViewModel {
     return adaptHomeTutorial(dto)
 }
 
 export function adaptCommunityTutorialPage(
-    page: PageResponse<CommunityTutorialDTO>,
+    page: PageResponse<HomeTutorialDTO>,
 ): PageResponse<HomeTutorialViewModel> {
     return adaptHomeTutorialPage(page)
 }

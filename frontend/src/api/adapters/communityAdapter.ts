@@ -41,8 +41,12 @@ function communityId(dto: BackendCommunityDTO): string {
 }
 
 function toneFor(id: string): CommunityTone {
-    const index = [...id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % TONES.length
-    return TONES[index] ?? 'blue'
+    let sum = 0
+    for (let index = 0; index < id.length; index += 1) {
+        sum += id.charCodeAt(index)
+    }
+    const toneIndex = sum % TONES.length
+    return TONES[toneIndex] ?? 'blue'
 }
 
 export function adaptBackendCommunitySummary(dto: BackendCommunityDTO): CommunitySummary {
@@ -60,7 +64,7 @@ export function adaptBackendCommunitySummary(dto: BackendCommunityDTO): Communit
 export function adaptBackendCommunityDirectory(page: PageResponse<BackendCommunityDTO>): CommunityCategoriesDTO {
     const communities = page.items.map(adaptBackendCommunitySummary)
     const category: CommunityCategory = {
-        id: 'tech',
+        id: 'all',
         title: '全部社区',
         icon: 'mdi-view-grid-outline',
         iconColor: 'primary',
@@ -68,7 +72,7 @@ export function adaptBackendCommunityDirectory(page: PageResponse<BackendCommuni
     }
     return {
         defaults: {
-            online: '在线',
+            online: 'Online',
             createdAt: '',
             rules: DEFAULT_RULES,
         },
@@ -80,7 +84,7 @@ export function adaptBackendCommunityDetail(dto: BackendCommunityDTO): Community
     const summary = adaptBackendCommunitySummary(dto)
     return {
         ...summary,
-        online: '在线',
+        online: 'Online',
         createdAt: dto.createdAt ? `Created ${dto.createdAt}` : '',
         rules: DEFAULT_RULES,
     }

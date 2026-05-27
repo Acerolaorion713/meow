@@ -21,7 +21,7 @@ export type CommunityTone =
 import type { HomeTutorialDTO } from '@/types/home'
 
 export interface CommunityCategory {
-    id: Exclude<CommunityCategoryId, 'all'>
+    id: string
     title: string
     icon: string
     iconColor: string
@@ -52,7 +52,7 @@ export interface CommunityCategoriesDTO {
     }
 }
 
-export interface CommunityDirectoryViewModel extends CommunityCategoriesDTO {}
+export type CommunityDirectoryViewModel = CommunityCategoriesDTO
 
 export interface CommunityTutorialDTO extends HomeTutorialDTO {
     communityIds: string[]
