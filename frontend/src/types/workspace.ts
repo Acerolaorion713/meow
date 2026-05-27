@@ -1,6 +1,6 @@
-import type { CanvasWorkspaceDTO } from '@/types/canvas'
+import type { CanvasResourceRefDTO, CanvasViewerStateDTO } from '@/types/canvas'
 
-export type WorkspaceDTO = Partial<CanvasWorkspaceDTO> & {
+export interface WorkspaceDTO {
     tutorial: {
         id: number | string
         title: string
@@ -21,16 +21,18 @@ export type WorkspaceDTO = Partial<CanvasWorkspaceDTO> & {
         id: number | string
         resourceId?: number | string
         status?: string
-        playbackType: 'MP4' | 'HLS' | string
+        playbackType?: string
         playbackUrl?: string | null
         posterUrl?: string | null
         durationMs?: number | null
         tracks?: {
             language?: string
+            srclang?: string
             label?: string | null
             kind?: string
+            src?: string
             url: string
-            format?: 'VTT' | 'SRT' | string
+            format?: string
             default?: boolean
         }[]
     } | null
@@ -43,8 +45,14 @@ export type WorkspaceDTO = Partial<CanvasWorkspaceDTO> & {
         sha256?: string
         updatedAt?: string
     } | null
-    author?: CanvasWorkspaceDTO['author'] | null
-    viewerState?: CanvasWorkspaceDTO['viewerState'] | null
+    author?: {
+        id: number | string
+        nickname: string
+        avatar: CanvasResourceRefDTO | null
+        followerCount?: number | null
+        followed?: boolean | null
+    } | null
+    viewerState?: CanvasViewerStateDTO | null
 }
 
 export interface WorkspaceSourceLoadResult {

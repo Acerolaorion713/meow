@@ -13,7 +13,7 @@ function fieldString(value: unknown): string | undefined {
 }
 
 function toHtmlTrack(track: NonNullable<NonNullable<WorkspaceDTO['video']>['tracks']>[number], index: number): CanvasSubtitleTrack {
-    const kindValue = String(track.kind ?? '')
+    const kindValue = track.kind ?? ''
     const language = fieldString('language' in track ? track.language : track.srclang)
     const url = fieldString('src' in track ? track.src : track.url) ?? ''
     const kind = kindValue === 'CAPTION' || kindValue === 'captions' ? 'captions' : 'subtitles'
@@ -88,17 +88,18 @@ export function adaptWorkspace(dto: WorkspaceDTO, sourceText: string): CanvasWor
             posterUrl: video?.posterUrl ?? dto.tutorial.cover?.url ?? null,
             durationMs: video?.durationMs ?? dto.tutorial.durationMs ?? undefined,
             tracks: tracks.map((track) => {
-                const kindValue = String(track.kind ?? '')
+                const kindValue = track.kind ?? ''
                 const language = fieldString('language' in track ? track.language : track.srclang)
                 const url = fieldString('src' in track ? track.src : track.url) ?? ''
                 return {
-                kind: kindValue === 'CAPTION' ? 'captions' : 'subtitles',
-                label: track.label ?? language ?? 'Subtitle',
-                srclang: language ?? 'und',
-                url,
-                format: track.format === 'SRT' ? 'SRT' : 'VTT',
-                default: track.default ?? false,
-            }}),
+                    kind: kindValue === 'CAPTION' ? 'captions' : 'subtitles',
+                    label: track.label ?? language ?? 'Subtitle',
+                    srclang: language ?? 'und',
+                    url,
+                    format: track.format === 'SRT' ? 'SRT' : 'VTT',
+                    default: track.default ?? false,
+                }
+            }),
             subtitles: playerTracks,
         },
         source: {

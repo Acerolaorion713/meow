@@ -1,4 +1,9 @@
-import { getMockCanvasMyNote, saveMockCanvasMyNote } from '@/api/canvas/canvasMockApi'
+/**
+ * @deprecated
+ * Compatibility layer for legacy page, store, and composable imports.
+ * New code should use src/api/*Api.ts facades.
+ * This file should not choose mock/real mode or read public/mock directly.
+ */
 import { getCanvasMyNote as getRemoteCanvasMyNote, saveCanvasMyNote as saveRemoteCanvasMyNote } from '@/api/canvas/canvasApi'
 import { commentsApi } from '@/api/commentsApi'
 import { shouldUseRealApi } from '@/api/env'
@@ -84,7 +89,7 @@ export function unfollowCanvasAuthor(
 }
 
 export function getCanvasMyNote(tutorialId: string | number): Promise<CanvasNote | null> {
-    if (!shouldUseRealApi('notes')) return getMockCanvasMyNote(tutorialId)
+    if (!shouldUseRealApi('notes')) return getLocalCanvasMyNote(tutorialId)
     return getRemoteCanvasMyNote(tutorialId)
 }
 
@@ -92,7 +97,7 @@ export function saveCanvasMyNote(
     tutorialId: string | number,
     input: { content: string; contentType: CanvasNoteContentType },
 ): Promise<CanvasNote> {
-    if (!shouldUseRealApi('notes')) return saveMockCanvasMyNote(tutorialId, input)
+    if (!shouldUseRealApi('notes')) return saveLocalCanvasMyNote(tutorialId, input)
     return saveRemoteCanvasMyNote(tutorialId, input)
 }
 
@@ -117,4 +122,28 @@ export async function toggleCanvasSubscribe(
 ): Promise<{ subscribed: boolean; subscriberCount: number }> {
     const result = subscribed ? await followCanvasAuthor(authorId) : await unfollowCanvasAuthor(authorId)
     return { subscribed: result.followed, subscriberCount: result.followerCount }
+}
+
+function noteKey(tutorialId: string | number): string {
+    return `meow-mock-note:${String(tutorialId)}`
+}
+
+function getLocalCanvasMyNote(tutorialId: string | number): Promise<CanvasNote | null> {
+    const raw = localStorage.getItem(noteKey(tutorialId))
+    return Promise.resolve(raw ? (JSON.parse(raw) as CanvasNote) : null)
+}
+
+function saveLocalCanvasMyNote(
+    tutorialId: string | number,
+    input: { content: string; contentType: CanvasNoteContentType },
+): Promise<CanvasNote> {
+    const note: CanvasNote = {
+        id: String(tutorialId),
+        tutorialId,
+        content: input.content,
+        contentType: input.contentType,
+        updatedAt: new Date().toISOString(),
+    }
+    localStorage.setItem(noteKey(tutorialId), JSON.stringify(note))
+    return Promise.resolve(note)
 }
