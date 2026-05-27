@@ -17,8 +17,14 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: 'http://localhost:8080',
+        target: 'https://meow.aromatic05.top',
         changeOrigin: true,
+        secure: true,
+      },
+      '/file': {
+        target: 'https://meow.aromatic05.top',
+        changeOrigin: true,
+        secure: true,
       },
     },
   },
