@@ -38,6 +38,6 @@ apiClient.interceptors.response.use(
         if (error?.response?.status === 401) {
             window.dispatchEvent(new CustomEvent('meow:auth-expired'))
         }
-        return Promise.reject(error)
+        return Promise.reject(error instanceof Error ? error : new Error('API request failed'))
     },
 )

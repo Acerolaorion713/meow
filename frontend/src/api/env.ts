@@ -8,6 +8,9 @@ export const API_MODE: ApiMode = normalizeApiMode(import.meta.env.VITE_API_MODE)
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
 
+export const ALLOW_UNIMPLEMENTED_REAL_API =
+    import.meta.env.VITE_ALLOW_UNIMPLEMENTED_REAL_API === 'true'
+
 export type ApiFeature =
     | 'auth'
     | 'currentUser'
@@ -26,6 +29,10 @@ export type ApiFeature =
     | 'profile'
     | 'notes'
     | 'communityTutorials'
+    | 'watchHistory'
+    | 'stepProgress'
+    | 'stepNotes'
+    | 'stepComments'
 
 const REAL_READY_FEATURES = new Set<ApiFeature>([
     'auth',
@@ -53,7 +60,12 @@ export function isRealMode(): boolean {
 }
 
 export function shouldUseRealApi(feature: ApiFeature): boolean {
-    if (API_MODE === 'real') return true
     if (API_MODE === 'mock') return false
-    return REAL_READY_FEATURES.has(feature)
+
+    if (API_MODE === 'hybrid') {
+        return REAL_READY_FEATURES.has(feature)
+    }
+
+    if (REAL_READY_FEATURES.has(feature)) return true
+    return ALLOW_UNIMPLEMENTED_REAL_API
 }

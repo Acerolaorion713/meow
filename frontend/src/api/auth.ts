@@ -15,5 +15,5 @@ export async function logoutApi(refreshToken: string): Promise<null> {
     return null
 }
 
-export const refreshApi = authApi.refresh
-export const getMeApi = authApi.getMe
+export const refreshApi = (refreshToken: string) => authApi.refresh(refreshToken)
+export const getMeApi = () => authApi.getMe()
