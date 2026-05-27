@@ -1,23 +1,10 @@
 import axios, { type AxiosRequestConfig } from 'axios'
-
-export interface ApiResponse<T> {
-    code: number
-    message: string
-    data: T | null
-}
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
-
-const client = axios.create({
-    baseURL: API_BASE_URL,
-    headers: {
-        'Content-Type': 'application/json',
-    },
-})
+import { apiClient } from '@/api/client'
+import type { ApiResponse } from '@/types/api'
 
 export async function request<T>(path: string, config: AxiosRequestConfig = {}): Promise<T> {
     try {
-        const response = await client.request<ApiResponse<T>>({
+        const response = await apiClient.request<ApiResponse<T>>({
             url: path,
             ...config,
         })
@@ -47,7 +34,7 @@ export async function request<T>(path: string, config: AxiosRequestConfig = {}):
 
 export async function requestNullable<T>(path: string, config: AxiosRequestConfig = {}): Promise<T | null> {
     try {
-        const response = await client.request<ApiResponse<T>>({
+        const response = await apiClient.request<ApiResponse<T>>({
             url: path,
             ...config,
         })
