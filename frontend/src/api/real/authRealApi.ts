@@ -5,6 +5,7 @@ export function loginRealApi(payload: LoginPayload): Promise<LoginResponse> {
     return request<LoginResponse>('/api/auth/login', {
         method: 'POST',
         data: payload,
+        skipAuth: true,
     })
 }
 
@@ -12,6 +13,7 @@ export function registerRealApi(payload: RegisterPayload): Promise<void> {
     return requestVoid('/api/auth/register', {
         method: 'POST',
         data: payload,
+        skipAuth: true,
     })
 }
 
@@ -26,6 +28,7 @@ export function refreshRealApi(refreshToken: string): Promise<AuthTokenDTO> {
     return request<AuthTokenDTO>('/api/auth/refresh', {
         method: 'POST',
         data: { refreshToken },
+        skipAuth: true,
     })
 }
 
