@@ -10,6 +10,8 @@ export interface UserProfile {
     createdAt: string
 }
 
+export type CurrentUserDTO = UserProfile
+
 export interface LoginResponse {
     accessToken: string
     refreshToken: string
@@ -18,17 +20,23 @@ export interface LoginResponse {
     user: UserProfile
 }
 
-export interface RegisterPayload {
+export type AuthTokenDTO = Omit<LoginResponse, 'user'>
+
+export interface RegisterRequest {
     username: string
     nickname: string
     email: string
     password: string
 }
 
-export interface LoginPayload {
+export type RegisterPayload = RegisterRequest
+
+export interface LoginRequest {
     account: string
     password: string
 }
+
+export type LoginPayload = LoginRequest
 
 export interface AuthState {
     accessToken: string
