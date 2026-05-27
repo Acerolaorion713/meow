@@ -7,7 +7,7 @@ import {
     getCommunityDetailApi,
     getCommunityDirectoryApi,
     getCommunityTutorialsApi,
-} from '@/api/community/communityApi'
+} from '@/api/communityApi'
 import {
     getCommunityCategoriesMockApi,
     getCommunityTutorialsMockApi,
@@ -45,5 +45,7 @@ export async function getCommunityTutorials(
     const page = useMock
         ? await getCommunityTutorialsMockApi(communityId, query)
         : await getCommunityTutorialsApi(communityId, query)
-    return adaptCommunityTutorialPage(page)
+    return 'items' in page && page.items.length > 0 && page.items[0] && 'thumbnailUrl' in page.items[0]
+        ? page as PageResponse<HomeTutorialViewModel>
+        : adaptCommunityTutorialPage(page as never)
 }
