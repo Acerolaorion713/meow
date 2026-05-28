@@ -6,7 +6,7 @@ function normalizeApiMode(value: unknown): ApiMode {
 
 export const API_MODE: ApiMode = normalizeApiMode(import.meta.env.VITE_API_MODE)
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
+export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? ''
 
 export const ALLOW_UNIMPLEMENTED_REAL_API =
     import.meta.env.VITE_ALLOW_UNIMPLEMENTED_REAL_API === 'true'

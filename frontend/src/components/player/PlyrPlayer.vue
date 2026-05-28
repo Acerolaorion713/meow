@@ -1,5 +1,6 @@
 ﻿<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import Hls from 'hls.js'
 import Plyr from 'plyr'
 import 'plyr/dist/plyr.css'
 import { normalizeMs } from '@/utils/time'
@@ -47,6 +48,7 @@ const videoRef = ref<HTMLVideoElement | null>(null)
 const plyrReady = ref(false)
 
 let player: Plyr | null = null
+let hls: { destroy: () => void } | null = null
 let videoEventController: AbortController | null = null
 let initAbortController: AbortController | null = null
 let mounted = false
@@ -60,6 +62,18 @@ const tracksSignature = computed(() =>
         .join('|'),
 )
 const playerSignature = computed(() => [props.src, props.type, props.poster ?? '', tracksSignature.value].join('|'))
+const isHlsSource = computed(() => isHlsMedia(props.src, props.type))
+
+function isHlsMedia(src: string, type: string): boolean {
+    const normalizedType = type.trim().toLowerCase()
+    const normalizedSrc = src.trim().toLowerCase().split(/[?#]/, 1)[0] ?? ''
+
+    return (
+        normalizedType === 'application/vnd.apple.mpegurl' ||
+        normalizedType === 'application/x-mpegurl' ||
+        normalizedSrc.endsWith('.m3u8')
+    )
+}
 
 function currentVideoTimeMs(): number {
     return normalizeMs((videoRef.value?.currentTime ?? 0) * 1000)
@@ -78,11 +92,21 @@ function play(): void {
     void videoRef.value?.play()
 }
 
+function destroyHls(): void {
+    hls?.destroy()
+    hls = null
+}
+
+function hlsErrorMessage(details: unknown): string {
+    return typeof details === 'string' && details.trim() ? `HLS 播放失败：${details}` : 'HLS 播放失败'
+}
+
 function destroyPlayer(resetRetry = true, resetSource = false): void {
     videoEventController?.abort()
     videoEventController = null
     initAbortController?.abort()
     initAbortController = null
+    destroyHls()
     player?.destroy()
     player = null
     plyrReady.value = false
@@ -93,6 +117,51 @@ function destroyPlayer(resetRetry = true, resetSource = false): void {
     if (resetRetry) {
         initRetryCount = 0
     }
+}
+
+function setupVideoSource(video: HTMLVideoElement, sourceUrl: string): boolean {
+    destroyHls()
+
+    if (!isHlsMedia(sourceUrl, props.type)) {
+        video.src = sourceUrl
+        video.load()
+        return true
+    }
+
+    if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = sourceUrl
+        video.load()
+        return true
+    }
+
+    if (!Hls.isSupported()) {
+        video.removeAttribute('src')
+        video.load()
+        emit('error', '当前浏览器不支持 HLS/m3u8 播放')
+        return false
+    }
+
+    const hlsInstance = new Hls()
+    hls = hlsInstance
+    hlsInstance.on(Hls.Events.ERROR, (_event, data: { fatal: boolean; details?: unknown; type: unknown }) => {
+        if (!data.fatal) {
+            return
+        }
+
+        emit('error', hlsErrorMessage(data.details))
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+            hlsInstance.startLoad()
+            return
+        }
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+            hlsInstance.recoverMediaError()
+            return
+        }
+        destroyHls()
+    })
+    hlsInstance.loadSource(sourceUrl)
+    hlsInstance.attachMedia(video)
+    return true
 }
 
 async function waitForRootVisible(maxFrames = 20): Promise<void> {
@@ -218,7 +287,11 @@ async function initializePlayer(): Promise<void> {
     }
 
     if (loadedSourceSignature !== sourceSignature) {
-        video.load()
+        const sourceReady = setupVideoSource(video, sourceUrl)
+        if (!sourceReady) {
+            destroyPlayer(false, true)
+            return
+        }
         loadedSourceSignature = sourceSignature
     }
 
@@ -314,7 +387,7 @@ defineExpose({
 <template>
     <div ref="rootRef" class="plyr-player">
         <video ref="videoRef" class="plyr-player__video" playsinline controls preload="metadata" :poster="poster">
-            <source :src="src" :type="type" />
+            <source v-if="!isHlsSource" :src="src" :type="type" />
             <track
                 v-for="track in tracks"
                 :key="`${track.srclang}-${track.src}`"
