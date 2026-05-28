@@ -67,7 +67,7 @@ export const useTutorialPlayerStore = defineStore('tutorialPlayer', {
                 title: workspace.tutorial.title,
                 video: {
                     src: workspace.video.playbackUrl,
-                    type: workspace.video.playbackType === 'HLS' ? 'application/x-mpegURL' : 'video/mp4',
+                    type: workspace.video.playbackType === 'HLS' ? 'application/vnd.apple.mpegurl' : 'video/mp4',
                     poster: workspace.video.posterUrl ?? undefined,
                 },
                 subtitles: workspace.video.subtitles?.map((subtitle) => ({
