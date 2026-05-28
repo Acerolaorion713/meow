@@ -1,53 +1,53 @@
-# P0 Test Plan
+# P0 测试计划
 
-## Correctness
+## 正确性（Correctness）
 
-Default correctness coverage remains in `src/test` and runs with:
+默认的正确性测试覆盖位于 `src/test`，运行方式：
 
 ```bash
 cd backend
 ./mvnw test
 ```
 
-This suite covers API contracts, error codes, DataGateway integration, Resource Control Plane, Home/Workspace DTOs, progress, interactions, and comments. Perf and stress tests are explicitly excluded from default Surefire by tags.
+该套件覆盖了 API 契约、错误码、DataGateway 集成、Resource Control Plane、Home/Workspace DTO、进度（progress）、互动（interactions）和评论（comments）。性能测试和压力测试通过标签明确排除在默认 Surefire 执行之外。
 
-## Perf
+## 性能测试（Perf）
 
-Perf tests live in `backend/src/perfTest` and use `@Tag("perf")`.
+性能测试位于 `backend/src/perfTest`，使用 `@Tag("perf")` 标签。
 
 ```bash
 ./mvnw test -Pperf-tests -Dtest=HomeFeedPerformanceTest
 ./mvnw test -Pperf-tests -Dtest=WorkspacePerformanceTest
 ```
 
-Metrics printed as `P0_METRIC`:
+指标以 `P0_METRIC` 格式输出：
 
-- `avg`: average latency.
-- `p50`: median latency.
-- `p95`: 95th percentile latency.
-- `p99`: 99th percentile latency.
-- `max`: slowest request.
-- `throughput`: completed calls per second.
-- `errors`: non-2xx response count.
+- `avg`：平均延迟。
+- `p50`：中位延迟。
+- `p95`：第 95 百分位延迟。
+- `p99`：第 99 百分位延迟。
+- `max`：最慢请求。
+- `throughput`：每秒完成的调用数。
+- `errors`：非 2xx 响应数量。
 
-Perf tests avoid fixed latency gates. The sanity gate is no errors plus valid response shape.
+性能测试不设固定的延迟门限。健全性门槛为零错误且响应结构有效。
 
-## Stress
+## 压力测试（Stress）
 
-Stress tests live in `backend/src/stressTest` and use `@Tag("stress")`.
+压力测试位于 `backend/src/stressTest`，使用 `@Tag("stress")` 标签。
 
 ```bash
 ./mvnw test -Pstress-tests -Dtest=TutorialProgressStressTest,ResourceStableUrlStressTest,InteractionStressTest,CommentsStressTest
 ```
 
-Coverage:
+覆盖范围：
 
-- progress concurrent upsert and unique `(user_id, tutorial_id)`.
-- stable Resource URL upload-session reuse.
-- like/save/follow concurrent idempotency.
-- comments/replies concurrent create and list behavior.
+- 进度（progress）并发 upsert 及 `(user_id, tutorial_id)` 唯一约束。
+- 稳定的 Resource URL 上传会话复用。
+- 点赞/收藏/关注并发幂等性。
+- 评论/回复并发创建及列表行为。
 
-## Black-Box P0 E2E
+## 黑盒 P0 E2E
 
 ```bash
 python3 -m venv backend/target/p0-e2e-venv
@@ -64,10 +64,10 @@ backend/target/p0-e2e-venv/bin/python backend/scripts/p0-e2e/run_e2e.py \
   --verbose
 ```
 
-The suite runs a real backend process, real HTTP requests, PostgreSQL schemas, and `/file/**` upload paths. It covers register/login, avatar/source/cover upload, Home, Workspace, progress, continue-learning, like/save/follow, comments, Resource Control Plane, and invalid Authorization.
+该套件运行真实的后端进程、真实的 HTTP 请求、PostgreSQL schema 及 `/file/**` 上传路径。覆盖了注册/登录、头像/源文件/封面上传、Home、Workspace、进度、继续学习、点赞/收藏/关注、评论、Resource Control Plane 以及无效 Authorization。
 
-It does not duplicate Media E2E. It seeds READY playback records directly and leaves real media runtime validation to `backend/scripts/media-e2e`.
+它不会重复 Media E2E 的内容。它直接植入 READY 状态的播放记录，将真实的媒体运行时验证留给 `backend/scripts/media-e2e`。
 
 ## CI
 
-Perf, stress, and P0 E2E are manual suites. They should not be added to blocking default CI unless explicitly requested.
+性能测试、压力测试和 P0 E2E 均为手动套件。除非明确要求，否则不应将其加入默认的 CI 阻断流水线。

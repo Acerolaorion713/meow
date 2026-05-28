@@ -1,6 +1,6 @@
 # P0 API E2E
 
-Black-box P0 API smoke suite using a real Spring Boot process, real HTTP requests, PostgreSQL schemas, and `/file/**` PUT/GET paths.
+黑盒 P0 API 冒烟测试套件，使用真实的 Spring Boot 进程、真实 HTTP 请求、PostgreSQL schema 以及 `/file/**` PUT/GET 路径。
 
 ```bash
 python3 -m venv backend/target/p0-e2e-venv
@@ -17,8 +17,8 @@ backend/target/p0-e2e-venv/bin/python backend/scripts/p0-e2e/run_e2e.py \
   --verbose
 ```
 
-Reports are written to `backend/target/p0-e2e-reports/`; backend logs go to `backend/target/p0-e2e-logs/`.
+测试报告写入 `backend/target/p0-e2e-reports/`；后端日志写入 `backend/target/p0-e2e-logs/`。
 
-This suite reuses the OSS E2E DB/schema/server helpers from `backend/scripts/e2e`. It seeds a READY video directly in PostgreSQL so it does not duplicate Media E2E or require a real media runtime.
+本套件复用了 `backend/scripts/e2e` 中的 OSS E2E 数据库/schema/服务启动辅助脚本。它直接在 PostgreSQL 中植入一个 READY 状态的视频，因此无需重复 Media E2E 或依赖真实的媒体运行时。
 
-The tutorial source assertion follows the private canonical model: `upload_tutorial_source` uploads to `/file/private/tutorials/{tutorialId}/source/{fileName}`, and Workspace must return a directly fetchable signed read URL rather than assuming `/file/public/**`.
+教程源文件断言遵循私有权威模型：`upload_tutorial_source` 上传至 `/file/private/tutorials/{tutorialId}/source/{fileName}`，且 Workspace 必须返回可直接拉取的签名读取 URL，而非假定使用 `/file/public/**` 路径。
