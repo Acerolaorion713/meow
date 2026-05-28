@@ -20,3 +20,5 @@ backend/target/p0-e2e-venv/bin/python backend/scripts/p0-e2e/run_e2e.py \
 Reports are written to `backend/target/p0-e2e-reports/`; backend logs go to `backend/target/p0-e2e-logs/`.
 
 This suite reuses the OSS E2E DB/schema/server helpers from `backend/scripts/e2e`. It seeds a READY video directly in PostgreSQL so it does not duplicate Media E2E or require a real media runtime.
+
+The tutorial source assertion follows the private canonical model: `upload_tutorial_source` uploads to `/file/private/tutorials/{tutorialId}/source/{fileName}`, and Workspace must return a directly fetchable signed read URL rather than assuming `/file/public/**`.

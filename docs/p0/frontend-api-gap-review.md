@@ -55,14 +55,15 @@ Workspace/Home DTO 已接入真实聚合：
 
 ## 源文件 URL 策略
 
-P0 当前采用 public source 策略。
+P0 当前采用 private canonical source 策略。
 
-- `upload_tutorial_source` 直接上传到 `/file/public/tutorials/{tutorialId}/source/{fileName}`。
-- 当前实现中，`tutorials.source_url` 和 `tutorials.public_source_url` 都写入同一个 public URL。
-- `Workspace.source.url` 只读取 `public_source_url`。
-- 如果 `public_source_url` 为空，Workspace 不会 fallback 到 `source_url`，也不会裸返回 `/file/private/**`。
-- 浏览器必须可以直接 GET `Workspace.source.url`，用于前端 `fetchText`。
-- 正常 P0 published tutorial 应该有 source。对于历史或异常数据，如果没有 `public_source_url`，后端会省略 `source`；前端应将其视为 source unavailable。
+- `upload_tutorial_source` 上传到 `/file/private/tutorials/{tutorialId}/source/{fileName}`。
+- `tutorials.source_url` 写入 private canonical source URL。
+- `tutorials.public_source_url` 保留为发布态 public copy 字段；当前不强制写入，也不会和 `source_url` 强行同值。后续如果引入 object copy / publish artifact，可写入 `/file/public/tutorials/{tutorialId}/source/{fileName}`。
+- `Workspace.source.url` 仍是浏览器可直接 fetch 的 URL，用于前端 `fetchText(workspace.source.url)`。
+- Workspace 优先使用 `public_source_url`；否则对 `PUBLISHED` tutorial 的 private `source_url` 生成短期 signed read URL，形如 `/file/private/**?expires=...&sign=...`。
+- Workspace 不会裸返回 unsigned `/file/private/**`。未发布教程不会通过 public workspace 派发 private source signed URL。
+- 前端不能假设 `Workspace.source.url` 一定是 `/file/public/**`；只能假设它是可 fetch 的 URL。signed URL 可能过期，前端不应长期缓存，过期后应重新请求 Workspace 或 Resource access-url。
 - Resource access-url 已实现：
   - public resource 返回原始 `/file/public/**` URL，`expiresAt=null`。
   - private resource 使用现有 OSS private read signature，返回 `/file/private/**?expires=...&sign=...`，可被 `/file/**` 读取鉴权验证。
@@ -87,7 +88,7 @@ P0 当前只接受以下 `sort`：
 - axios request interceptor 需要从 `localStorage["meow-auth"]` 读取 `accessToken`，并为 API 请求注入 `Authorization: Bearer <token>`。
 - 不要把用户 JWT 附加到 `/file/**` OSS writeToken 请求上；这些请求使用 Resource 写凭证。
 - 如果接口允许匿名访问，但请求携带 invalid `Authorization` header，后端必须返回 `401`，不能静默降级为匿名。
-- `Workspace.source.url` 必须可由浏览器 fetch，不能是裸 `/file/private/**`。
+- `Workspace.source.url` 必须可由浏览器 fetch，可能是 `/file/public/**`，也可能是带 `expires/sign` 的 `/file/private/**`。
 - Comments replies 始终返回数组；没有回复时返回 `[]`，不会省略或返回 `null`。
 - 后端响应字段使用 `saved`、`followed`、`saveCount`、`followerCount`；前端适配器不应期望 `favorited` 或 `subscribed`。
 - like/save/follow 写入按唯一约束做并发幂等：并发重复 insert 视为成功，重复 delete 也视为成功。
@@ -96,7 +97,7 @@ P0 当前只接受以下 `sort`：
 
 本轮没有新的 blocker，但交审时需要主动说明两个设计取舍：
 
-- `upload_tutorial_source` 当前直接落 public source URL，`source_url` 和 `public_source_url` 当前同值。private canonical source 仍属于后续增强；private resource access-url 已支持 OSS signed URL。
+- `upload_tutorial_source` 已回归 private canonical source；`public_source_url` 仅作为可选 public copy 字段保留，Workspace 会在 published private source 场景生成短期 signed read URL。
 - `RECOMMENDED` 和 `HOT` 当前只是合法参数，实际排序仍退化为 latest；它们是 P0 fallback，不作为推荐算法验收项。真正推荐算法和热度排序后续单独优化。
 
 ## 错误码对齐
@@ -144,7 +145,7 @@ Interaction / Comments 当前使用：
 本分支优先使用 MockMvc 和 DataGateway/service 集成测试：
 
 - Home feed 测试覆盖分页、keyword、匿名访问、invalid Authorization、DTO 字段完整性。
-- Workspace 测试覆盖 DTO 聚合、public source 可 fetch，以及只有 private source 时不泄漏 `/file/private/**`。
+- Workspace 测试覆盖 DTO 聚合、public source 优先、private published source 返回 signed URL 且可 fetch，以及不泄漏 unsigned `/file/private/**`。
 - Progress 和 Continue Learning 测试覆盖从进度写入到继续学习卡片的完整路径。
 - Resource 测试保持现有 source video/subtitle 行为不破坏，并覆盖 source/cover/avatar 正向与权限负例。
 - Resource 控制面测试覆盖 public metadata/access-url、private metadata/access-url 权限、soft delete 后 404。

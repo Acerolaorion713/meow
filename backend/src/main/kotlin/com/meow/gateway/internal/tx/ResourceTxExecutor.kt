@@ -256,7 +256,7 @@ class ResourceTxExecutor(
                 }
             }
             "upload_tutorial_source" -> {
-                if (tutorialsMapper.updateSource(session.ownerId, session.url, session.url, now) == 0) {
+                if (tutorialsMapper.updateSource(session.ownerId, session.url, null, now) == 0) {
                     tx.setRollbackOnly()
                     return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
                 }

@@ -119,7 +119,7 @@ class ResourceService(
                 requireTutorialUploadAccess(request.ownerId, userId, isAdmin)
                 requireParam(ext in setOf("md", "markdown", "txt", "meow"))
                 request.contentType?.let { requireParam(it in SOURCE_CONTENT_TYPES) }
-                val uploadUrl = "/file/public/tutorials/${request.ownerId}/source/${safeFileName(request.fileName)}"
+                val uploadUrl = "/file/private/tutorials/${request.ownerId}/source/${safeFileName(request.fileName)}"
                 dataGateway.transaction.createTutorialAssetUploadSession(
                     CreateTutorialAssetUploadSessionCommand(
                         uploadSessionId = uploadSessionId,
@@ -127,7 +127,7 @@ class ResourceService(
                         userId = userId,
                         purpose = PURPOSE_TUTORIAL_SOURCE,
                         resourceType = "TUTORIAL_SOURCE",
-                        visibility = "PUBLIC",
+                        visibility = "PRIVATE",
                         uploadUrl = uploadUrl,
                         fileName = request.fileName,
                         contentType = request.contentType,

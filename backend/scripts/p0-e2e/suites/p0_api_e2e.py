@@ -59,7 +59,13 @@ class P0ApiE2eRunner:
 
         self._ok("GET", "/api/tutorials", token=None, params={"keyword": unique, "sort": "RECOMMENDED", "page": 1, "size": 20})
         workspace = self._ok("GET", f"/api/tutorials/{tutorial_id}/workspace", token=viewer["token"])
-        self._assert(workspace["data"]["source"]["url"] == source["url"], "workspace source url should match uploaded source")
+        workspace_source_url = workspace["data"]["source"]["url"]
+        self._assert(source["url"].startswith(f"/file/private/tutorials/{tutorial_id}/source/"), "tutorial source upload url should be private canonical")
+        self._assert(workspace_source_url.startswith(source["url"] + "?"), "workspace source url should be signed from private source")
+        self._assert("expires=" in workspace_source_url and "sign=" in workspace_source_url, "workspace private source url should include signature query")
+        source_get = self.session.get(self.base_url + workspace_source_url, timeout=30)
+        self._assert(source_get.status_code == 200 and source_get.text == "# p0 api e2e\n", f"GET workspace source failed: {source_get.status_code} {source_get.text[:200]}")
+        self._record("GET workspace source", status=source_get.status_code, url=workspace_source_url)
 
         self._ok("PATCH", f"/api/tutorials/{tutorial_id}/progress", token=viewer["token"], json_body={"lastPositionMs": 12345, "progressPercent": 0.5, "currentStepIndex": 2})
         self._ok("GET", "/api/me/continue-learning", token=viewer["token"])
@@ -87,6 +93,10 @@ class P0ApiE2eRunner:
         cover_get = self.session.get(self.base_url + cover_access["url"], timeout=30)
         self._assert(cover_get.status_code == 200, f"GET access-url failed: {cover_get.status_code} {cover_get.text[:200]}")
         self._record("GET resource access-url", status=cover_get.status_code, url=cover_access["url"])
+        source_access = self._ok("POST", f"/api/resources/{source['resourceId']}/access-url", token=author["token"])["data"]
+        source_access_get = self.session.get(self.base_url + source_access["url"], timeout=30)
+        self._assert(source_access_get.status_code == 200 and source_access_get.text == "# p0 api e2e\n", f"GET private source access-url failed: {source_access_get.status_code} {source_access_get.text[:200]}")
+        self._record("GET private source access-url", status=source_access_get.status_code, url=source_access["url"])
         self._ok("GET", f"/api/resources/{avatar['resourceId']}", token=None)
         self._ok("DELETE", f"/api/resources/{avatar['resourceId']}", token=author["token"])
         deleted = self._request("GET", f"/api/resources/{avatar['resourceId']}", token=None)

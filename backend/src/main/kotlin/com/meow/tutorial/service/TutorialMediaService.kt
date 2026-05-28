@@ -57,6 +57,7 @@ import com.meow.gateway.transaction.setUserFollow
 import com.meow.gateway.transaction.upsertTutorialProgress
 import com.meow.media.client.exception.MediaClientException
 import com.meow.media.orchestration.MediaOrchestrationService
+import com.meow.oss.security.PrivateReadUrlSigner
 import com.meow.tutorial.dto.ReviewApproveResponse
 import com.meow.tutorial.dto.ContinueLearningDto
 import com.meow.tutorial.dto.HomeAuthorDto
@@ -87,6 +88,7 @@ import org.springframework.stereotype.Service
 class TutorialMediaService(
     private val dataGateway: DataGateway,
     private val mediaOrchestrationService: MediaOrchestrationService,
+    private val privateReadUrlSigner: PrivateReadUrlSigner,
 ) {
     fun approveReview(tutorialId: Long): ReviewApproveResponse {
         val loginUser = SecurityUtil.getCurrentLoginUser()
@@ -128,7 +130,8 @@ class TutorialMediaService(
         }
         val author = dataGateway.query.findUserById(FindUserByIdQuery(tutorial.authorUserId))
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "author not found")
-        val urls = listOfNotNull(tutorial.coverUrl, author.avatarUrl, video?.playbackUrl, tutorial.publicSourceUrl).toSet()
+        val canonicalSourceUrl = tutorial.publicSourceUrl ?: tutorial.sourceUrl?.takeIf { tutorial.status == "PUBLISHED" }
+        val urls = listOfNotNull(tutorial.coverUrl, author.avatarUrl, video?.playbackUrl, canonicalSourceUrl).toSet()
         val resources = dataGateway.query.findResourcesByUrls(FindResourcesByUrlsQuery(urls))
         val engagement = dataGateway.query.countTutorialEngagement(CountTutorialEngagementQuery(setOf(tutorialId)))
         val followerCount = dataGateway.query.countUserFollowers(CountUserFollowersQuery(setOf(tutorial.authorUserId)))[tutorial.authorUserId] ?: 0L
@@ -146,8 +149,8 @@ class TutorialMediaService(
                 currentStepIndex = progress?.currentStepIndex,
             )
         }
-        val sourceUrl = tutorial.publicSourceUrl
-        val sourceResource = sourceUrl?.let { resources[it] ?: dataGateway.query.findResourceByUrl(FindResourceByUrlQuery(it)) }
+        val sourceUrl = tutorial.publicSourceUrl ?: tutorial.sourceUrl?.takeIf { tutorial.status == "PUBLISHED" }?.let { signPrivateReadUrl(it) }
+        val sourceResource = canonicalSourceUrl?.let { resources[it] ?: dataGateway.query.findResourceByUrl(FindResourceByUrlQuery(it)) }
         return TutorialWorkspaceResponse(
             tutorial = WorkspaceTutorialDto(
                 id = tutorial.id,
@@ -400,6 +403,20 @@ class TutorialMediaService(
     private fun currentUserIdOrNull(): Long? {
         val principal = SecurityContextHolder.getContext().authentication?.principal
         return (principal as? com.meow.security.LoginUser)?.userId
+    }
+
+    private fun signPrivateReadUrl(url: String): String {
+        val (bucket, key) = parseFileUrl(url)
+        if (bucket.lowercase() == "public") {
+            return url
+        }
+        val (signature, expiresAt) = privateReadUrlSigner.createSignature(bucket, key, null)
+        return "$url?expires=$expiresAt&sign=$signature"
+    }
+
+    private fun parseFileUrl(url: String): Pair<String, String> {
+        val rest = url.removePrefix("/file/")
+        return rest.substringBefore('/') to rest.substringAfter('/')
     }
 
     private fun normalizeSort(sort: String?): String {

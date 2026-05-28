@@ -174,6 +174,26 @@ class ResourceServiceTest {
     }
 
     @Test
+    fun createAndCompleteTutorialSourceUploadShouldUsePrivateCanonicalUrl() {
+        val ids = seedTutorial()
+        login(ids.userId)
+        val session = resourceService.createUploadSession(tutorialSourceRequest(ids.tutorialId, sizeBytes = 7, sha256 = "abc"))
+        `when`(storageHeadClient.head(session.uploadUrl)).thenReturn(StorageObjectHead(7, "abc", "text/markdown"))
+
+        val completed = resourceService.completeUploadSession(session.uploadSessionId)
+
+        val tutorial = tutorialsMapper.findById(ids.tutorialId)
+        val resource = resourcesMapper.findByUrl(session.uploadUrl)
+        assertThat(session.uploadUrl).isEqualTo("/file/private/tutorials/${ids.tutorialId}/source/tutorial.md")
+        assertThat(completed.status).isEqualTo("COMPLETED")
+        assertThat(tutorial?.sourceUrl).isEqualTo(session.uploadUrl)
+        assertThat(tutorial?.publicSourceUrl).isNull()
+        assertThat(resource?.url).isEqualTo(session.uploadUrl)
+        assertThat(resource?.visibility).isEqualTo("PRIVATE")
+        assertThat(resource?.status).isEqualTo("READY")
+    }
+
+    @Test
     fun completeUploadSessionShouldRejectDifferentOwner() {
         val ids = seedTutorial()
         login(ids.userId)
@@ -333,6 +353,17 @@ class ResourceServiceTest {
         sizeBytes = 50,
         sha256 = "def",
         metadata = mapOf("language" to language, "format" to "srt", "label" to language),
+    )
+
+    private fun tutorialSourceRequest(tutorialId: Long, sizeBytes: Long, sha256: String) = CreateUploadSessionRequest(
+        resourceType = "TUTORIAL_SOURCE",
+        ownerType = "TUTORIAL",
+        ownerId = tutorialId,
+        purpose = "upload_tutorial_source",
+        fileName = "tutorial.md",
+        contentType = "text/markdown",
+        sizeBytes = sizeBytes,
+        sha256 = sha256,
     )
 
     private fun seedTutorial(): SeedIds {

@@ -81,24 +81,32 @@ class P0PlaybackHomeApiTest {
                 .header("Authorization", token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"resourceType":"TUTORIAL_SOURCE","ownerType":"TUTORIAL","ownerId":${seed.tutorialId},"purpose":"upload_tutorial_source","fileName":"tutorial.md","contentType":"text/markdown","sha256":"$SHA"}"""),
-        )
+            )
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.url").value("/file/public/tutorials/${seed.tutorialId}/source/tutorial.md"))
+            .andExpect(jsonPath("$.data.url").value("/file/private/tutorials/${seed.tutorialId}/source/tutorial.md"))
             .andReturn().response.contentAsString
         val data = objectMapper.readTree(createJson)["data"]
         val uploadUrl = data["url"].asText()
-        storageService.putObject("public", "tutorials/${seed.tutorialId}/source/tutorial.md", ByteArrayInputStream("# hello".toByteArray()), "text/markdown", 7)
+        storageService.putObject("private", "tutorials/${seed.tutorialId}/source/tutorial.md", ByteArrayInputStream("# hello".toByteArray()), "text/markdown", 7)
         `when`(storageHeadClient.head(uploadUrl)).thenReturn(StorageObjectHead(7, SHA, "text/markdown"))
 
         mockMvc.perform(post("/api/resources/upload-sessions/${data["uploadSessionId"].asText()}/complete").header("Authorization", token))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+        val tutorialAfterComplete = tutorialsMapper.findById(seed.tutorialId)
+        assertThat(tutorialAfterComplete?.sourceUrl).isEqualTo(uploadUrl)
+        assertThat(tutorialAfterComplete?.publicSourceUrl).isNull()
 
-        mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/workspace"))
+        val workspaceJson = mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/workspace"))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.source.url").value(uploadUrl))
+            .andExpect(jsonPath("$.data.source.url").value(org.hamcrest.Matchers.containsString("/file/private/tutorials/${seed.tutorialId}/source/tutorial.md?expires=")))
+            .andExpect(jsonPath("$.data.source.url").value(org.hamcrest.Matchers.containsString("&sign=")))
+            .andReturn().response.contentAsString
+        val sourceUrl = objectMapper.readTree(workspaceJson)["data"]["source"]["url"].asText()
+        assertThat(sourceUrl).isNotEqualTo(uploadUrl)
+        assertThat(sourceUrl).startsWith(uploadUrl)
 
-        val sourceResult = mockMvc.perform(get(uploadUrl))
+        val sourceResult = mockMvc.perform(get(sourceUrl))
             .andExpect(status().isOk)
             .andReturn()
         mockMvc.perform(asyncDispatch(sourceResult))
@@ -318,22 +326,48 @@ class P0PlaybackHomeApiTest {
     }
 
     @Test
-    fun workspaceShouldNotExposePrivateSourceUrlWhenPublicSourceMissing() {
+    fun workspaceShouldReturnSignedPrivateSourceUrlWhenPublicSourceMissing() {
         val seed = seedPublishedReadyTutorial()
+        val privateSourceUrl = "/file/private/tutorials/${seed.tutorialId}/source/tutorial.md"
         contentJdbc.update(
             "UPDATE tutorials SET source_url = ?, public_source_url = NULL, source_updated_at = CURRENT_TIMESTAMP, public_source_updated_at = NULL WHERE id = ?",
-            "/file/private/tutorials/${seed.tutorialId}/source/tutorial.md",
+            privateSourceUrl,
             seed.tutorialId,
         )
+        storageService.putObject("private", "tutorials/${seed.tutorialId}/source/tutorial.md", ByteArrayInputStream("# signed".toByteArray()), "text/markdown", 8)
 
         val body = mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/workspace"))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.source").doesNotExist())
+            .andExpect(jsonPath("$.data.source.url").value(org.hamcrest.Matchers.containsString("$privateSourceUrl?expires=")))
+            .andExpect(jsonPath("$.data.source.url").value(org.hamcrest.Matchers.containsString("&sign=")))
             .andReturn()
             .response
             .contentAsString
+        val sourceUrl = objectMapper.readTree(body)["data"]["source"]["url"].asText()
+        assertThat(sourceUrl).isNotEqualTo(privateSourceUrl)
 
-        assertThat(body).doesNotContain("/file/private/")
+        val sourceResult = mockMvc.perform(get(sourceUrl))
+            .andExpect(status().isOk)
+            .andReturn()
+        mockMvc.perform(asyncDispatch(sourceResult))
+            .andExpect(status().isOk)
+            .andExpect(content().string("# signed"))
+    }
+
+    @Test
+    fun workspaceShouldPreferPublicSourceUrlOverPrivateSourceUrl() {
+        val seed = seedPublishedReadyTutorial()
+        val publicSourceUrl = "/file/public/tutorials/${seed.tutorialId}/source/tutorial.md"
+        contentJdbc.update(
+            "UPDATE tutorials SET source_url = ?, public_source_url = ?, source_updated_at = CURRENT_TIMESTAMP, public_source_updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "/file/private/tutorials/${seed.tutorialId}/source/tutorial.md",
+            publicSourceUrl,
+            seed.tutorialId,
+        )
+
+        mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/workspace"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.source.url").value(publicSourceUrl))
     }
 
     @Test

@@ -28,7 +28,7 @@ interface TutorialsMapper {
     fun updateSource(
         @Param("tutorialId") tutorialId: Long,
         @Param("sourceUrl") sourceUrl: String,
-        @Param("publicSourceUrl") publicSourceUrl: String,
+        @Param("publicSourceUrl") publicSourceUrl: String?,
         @Param("now") now: OffsetDateTime,
     ): Int
 
