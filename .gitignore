@@ -97,8 +97,8 @@ logs/
 # Claude Code
 .claude/
 
-# Mock data fixtures
-frontend/public/mock/
+# Mock data fixtures must stay out of the repository.
+**/public/mock/
 
 # E2E generated keys
 backend/e2e/keys/*

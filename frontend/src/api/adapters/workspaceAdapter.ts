@@ -1,5 +1,6 @@
 import type { CanvasSubtitleTrack, CanvasWorkspaceViewModel } from '@/types/canvas'
 import type { WorkspaceDTO, WorkspaceSourceLoadResult } from '@/types/workspace'
+import { API_BASE_URL } from '@/api/env'
 
 const EMPTY_STATS = {
     viewCount: 0,
@@ -12,10 +13,24 @@ function fieldString(value: unknown): string | undefined {
     return typeof value === 'string' && value.trim() ? value : undefined
 }
 
+function resolveMediaUrl(url?: string | null): string {
+    if (!url) return ''
+    if (url.startsWith('http://') || url.startsWith('https://')) return url
+    if (url.startsWith('/mock/')) return url
+
+    if (url.startsWith('/file/')) {
+        const apiBaseUrl = typeof API_BASE_URL === 'string' ? API_BASE_URL : ''
+        return apiBaseUrl + url
+    }
+
+    return url
+}
+
 function toHtmlTrack(track: NonNullable<NonNullable<WorkspaceDTO['video']>['tracks']>[number], index: number): CanvasSubtitleTrack {
     const kindValue = track.kind ?? ''
     const language = fieldString('language' in track ? track.language : track.srclang)
-    const url = fieldString('src' in track ? track.src : track.url) ?? ''
+    const rawUrl = fieldString('src' in track ? track.src : track.url) ?? fieldString('vttUrl' in track ? track.vttUrl : undefined)
+    const url = resolveMediaUrl(rawUrl)
     const kind = kindValue === 'CAPTION' || kindValue === 'captions' ? 'captions' : 'subtitles'
     return {
         kind,
@@ -52,6 +67,8 @@ export function adaptWorkspace(dto: WorkspaceDTO, sourceText: string): CanvasWor
     const video = dto.video
     const tracks = video?.tracks ?? []
     const playerTracks = tracks.map(toHtmlTrack)
+    const playbackUrl = video?.status === 'READY' ? resolveMediaUrl(video.playbackUrl) : ''
+    const posterUrl = resolveMediaUrl(video?.posterUrl ?? dto.tutorial.cover?.url)
     const saved = dto.viewerState?.saved ?? false
     const followed = author.followed ?? false
 
@@ -84,13 +101,14 @@ export function adaptWorkspace(dto: WorkspaceDTO, sourceText: string): CanvasWor
             id: video?.id ?? `pending-${String(dto.tutorial.id)}`,
             resourceId: video?.resourceId,
             playbackType: video?.playbackType === 'HLS' ? 'HLS' : 'MP4',
-            playbackUrl: video?.status === 'READY' ? video.playbackUrl ?? '' : '',
-            posterUrl: video?.posterUrl ?? dto.tutorial.cover?.url ?? null,
+            playbackUrl,
+            posterUrl: posterUrl || null,
             durationMs: video?.durationMs ?? dto.tutorial.durationMs ?? undefined,
             tracks: tracks.map((track) => {
                 const kindValue = track.kind ?? ''
                 const language = fieldString('language' in track ? track.language : track.srclang)
-                const url = fieldString('src' in track ? track.src : track.url) ?? ''
+                const rawUrl = fieldString('src' in track ? track.src : track.url) ?? fieldString('vttUrl' in track ? track.vttUrl : undefined)
+                const url = resolveMediaUrl(rawUrl)
                 return {
                     kind: kindValue === 'CAPTION' ? 'captions' : 'subtitles',
                     label: track.label ?? language ?? 'Subtitle',
