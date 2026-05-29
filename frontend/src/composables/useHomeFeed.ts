@@ -2,7 +2,6 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getContinueLearning, getHomeCommunities, getHomeTutorials } from '@/api/home/homeRepository'
 import { useAuthStore } from '@/stores/auth'
-import { isMockEnabled } from '@/utils/env'
 import type {
     ContinueLearningViewModel,
     HomeCommunityViewModel,
@@ -30,7 +29,6 @@ const tags = [
 export function useHomeFeed() {
     const route = useRoute()
     const authStore = useAuthStore()
-    const useMock = isMockEnabled()
     const viewMode = ref<HomeViewMode>('card')
     const activeCategory = ref('全部')
     const expandedSummaries = ref<Record<string, boolean>>({})
@@ -86,7 +84,7 @@ export function useHomeFeed() {
     }
 
     async function loadContinueLearning(): Promise<void> {
-        if (!authStore.isAuthenticated && !useMock) {
+        if (!authStore.isAuthenticated) {
             continueLearning.value = null
             continueLearningError.value = null
             continueLearningLoading.value = false

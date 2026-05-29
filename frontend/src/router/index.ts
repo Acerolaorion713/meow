@@ -38,11 +38,6 @@ const router = createRouter({
                         requiresAuth: true,
                     },
                 },
-                {
-                    path: 'profile-mock',
-                    name: 'profile-mock',
-                    component: ProfileView,
-                },
             ],
         },
         {
