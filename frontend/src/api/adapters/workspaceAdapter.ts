@@ -16,7 +16,6 @@ function fieldString(value: unknown): string | undefined {
 function resolveMediaUrl(url?: string | null): string {
     if (!url) return ''
     if (url.startsWith('http://') || url.startsWith('https://')) return url
-    if (url.startsWith('/mock/')) return url
 
     if (url.startsWith('/file/')) {
         const apiBaseUrl = typeof API_BASE_URL === 'string' ? API_BASE_URL : ''

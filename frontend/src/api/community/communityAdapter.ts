@@ -1,9 +1,3 @@
-/**
- * @deprecated
- * Compatibility layer for legacy page, store, and composable imports.
- * New code should use src/api/*Api.ts facades.
- * This file should not choose mock/real mode or read public/mock directly.
- */
 import { adaptHomeTutorial, adaptHomeTutorialPage } from '@/api/home/homeAdapter'
 import type { HomeTutorialDTO, HomeTutorialViewModel, PageResponse } from '@/types/home'
 import type {

@@ -1,9 +1,3 @@
-/**
- * @deprecated
- * Compatibility layer for legacy page, store, and composable imports.
- * New code should use src/api/*Api.ts facades.
- * This file should not choose mock/real mode or read public/mock directly.
- */
 import type {
     ContinueLearningDTO,
     ContinueLearningViewModel,
@@ -24,9 +18,9 @@ import {
     formatViewLabel,
 } from '@/utils/format'
 
-const FALLBACK_COVER_URL = '/mock/assets/images/covers/tutorial-101-cover.svg'
-const FALLBACK_AVATAR_URL = '/mock/assets/images/avatars/avatar-alice.svg'
-const FALLBACK_COMMUNITY_URL = '/mock/assets/images/communities/community-ai.svg'
+const FALLBACK_COVER_URL = '/assets/placeholders/tutorial-cover.svg'
+const FALLBACK_AVATAR_URL = '/assets/placeholders/avatar.svg'
+const FALLBACK_COMMUNITY_URL = '/assets/placeholders/community.svg'
 const COMMUNITY_TONES = ['primary', 'secondary', 'info', 'warning', 'amber']
 
 function communityInitial(name: string): string {

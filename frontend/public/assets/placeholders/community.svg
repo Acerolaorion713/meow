@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" role="img" aria-label="Community placeholder">
+  <rect width="240" height="240" rx="24" fill="#eef2f7"/>
+  <circle cx="120" cy="84" r="34" fill="#14b8a6"/>
+  <circle cx="76" cy="112" r="24" fill="#94a3b8"/>
+  <circle cx="164" cy="112" r="24" fill="#94a3b8"/>
+  <path d="M48 184c10-34 34-52 72-52s62 18 72 52" fill="#64748b"/>
+</svg>

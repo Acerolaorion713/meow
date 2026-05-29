@@ -89,7 +89,3 @@ export function adaptBackendCommunityDetail(dto: BackendCommunityDTO): Community
         rules: DEFAULT_RULES,
     }
 }
-
-export function adaptMockCommunityDirectory(page: PageResponse<BackendCommunityDTO>): CommunityCategoriesDTO {
-    return adaptBackendCommunityDirectory(page)
-}
