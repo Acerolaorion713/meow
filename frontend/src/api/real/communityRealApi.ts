@@ -1,6 +1,7 @@
 import { request, requestVoid } from '@/utils/api'
 import type { PageResponse } from '@/types/api'
 import type { BackendCommunityDTO } from '@/api/adapters/communityAdapter'
+import type { HomeTutorialDTO, HomeTutorialQuery } from '@/types/home'
 
 export function getRealCommunityPage(page = 1, size = 20): Promise<PageResponse<BackendCommunityDTO>> {
     return request<PageResponse<BackendCommunityDTO>>('/api/communities', {
@@ -21,4 +22,14 @@ export function followRealCommunity(communityId: string | number): Promise<void>
 
 export function unfollowRealCommunity(communityId: string | number): Promise<void> {
     return requestVoid(`/api/communities/${String(communityId)}/follow`, { method: 'DELETE' })
+}
+
+export function getRealCommunityTutorials(
+    communityId: string | number,
+    query: HomeTutorialQuery = {},
+): Promise<PageResponse<HomeTutorialDTO>> {
+    return request<PageResponse<HomeTutorialDTO>>(`/api/communities/${String(communityId)}/tutorials`, {
+        params: query,
+        skipAuth: true,
+    })
 }

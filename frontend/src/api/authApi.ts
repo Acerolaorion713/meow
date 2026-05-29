@@ -1,11 +1,3 @@
-import { shouldUseRealApi } from '@/api/env'
-import {
-    getCurrentUserMockApi,
-    loginMockApi,
-    logoutMockApi,
-    refreshMockApi,
-    registerMockApi,
-} from '@/api/mock/mockAuthApi'
 import {
     getCurrentUserRealApi,
     loginRealApi,
@@ -17,18 +9,18 @@ import type { AuthTokenDTO, CurrentUserDTO, LoginPayload, LoginResponse, Registe
 
 export const authApi = {
     login(payload: LoginPayload): Promise<LoginResponse> {
-        return shouldUseRealApi('auth') ? loginRealApi(payload) : loginMockApi(payload)
+        return loginRealApi(payload)
     },
     register(payload: RegisterPayload): Promise<void> {
-        return shouldUseRealApi('auth') ? registerRealApi(payload) : registerMockApi(payload)
+        return registerRealApi(payload)
     },
     logout(refreshToken: string): Promise<void> {
-        return shouldUseRealApi('auth') ? logoutRealApi(refreshToken) : logoutMockApi()
+        return logoutRealApi(refreshToken)
     },
     refresh(refreshToken: string): Promise<AuthTokenDTO> {
-        return shouldUseRealApi('auth') ? refreshRealApi(refreshToken) : refreshMockApi(refreshToken)
+        return refreshRealApi(refreshToken)
     },
     getMe(): Promise<CurrentUserDTO> {
-        return shouldUseRealApi('currentUser') ? getCurrentUserRealApi() : getCurrentUserMockApi()
+        return getCurrentUserRealApi()
     },
 }

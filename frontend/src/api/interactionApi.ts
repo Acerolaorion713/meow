@@ -1,25 +1,29 @@
-import { shouldUseRealApi } from '@/api/env'
 import {
-    followCanvasAuthor,
-    likeCanvasTutorial,
-    saveCanvasTutorial,
-    unfollowCanvasAuthor,
-    unlikeCanvasTutorial,
-    unsaveCanvasTutorial,
-} from '@/api/canvas/canvasApi'
-import { setMockTutorialLike, setMockTutorialSave, setMockUserFollow } from '@/api/mock/mockInteractionApi'
+    followRealUser,
+    likeRealTutorial,
+    saveRealTutorial,
+    unfollowRealUser,
+    unlikeRealTutorial,
+    unsaveRealTutorial,
+} from '@/api/real/interactionRealApi'
 
 export const interactionApi = {
-    setTutorialLike(tutorialId: string | number, liked: boolean) {
-        if (!shouldUseRealApi('tutorialLike')) return setMockTutorialLike(tutorialId, liked)
-        return liked ? likeCanvasTutorial(tutorialId) : unlikeCanvasTutorial(tutorialId)
+    likeTutorial(tutorialId: string | number) {
+        return likeRealTutorial(tutorialId)
     },
-    setTutorialSave(tutorialId: string | number, saved: boolean) {
-        if (!shouldUseRealApi('tutorialSave')) return setMockTutorialSave(tutorialId, saved)
-        return saved ? saveCanvasTutorial(tutorialId) : unsaveCanvasTutorial(tutorialId)
+    unlikeTutorial(tutorialId: string | number) {
+        return unlikeRealTutorial(tutorialId)
     },
-    setUserFollow(userId: string | number, followed: boolean) {
-        if (!shouldUseRealApi('userFollow')) return setMockUserFollow(userId, followed)
-        return followed ? followCanvasAuthor(userId) : unfollowCanvasAuthor(userId)
+    saveTutorial(tutorialId: string | number) {
+        return saveRealTutorial(tutorialId)
+    },
+    unsaveTutorial(tutorialId: string | number) {
+        return unsaveRealTutorial(tutorialId)
+    },
+    followUser(userId: string | number) {
+        return followRealUser(userId)
+    },
+    unfollowUser(userId: string | number) {
+        return unfollowRealUser(userId)
     },
 }

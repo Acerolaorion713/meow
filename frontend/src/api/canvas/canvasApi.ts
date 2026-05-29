@@ -1,9 +1,3 @@
-/**
- * @deprecated
- * Compatibility layer for legacy page, store, and composable imports.
- * New code should use src/api/*Api.ts facades.
- * This file should not choose mock/real mode or read public/mock directly.
- */
 import { adaptCanvasCommentPage, adaptCanvasWorkspace } from '@/api/canvas/canvasAdapter'
 import { request } from '@/utils/api'
 import type {
@@ -141,20 +135,15 @@ export function unfollowCanvasAuthor(
 }
 
 export function getCanvasMyNote(_tutorialId: string | number): Promise<CanvasNote | null> {
-    return Promise.resolve(null)
+    return request<CanvasNote | null>(`/api/tutorials/${String(_tutorialId)}/note`)
 }
 
 export function saveCanvasMyNote(
     tutorialId: string | number,
     input: { content: string; contentType: CanvasNoteContentType },
 ): Promise<CanvasNote> {
-    const note: CanvasNote = {
-        id: `local-note-${String(tutorialId)}`,
-        tutorialId,
-        content: input.content,
-        contentType: input.contentType,
-        updatedAt: new Date().toISOString(),
-    }
-    localStorage.setItem(`meow:canvas:note:${String(tutorialId)}`, JSON.stringify(note))
-    return Promise.resolve(note)
+    return request<CanvasNote>(`/api/tutorials/${String(tutorialId)}/note`, {
+        method: 'PUT',
+        data: input,
+    })
 }
