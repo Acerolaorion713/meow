@@ -39,6 +39,9 @@ logging:
     com.meow: info
 
 meow:
+  frontend:
+    enabled: ${MEOW_FRONTEND_ENABLED:false}
+    dist-path: ${MEOW_FRONTEND_DIST_PATH:}
   content:
     datasource:
       url: ${MEOW_CONTENT_DB_URL:jdbc:postgresql://localhost:5432/meow_content}

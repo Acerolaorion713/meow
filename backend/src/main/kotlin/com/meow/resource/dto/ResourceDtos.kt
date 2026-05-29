@@ -49,6 +49,26 @@ data class UploadSessionResponse(
     val canceledAt: OffsetDateTime? = null,
 )
 
+data class ResourceMetadataResponse(
+    val id: Long,
+    val url: String,
+    val resourceType: String,
+    val ownerType: String,
+    val ownerId: Long,
+    val status: String,
+    val contentType: String?,
+    val sizeBytes: Long?,
+    val sha256: String?,
+    val createdAt: String?,
+    val updatedAt: String?,
+)
+
+data class ResourceAccessUrlResponse(
+    val resourceId: Long,
+    val url: String,
+    val expiresAt: String?,
+)
+
 data class StorageObjectHead(
     val sizeBytes: Long,
     val sha256: String?,

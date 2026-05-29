@@ -1,6 +1,7 @@
 package com.meow.resource.service
 
 import com.meow.auth.fixture.AuthTestDataFactory
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.BusinessException
 import com.meow.common.util.TestSql
 import com.meow.community.fixture.CommunityTestDataFactory
@@ -116,7 +117,7 @@ class ResourceServiceTest {
         val error = assertThrows<BusinessException> {
             resourceService.createUploadSession(sourceRequest(ids.tutorialId, sizeBytes = 100, sha256 = "abc"))
         }
-        assertThat(error.code).isEqualTo(40300)
+        assertThat(error.code).isEqualTo(ApiErrorCodes.FORBIDDEN)
     }
 
     @Test
@@ -135,7 +136,7 @@ class ResourceServiceTest {
         val error = assertThrows<BusinessException> {
             resourceService.createUploadSession(subtitleRequest(ids.videoId, "ja"))
         }
-        assertThat(error.code).isEqualTo(40300)
+        assertThat(error.code).isEqualTo(ApiErrorCodes.FORBIDDEN)
     }
 
     @Test
@@ -149,8 +150,8 @@ class ResourceServiceTest {
             resourceService.createUploadSession(subtitleRequest(999999, "zh"))
         }
 
-        assertThat(tutorialError.code).isEqualTo(40400)
-        assertThat(videoError.code).isEqualTo(40400)
+        assertThat(tutorialError.code).isEqualTo(ApiErrorCodes.NOT_FOUND)
+        assertThat(videoError.code).isEqualTo(ApiErrorCodes.NOT_FOUND)
     }
 
     @Test
@@ -173,6 +174,26 @@ class ResourceServiceTest {
     }
 
     @Test
+    fun createAndCompleteTutorialSourceUploadShouldUsePrivateCanonicalUrl() {
+        val ids = seedTutorial()
+        login(ids.userId)
+        val session = resourceService.createUploadSession(tutorialSourceRequest(ids.tutorialId, sizeBytes = 7, sha256 = "abc"))
+        `when`(storageHeadClient.head(session.uploadUrl)).thenReturn(StorageObjectHead(7, "abc", "text/markdown"))
+
+        val completed = resourceService.completeUploadSession(session.uploadSessionId)
+
+        val tutorial = tutorialsMapper.findById(ids.tutorialId)
+        val resource = resourcesMapper.findByUrl(session.uploadUrl)
+        assertThat(session.uploadUrl).isEqualTo("/file/private/tutorials/${ids.tutorialId}/source/tutorial.md")
+        assertThat(completed.status).isEqualTo("COMPLETED")
+        assertThat(tutorial?.sourceUrl).isEqualTo(session.uploadUrl)
+        assertThat(tutorial?.publicSourceUrl).isNull()
+        assertThat(resource?.url).isEqualTo(session.uploadUrl)
+        assertThat(resource?.visibility).isEqualTo("PRIVATE")
+        assertThat(resource?.status).isEqualTo("READY")
+    }
+
+    @Test
     fun completeUploadSessionShouldRejectDifferentOwner() {
         val ids = seedTutorial()
         login(ids.userId)
@@ -184,7 +205,7 @@ class ResourceServiceTest {
             resourceService.completeUploadSession(session.uploadSessionId)
         }
 
-        assertThat(error.code).isEqualTo(40300)
+        assertThat(error.code).isEqualTo(ApiErrorCodes.FORBIDDEN)
     }
 
     @Test
@@ -251,8 +272,8 @@ class ResourceServiceTest {
         `when`(storageHeadClient.head(shaSession.uploadUrl)).thenReturn(StorageObjectHead(100, "zzz", "video/mp4"))
         val shaError = assertThrows<BusinessException> { resourceService.completeUploadSession(shaSession.uploadSessionId) }
 
-        assertThat(sizeError.code).isEqualTo(40934)
-        assertThat(shaError.code).isEqualTo(40935)
+        assertThat(sizeError.code).isEqualTo(ApiErrorCodes.RESOURCE_SIZE_MISMATCH)
+        assertThat(shaError.code).isEqualTo(ApiErrorCodes.RESOURCE_SHA256_MISMATCH)
     }
 
     @Test
@@ -332,6 +353,17 @@ class ResourceServiceTest {
         sizeBytes = 50,
         sha256 = "def",
         metadata = mapOf("language" to language, "format" to "srt", "label" to language),
+    )
+
+    private fun tutorialSourceRequest(tutorialId: Long, sizeBytes: Long, sha256: String) = CreateUploadSessionRequest(
+        resourceType = "TUTORIAL_SOURCE",
+        ownerType = "TUTORIAL",
+        ownerId = tutorialId,
+        purpose = "upload_tutorial_source",
+        fileName = "tutorial.md",
+        contentType = "text/markdown",
+        sizeBytes = sizeBytes,
+        sha256 = sha256,
     )
 
     private fun seedTutorial(): SeedIds {

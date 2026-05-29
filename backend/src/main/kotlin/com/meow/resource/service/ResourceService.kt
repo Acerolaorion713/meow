@@ -1,5 +1,6 @@
 package com.meow.resource.service
 
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.BusinessException
 import com.meow.common.util.SecurityUtil
 import com.meow.credential.dto.IssueResourceCredentialRequest
@@ -8,24 +9,42 @@ import com.meow.gateway.DataGateway
 import com.meow.gateway.query.FindUploadSessionQuery
 import com.meow.gateway.query.FindUploadTutorialQuery
 import com.meow.gateway.query.FindUploadVideoQuery
+import com.meow.gateway.query.FindUserByIdQuery
+import com.meow.gateway.query.FindResourceByIdQuery
+import com.meow.gateway.query.ResourceSnapshot
 import com.meow.gateway.query.UploadSessionSnapshot
 import com.meow.gateway.query.findTutorialForUpload
 import com.meow.gateway.query.findUploadSession
 import com.meow.gateway.query.findVideoForUpload
+import com.meow.gateway.query.findUserById
+import com.meow.gateway.query.findResourceById
 import com.meow.gateway.transaction.CancelUploadSessionCommand
 import com.meow.gateway.transaction.CancelUploadSessionResult
 import com.meow.gateway.transaction.CompleteUploadSessionCommand
 import com.meow.gateway.transaction.CompleteUploadSessionResult
+import com.meow.gateway.transaction.CreateAvatarUploadSessionCommand
 import com.meow.gateway.transaction.CreateSourceVideoUploadSessionCommand
 import com.meow.gateway.transaction.CreateSubtitleUploadSessionCommand
+import com.meow.gateway.transaction.CreateTutorialAssetUploadSessionCommand
 import com.meow.gateway.transaction.CreateUploadSessionResult
+import com.meow.gateway.transaction.DeleteResourceCommand
+import com.meow.gateway.transaction.DeleteResourceResult
+import com.meow.gateway.transaction.UpdateUserAvatarCommand
+import com.meow.gateway.transaction.UpdateUserAvatarResult
 import com.meow.gateway.transaction.cancelUploadSession
 import com.meow.gateway.transaction.completeUploadSession
+import com.meow.gateway.transaction.createAvatarUploadSession
 import com.meow.gateway.transaction.createSourceVideoUploadSession
 import com.meow.gateway.transaction.createSubtitleUploadSession
+import com.meow.gateway.transaction.createTutorialAssetUploadSession
+import com.meow.gateway.transaction.deleteResource
+import com.meow.gateway.transaction.updateUserAvatar
 import com.meow.resource.dto.CreateUploadSessionRequest
+import com.meow.resource.dto.ResourceAccessUrlResponse
+import com.meow.resource.dto.ResourceMetadataResponse
 import com.meow.resource.dto.StorageObjectHead
 import com.meow.resource.dto.UploadSessionResponse
+import com.meow.oss.security.PrivateReadUrlSigner
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -37,6 +56,7 @@ class ResourceService(
     private val dataGateway: DataGateway,
     private val credentialService: CredentialService,
     private val storageHeadClient: StorageHeadClient,
+    private val privateReadUrlSigner: PrivateReadUrlSigner,
 ) {
     fun createUploadSession(request: CreateUploadSessionRequest): UploadSessionResponse {
         val current = SecurityUtil.getCurrentLoginUser()
@@ -70,10 +90,10 @@ class ResourceService(
             PURPOSE_SUBTITLE -> {
                 requireParam(request.resourceType == "SUBTITLE" && request.ownerType == "VIDEO")
                 val video = dataGateway.query.findVideoForUpload(FindUploadVideoQuery(request.ownerId))
-                    ?: throw BusinessException(40400, "owner not found")
+                    ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
                 requireTutorialUploadAccess(video.tutorialId, userId, isAdmin)
                 val language = metadata["language"]?.takeIf { LANGUAGE_REGEX.matches(it) }
-                    ?: throw BusinessException(40002, "metadata.language is invalid")
+                    ?: throw BusinessException(ApiErrorCodes.PARAM_INVALID, "metadata.language is invalid")
                 val format = (metadata["format"] ?: ext).lowercase()
                 requireParam(format in setOf("srt", "vtt"))
                 val uploadUrl = "/file/private/videos/${request.ownerId}/raw/subtitles/$language.$format"
@@ -94,12 +114,81 @@ class ResourceService(
                     )
                 )
             }
-            else -> throw BusinessException(40002, "unsupported upload purpose")
+            PURPOSE_TUTORIAL_SOURCE -> {
+                requireParam(request.resourceType == "TUTORIAL_SOURCE" && request.ownerType == "TUTORIAL")
+                requireTutorialUploadAccess(request.ownerId, userId, isAdmin)
+                requireParam(ext in setOf("md", "markdown", "txt", "meow"))
+                request.contentType?.let { requireParam(it in SOURCE_CONTENT_TYPES) }
+                val uploadUrl = "/file/private/tutorials/${request.ownerId}/source/${safeFileName(request.fileName)}"
+                dataGateway.transaction.createTutorialAssetUploadSession(
+                    CreateTutorialAssetUploadSessionCommand(
+                        uploadSessionId = uploadSessionId,
+                        tutorialId = request.ownerId,
+                        userId = userId,
+                        purpose = PURPOSE_TUTORIAL_SOURCE,
+                        resourceType = "TUTORIAL_SOURCE",
+                        visibility = "PRIVATE",
+                        uploadUrl = uploadUrl,
+                        fileName = request.fileName,
+                        contentType = request.contentType,
+                        sizeBytes = request.sizeBytes,
+                        sha256 = request.sha256,
+                        writeTokenExpiresAt = tokenExpiresAt,
+                        expiresAt = expiresAt,
+                    )
+                )
+            }
+            PURPOSE_COVER -> {
+                requireParam(request.resourceType == "IMAGE" && request.ownerType == "TUTORIAL")
+                requireTutorialUploadAccess(request.ownerId, userId, isAdmin)
+                requireParam(ext in IMAGE_EXTENSIONS)
+                val uploadUrl = "/file/public/tutorials/${request.ownerId}/cover.$ext"
+                dataGateway.transaction.createTutorialAssetUploadSession(
+                    CreateTutorialAssetUploadSessionCommand(
+                        uploadSessionId = uploadSessionId,
+                        tutorialId = request.ownerId,
+                        userId = userId,
+                        purpose = PURPOSE_COVER,
+                        resourceType = "IMAGE",
+                        visibility = "PUBLIC",
+                        uploadUrl = uploadUrl,
+                        fileName = request.fileName,
+                        contentType = request.contentType,
+                        sizeBytes = request.sizeBytes,
+                        sha256 = request.sha256,
+                        writeTokenExpiresAt = tokenExpiresAt,
+                        expiresAt = expiresAt,
+                    )
+                )
+            }
+            PURPOSE_AVATAR -> {
+                requireParam(request.resourceType == "AVATAR" && request.ownerType == "USER")
+                if (!isAdmin && request.ownerId != userId) throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
+                dataGateway.query.findUserById(FindUserByIdQuery(request.ownerId))
+                    ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
+                requireParam(ext in IMAGE_EXTENSIONS)
+                val uploadUrl = "/file/public/avatars/${request.ownerId}/avatar.$ext"
+                dataGateway.transaction.createAvatarUploadSession(
+                    CreateAvatarUploadSessionCommand(
+                        uploadSessionId = uploadSessionId,
+                        userId = userId,
+                        ownerUserId = request.ownerId,
+                        uploadUrl = uploadUrl,
+                        fileName = request.fileName,
+                        contentType = request.contentType,
+                        sizeBytes = request.sizeBytes,
+                        sha256 = request.sha256,
+                        writeTokenExpiresAt = tokenExpiresAt,
+                        expiresAt = expiresAt,
+                    )
+                )
+            }
+            else -> throw BusinessException(ApiErrorCodes.PARAM_INVALID, "unsupported upload purpose")
         }
         val created = when (result) {
             is CreateUploadSessionResult.Created -> result.session
             CreateUploadSessionResult.TutorialNotFound,
-            CreateUploadSessionResult.VideoNotFound -> throw BusinessException(40400, "owner not found")
+            CreateUploadSessionResult.VideoNotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
         }
         val (bucket, key) = parseFileUrl(created.uploadUrl)
         val credential = credentialService.issueResourceCredential(
@@ -133,9 +222,9 @@ class ResourceService(
 
     private fun requireTutorialUploadAccess(tutorialId: Long, userId: Long, isAdmin: Boolean) {
         val tutorial = dataGateway.query.findTutorialForUpload(FindUploadTutorialQuery(tutorialId))
-            ?: throw BusinessException(40400, "owner not found")
+            ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
         if (!isAdmin && tutorial.authorUserId != userId) {
-            throw BusinessException(40300, "forbidden")
+            throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
         }
     }
 
@@ -144,9 +233,9 @@ class ResourceService(
 
     fun completeUploadSession(uploadSessionId: String): UploadSessionResponse {
         val session = requireOwnedSession(uploadSessionId)
-        if (session.status != "CREATED") throw BusinessException(40931, "upload session is not completable")
-        if (session.expiresAt.isBefore(OffsetDateTime.now())) throw BusinessException(40930, "upload session expired")
-        val head = storageHeadClient.head(session.url) ?: throw BusinessException(40932, "uploaded object not found")
+        if (session.status != "CREATED") throw BusinessException(ApiErrorCodes.UPLOAD_SESSION_INVALID, "upload session is not completable")
+        if (session.expiresAt.isBefore(OffsetDateTime.now())) throw BusinessException(ApiErrorCodes.UPLOAD_SESSION_EXPIRED, "upload session expired")
+        val head = storageHeadClient.head(session.url) ?: throw BusinessException(ApiErrorCodes.UPLOAD_VERIFY_FAILED, "uploaded object not found")
         verifyHead(session, head)
         when (val result = dataGateway.transaction.completeUploadSession(
             CompleteUploadSessionCommand(
@@ -157,32 +246,107 @@ class ResourceService(
             )
         )) {
             CompleteUploadSessionResult.Completed -> Unit
-            CompleteUploadSessionResult.NotFound -> throw BusinessException(40400, "upload session not found")
-            CompleteUploadSessionResult.InvalidState -> throw BusinessException(40931, "upload session is not completable")
-            CompleteUploadSessionResult.InvalidPurpose -> throw BusinessException(40002, "invalid upload session purpose")
+            CompleteUploadSessionResult.NotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "upload session not found")
+            CompleteUploadSessionResult.InvalidState -> throw BusinessException(ApiErrorCodes.UPLOAD_SESSION_INVALID, "upload session is not completable")
+            CompleteUploadSessionResult.InvalidPurpose -> throw BusinessException(ApiErrorCodes.PARAM_INVALID, "invalid upload session purpose")
         }
-        return requireOwnedSession(uploadSessionId).toResponse()
+        val completed = requireOwnedSession(uploadSessionId)
+        if (completed.purpose == PURPOSE_AVATAR) {
+            when (dataGateway.transaction.updateUserAvatar(UpdateUserAvatarCommand(completed.ownerId, completed.url))) {
+                UpdateUserAvatarResult.Updated -> Unit
+                UpdateUserAvatarResult.UserNotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
+            }
+        }
+        return completed.toResponse()
     }
 
     fun cancelUploadSession(uploadSessionId: String): UploadSessionResponse {
         requireOwnedSession(uploadSessionId)
         when (val result = dataGateway.transaction.cancelUploadSession(CancelUploadSessionCommand(uploadSessionId))) {
             CancelUploadSessionResult.Canceled -> Unit
-            CancelUploadSessionResult.NotFound -> throw BusinessException(40400, "upload session not found")
-            CancelUploadSessionResult.InvalidState -> throw BusinessException(40931, "upload session cannot be canceled")
+            CancelUploadSessionResult.NotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "upload session not found")
+            CancelUploadSessionResult.InvalidState -> throw BusinessException(ApiErrorCodes.UPLOAD_SESSION_INVALID, "upload session cannot be canceled")
         }
         return requireOwnedSession(uploadSessionId).toResponse()
     }
 
+    fun getResource(resourceId: Long): ResourceMetadataResponse {
+        val resource = requireVisibleResource(resourceId, requireReady = false)
+        return resource.toMetadataResponse()
+    }
+
+    fun createAccessUrl(resourceId: Long): ResourceAccessUrlResponse {
+        val resource = requireVisibleResource(resourceId, requireReady = true)
+        if (resource.visibility == "PUBLIC") {
+            return ResourceAccessUrlResponse(resource.id, resource.url, null)
+        }
+        val (bucket, key) = parseFileUrl(resource.url)
+        val (signature, expiresAt) = privateReadUrlSigner.createSignature(bucket, key, null)
+        return ResourceAccessUrlResponse(
+            resourceId = resource.id,
+            url = "${resource.url}?expires=$expiresAt&sign=$signature",
+            expiresAt = OffsetDateTime.ofInstant(Instant.ofEpochSecond(expiresAt), ZoneOffset.UTC).toString(),
+        )
+    }
+
+    fun deleteResource(resourceId: Long) {
+        val resource = requireVisibleResource(resourceId, requireReady = false)
+        if (resource.status == "PROCESSING") {
+            throw BusinessException(ApiErrorCodes.RESOURCE_PROCESSING, "resource is processing")
+        }
+        requireResourceOwner(resource)
+        when (dataGateway.transaction.deleteResource(DeleteResourceCommand(resourceId))) {
+            DeleteResourceResult.Deleted -> Unit
+            DeleteResourceResult.NotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "resource not found")
+        }
+    }
+
     private fun requireOwnedSession(uploadSessionId: String): UploadSessionSnapshot {
         val session = dataGateway.query.findUploadSession(FindUploadSessionQuery(uploadSessionId))
-            ?: throw BusinessException(40400, "upload session not found")
+            ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "upload session not found")
         val current = SecurityUtil.getCurrentLoginUser()
         val isAdmin = current.authorities.any { it.authority == "ROLE_ADMIN" }
         if (!isAdmin && session.userId != current.userId) {
-            throw BusinessException(40300, "forbidden")
+            throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
         }
         return session
+    }
+
+    private fun requireVisibleResource(resourceId: Long, requireReady: Boolean): ResourceSnapshot {
+        val resource = dataGateway.query.findResourceById(FindResourceByIdQuery(resourceId))
+            ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "resource not found")
+        if (requireReady && resource.status != "READY") {
+            throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "resource not ready")
+        }
+        if (resource.visibility == "PUBLIC") {
+            return resource
+        }
+        requireResourceOwner(resource)
+        return resource
+    }
+
+    private fun requireResourceOwner(resource: ResourceSnapshot) {
+        val current = SecurityUtil.getCurrentLoginUser()
+        val isAdmin = current.authorities.any { it.authority == "ROLE_ADMIN" }
+        if (isAdmin || resource.createdBy == current.userId) {
+            return
+        }
+        when (resource.ownerType) {
+            "USER" -> if (resource.ownerId == current.userId) return
+            "TUTORIAL" -> {
+                val tutorial = dataGateway.query.findTutorialForUpload(FindUploadTutorialQuery(resource.ownerId))
+                    ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
+                if (tutorial.authorUserId == current.userId) return
+            }
+            "VIDEO" -> {
+                val video = dataGateway.query.findVideoForUpload(FindUploadVideoQuery(resource.ownerId))
+                    ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
+                val tutorial = dataGateway.query.findTutorialForUpload(FindUploadTutorialQuery(video.tutorialId))
+                    ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
+                if (tutorial.authorUserId == current.userId) return
+            }
+        }
+        throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
     }
 
     private fun UploadSessionSnapshot.toResponse() = UploadSessionResponse(
@@ -204,20 +368,40 @@ class ResourceService(
         canceledAt = canceledAt,
     )
 
+    private fun ResourceSnapshot.toMetadataResponse() = ResourceMetadataResponse(
+        id = id,
+        url = url,
+        resourceType = resourceType,
+        ownerType = ownerType,
+        ownerId = ownerId,
+        status = status,
+        contentType = contentType,
+        sizeBytes = sizeBytes,
+        sha256 = sha256,
+        createdAt = createdAt?.toString(),
+        updatedAt = updatedAt?.toString(),
+    )
+
     private fun verifyHead(session: UploadSessionSnapshot, head: StorageObjectHead) {
-        session.sizeBytes?.let { if (it != head.sizeBytes) throw BusinessException(40934, "size mismatch") }
+        session.sizeBytes?.let { if (it != head.sizeBytes) throw BusinessException(ApiErrorCodes.RESOURCE_SIZE_MISMATCH, "size mismatch") }
         session.sha256?.let { expected ->
-            if (!head.sha256.equals(expected, ignoreCase = true)) throw BusinessException(40935, "sha256 mismatch")
+            if (!head.sha256.equals(expected, ignoreCase = true)) throw BusinessException(ApiErrorCodes.RESOURCE_SHA256_MISMATCH, "sha256 mismatch")
         }
         session.contentType?.let { expected ->
-            if (head.contentType != null && head.contentType != expected) throw BusinessException(40932, "content type mismatch")
+            if (head.contentType != null && head.contentType != expected) throw BusinessException(ApiErrorCodes.UPLOAD_VERIFY_FAILED, "content type mismatch")
         }
     }
 
     private fun safeExt(fileName: String): String {
         val ext = fileName.substringAfterLast('.', missingDelimiterValue = "").lowercase()
-        if (!EXT_REGEX.matches(ext)) throw BusinessException(40002, "file extension is invalid")
+        if (!EXT_REGEX.matches(ext)) throw BusinessException(ApiErrorCodes.PARAM_INVALID, "file extension is invalid")
         return ext
+    }
+
+    private fun safeFileName(fileName: String): String {
+        val normalized = fileName.substringAfterLast('/').substringAfterLast('\\')
+        if (normalized.isBlank() || normalized.contains("..")) throw BusinessException(ApiErrorCodes.PARAM_INVALID, "file name is invalid")
+        return normalized
     }
 
     private fun parseFileUrl(url: String): Pair<String, String> {
@@ -226,13 +410,18 @@ class ResourceService(
     }
 
     private fun requireParam(value: Boolean) {
-        if (!value) throw BusinessException(40002, "invalid upload request")
+        if (!value) throw BusinessException(ApiErrorCodes.PARAM_INVALID, "invalid upload request")
     }
 
     private companion object {
         const val PURPOSE_SOURCE_VIDEO = "upload_source_video"
         const val PURPOSE_SUBTITLE = "upload_subtitle"
+        const val PURPOSE_TUTORIAL_SOURCE = "upload_tutorial_source"
+        const val PURPOSE_COVER = "upload_cover"
+        const val PURPOSE_AVATAR = "upload_avatar"
         val LANGUAGE_REGEX = Regex("[a-zA-Z0-9_-]+")
         val EXT_REGEX = Regex("[a-z0-9]{1,12}")
+        val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp", "gif")
+        val SOURCE_CONTENT_TYPES = setOf("text/markdown", "text/plain", "application/octet-stream", "application/x-meow")
     }
 }

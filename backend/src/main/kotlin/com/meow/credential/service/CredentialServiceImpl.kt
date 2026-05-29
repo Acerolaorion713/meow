@@ -1,7 +1,7 @@
 package com.meow.credential.service
 
 import com.meow.common.exception.BusinessException
-import com.meow.common.exception.ErrorCode
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.credential.config.CredentialProperties
 import com.meow.credential.dto.IssueResourceCredentialRequest
 import com.meow.credential.dto.SignedCredentialResponse
@@ -45,31 +45,31 @@ class CredentialServiceImpl(
 
     private fun validate(request: IssueResourceCredentialRequest) {
         if (request.action.isBlank()) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "credential action must not be blank")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "credential action must not be blank")
         }
         if (request.action.trim() !in ALLOWED_ACTIONS) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "credential action is not allowed")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "credential action is not allowed")
         }
         if (request.bucket.isBlank()) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "credential bucket must not be blank")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "credential bucket must not be blank")
         }
         if (request.key.isBlank()) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "credential key must not be blank")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "credential key must not be blank")
         }
         if (request.subject.isBlank()) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "credential subject must not be blank")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "credential subject must not be blank")
         }
         if (request.purpose.isBlank()) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "credential purpose must not be blank")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "credential purpose must not be blank")
         }
         if (request.purpose.trim() !in ALLOWED_PURPOSES) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "credential purpose is not allowed")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "credential purpose is not allowed")
         }
         if (request.audience.isBlank()) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "credential audience must not be blank")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "credential audience must not be blank")
         }
         if (request.audience.trim() !in ALLOWED_AUDIENCES) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "credential audience is not allowed")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "credential audience is not allowed")
         }
     }
 

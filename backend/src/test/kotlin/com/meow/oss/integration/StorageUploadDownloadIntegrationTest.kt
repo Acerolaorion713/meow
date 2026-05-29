@@ -1,6 +1,6 @@
 package com.meow.oss.integration
 
-import com.meow.common.exception.ErrorCode
+import com.meow.common.exception.ApiErrorCodes
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Tag
@@ -137,18 +137,18 @@ class StorageUploadDownloadIntegrationTest : StorageIntegrationTestSupport() {
 
         mockMvc.perform(get("/file/public/$missingPublicKey"))
             .andExpect(status().isNotFound)
-            .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_OBJECT_NOT_FOUND.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
 
         mockMvc.perform(get("/file/public/$missingPublicKey").param("meta", "1"))
             .andExpect(status().isNotFound)
-            .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_OBJECT_NOT_FOUND.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
 
         val writeToken = createWriteToken(accessToken, "public", missingPublicKey, "oss:DeleteObject")
         mockMvc.perform(
             delete("/file/public/$missingPublicKey")
                 .header(HttpHeaders.AUTHORIZATION, testTokenHelper.bearer(writeToken)),
         ).andExpect(status().isNotFound)
-            .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_OBJECT_NOT_FOUND.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
 
         val missingPrivateKey = "missing/private-not-found.txt"
         val (expires, sign) = createReadSignature(accessToken, "private", missingPrivateKey)
@@ -157,6 +157,6 @@ class StorageUploadDownloadIntegrationTest : StorageIntegrationTestSupport() {
                 .param("expires", expires.toString())
                 .param("sign", sign),
         ).andExpect(status().isNotFound)
-            .andExpect(jsonPath("$.code").value(ErrorCode.STORAGE_OBJECT_NOT_FOUND.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
     }
 }

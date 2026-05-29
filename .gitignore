@@ -116,3 +116,6 @@ __pycache__/
 *.py[cod]
 
 media/.runtime/
+
+.deploy/
+.pnpm-store/

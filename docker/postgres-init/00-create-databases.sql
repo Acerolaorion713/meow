@@ -1,0 +1,4 @@
+CREATE DATABASE meow;
+CREATE DATABASE meow_content;
+CREATE DATABASE meow_record;
+CREATE DATABASE meow_storage;

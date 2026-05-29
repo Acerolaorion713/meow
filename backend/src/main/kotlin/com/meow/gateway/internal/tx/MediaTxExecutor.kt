@@ -4,6 +4,7 @@ import com.meow.content.entity.MediaPipelines
 import com.meow.content.entity.Resources
 import com.meow.gateway.internal.mapper.content.MediaPipelinesMapper
 import com.meow.gateway.internal.mapper.content.ResourcesMapper
+import com.meow.gateway.internal.mapper.content.TutorialsMapper
 import com.meow.gateway.internal.mapper.content.VideoTracksMapper
 import com.meow.gateway.internal.mapper.content.VideosMapper
 import com.meow.gateway.transaction.CompleteMediaPipelineCommand
@@ -50,6 +51,7 @@ class MediaTxExecutor(
     private val videoTracksMapper: VideoTracksMapper,
     private val mediaPipelinesMapper: MediaPipelinesMapper,
     private val resourcesMapper: ResourcesMapper,
+    private val tutorialsMapper: TutorialsMapper,
 ) {
     private val template = TransactionTemplate(transactionManager)
 
@@ -227,6 +229,7 @@ class MediaTxExecutor(
         val now = now()
         command.outputResources.forEach { upsertResource(it.toEntity()) }
         videosMapper.markReady(command.videoId, command.playbackUrl, command.posterUrl, now)
+        tutorialsMapper.publishIfApprovedPrimaryReady(pipeline.tutorialId, command.videoId, now)
         command.tracks.forEach { track ->
             val updated = videoTracksMapper.markSubtitleReady(command.videoId, track.language, track.vttUrl, now)
             if (updated <= 0) {

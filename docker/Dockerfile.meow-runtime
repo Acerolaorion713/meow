@@ -1,0 +1,7 @@
+ARG BASE_IMAGE=meow-base:test
+FROM ${BASE_IMAGE}
+
+COPY docker/entrypoint.sh /usr/local/bin/meow-entrypoint
+RUN chmod +x /usr/local/bin/meow-entrypoint
+
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/meow-entrypoint"]

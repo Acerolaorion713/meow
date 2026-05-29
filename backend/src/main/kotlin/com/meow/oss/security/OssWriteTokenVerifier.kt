@@ -1,8 +1,8 @@
 package com.meow.oss.security
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.BusinessException
-import com.meow.common.exception.ErrorCode
 import com.meow.oss.config.StorageAuthProperties
 import io.jsonwebtoken.Claims
 import io.jsonwebtoken.ExpiredJwtException
@@ -29,7 +29,7 @@ class OssWriteTokenVerifier(
         val tokenBucket = claims["bucket", String::class.java]
         val tokenKey = claims["key", String::class.java]
         if (action != expectedAction || tokenBucket != bucket || tokenKey != key) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID, "Write token scope does not match")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Write token scope does not match")
         }
     }
 
@@ -51,15 +51,15 @@ class OssWriteTokenVerifier(
             val refreshed = jwksKeyProvider.getKey(kid, forceRefresh = true)
             return parseClaimsWithKey(token, refreshed)
         } catch (_: ExpiredJwtException) {
-            throw BusinessException(ErrorCode.TOKEN_EXPIRED)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_EXPIRED, "Token 已过期")
         } catch (_: UnsupportedJwtException) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Token 无效")
         } catch (_: MalformedJwtException) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Token 无效")
         } catch (_: JwtException) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Token 无效")
         } catch (_: IllegalArgumentException) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Token 无效")
         }
     }
 
@@ -74,23 +74,23 @@ class OssWriteTokenVerifier(
                 .parseClaimsJws(token)
                 .body
         } catch (_: ExpiredJwtException) {
-            throw BusinessException(ErrorCode.TOKEN_EXPIRED)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_EXPIRED, "Token 已过期")
         } catch (_: Exception) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID)
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Token 无效")
         }
     }
 
     private fun extractKid(token: String): String? {
         val parts = token.split('.')
         if (parts.size < 2) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID, "Write token format is invalid")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Write token format is invalid")
         }
         return try {
             val headerBytes = Decoders.BASE64URL.decode(parts[0])
             val header = objectMapper.readTree(headerBytes)
             header.path("kid").asText().ifBlank { null }
         } catch (_: Exception) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID, "Write token format is invalid")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Write token format is invalid")
         }
     }
 }

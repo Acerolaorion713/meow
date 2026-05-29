@@ -74,8 +74,11 @@ python scripts/e2e/run-all.py --pg-user postgres --pg-password <password> --keep
 3. PostgreSQL 服务，默认 `localhost:5432`。
 4. PostgreSQL 客户端 `psql`。
 5. Maven wrapper。
-6. `src/main/resources/sql/schema.sql`。
-7. `src/main/resources/sql/schema-storage.sql`。
+6. `src/main/resources/sql/schema-identity.sql`。
+7. `src/main/resources/sql/schema-content.sql`。
+8. `src/main/resources/sql/schema-content-postgresql.sql`。
+9. `src/main/resources/sql/schema-record.sql`。
+10. `src/main/resources/sql/schema-storage.sql`。
 
 ## run-all.py 行为
 
@@ -83,8 +86,13 @@ python scripts/e2e/run-all.py --pg-user postgres --pg-password <password> --keep
 
 1. 检查依赖。
 2. 清理 e2e 文件系统。
-3. 重建 `meow_e2e` 和 `meow_storage_e2e`。
-4. 应用 schema。
+3. 重建 `meow_e2e`、`meow_content_e2e`、`meow_record_e2e` 和 `meow_storage_e2e`。
+4. 按顺序应用拆分 schema：
+   - `schema-identity.sql` -> `meow_e2e`
+   - `schema-content.sql` -> `meow_content_e2e`
+   - `schema-content-postgresql.sql` -> `meow_content_e2e`
+   - `schema-record.sql` -> `meow_record_e2e`
+   - `schema-storage.sql` -> `meow_storage_e2e`
 5. 确保 e2e OSS/credential key 存在。
 6. 使用 `application-e2e.yaml` 启动 Spring Boot。
 7. 运行功能场景。

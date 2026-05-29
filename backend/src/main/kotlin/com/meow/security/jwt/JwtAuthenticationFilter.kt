@@ -1,5 +1,6 @@
 package com.meow.security.jwt
 
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.BusinessException
 import com.meow.security.LoginUser
 import jakarta.servlet.FilterChain
@@ -64,8 +65,9 @@ class JwtAuthenticationFilter(private val jwtTokenProvider: JwtTokenProvider) : 
 
     private fun rejectInvalidToken(response: HttpServletResponse, ex: BusinessException? = null) {
         val message = ex?.message ?: "unauthorized"
+        val code = ex?.code ?: ApiErrorCodes.ACCESS_TOKEN_INVALID
         response.status = HttpServletResponse.SC_UNAUTHORIZED
         response.contentType = "application/json;charset=UTF-8"
-        response.writer.write("""{"code":401,"message":"$message","data":null}""")
+        response.writer.write("""{"code":$code,"message":"$message","data":null}""")
     }
 }
