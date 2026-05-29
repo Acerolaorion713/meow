@@ -753,6 +753,16 @@ The application now fails fast if `meow.media.sync.enabled=true` while `meow.med
 
 Production code no longer provides `FakeMediaClient`, `meow.media.fake.enabled`, or `MEOW_MEDIA_FAKE_ENABLED`. Tests may still use `MockBean<MediaClient>` or test-only stubs; those are not production beans.
 
+### Tutorial source URL policy
+
+Tutorial markdown/source uploads use the Resource pipeline but are not Media runtime inputs. `upload_tutorial_source` writes the canonical source to:
+
+```text
+tutorials.source_url = /file/private/tutorials/{tutorialId}/source/{fileName}
+```
+
+`tutorials.public_source_url` is reserved for an optional published public copy and is not forced to match `source_url`. Workspace keeps the frontend contract that `Workspace.source.url` is directly fetchable: it returns `public_source_url` when present; otherwise, for `PUBLISHED` tutorials, it signs the private `source_url` with the same OSS private read signer used by Resource access-url. Frontend code should expect `Workspace.source.url` may contain `expires` and `sign` query parameters and should refresh it through Workspace or Resource access-url after expiry.
+
 ### Explicit non-goals in this closure
 
 Not complete in this minimal round:

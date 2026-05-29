@@ -16,6 +16,8 @@ import com.meow.gateway.transaction.RevokeSessionCommand
 import com.meow.gateway.transaction.RevokeSessionResult
 import com.meow.gateway.transaction.MarkSessionUsedCommand
 import com.meow.gateway.transaction.MarkSessionUsedResult
+import com.meow.gateway.transaction.UpdateUserAvatarCommand
+import com.meow.gateway.transaction.UpdateUserAvatarResult
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
@@ -123,6 +125,14 @@ class IdentityTxExecutor(
             ),
         )
         RevokeSessionResult.Revoked
+    }
+
+    fun updateUserAvatar(command: UpdateUserAvatarCommand): UpdateUserAvatarResult = inTransaction {
+        if (identityRepository.updateUserAvatar(command.userId, command.avatarUrl) == 0) {
+            UpdateUserAvatarResult.UserNotFound
+        } else {
+            UpdateUserAvatarResult.Updated
+        }
     }
 
     private fun <T> inTransaction(block: () -> T): T = template.execute { block() }

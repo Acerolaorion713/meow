@@ -1,6 +1,7 @@
 package com.meow.resource.service
 
 import com.meow.common.exception.BusinessException
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.ErrorCode
 import com.meow.oss.service.StorageService
 import com.meow.resource.dto.StorageObjectHead
@@ -24,7 +25,7 @@ class OssObjectHeadClient(
                 contentType = meta.mimeType,
             )
         } catch (ex: BusinessException) {
-            if (ex.code == ErrorCode.STORAGE_OBJECT_NOT_FOUND.code) null else throw ex
+            if (ex.code == ApiErrorCodes.NOT_FOUND || ex.code == ErrorCode.STORAGE_OBJECT_NOT_FOUND.code) null else throw ex
         }
     }
 

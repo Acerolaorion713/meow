@@ -73,6 +73,16 @@ enum class RevokeSessionResult {
     SessionNotFound,
 }
 
+data class UpdateUserAvatarCommand(
+    val userId: Long,
+    val avatarUrl: String,
+)
+
+enum class UpdateUserAvatarResult {
+    Updated,
+    UserNotFound,
+}
+
 fun DataTransaction.createUserWithAuth(command: CreateUserWithAuthCommand): CreateUserWithAuthResult =
     identityTxExecutor.createUserWithAuth(command)
 
@@ -90,3 +100,6 @@ fun DataTransaction.markSessionUsed(command: MarkSessionUsedCommand): MarkSessio
 
 fun DataTransaction.revokeSession(command: RevokeSessionCommand): RevokeSessionResult =
     identityTxExecutor.revokeSession(command)
+
+fun DataTransaction.updateUserAvatar(command: UpdateUserAvatarCommand): UpdateUserAvatarResult =
+    identityTxExecutor.updateUserAvatar(command)

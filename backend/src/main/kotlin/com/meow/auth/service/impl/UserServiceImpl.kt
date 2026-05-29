@@ -4,8 +4,8 @@ import com.meow.auth.convert.UserConvert
 import com.meow.auth.dto.response.UserMeResponse
 import com.meow.auth.entity.User
 import com.meow.auth.service.UserService
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.BusinessException
-import com.meow.common.exception.ErrorCode
 import com.meow.common.util.SecurityUtil
 import com.meow.gateway.DataGateway
 import com.meow.gateway.query.FindUserByAccountQuery
@@ -34,7 +34,7 @@ class UserServiceImpl(private val dataGateway: DataGateway) : UserService {
 
     override fun getCurrentUserInfo(): UserMeResponse {
         val user = dataGateway.query.findUserById(FindUserByIdQuery(SecurityUtil.getCurrentUserId()))
-            ?: throw BusinessException(ErrorCode.USER_NOT_FOUND)
+            ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "用户不存在")
         return UserConvert.toUserMeResponse(user.toUserEntity())
     }
 

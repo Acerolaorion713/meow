@@ -1,8 +1,8 @@
 package com.meow.oss.security
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.BusinessException
-import com.meow.common.exception.ErrorCode
 import com.meow.oss.config.StorageInternalAuthProperties
 import java.math.BigInteger
 import java.nio.charset.StandardCharsets
@@ -35,15 +35,15 @@ class MediaJwksKeyProvider(
         }
         val keys = cached?.keys.orEmpty()
         if (keys.isEmpty()) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID, "Media JWKS 公钥集为空")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Media JWKS 公钥集为空")
         }
         if (kid.isNullOrBlank()) {
             if (keys.size == 1) {
                 return keys.values.first()
             }
-            throw BusinessException(ErrorCode.TOKEN_INVALID, "Media internal JWT 缺少 kid")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Media internal JWT 缺少 kid")
         }
-        return keys[kid] ?: throw BusinessException(ErrorCode.TOKEN_INVALID, "kid=$kid 的 Media 公钥不存在")
+        return keys[kid] ?: throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "kid=$kid 的 Media 公钥不存在")
     }
 
     private fun refresh(force: Boolean = false) {
@@ -61,7 +61,7 @@ class MediaJwksKeyProvider(
         val root = objectMapper.readTree(jwksJson)
         val keysNode = root.path("keys")
         if (!keysNode.isArray) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID, "Media JWKS 格式非法")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Media JWKS 格式非法")
         }
         val keyFactory = KeyFactory.getInstance("RSA")
         val result = LinkedHashMap<String, RSAPublicKey>()
@@ -85,7 +85,7 @@ class MediaJwksKeyProvider(
         }
 
         if (result.isEmpty()) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID, "Media JWKS 未包含 RSA 公钥")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Media JWKS 未包含 RSA 公钥")
         }
         return result
     }
@@ -93,7 +93,7 @@ class MediaJwksKeyProvider(
     private fun loadJwksJson(): String {
         val url = authProperties.jwksUrl.trim()
         if (url.isBlank()) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID, "Media JWKS URL 未配置")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "Media JWKS URL 未配置")
         }
 
         val resource = resolveResource(url)

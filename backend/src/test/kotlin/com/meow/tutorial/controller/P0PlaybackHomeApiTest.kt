@@ -1,0 +1,536 @@
+package com.meow.tutorial.controller
+
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.meow.auth.fixture.AuthTestDataFactory
+import com.meow.common.exception.ApiErrorCodes
+import com.meow.common.support.TestTokenHelper
+import com.meow.common.util.TestSql
+import com.meow.community.fixture.CommunityTestDataFactory
+import com.meow.content.entity.Tutorials
+import com.meow.content.entity.Videos
+import com.meow.credential.dto.IssueResourceCredentialRequest
+import com.meow.credential.dto.SignedCredentialResponse
+import com.meow.credential.service.CredentialService
+import com.meow.gateway.internal.mapper.content.TutorialsMapper
+import com.meow.gateway.internal.mapper.content.VideosMapper
+import com.meow.oss.service.StorageService
+import com.meow.resource.dto.StorageObjectHead
+import com.meow.resource.service.StorageHeadClient
+import java.io.ByteArrayInputStream
+import org.hamcrest.Matchers.greaterThanOrEqualTo
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.any
+import org.mockito.Mockito.`when`
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.mock.mockito.MockBean
+import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.jdbc.Sql
+import org.springframework.test.context.jdbc.Sql.ExecutionPhase
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Sql(
+    scripts = [TestSql.IDENTITY_SCHEMA, TestSql.CONTENT_SCHEMA, TestSql.RECORD_SCHEMA, TestSql.STORAGE_SCHEMA, TestSql.IDENTITY_CLEANUP, TestSql.CONTENT_CLEANUP, TestSql.RECORD_CLEANUP, TestSql.STORAGE_CLEANUP],
+    executionPhase = ExecutionPhase.BEFORE_TEST_METHOD,
+)
+@Sql(scripts = [TestSql.IDENTITY_CLEANUP, TestSql.CONTENT_CLEANUP, TestSql.RECORD_CLEANUP, TestSql.STORAGE_CLEANUP], executionPhase = ExecutionPhase.AFTER_TEST_METHOD)
+class P0PlaybackHomeApiTest {
+    @Autowired private lateinit var mockMvc: MockMvc
+    @Autowired private lateinit var objectMapper: ObjectMapper
+    @Autowired private lateinit var tokenHelper: TestTokenHelper
+    @Autowired private lateinit var authFactory: AuthTestDataFactory
+    @Autowired private lateinit var communityFactory: CommunityTestDataFactory
+    @Autowired private lateinit var tutorialsMapper: TutorialsMapper
+    @Autowired private lateinit var videosMapper: VideosMapper
+    @Autowired private lateinit var storageService: StorageService
+    @Autowired @Qualifier("contentJdbcTemplate") private lateinit var contentJdbc: JdbcTemplate
+    @Autowired @Qualifier("recordJdbcTemplate") private lateinit var recordJdbc: JdbcTemplate
+
+    @MockBean private lateinit var credentialService: CredentialService
+    @MockBean private lateinit var storageHeadClient: StorageHeadClient
+
+    @BeforeEach
+    fun setup() {
+        `when`(credentialService.issueResourceCredential(anyCredentialRequest()))
+            .thenReturn(SignedCredentialResponse("write-token", java.time.Instant.now().plusSeconds(900).epochSecond, "test-key"))
+    }
+
+    @Test
+    fun resourceTutorialSourceCompletesAndWorkspaceSourceIsFetchable() {
+        val seed = seedPublishedReadyTutorial()
+        val token = bearer(seed.author)
+        val createJson = mockMvc.perform(
+            post("/api/resources/upload-sessions")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"resourceType":"TUTORIAL_SOURCE","ownerType":"TUTORIAL","ownerId":${seed.tutorialId},"purpose":"upload_tutorial_source","fileName":"tutorial.md","contentType":"text/markdown","sha256":"$SHA"}"""),
+            )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.url").value("/file/private/tutorials/${seed.tutorialId}/source/tutorial.md"))
+            .andReturn().response.contentAsString
+        val data = objectMapper.readTree(createJson)["data"]
+        val uploadUrl = data["url"].asText()
+        storageService.putObject("private", "tutorials/${seed.tutorialId}/source/tutorial.md", ByteArrayInputStream("# hello".toByteArray()), "text/markdown", 7)
+        `when`(storageHeadClient.head(uploadUrl)).thenReturn(StorageObjectHead(7, SHA, "text/markdown"))
+
+        mockMvc.perform(post("/api/resources/upload-sessions/${data["uploadSessionId"].asText()}/complete").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+        val tutorialAfterComplete = tutorialsMapper.findById(seed.tutorialId)
+        assertThat(tutorialAfterComplete?.sourceUrl).isEqualTo(uploadUrl)
+        assertThat(tutorialAfterComplete?.publicSourceUrl).isNull()
+
+        val workspaceJson = mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/workspace"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.source.url").value(org.hamcrest.Matchers.containsString("/file/private/tutorials/${seed.tutorialId}/source/tutorial.md?expires=")))
+            .andExpect(jsonPath("$.data.source.url").value(org.hamcrest.Matchers.containsString("&sign=")))
+            .andReturn().response.contentAsString
+        val sourceUrl = objectMapper.readTree(workspaceJson)["data"]["source"]["url"].asText()
+        assertThat(sourceUrl).isNotEqualTo(uploadUrl)
+        assertThat(sourceUrl).startsWith(uploadUrl)
+
+        val sourceResult = mockMvc.perform(get(sourceUrl))
+            .andExpect(status().isOk)
+            .andReturn()
+        mockMvc.perform(asyncDispatch(sourceResult))
+            .andExpect(status().isOk)
+            .andExpect(content().string("# hello"))
+    }
+
+    @Test
+    fun progressContinueLearningAndHomeFeedUseRealApis() {
+        val seed = seedPublishedReadyTutorial()
+        val token = bearer(seed.author)
+        createAndCompleteUpload(token, "AVATAR", "USER", seed.author.id!!, "upload_avatar", "avatar.png", "/file/public/avatars/${seed.author.id}/avatar.png", "image/png")
+        mockMvc.perform(
+            patch("/api/tutorials/${seed.tutorialId}/progress")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"lastPositionMs":312000,"progressPercent":0.42,"currentStepIndex":6}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.progressPercent").value(0.42))
+
+        mockMvc.perform(get("/api/me/continue-learning").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.tutorialId").value(seed.tutorialId))
+            .andExpect(jsonPath("$.data.lastPositionMs").value(312000))
+            .andExpect(jsonPath("$.data.author.avatar.resourceId").isNumber)
+            .andExpect(jsonPath("$.data.author.avatar.url").value("/file/public/avatars/${seed.author.id}/avatar.png"))
+
+        mockMvc.perform(get("/api/tutorials").param("keyword", seed.summary).param("sort", "RECOMMENDED").param("page", "1").param("size", "20"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items[0].id").value(seed.tutorialId))
+            .andExpect(jsonPath("$.data.items[0].stats.saveCount").value(0))
+    }
+
+    @Test
+    fun interactionsCommentsAndStatsAreReflectedInHomeAndWorkspace() {
+        val seed = seedPublishedReadyTutorial()
+        val viewer = authFactory.createUserWithPassword("p0_viewer_${System.nanoTime()}", "P0 Viewer", "p0_viewer_${System.nanoTime()}@test.com", "123456")
+        val viewerToken = bearer(viewer)
+
+        mockMvc.perform(post("/api/tutorials/${seed.tutorialId}/like"))
+            .andExpect(status().isUnauthorized)
+        mockMvc.perform(post("/api/tutorials/${seed.tutorialId}/like").header("Authorization", "Bearer bad"))
+            .andExpect(status().isUnauthorized)
+        mockMvc.perform(post("/api/tutorials/999999/like").header("Authorization", viewerToken))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
+
+        mockMvc.perform(post("/api/tutorials/${seed.tutorialId}/like").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.liked").value(true))
+            .andExpect(jsonPath("$.data.likeCount").value(1))
+        mockMvc.perform(post("/api/tutorials/${seed.tutorialId}/like").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.likeCount").value(1))
+        mockMvc.perform(post("/api/tutorials/${seed.tutorialId}/save").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.saved").value(true))
+            .andExpect(jsonPath("$.data.saveCount").value(1))
+        mockMvc.perform(post("/api/users/${seed.author.id}/follow").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.followed").value(true))
+            .andExpect(jsonPath("$.data.followerCount").value(1))
+        mockMvc.perform(post("/api/users/${viewer.id}/follow").header("Authorization", viewerToken))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.SELF_OPERATION_NOT_ALLOWED))
+
+        val topJson = mockMvc.perform(
+            post("/api/tutorials/${seed.tutorialId}/comments")
+                .header("Authorization", viewerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"first comment"}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.replies.length()").value(0))
+            .andReturn().response.contentAsString
+        val topId = objectMapper.readTree(topJson)["data"]["id"].asLong()
+        mockMvc.perform(
+            post("/api/tutorials/${seed.tutorialId}/comments")
+                .header("Authorization", viewerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"reply one","parentId":$topId}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.parentId").value(topId))
+            .andExpect(jsonPath("$.data.replies.length()").value(0))
+        mockMvc.perform(
+            post("/api/tutorials/${seed.tutorialId}/comments")
+                .header("Authorization", viewerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":" ","parentId":$topId}"""),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.COMMENT_CONTENT_INVALID))
+        mockMvc.perform(
+            post("/api/tutorials/${seed.tutorialId}/comments")
+                .header("Authorization", viewerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"bad parent","parentId":999999}"""),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.COMMENT_PARENT_INVALID))
+
+        mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/comments"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items[0].id").value(topId))
+            .andExpect(jsonPath("$.data.items[0].replyCount").value(1))
+            .andExpect(jsonPath("$.data.items[0].replies.length()").value(1))
+        mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/comments").header("Authorization", "Bearer bad"))
+            .andExpect(status().isUnauthorized)
+
+        mockMvc.perform(get("/api/tutorials").header("Authorization", viewerToken).param("keyword", seed.summary).param("page", "1").param("size", "20"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items[0].stats.likeCount").value(1))
+            .andExpect(jsonPath("$.data.items[0].stats.saveCount").value(1))
+            .andExpect(jsonPath("$.data.items[0].stats.commentCount").value(2))
+            .andExpect(jsonPath("$.data.items[0].viewerState.liked").value(true))
+            .andExpect(jsonPath("$.data.items[0].viewerState.saved").value(true))
+
+        mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/workspace").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.tutorial.stats.likeCount").value(1))
+            .andExpect(jsonPath("$.data.tutorial.stats.saveCount").value(1))
+            .andExpect(jsonPath("$.data.tutorial.stats.commentCount").value(2))
+            .andExpect(jsonPath("$.data.viewerState.liked").value(true))
+            .andExpect(jsonPath("$.data.viewerState.saved").value(true))
+            .andExpect(jsonPath("$.data.author.followed").value(true))
+            .andExpect(jsonPath("$.data.author.followerCount").value(1))
+
+        mockMvc.perform(delete("/api/tutorials/${seed.tutorialId}/like").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.liked").value(false))
+            .andExpect(jsonPath("$.data.likeCount").value(0))
+        mockMvc.perform(delete("/api/tutorials/${seed.tutorialId}/save").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.saved").value(false))
+            .andExpect(jsonPath("$.data.saveCount").value(0))
+        mockMvc.perform(delete("/api/users/${seed.author.id}/follow").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.followed").value(false))
+            .andExpect(jsonPath("$.data.followerCount").value(0))
+    }
+
+    @Test
+    fun resourceControlPlaneSupportsPublicAndPrivateResources() {
+        val seed = seedPublishedReadyTutorial()
+        val token = bearer(seed.author)
+        val coverResourceId = createAndCompleteUpload(token, "IMAGE", "TUTORIAL", seed.tutorialId, "upload_cover", "cover.png", "/file/public/tutorials/${seed.tutorialId}/cover.png", "image/png")
+
+        mockMvc.perform(get("/api/resources/$coverResourceId"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.id").value(coverResourceId))
+            .andExpect(jsonPath("$.data.status").value("READY"))
+            .andExpect(jsonPath("$.data.url").value("/file/public/tutorials/${seed.tutorialId}/cover.png"))
+        mockMvc.perform(post("/api/resources/$coverResourceId/access-url"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.url").value("/file/public/tutorials/${seed.tutorialId}/cover.png"))
+
+        val sourceJson = mockMvc.perform(
+            post("/api/resources/upload-sessions")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"resourceType":"VIDEO","ownerType":"TUTORIAL","ownerId":${seed.tutorialId},"purpose":"upload_source_video","fileName":"source.mp4","contentType":"video/mp4","sha256":"$SHA"}"""),
+        )
+            .andExpect(status().isOk)
+            .andReturn().response.contentAsString
+        val sourceData = objectMapper.readTree(sourceJson)["data"]
+        val privateResourceId = sourceData["resourceId"].asLong()
+        `when`(storageHeadClient.head(sourceData["url"].asText())).thenReturn(StorageObjectHead(10, SHA, "video/mp4"))
+        mockMvc.perform(post("/api/resources/upload-sessions/${sourceData["uploadSessionId"].asText()}/complete").header("Authorization", token))
+            .andExpect(status().isOk)
+
+        mockMvc.perform(get("/api/resources/$privateResourceId"))
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_MISSING))
+        val other = authFactory.createUserWithPassword("p0_resource_other_${System.nanoTime()}", "Other", "p0_resource_other_${System.nanoTime()}@test.com", "123456")
+        mockMvc.perform(get("/api/resources/$privateResourceId").header("Authorization", bearer(other)))
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
+        mockMvc.perform(post("/api/resources/$privateResourceId/access-url").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.url").value(org.hamcrest.Matchers.containsString("?expires=")))
+            .andExpect(jsonPath("$.data.url").value(org.hamcrest.Matchers.containsString("&sign=")))
+
+        mockMvc.perform(delete("/api/resources/$privateResourceId").header("Authorization", bearer(other)))
+            .andExpect(status().isForbidden)
+        mockMvc.perform(delete("/api/resources/$privateResourceId").header("Authorization", token))
+            .andExpect(status().isOk)
+        mockMvc.perform(get("/api/resources/$privateResourceId").header("Authorization", token))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
+    }
+
+    @Test
+    fun continueLearningShouldNotDependOnFirstHomePageLimit() {
+        val unique = System.nanoTime().toString()
+        val author = authFactory.createUserWithPassword("p0_many_$unique", "P0 Many", "p0_many_$unique@test.com", "123456")
+        val community = communityFactory.createCommunity("P0 Many $unique", "p0-many-$unique", author.id!!)
+        val target = seedPublishedReadyTutorial(author, community.id!!, "Older Target", "target summary")
+        contentJdbc.update("UPDATE tutorials SET published_at = '2020-01-01T00:00:00Z' WHERE id = ?", target.tutorialId)
+        repeat(101) { index ->
+            seedPublishedReadyTutorial(author, community.id!!, "Fresh $index", "fresh summary")
+        }
+        recordJdbc.update(
+            """
+            INSERT INTO user_tutorial_progress (user_id, tutorial_id, last_position_ms, progress_percent, current_step_index, first_viewed_at, last_viewed_at, status)
+            VALUES (?, ?, 456000, 0.66, 7, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'IN_PROGRESS')
+            """.trimIndent(),
+            author.id!!,
+            target.tutorialId,
+        )
+
+        mockMvc.perform(get("/api/me/continue-learning").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.tutorialId").value(target.tutorialId))
+            .andExpect(jsonPath("$.data.lastPositionMs").value(456000))
+    }
+
+    @Test
+    fun workspaceShouldReturnSignedPrivateSourceUrlWhenPublicSourceMissing() {
+        val seed = seedPublishedReadyTutorial()
+        val privateSourceUrl = "/file/private/tutorials/${seed.tutorialId}/source/tutorial.md"
+        contentJdbc.update(
+            "UPDATE tutorials SET source_url = ?, public_source_url = NULL, source_updated_at = CURRENT_TIMESTAMP, public_source_updated_at = NULL WHERE id = ?",
+            privateSourceUrl,
+            seed.tutorialId,
+        )
+        storageService.putObject("private", "tutorials/${seed.tutorialId}/source/tutorial.md", ByteArrayInputStream("# signed".toByteArray()), "text/markdown", 8)
+
+        val body = mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/workspace"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.source.url").value(org.hamcrest.Matchers.containsString("$privateSourceUrl?expires=")))
+            .andExpect(jsonPath("$.data.source.url").value(org.hamcrest.Matchers.containsString("&sign=")))
+            .andReturn()
+            .response
+            .contentAsString
+        val sourceUrl = objectMapper.readTree(body)["data"]["source"]["url"].asText()
+        assertThat(sourceUrl).isNotEqualTo(privateSourceUrl)
+
+        val sourceResult = mockMvc.perform(get(sourceUrl))
+            .andExpect(status().isOk)
+            .andReturn()
+        mockMvc.perform(asyncDispatch(sourceResult))
+            .andExpect(status().isOk)
+            .andExpect(content().string("# signed"))
+    }
+
+    @Test
+    fun workspaceShouldPreferPublicSourceUrlOverPrivateSourceUrl() {
+        val seed = seedPublishedReadyTutorial()
+        val publicSourceUrl = "/file/public/tutorials/${seed.tutorialId}/source/tutorial.md"
+        contentJdbc.update(
+            "UPDATE tutorials SET source_url = ?, public_source_url = ?, source_updated_at = CURRENT_TIMESTAMP, public_source_updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "/file/private/tutorials/${seed.tutorialId}/source/tutorial.md",
+            publicSourceUrl,
+            seed.tutorialId,
+        )
+
+        mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/workspace"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.source.url").value(publicSourceUrl))
+    }
+
+    @Test
+    fun progressValidationAndInvalidAuthorizationAreRejected() {
+        val seed = seedPublishedReadyTutorial()
+        val token = bearer(seed.author)
+        mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/workspace").header("Authorization", "Bearer bad"))
+            .andExpect(status().isUnauthorized)
+        mockMvc.perform(
+            patch("/api/tutorials/${seed.tutorialId}/progress")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"lastPositionMs":1,"progressPercent":0.5,"currentStepIndex":0}"""),
+        )
+            .andExpect(status().isUnauthorized)
+        mockMvc.perform(
+            patch("/api/tutorials/${seed.tutorialId}/progress")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"lastPositionMs":-1,"progressPercent":0.5,"currentStepIndex":0}"""),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PROGRESS_PAYLOAD_INVALID))
+        mockMvc.perform(
+            patch("/api/tutorials/${seed.tutorialId}/progress")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"lastPositionMs":1,"progressPercent":1.01,"currentStepIndex":0}"""),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PROGRESS_PAYLOAD_INVALID))
+        mockMvc.perform(
+            patch("/api/tutorials/${seed.tutorialId}/progress")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"lastPositionMs":1,"progressPercent":0.5,"currentStepIndex":-1}"""),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PROGRESS_PAYLOAD_INVALID))
+    }
+
+    @Test
+    fun uploadCoverAndAvatarCompleteUpdatePublicUrls() {
+        val seed = seedPublishedReadyTutorial()
+        val token = bearer(seed.author)
+        createAndCompleteUpload(token, "IMAGE", "TUTORIAL", seed.tutorialId, "upload_cover", "cover.png", "/file/public/tutorials/${seed.tutorialId}/cover.png", "image/png")
+        createAndCompleteUpload(token, "AVATAR", "USER", seed.author.id!!, "upload_avatar", "avatar.png", "/file/public/avatars/${seed.author.id}/avatar.png", "image/png")
+
+        mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/workspace").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.tutorial.cover.url").value("/file/public/tutorials/${seed.tutorialId}/cover.png"))
+            .andExpect(jsonPath("$.data.author.avatar.url").value("/file/public/avatars/${seed.author.id}/avatar.png"))
+    }
+
+    @Test
+    fun resourceUploadSessionShouldRejectUnauthorizedSourceCoverAndAvatarUploads() {
+        val seed = seedPublishedReadyTutorial()
+        val other = authFactory.createUserWithPassword("p0_other_${System.nanoTime()}", "Other", "p0_other_${System.nanoTime()}@test.com", "123456")
+        val otherToken = bearer(other)
+
+        mockMvc.perform(
+            post("/api/resources/upload-sessions")
+                .header("Authorization", otherToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"resourceType":"TUTORIAL_SOURCE","ownerType":"TUTORIAL","ownerId":${seed.tutorialId},"purpose":"upload_tutorial_source","fileName":"tutorial.md","contentType":"text/markdown","sha256":"$SHA"}"""),
+        )
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
+
+        mockMvc.perform(
+            post("/api/resources/upload-sessions")
+                .header("Authorization", otherToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"resourceType":"IMAGE","ownerType":"TUTORIAL","ownerId":${seed.tutorialId},"purpose":"upload_cover","fileName":"cover.png","contentType":"image/png","sha256":"$SHA"}"""),
+        )
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
+
+        mockMvc.perform(
+            post("/api/resources/upload-sessions")
+                .header("Authorization", otherToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"resourceType":"AVATAR","ownerType":"USER","ownerId":${seed.author.id},"purpose":"upload_avatar","fileName":"avatar.png","contentType":"image/png","sha256":"$SHA"}"""),
+        )
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
+    }
+
+    @Test
+    fun homeFeedShouldSupportPaginationKeywordAndRejectInvalidAuthAndSort() {
+        val unique = System.nanoTime().toString()
+        val author = authFactory.createUserWithPassword("p0_home_$unique", "Home Author", "p0_home_$unique@test.com", "123456")
+        val community = communityFactory.createCommunity("P0 Home $unique", "p0-home-$unique", author.id!!)
+        val alpha = seedPublishedReadyTutorial(author, community.id!!, "Alpha Kotlin", "needle summary")
+        seedPublishedReadyTutorial(author, community.id!!, "Beta Java", "plain summary")
+        seedPublishedReadyTutorial(author, community.id!!, "Gamma Rust", "plain summary")
+
+        mockMvc.perform(get("/api/tutorials").param("page", "1").param("size", "2"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items.length()").value(2))
+            .andExpect(jsonPath("$.data.total").value(greaterThanOrEqualTo(3)))
+            .andExpect(jsonPath("$.data.hasNext").value(true))
+
+        val keywordBody = mockMvc.perform(get("/api/tutorials").param("keyword", "needle").param("page", "1").param("size", "20"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items[0].id").value(alpha.tutorialId))
+            .andReturn()
+            .response
+            .contentAsString
+        assertThat(keywordBody).doesNotContain("Beta Java").doesNotContain("Gamma Rust")
+
+        mockMvc.perform(get("/api/tutorials").header("Authorization", "Bearer invalid"))
+            .andExpect(status().isUnauthorized)
+
+        mockMvc.perform(get("/api/tutorials").param("sort", "BAD_SORT"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PARAM_INVALID))
+    }
+
+    private fun createAndCompleteUpload(token: String, resourceType: String, ownerType: String, ownerId: Long, purpose: String, fileName: String, url: String, contentType: String): Long {
+        val json = mockMvc.perform(
+            post("/api/resources/upload-sessions")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"resourceType":"$resourceType","ownerType":"$ownerType","ownerId":$ownerId,"purpose":"$purpose","fileName":"$fileName","contentType":"$contentType","sha256":"$SHA"}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.url").value(url))
+            .andReturn().response.contentAsString
+        val data = objectMapper.readTree(json)["data"]
+        val uploadSessionId = data["uploadSessionId"].asText()
+        `when`(storageHeadClient.head(url)).thenReturn(StorageObjectHead(10, SHA, contentType))
+        mockMvc.perform(post("/api/resources/upload-sessions/$uploadSessionId/complete").header("Authorization", token))
+            .andExpect(status().isOk)
+        return data["resourceId"].asLong()
+    }
+
+    private fun seedPublishedReadyTutorial(): Seed {
+        val unique = System.nanoTime().toString()
+        val author = authFactory.createUserWithPassword("p0_$unique", "P0 Author", "p0_$unique@test.com", "123456")
+        val community = communityFactory.createCommunity("P0 $unique", "p0-$unique", author.id!!)
+        return seedPublishedReadyTutorial(author, community.id!!, "P0 Tutorial $unique", "P0 Summary $unique")
+    }
+
+    private fun seedPublishedReadyTutorial(author: com.meow.auth.entity.User, communityId: Long, title: String, summary: String): Seed {
+        val tutorial = Tutorials(communityId = communityId, authorUserId = author.id!!, title = title, summary = summary)
+        tutorialsMapper.insert(tutorial)
+        val video = Videos(tutorialId = tutorial.id!!, role = "PRIMARY", sortOrder = 0, playbackType = "HLS", status = "READY")
+        videosMapper.insert(video)
+        tutorialsMapper.updatePrimaryVideo(tutorial.id!!, video.id!!)
+        videosMapper.markReady(video.id!!, "/file/public/videos/${video.id}/hls/master.m3u8", "/file/public/videos/${video.id}/poster/cover.jpg", java.time.OffsetDateTime.now())
+        contentJdbc.update("UPDATE tutorials SET status = 'PUBLISHED', review_status = 'APPROVED', published_at = CURRENT_TIMESTAMP WHERE id = ?", tutorial.id)
+        return Seed(author, tutorial.id!!, title, summary)
+    }
+
+    private fun bearer(user: com.meow.auth.entity.User): String = tokenHelper.bearer(tokenHelper.createAccessToken(user, 3600))
+
+    private fun anyCredentialRequest(): IssueResourceCredentialRequest =
+        any(IssueResourceCredentialRequest::class.java)
+            ?: IssueResourceCredentialRequest("oss:PutObject", "public", "dummy", "1", "upload_tutorial_source")
+
+    private data class Seed(val author: com.meow.auth.entity.User, val tutorialId: Long, val title: String, val summary: String)
+
+    private companion object {
+        const val SHA = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+}

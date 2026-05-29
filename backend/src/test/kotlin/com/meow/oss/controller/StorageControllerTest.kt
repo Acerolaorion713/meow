@@ -1,7 +1,7 @@
 package com.meow.oss.controller
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.meow.common.exception.ErrorCode
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.oss.entity.ObjectMetaData
 import com.meow.oss.security.OssInternalAccessFilter.Companion.MEOW_OSS_INTERNAL_ACCESS
 import com.meow.oss.service.StorageService
@@ -174,7 +174,7 @@ class StorageControllerTest {
     fun shouldRejectPrivateReadWithoutSignature() {
         mockMvc.perform(get("/file/private/docs/private.txt"))
             .andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_MISSING))
     }
 
     @Test

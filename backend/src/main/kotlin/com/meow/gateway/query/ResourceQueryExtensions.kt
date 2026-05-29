@@ -5,6 +5,9 @@ import java.time.OffsetDateTime
 data class FindUploadTutorialQuery(val tutorialId: Long)
 data class FindUploadVideoQuery(val videoId: Long)
 data class FindUploadSessionQuery(val uploadSessionId: String)
+data class FindResourceByIdQuery(val resourceId: Long)
+data class FindResourceByUrlQuery(val url: String)
+data class FindResourcesByUrlsQuery(val urls: Set<String>)
 
 data class UploadTutorialSnapshot(
     val id: Long,
@@ -44,6 +47,22 @@ data class UploadSessionSnapshot(
     val canceledAt: OffsetDateTime?,
 )
 
+data class ResourceSnapshot(
+    val id: Long,
+    val url: String,
+    val resourceType: String,
+    val ownerType: String,
+    val ownerId: Long,
+    val contentType: String?,
+    val sizeBytes: Long?,
+    val sha256: String?,
+    val visibility: String,
+    val status: String,
+    val createdBy: Long,
+    val createdAt: OffsetDateTime?,
+    val updatedAt: OffsetDateTime?,
+)
+
 fun DataQuery.findTutorialForUpload(query: FindUploadTutorialQuery): UploadTutorialSnapshot? =
     resourceReader.findTutorialForUpload(query)
 
@@ -52,3 +71,12 @@ fun DataQuery.findVideoForUpload(query: FindUploadVideoQuery): UploadVideoSnapsh
 
 fun DataQuery.findUploadSession(query: FindUploadSessionQuery): UploadSessionSnapshot? =
     resourceReader.findUploadSession(query)
+
+fun DataQuery.findResourceById(query: FindResourceByIdQuery): ResourceSnapshot? =
+    resourceReader.findResourceById(query)
+
+fun DataQuery.findResourceByUrl(query: FindResourceByUrlQuery): ResourceSnapshot? =
+    resourceReader.findResourceByUrl(query)
+
+fun DataQuery.findResourcesByUrls(query: FindResourcesByUrlsQuery): Map<String, ResourceSnapshot> =
+    resourceReader.findResourcesByUrls(query)

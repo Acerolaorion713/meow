@@ -54,7 +54,11 @@ class SecurityConfig(
                 it.requestMatchers(HttpMethod.HEAD, "/file/**").permitAll()
                 it.requestMatchers("/internal/file/**").permitAll()
                 it.requestMatchers(HttpMethod.GET, "/api/communities/**").permitAll()
+                it.requestMatchers(HttpMethod.GET, "/api/tutorials").permitAll()
                 it.requestMatchers(HttpMethod.GET, "/api/tutorials/*/workspace").permitAll()
+                it.requestMatchers(HttpMethod.GET, "/api/tutorials/*/comments").permitAll()
+                it.requestMatchers(HttpMethod.GET, "/api/resources/*").permitAll()
+                it.requestMatchers(HttpMethod.POST, "/api/resources/*/access-url").permitAll()
                 it.requestMatchers(
                     RequestMatcher { request ->
                         request.method == HttpMethod.GET.name() && isFrontendRouteRequest(request.requestURI)

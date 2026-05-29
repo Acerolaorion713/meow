@@ -5,6 +5,8 @@ import com.meow.content.entity.Resources
 import com.meow.content.entity.TutorialReviewRecords
 import com.meow.content.entity.VideoTracks
 import com.meow.content.entity.Videos
+import com.meow.content.entity.Comments
+import com.meow.gateway.internal.mapper.content.CommentsMapper
 import com.meow.gateway.internal.mapper.content.ResourceUploadSessionsMapper
 import com.meow.gateway.internal.mapper.content.ResourcesMapper
 import com.meow.gateway.internal.mapper.content.TutorialReviewRecordsMapper
@@ -19,10 +21,17 @@ import com.meow.gateway.transaction.CompleteUploadSessionCommand
 import com.meow.gateway.transaction.CompleteUploadSessionResult
 import com.meow.gateway.transaction.CreateSourceVideoUploadSessionCommand
 import com.meow.gateway.transaction.CreateSubtitleUploadSessionCommand
+import com.meow.gateway.transaction.CreateAvatarUploadSessionCommand
+import com.meow.gateway.transaction.CreateCommentCommand
+import com.meow.gateway.transaction.CreateCommentResult
+import com.meow.gateway.transaction.CreateTutorialAssetUploadSessionCommand
 import com.meow.gateway.transaction.CreateUploadSessionResult
+import com.meow.gateway.transaction.DeleteResourceCommand
+import com.meow.gateway.transaction.DeleteResourceResult
 import com.meow.gateway.transaction.UploadSessionCreatedResult
 import java.time.OffsetDateTime
 import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionStatus
@@ -37,6 +46,7 @@ class ResourceTxExecutor(
     private val resourcesMapper: ResourcesMapper,
     private val uploadSessionsMapper: ResourceUploadSessionsMapper,
     private val reviewRecordsMapper: TutorialReviewRecordsMapper,
+    private val commentsMapper: CommentsMapper,
 ) {
     private val template = TransactionTemplate(transactionManager)
 
@@ -141,6 +151,76 @@ class ResourceTxExecutor(
         CreateUploadSessionResult.Created(UploadSessionCreatedResult(command.uploadSessionId, requireNotNull(resource.id), "VIDEO", command.videoId, command.uploadUrl))
     }
 
+    fun createTutorialAssetUploadSession(command: CreateTutorialAssetUploadSessionCommand): CreateUploadSessionResult = inTransaction {
+        tutorialsMapper.findById(command.tutorialId)
+            ?: return@inTransaction CreateUploadSessionResult.TutorialNotFound
+        val resource = findOrCreateResource(
+            url = command.uploadUrl,
+            resourceType = command.resourceType,
+            ownerType = "TUTORIAL",
+            ownerId = command.tutorialId,
+            visibility = command.visibility,
+            fileName = command.fileName,
+            contentType = command.contentType,
+            sizeBytes = command.sizeBytes,
+            sha256 = command.sha256,
+            createdBy = command.userId,
+        )
+        uploadSessionsMapper.insert(
+            ResourceUploadSessions(
+                id = command.uploadSessionId,
+                resourceId = requireNotNull(resource.id),
+                userId = command.userId,
+                resourceType = command.resourceType,
+                ownerType = "TUTORIAL",
+                ownerId = command.tutorialId,
+                purpose = command.purpose,
+                url = command.uploadUrl,
+                fileName = command.fileName,
+                contentType = command.contentType,
+                sizeBytes = command.sizeBytes,
+                sha256 = command.sha256,
+                writeTokenExpiresAt = command.writeTokenExpiresAt,
+                expiresAt = command.expiresAt,
+            )
+        )
+        CreateUploadSessionResult.Created(UploadSessionCreatedResult(command.uploadSessionId, requireNotNull(resource.id), "TUTORIAL", command.tutorialId, command.uploadUrl))
+    }
+
+    fun createAvatarUploadSession(command: CreateAvatarUploadSessionCommand): CreateUploadSessionResult = inTransaction {
+        val resource = findOrCreateResource(
+            url = command.uploadUrl,
+            resourceType = "AVATAR",
+            ownerType = "USER",
+            ownerId = command.ownerUserId,
+            visibility = "PUBLIC",
+            fileName = command.fileName,
+            contentType = command.contentType,
+            sizeBytes = command.sizeBytes,
+            sha256 = command.sha256,
+            createdBy = command.userId,
+        )
+        uploadSessionsMapper.insert(
+            ResourceUploadSessions(
+                id = command.uploadSessionId,
+                resourceId = requireNotNull(resource.id),
+                userId = command.userId,
+                resourceType = "AVATAR",
+                ownerType = "USER",
+                ownerId = command.ownerUserId,
+                purpose = "upload_avatar",
+                url = command.uploadUrl,
+                fileName = command.fileName,
+                contentType = command.contentType,
+                sizeBytes = command.sizeBytes,
+                sha256 = command.sha256,
+                writeTokenExpiresAt = command.writeTokenExpiresAt,
+                expiresAt = command.expiresAt,
+            )
+        )
+        CreateUploadSessionResult.Created(UploadSessionCreatedResult(command.uploadSessionId, requireNotNull(resource.id), "USER", command.ownerUserId, command.uploadUrl))
+    }
+
     fun completeUploadSession(command: CompleteUploadSessionCommand): CompleteUploadSessionResult = inTransactionWithStatus { tx ->
         val session = uploadSessionsMapper.findById(command.uploadSessionId)
             ?: return@inTransactionWithStatus CompleteUploadSessionResult.NotFound
@@ -175,6 +255,19 @@ class ResourceTxExecutor(
                     return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
                 }
             }
+            "upload_tutorial_source" -> {
+                if (tutorialsMapper.updateSource(session.ownerId, session.url, null, now) == 0) {
+                    tx.setRollbackOnly()
+                    return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
+                }
+            }
+            "upload_cover" -> {
+                if (session.ownerType != "TUTORIAL" || tutorialsMapper.updateCover(session.ownerId, session.url, now) == 0) {
+                    tx.setRollbackOnly()
+                    return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
+                }
+            }
+            "upload_avatar" -> Unit
             else -> {
                 tx.setRollbackOnly()
                 return@inTransactionWithStatus CompleteUploadSessionResult.InvalidPurpose
@@ -191,6 +284,31 @@ class ResourceTxExecutor(
         }
         uploadSessionsMapper.markCanceled(command.uploadSessionId, OffsetDateTime.now())
         CancelUploadSessionResult.Canceled
+    }
+
+    fun deleteResource(command: DeleteResourceCommand): DeleteResourceResult = inTransaction {
+        if (resourcesMapper.softDelete(command.resourceId) == 0) {
+            DeleteResourceResult.NotFound
+        } else {
+            DeleteResourceResult.Deleted
+        }
+    }
+
+    fun createComment(command: CreateCommentCommand): CreateCommentResult = inTransaction {
+        val parent = command.parentId?.let { commentsMapper.findById(it) }
+        if (command.parentId != null && (parent == null || parent.tutorialId != command.tutorialId || parent.status != "NORMAL" || parent.deletedAt != null)) {
+            return@inTransaction CreateCommentResult.ParentInvalid
+        }
+        val comment = Comments(
+            tutorialId = command.tutorialId,
+            parentId = command.parentId,
+            rootId = parent?.rootId ?: parent?.id,
+            authorUserId = command.authorUserId,
+            content = command.content,
+            status = "NORMAL",
+        )
+        commentsMapper.insert(comment)
+        CreateCommentResult.Created(requireNotNull(commentsMapper.findById(requireNotNull(comment.id))))
     }
 
     fun approveTutorialReview(command: ApproveTutorialReviewCommand): ApproveTutorialReviewResult = inTransaction {
@@ -239,7 +357,11 @@ class ResourceTxExecutor(
             status = "CREATED",
             createdBy = createdBy,
         )
-        resourcesMapper.upsertCreatedUploadResource(resource)
+        try {
+            resourcesMapper.upsertCreatedUploadResource(resource)
+        } catch (_: DuplicateKeyException) {
+            // H2 MERGE can race on the unique url index; a concurrent session already created it.
+        }
         return resourcesMapper.findByUrl(url)
             ?: throw IllegalStateException("resource upsert did not create or return url=$url")
     }

@@ -35,11 +35,14 @@ import com.meow.gateway.transaction.markMediaPipelineQueued
 import com.meow.gateway.transaction.markMediaPipelineRunning
 import com.meow.gateway.transaction.markMediaTracksProcessing
 import com.meow.gateway.transaction.markVideoMediaProcessing
+import java.time.OffsetDateTime
 import java.util.UUID
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase
@@ -60,6 +63,7 @@ class MediaDataGatewayTransactionTest {
     @Autowired private lateinit var videoTracksMapper: VideoTracksMapper
     @Autowired private lateinit var mediaPipelinesMapper: MediaPipelinesMapper
     @Autowired private lateinit var resourcesMapper: ResourcesMapper
+    @Autowired @Qualifier("contentJdbcTemplate") private lateinit var contentJdbc: JdbcTemplate
 
     @Test
     fun createMediaPipelineShouldValidateVideoStateAndDuplicates() {
@@ -213,6 +217,63 @@ class MediaDataGatewayTransactionTest {
         assertThat(mediaPipelinesMapper.findByPipelineId("pipeline-complete")?.status).isEqualTo("SUCCEEDED")
         assertThat(resourcesMapper.findByUrl("/file/public/videos/${ids.videoId}/hls/master.m3u8")?.createdBy).isEqualTo(ids.userId)
         assertThat(resourcesMapper.findByUrl("/file/public/videos/${ids.videoId}/hls/00001.ts")).isNull()
+    }
+
+    @Test
+    fun completeMediaPipelineShouldPublishApprovedPrimaryVideo() {
+        val ids = seedMedia(videoStatus = "UPLOADED")
+        tutorialsMapper.updatePrimaryVideo(ids.tutorialId, ids.videoId)
+        contentJdbc.update("UPDATE tutorials SET status = 'DRAFT', review_status = 'APPROVED', published_at = NULL WHERE id = ?", ids.tutorialId)
+
+        completeQueuedPipeline(ids, "pipeline-publish-approved-${ids.videoId}")
+
+        val tutorial = tutorialsMapper.findById(ids.tutorialId)
+        assertThat(tutorial?.status).isEqualTo("PUBLISHED")
+        assertThat(tutorial?.publishedAt).isNotNull
+    }
+
+    @Test
+    fun completeMediaPipelineShouldNotPublishNonApprovedTutorial() {
+        val ids = seedMedia(videoStatus = "UPLOADED")
+        tutorialsMapper.updatePrimaryVideo(ids.tutorialId, ids.videoId)
+        contentJdbc.update("UPDATE tutorials SET status = 'DRAFT', review_status = 'PENDING_REVIEW', published_at = NULL WHERE id = ?", ids.tutorialId)
+
+        completeQueuedPipeline(ids, "pipeline-publish-pending-${ids.videoId}")
+
+        val tutorial = tutorialsMapper.findById(ids.tutorialId)
+        assertThat(tutorial?.status).isNotEqualTo("PUBLISHED")
+        assertThat(tutorial?.publishedAt).isNull()
+    }
+
+    @Test
+    fun completeMediaPipelineShouldNotPublishNonPrimaryVideo() {
+        val ids = seedMedia(videoStatus = "UPLOADED")
+        val primary = Videos(tutorialId = ids.tutorialId, role = "PRIMARY", sortOrder = 1, playbackType = "HLS", status = "READY")
+        videosMapper.insert(primary)
+        tutorialsMapper.updatePrimaryVideo(ids.tutorialId, primary.id!!)
+        contentJdbc.update("UPDATE tutorials SET status = 'DRAFT', review_status = 'APPROVED', published_at = NULL WHERE id = ?", ids.tutorialId)
+
+        completeQueuedPipeline(ids, "pipeline-publish-non-primary-${ids.videoId}")
+
+        val tutorial = tutorialsMapper.findById(ids.tutorialId)
+        assertThat(tutorial?.status).isNotEqualTo("PUBLISHED")
+        assertThat(tutorial?.publishedAt).isNull()
+    }
+
+    @Test
+    fun completeMediaPipelineShouldNotRefreshExistingPublishedAt() {
+        val ids = seedMedia(videoStatus = "UPLOADED")
+        val publishedAt = OffsetDateTime.parse("2024-01-01T00:00:00Z")
+        tutorialsMapper.updatePrimaryVideo(ids.tutorialId, ids.videoId)
+        contentJdbc.update(
+            "UPDATE tutorials SET status = 'PUBLISHED', review_status = 'APPROVED', published_at = ? WHERE id = ?",
+            publishedAt,
+            ids.tutorialId,
+        )
+
+        completeQueuedPipeline(ids, "pipeline-publish-existing-${ids.videoId}")
+
+        assertThat(tutorialsMapper.findById(ids.tutorialId)?.publishedAt).isEqualTo(publishedAt)
     }
 
     @Test
@@ -473,6 +534,12 @@ class MediaDataGatewayTransactionTest {
             UpsertMediaOutputResourceCommand("/file/public/videos/${ids.videoId}/poster/cover.jpg", "IMAGE", ownerId = ids.videoId, contentType = "image/jpeg", createdBy = ids.userId),
         ),
     )
+
+    private fun completeQueuedPipeline(ids: SeedIds, pipelineId: String): CompleteMediaPipelineResult {
+        dataGateway.transaction.createMediaPipeline(createCommand(ids, pipelineId))
+        dataGateway.transaction.markMediaPipelineQueued(MarkMediaPipelineQueuedCommand(pipelineId))
+        return dataGateway.transaction.completeMediaPipeline(completeCommand(ids, pipelineId))
+    }
 
     private fun seedMedia(videoStatus: String): SeedIds {
         val unique = UUID.randomUUID().toString().replace("-", "").take(8)

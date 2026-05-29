@@ -1,7 +1,7 @@
 package com.meow.oss.security
 
 import com.meow.common.exception.BusinessException
-import com.meow.common.exception.ErrorCode
+import com.meow.common.exception.ApiErrorCodes
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -45,11 +45,11 @@ class OssInternalAccessFilter(
     private fun resolveBearerToken(request: HttpServletRequest): String {
         val authorization = request.getHeader("Authorization")?.trim().orEmpty()
         if (!authorization.startsWith("Bearer ")) {
-            throw BusinessException(ErrorCode.UNAUTHORIZED, "缺少 Media internal Bearer token")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_MISSING, "缺少 Media internal Bearer token")
         }
         val token = authorization.removePrefix("Bearer ").trim()
         if (token.isBlank()) {
-            throw BusinessException(ErrorCode.UNAUTHORIZED, "缺少 Media internal Bearer token")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_MISSING, "缺少 Media internal Bearer token")
         }
         return token
     }
@@ -64,7 +64,7 @@ class OssInternalAccessFilter(
             method == "GET" -> OSS_GET_OBJECT
             method == "HEAD" -> OSS_GET_OBJECT
             method == "DELETE" -> OSS_DELETE_OBJECT
-            else -> throw BusinessException(ErrorCode.TOKEN_INVALID, "internal file action is not allowed")
+            else -> throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "internal file action is not allowed")
         }
     }
 
@@ -74,7 +74,7 @@ class OssInternalAccessFilter(
         val rest = requestUri.removePrefix(prefix)
         val slashIndex = rest.indexOf('/')
         if (slashIndex <= 0) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "无法解析对象路径")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "无法解析对象路径")
         }
         return rest.substring(0, slashIndex)
     }
@@ -85,19 +85,19 @@ class OssInternalAccessFilter(
         val rest = requestUri.removePrefix(prefix)
         val slashIndex = rest.indexOf('/')
         if (slashIndex < 0 || slashIndex + 1 >= rest.length) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "无法解析对象路径")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "无法解析对象路径")
         }
         val key = rest.substring(slashIndex + 1)
         if (RAW_DANGEROUS_KEY_ENCODING.containsMatchIn(key)) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 含有危险编码")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "对象 key 含有危险编码")
         }
         val decodedKey = try {
             UriUtils.decode(key, StandardCharsets.UTF_8)
         } catch (_: IllegalArgumentException) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 编码非法")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "对象 key 编码非法")
         }
         if (decodedKey.isBlank()) {
-            throw BusinessException(ErrorCode.BAD_REQUEST, "对象 key 不能为空")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "对象 key 不能为空")
         }
         return decodedKey
     }

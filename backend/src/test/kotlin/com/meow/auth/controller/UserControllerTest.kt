@@ -1,7 +1,7 @@
 package com.meow.auth.controller
 
 import com.meow.auth.fixture.AuthTestDataFactory
-import com.meow.common.exception.ErrorCode
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.support.TestTokenHelper
 import com.meow.common.util.TestSql
 import com.meow.security.jwt.JwtTokenProvider
@@ -59,7 +59,7 @@ class UserControllerTest {
     fun shouldReturnUnauthorizedWhenTokenMissing() {
         mockMvc.perform(get("/api/users/me"))
             .andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_MISSING))
     }
 
     @Test
@@ -68,6 +68,6 @@ class UserControllerTest {
             get("/api/users/me")
                 .header("Authorization", testTokenHelper.bearer("invalid-token")),
         ).andExpect(status().isUnauthorized)
-            .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.code))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.ACCESS_TOKEN_INVALID))
     }
 }

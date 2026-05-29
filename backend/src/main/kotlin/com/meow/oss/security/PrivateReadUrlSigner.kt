@@ -1,7 +1,7 @@
 package com.meow.oss.security
 
 import com.meow.common.exception.BusinessException
-import com.meow.common.exception.ErrorCode
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.oss.config.StorageProperties
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
@@ -25,11 +25,11 @@ class PrivateReadUrlSigner(
 
     fun verifySignature(bucket: String, key: String, expires: Long, sign: String) {
         if (expires < nowEpochSecond()) {
-            throw BusinessException(ErrorCode.TOKEN_EXPIRED, "private read signature expired")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_EXPIRED, "private read signature expired")
         }
         val expected = signPayload("r:$bucket:$key:$expires")
         if (!constantTimeEquals(expected, sign)) {
-            throw BusinessException(ErrorCode.TOKEN_INVALID, "private read signature invalid")
+            throw BusinessException(ApiErrorCodes.ACCESS_TOKEN_INVALID, "private read signature invalid")
         }
     }
 
