@@ -1,113 +1,339 @@
-import type { HomeResourceRefDTO } from '@/types/home'
+export type ProfileTab = 'learning' | 'saves' | 'notes' | 'submissions' | 'settings'
+export type ProfileDetailDialogType = 'likes' | 'followingUsers' | 'followingCommunities'
 
-export interface ProfileStatsDTO {
-    tutorials: number
-    stepsDone: number
-    notes: number
-    favorites: number
-    submissions: number
+export type UserRole = 'USER' | 'CREATOR' | 'ADMIN'
+export type UserStatus = 'ACTIVE' | 'DISABLED' | 'LOCKED' | 'BANNED'
+export type TutorialStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' | 'DELETED'
+export type TutorialReviewStatus = 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'
+export type LearningStatus = 'IN_PROGRESS' | 'COMPLETED'
+export type VideoStatus = 'CREATED' | 'UPLOADED' | 'PROCESSING' | 'READY' | 'FAILED' | 'REPLACED' | 'DELETED'
+export type ProfileLearningSort = 'LAST_VIEWED_DESC' | 'FIRST_VIEWED_DESC' | 'PROGRESS_DESC'
+export type ProfileSavesSort = 'CREATED_DESC' | 'CREATED_ASC'
+export type ProfileSubmissionSort = 'CREATED_DESC' | 'UPDATED_DESC' | 'PUBLISHED_DESC'
+export type PublicTutorialSort = 'PUBLISHED_DESC' | 'UPDATED_DESC'
+
+export interface PageResultDTO<T> {
+    items: T[]
+    page: number
+    size: number
+    total: number
+    hasNext: boolean
 }
 
 export interface ProfileUserDTO {
-    id: number | string
-    displayName: string
+    id: number
     username: string
-    bio: string
-    avatar: HomeResourceRefDTO | null
-    cover: HomeResourceRefDTO | null
+    nickname: string
+    email: string
+    avatarUrl: string | null
+    role: UserRole
+    status: UserStatus
+    level: number
+    createdAt: string
+    updatedAt: string
+}
+
+export interface PublicUserDTO {
+    id: number
+    username: string
+    nickname: string
+    avatarUrl: string | null
+    level: number
+    createdAt: string
+}
+
+export interface ProfileStatsDTO {
+    learningCount: number
+    completedLearningCount: number
+    savedTutorialCount: number
+    likedTutorialCount: number
+    followingUserCount: number
+    followingCommunityCount: number
+    submissionCount: number
+}
+
+export interface PublicUserStatsDTO {
+    publishedTutorialCount: number
+    followerCount: number
+    followingUserCount: number
+    followingCommunityCount: number
+}
+
+export interface ViewerStateDTO {
+    authenticated: boolean
+    self: boolean
+    followed: boolean
+}
+
+export interface UserBriefDTO {
+    id: number
+    username: string
+    nickname: string
+    avatarUrl: string | null
+    level: number
+}
+
+export interface CommunityBriefDTO {
+    id: number
+    name: string
+    slug: string
+    description?: string | null
+    coverUrl?: string | null
+}
+
+export interface TutorialBriefDTO {
+    id: number
+    title: string
+    summary: string | null
+    coverUrl: string | null
+    status: TutorialStatus
+    reviewStatus: TutorialReviewStatus
+    publishedAt: string | null
+    updatedAt: string
+    author: UserBriefDTO
+    community: CommunityBriefDTO
+}
+
+export interface PublishedTutorialBriefDTO {
+    id: number
+    title: string
+    summary: string | null
+    coverUrl: string | null
+    publishedAt: string | null
+    updatedAt: string
+    author: UserBriefDTO
+    community: CommunityBriefDTO
+}
+
+export interface ProfileResponseDTO {
+    user: ProfileUserDTO
     stats: ProfileStatsDTO
 }
 
-export interface ProfileTutorialDTO {
-    id: number | string
-    title: string
-    summary: string
-    cover: HomeResourceRefDTO | null
-    author: {
-        id: number | string
-        nickname: string
-        avatar: HomeResourceRefDTO | null
-    }
-    category: string
+export interface ProfileLearningDTO {
+    tutorialId: number
+    tutorial: TutorialBriefDTO
+    lastPositionMs: number
+    progressPercent: number
+    currentStepIndex: number | null
+    firstViewedAt: string
+    lastViewedAt: string
+    completedAt: string | null
+    status: LearningStatus
+}
+
+export interface ProfileSaveDTO {
+    tutorialId: number
+    savedAt: string
+    tutorial: TutorialBriefDTO
+}
+
+export interface ProfileLikeDTO {
+    tutorialId: number
+    likedAt: string
+    tutorial: TutorialBriefDTO
+}
+
+export interface ProfileFollowingUserDTO {
+    followedAt: string
+    user: UserBriefDTO
+}
+
+export interface ProfileFollowingCommunityDTO {
+    followedAt: string
+    community: CommunityBriefDTO
+}
+
+export interface ProfilePrimaryVideoDTO {
+    id: number
+    status: VideoStatus
+    playbackType: string
     durationMs: number
 }
 
-export interface ProfileLearningDTO {
-    id: number
-    tutorial: ProfileTutorialDTO
-    currentStep: number
-    totalSteps: number
-    lastLearningTime: string
-    status: 'IN_PROGRESS' | 'COMPLETED'
-}
-
-export interface ProfileNoteDTO {
-    id: number
-    tutorial: ProfileTutorialDTO
-    tags: string[]
-    updatedTime: string
-    contentSnippet: string
-}
-
-export interface ProfileFavoriteDTO {
-    id: number
-    tutorial: ProfileTutorialDTO
-    difficulty: string
-    progress: number
-    favoriteTime: string
-}
-
 export interface ProfileSubmissionDTO {
-    id: number | string
-    tutorialId: number | string
+    id: number
     title: string
-    status: 'DRAFT' | 'PUBLISHED'
-    stepCount: number
-    lastEdited: string
+    summary: string | null
+    coverUrl: string | null
+    status: TutorialStatus
+    reviewStatus: TutorialReviewStatus
+    rejectedReason: string | null
+    publishedAt: string | null
+    createdAt: string
+    updatedAt: string
+    community: CommunityBriefDTO
+    primaryVideo: ProfilePrimaryVideoDTO | null
 }
 
-export interface ProfileSettingsDTO {
-    learningReminders: boolean
-    communityInteractions: boolean
+export interface PublicUserProfileResponseDTO {
+    user: PublicUserDTO
+    stats: PublicUserStatsDTO
+    viewerState: ViewerStateDTO
 }
 
-export interface ProfileCenterDTO {
-    user: ProfileUserDTO
-    learning: ProfileLearningDTO[]
-    notes: ProfileNoteDTO[]
-    favorites: ProfileFavoriteDTO[]
-    submissions: ProfileSubmissionDTO[]
-    settings: ProfileSettingsDTO
+export interface UpdateProfileInput {
+    nickname?: string
+    avatarUrl?: string | null
 }
 
-export interface ProfileBackendDTO {
-    user: {
-        id: number | string
-        username: string
-        nickname: string
-        email: string
-        avatarUrl: string | null
-        role: 'USER' | 'ADMIN'
-        status: 'ACTIVE' | 'DISABLED' | 'LOCKED'
-    }
+export interface ChangePasswordInput {
+    currentPassword: string
+    newPassword: string
+}
+
+export interface DeactivateAccountInput {
+    password: string
+    confirmText: string
+}
+
+export interface PageQuery {
+    page?: number
+    size?: number
+    keyword?: string
+}
+
+export interface ProfileLearningQuery extends PageQuery {
+    status?: LearningStatus
+    sort?: ProfileLearningSort
+}
+
+export interface ProfileSavesQuery extends PageQuery {
+    sort?: ProfileSavesSort
+}
+
+export interface ProfileSubmissionsQuery extends PageQuery {
+    status?: TutorialStatus
+    reviewStatus?: TutorialReviewStatus
+    sort?: ProfileSubmissionSort
+}
+
+export interface PublicUserTutorialsQuery extends PageQuery {
+    sort?: PublicTutorialSort
+}
+
+export interface ProfileHeaderViewModel {
+    id: number
+    username: string
+    displayName: string
+    email: string
+    avatarUrl: string | null
+    role: UserRole
+    roleText: string
+    level: number
+    levelText: string
+    status: UserStatus
+    statusText: string
+    joinedText: string
     stats: {
-        tutorialCount: number
-        likedCount: number
-        savedCount: number
-        followingCount: number
-        followerCount: number
+        learning: number
+        completed: number
+        saved: number
+        liked: number
+        followingUsers: number
+        followingCommunities: number
+        submissions: number
     }
-    recentLearning: {
-        tutorialId: number | string
-        title: string
-        cover: HomeResourceRefDTO | null
-        lastPositionMs: number
-        progressPercent: number
-        currentStepIndex: number | null
-        updatedAt: string
-    }[]
-    savedTutorials: ProfileFavoriteDTO[]
-    createdTutorials: ProfileSubmissionDTO[]
 }
 
-export type ProfileCenterViewModel = ProfileCenterDTO
+export interface ProfileLearningItemViewModel {
+    tutorialId: number
+    title: string
+    authorName: string
+    communityName: string
+    coverUrl: string | null
+    lastViewedText: string
+    firstViewedText: string
+    lastPositionText: string
+    progress: number
+    currentStepText: string
+    status: LearningStatus
+    statusText: string
+}
+
+export interface ProfileSaveItemViewModel {
+    tutorialId: number
+    title: string
+    authorName: string
+    communityName: string
+    coverUrl: string | null
+    savedAtText: string
+}
+
+export interface ProfileLikeItemViewModel {
+    tutorialId: number
+    title: string
+    authorName: string
+    coverUrl: string | null
+    likedAtText: string
+}
+
+export interface ProfileFollowingUserViewModel {
+    id: number
+    username: string
+    displayName: string
+    avatarUrl: string | null
+    levelText: string
+    followedAtText: string
+}
+
+export interface ProfileFollowingCommunityViewModel {
+    id: number
+    name: string
+    slug: string
+    description: string
+    coverUrl: string | null
+    followedAtText: string
+}
+
+export interface ProfileSubmissionItemViewModel {
+    id: number
+    title: string
+    summary: string
+    coverUrl: string | null
+    communityName: string
+    status: TutorialStatus
+    reviewStatus: TutorialReviewStatus
+    statusText: string
+    statusColor: string
+    rejectedReason: string | null
+    publishedAtText: string
+    createdAtText: string
+    updatedAtText: string
+    primaryVideoText: string
+}
+
+export interface PublicProfileHeaderViewModel {
+    id: number
+    username: string
+    displayName: string
+    avatarUrl: string | null
+    levelText: string
+    joinedText: string
+    followed: boolean
+    self: boolean
+    authenticated: boolean
+    stats: {
+        publishedTutorials: number
+        followers: number
+        followingUsers: number
+        followingCommunities: number
+    }
+}
+
+export interface PublicTutorialItemViewModel {
+    id: number
+    title: string
+    summary: string
+    coverUrl: string | null
+    communityName: string
+    publishedAtText: string
+}
+
+export type ProfileLearningPageViewModel = PageResultDTO<ProfileLearningItemViewModel>
+export type ProfileSavesPageViewModel = PageResultDTO<ProfileSaveItemViewModel>
+export type ProfileLikesPageViewModel = PageResultDTO<ProfileLikeItemViewModel>
+export type ProfileFollowingUsersPageViewModel = PageResultDTO<ProfileFollowingUserViewModel>
+export type ProfileFollowingCommunitiesPageViewModel = PageResultDTO<ProfileFollowingCommunityViewModel>
+export type ProfileSubmissionsPageViewModel = PageResultDTO<ProfileSubmissionItemViewModel>
+export type PublicUserTutorialsPageViewModel = PageResultDTO<PublicTutorialItemViewModel>

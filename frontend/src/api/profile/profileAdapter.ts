@@ -1,1 +1,235 @@
-export { adaptProfileCenter } from '@/api/adapters/profileAdapter'
+import { formatDate, formatDuration, formatRelativeTime } from '@/utils/format'
+import type {
+    PageResultDTO,
+    ProfileFollowingCommunitiesPageViewModel,
+    ProfileFollowingCommunityDTO,
+    ProfileFollowingUsersPageViewModel,
+    ProfileFollowingUserDTO,
+    ProfileHeaderViewModel,
+    ProfileLearningDTO,
+    ProfileLearningPageViewModel,
+    ProfileLikeDTO,
+    ProfileLikesPageViewModel,
+    ProfileResponseDTO,
+    ProfileSaveDTO,
+    ProfileSavesPageViewModel,
+    ProfileSubmissionDTO,
+    ProfileSubmissionsPageViewModel,
+    PublicProfileHeaderViewModel,
+    PublicTutorialItemViewModel,
+    PublicUserProfileResponseDTO,
+    PublicUserTutorialsPageViewModel,
+    PublishedTutorialBriefDTO,
+    TutorialReviewStatus,
+    TutorialStatus,
+    UserRole,
+    UserStatus,
+} from '@/types/profile'
+
+function roleText(role: UserRole): string {
+    const map: Record<UserRole, string> = {
+        USER: '普通用户',
+        CREATOR: '创作者',
+        ADMIN: '管理员',
+    }
+    return map[role] ?? role
+}
+
+function statusText(status: UserStatus): string {
+    const map: Record<UserStatus, string> = {
+        ACTIVE: '正常',
+        DISABLED: '已注销',
+        LOCKED: '已锁定',
+        BANNED: '已封禁',
+    }
+    return map[status] ?? status
+}
+
+function learningStatusText(status: ProfileLearningDTO['status']): string {
+    return status === 'COMPLETED' ? '已完成' : '进行中'
+}
+
+function safeSummary(value: string | null): string {
+    return value?.trim() || '暂无摘要'
+}
+
+function progressPercent(value: number): number {
+    return Math.round(Math.min(Math.max(value, 0), 1) * 100)
+}
+
+function formatOptionalDate(value: string | null | undefined): string {
+    return value ? formatDate(value) : '-'
+}
+
+function adaptPage<T, U>(page: PageResultDTO<T>, mapper: (item: T) => U): PageResultDTO<U> {
+    return {
+        items: page.items.map(mapper),
+        page: page.page,
+        size: page.size,
+        total: page.total,
+        hasNext: page.hasNext,
+    }
+}
+
+export function mapSubmissionStatus(
+    status: TutorialStatus,
+    reviewStatus: TutorialReviewStatus,
+): { text: string; color: string } {
+    if (reviewStatus === 'PENDING_REVIEW') return { text: '审核中', color: 'warning' }
+    if (status === 'PUBLISHED' && reviewStatus === 'APPROVED') return { text: '已发布', color: 'success' }
+    if (reviewStatus === 'REJECTED') return { text: '未通过', color: 'error' }
+    if (reviewStatus === 'WITHDRAWN') return { text: '已撤回', color: 'default' }
+    if (status === 'ARCHIVED') return { text: '已归档', color: 'default' }
+    return { text: '草稿', color: 'default' }
+}
+
+export function adaptProfileHeader(dto: ProfileResponseDTO): ProfileHeaderViewModel {
+    return {
+        id: dto.user.id,
+        username: dto.user.username,
+        displayName: dto.user.nickname,
+        email: dto.user.email,
+        avatarUrl: dto.user.avatarUrl,
+        role: dto.user.role,
+        roleText: roleText(dto.user.role),
+        level: dto.user.level,
+        levelText: `Lv.${String(dto.user.level)}`,
+        status: dto.user.status,
+        statusText: statusText(dto.user.status),
+        joinedText: formatDate(dto.user.createdAt),
+        stats: {
+            learning: dto.stats.learningCount,
+            completed: dto.stats.completedLearningCount,
+            saved: dto.stats.savedTutorialCount,
+            liked: dto.stats.likedTutorialCount,
+            followingUsers: dto.stats.followingUserCount,
+            followingCommunities: dto.stats.followingCommunityCount,
+            submissions: dto.stats.submissionCount,
+        },
+    }
+}
+
+export function adaptProfileLearningPage(page: PageResultDTO<ProfileLearningDTO>): ProfileLearningPageViewModel {
+    return adaptPage(page, (item) => ({
+        tutorialId: item.tutorialId,
+        title: item.tutorial.title,
+        authorName: item.tutorial.author.nickname,
+        communityName: item.tutorial.community.name,
+        coverUrl: item.tutorial.coverUrl,
+        lastViewedText: formatRelativeTime(item.lastViewedAt),
+        firstViewedText: formatDate(item.firstViewedAt),
+        lastPositionText: formatDuration(item.lastPositionMs),
+        progress: progressPercent(item.progressPercent),
+        currentStepText: item.currentStepIndex === null ? '-' : `Step ${String(item.currentStepIndex)}`,
+        status: item.status,
+        statusText: learningStatusText(item.status),
+    }))
+}
+
+export function adaptProfileSavesPage(page: PageResultDTO<ProfileSaveDTO>): ProfileSavesPageViewModel {
+    return adaptPage(page, (item) => ({
+        tutorialId: item.tutorialId,
+        title: item.tutorial.title,
+        authorName: item.tutorial.author.nickname,
+        communityName: item.tutorial.community.name,
+        coverUrl: item.tutorial.coverUrl,
+        savedAtText: formatRelativeTime(item.savedAt),
+    }))
+}
+
+export function adaptProfileLikesPage(page: PageResultDTO<ProfileLikeDTO>): ProfileLikesPageViewModel {
+    return adaptPage(page, (item) => ({
+        tutorialId: item.tutorialId,
+        title: item.tutorial.title,
+        authorName: item.tutorial.author.nickname,
+        coverUrl: item.tutorial.coverUrl,
+        likedAtText: formatRelativeTime(item.likedAt),
+    }))
+}
+
+export function adaptProfileFollowingUsersPage(
+    page: PageResultDTO<ProfileFollowingUserDTO>,
+): ProfileFollowingUsersPageViewModel {
+    return adaptPage(page, (item) => ({
+        id: item.user.id,
+        username: item.user.username,
+        displayName: item.user.nickname,
+        avatarUrl: item.user.avatarUrl,
+        levelText: `Lv.${String(item.user.level)}`,
+        followedAtText: formatRelativeTime(item.followedAt),
+    }))
+}
+
+export function adaptProfileFollowingCommunitiesPage(
+    page: PageResultDTO<ProfileFollowingCommunityDTO>,
+): ProfileFollowingCommunitiesPageViewModel {
+    return adaptPage(page, (item) => ({
+        id: item.community.id,
+        name: item.community.name,
+        slug: item.community.slug,
+        description: item.community.description ?? '暂无简介',
+        coverUrl: item.community.coverUrl ?? null,
+        followedAtText: formatRelativeTime(item.followedAt),
+    }))
+}
+
+export function adaptProfileSubmissionsPage(page: PageResultDTO<ProfileSubmissionDTO>): ProfileSubmissionsPageViewModel {
+    return adaptPage(page, (item) => {
+        const status = mapSubmissionStatus(item.status, item.reviewStatus)
+        return {
+            id: item.id,
+            title: item.title,
+            summary: safeSummary(item.summary),
+            coverUrl: item.coverUrl,
+            communityName: item.community.name,
+            status: item.status,
+            reviewStatus: item.reviewStatus,
+            statusText: status.text,
+            statusColor: status.color,
+            rejectedReason: item.rejectedReason,
+            publishedAtText: formatOptionalDate(item.publishedAt),
+            createdAtText: formatDate(item.createdAt),
+            updatedAtText: formatRelativeTime(item.updatedAt),
+            primaryVideoText: item.primaryVideo
+                ? `${item.primaryVideo.status} · ${item.primaryVideo.playbackType} · ${formatDuration(item.primaryVideo.durationMs)}`
+                : '无主视频',
+        }
+    })
+}
+
+export function adaptPublicUserProfile(dto: PublicUserProfileResponseDTO): PublicProfileHeaderViewModel {
+    return {
+        id: dto.user.id,
+        username: dto.user.username,
+        displayName: dto.user.nickname,
+        avatarUrl: dto.user.avatarUrl,
+        levelText: `Lv.${String(dto.user.level)}`,
+        joinedText: formatDate(dto.user.createdAt),
+        followed: dto.viewerState.followed,
+        self: dto.viewerState.self,
+        authenticated: dto.viewerState.authenticated,
+        stats: {
+            publishedTutorials: dto.stats.publishedTutorialCount,
+            followers: dto.stats.followerCount,
+            followingUsers: dto.stats.followingUserCount,
+            followingCommunities: dto.stats.followingCommunityCount,
+        },
+    }
+}
+
+function adaptPublicTutorial(item: PublishedTutorialBriefDTO): PublicTutorialItemViewModel {
+    return {
+        id: item.id,
+        title: item.title,
+        summary: safeSummary(item.summary),
+        coverUrl: item.coverUrl,
+        communityName: item.community.name,
+        publishedAtText: formatOptionalDate(item.publishedAt),
+    }
+}
+
+export function adaptPublicUserTutorialsPage(
+    page: PageResultDTO<PublishedTutorialBriefDTO>,
+): PublicUserTutorialsPageViewModel {
+    return adaptPage(page, adaptPublicTutorial)
+}
