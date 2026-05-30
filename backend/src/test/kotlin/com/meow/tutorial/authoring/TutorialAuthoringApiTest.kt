@@ -242,6 +242,71 @@ class TutorialAuthoringApiTest {
             .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_PROCESSING))
     }
 
+    @Test
+    fun uploadSessionsShouldBeLockedAfterPendingReview() {
+        val author = user("lock_author")
+        val community = communityFactory.createCommunity("Authoring Lock", "authoring-lock", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        uploadTutorialSource(author, tutorialId)
+        val videoId = uploadSourceVideo(author, tutorialId)
+        mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+
+        createUploadSessionShouldFail(author, tutorialSourcePayload(tutorialId, "locked.md"), ApiErrorCodes.STATUS_INVALID)
+        createUploadSessionShouldFail(author, coverPayload(tutorialId), ApiErrorCodes.STATUS_INVALID)
+        createUploadSessionShouldFail(author, sourceVideoPayload(tutorialId, "locked.mp4"), ApiErrorCodes.STATUS_INVALID)
+        createUploadSessionShouldFail(author, subtitlePayload(videoId), ApiErrorCodes.STATUS_INVALID)
+    }
+
+    @Test
+    fun completeUploadSessionShouldRecheckAuthoringLockAfterSubmitReview() {
+        val author = user("complete_lock_author")
+        val community = communityFactory.createCommunity("Authoring Complete Lock", "authoring-complete-lock", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        val lateSource = createUploadSession(author, tutorialSourcePayload(tutorialId, "replacement.md"))
+        val lateVideo = createUploadSession(author, sourceVideoPayload(tutorialId, "replacement.mov"))
+
+        uploadTutorialSource(author, tutorialId)
+        uploadSourceVideo(author, tutorialId)
+        val sourceBefore = tutorialsMapper.findById(tutorialId)?.sourceUrl
+        val videoId = tutorialsMapper.findById(tutorialId)?.primaryVideoId!!
+        val videoSourceBefore = videosMapper.findById(videoId)?.sourceUrl
+        mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+
+        completeUploadShouldFail(
+            author,
+            lateSource["uploadSessionId"].asText(),
+            lateSource["uploadUrl"].asText(),
+            StorageObjectHead(12, VALID_SHA256, "text/markdown"),
+            ApiErrorCodes.STATUS_INVALID,
+        )
+        completeUploadShouldFail(
+            author,
+            lateVideo["uploadSessionId"].asText(),
+            lateVideo["uploadUrl"].asText(),
+            StorageObjectHead(123, VALID_SHA256, "video/mp4"),
+            ApiErrorCodes.STATUS_INVALID,
+        )
+
+        assertThat(tutorialsMapper.findById(tutorialId)?.sourceUrl).isEqualTo(sourceBefore)
+        assertThat(videosMapper.findById(videoId)?.sourceUrl).isEqualTo(videoSourceBefore)
+    }
+
+    @Test
+    fun submitReviewShouldRejectReadyPrimaryVideoToMatchApproveContract() {
+        val author = user("ready_author")
+        val community = communityFactory.createCommunity("Authoring Ready Video", "authoring-ready-video", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        uploadTutorialSource(author, tutorialId)
+        val videoId = uploadSourceVideo(author, tutorialId)
+        contentJdbc.update("UPDATE videos SET status = 'READY' WHERE id = ?", videoId)
+
+        mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_NOT_READY))
+    }
+
     private fun createDraft(author: User, communityId: Long): Long {
         val json = mockMvc.perform(
             post("/api/tutorials")
@@ -257,40 +322,12 @@ class TutorialAuthoringApiTest {
     }
 
     private fun uploadTutorialSource(author: User, tutorialId: Long) {
-        val create = createUploadSession(
-            author,
-            """
-            {
-              "resourceType":"TUTORIAL_SOURCE",
-              "ownerType":"TUTORIAL",
-              "ownerId":$tutorialId,
-              "purpose":"upload_tutorial_source",
-              "fileName":"tutorial.md",
-              "contentType":"text/markdown",
-              "sizeBytes":12,
-              "sha256":"$VALID_SHA256"
-            }
-            """.trimIndent(),
-        )
+        val create = createUploadSession(author, tutorialSourcePayload(tutorialId, "tutorial.md"))
         completeUpload(author, create["uploadSessionId"].asText(), create["uploadUrl"].asText(), StorageObjectHead(12, VALID_SHA256, "text/markdown"))
     }
 
     private fun uploadSourceVideo(author: User, tutorialId: Long): Long {
-        val create = createUploadSession(
-            author,
-            """
-            {
-              "resourceType":"VIDEO",
-              "ownerType":"TUTORIAL",
-              "ownerId":$tutorialId,
-              "purpose":"upload_source_video",
-              "fileName":"source.mp4",
-              "contentType":"video/mp4",
-              "sizeBytes":123,
-              "sha256":"$VALID_SHA256"
-            }
-            """.trimIndent(),
-        )
+        val create = createUploadSession(author, sourceVideoPayload(tutorialId, "source.mp4"))
         completeUpload(author, create["uploadSessionId"].asText(), create["uploadUrl"].asText(), StorageObjectHead(123, VALID_SHA256, "video/mp4"))
         return create["ownerId"].asLong()
     }
@@ -309,6 +346,17 @@ class TutorialAuthoringApiTest {
                 .contentAsString,
         )["data"]
 
+    private fun createUploadSessionShouldFail(author: User, payload: String, code: Int) {
+        mockMvc.perform(
+            post("/api/resources/upload-sessions")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(code))
+    }
+
     private fun completeUpload(author: User, sessionId: String, url: String, head: StorageObjectHead) {
         `when`(storageHeadClient.head(url)).thenReturn(head)
         mockMvc.perform(
@@ -317,6 +365,73 @@ class TutorialAuthoringApiTest {
         )
             .andExpect(status().isOk)
     }
+
+    private fun completeUploadShouldFail(author: User, sessionId: String, url: String, head: StorageObjectHead, code: Int) {
+        `when`(storageHeadClient.head(url)).thenReturn(head)
+        mockMvc.perform(
+            post("/api/resources/upload-sessions/$sessionId/complete")
+                .header("Authorization", bearer(author)),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(code))
+    }
+
+    private fun tutorialSourcePayload(tutorialId: Long, fileName: String): String =
+        """
+        {
+          "resourceType":"TUTORIAL_SOURCE",
+          "ownerType":"TUTORIAL",
+          "ownerId":$tutorialId,
+          "purpose":"upload_tutorial_source",
+          "fileName":"$fileName",
+          "contentType":"text/markdown",
+          "sizeBytes":12,
+          "sha256":"$VALID_SHA256"
+        }
+        """.trimIndent()
+
+    private fun coverPayload(tutorialId: Long): String =
+        """
+        {
+          "resourceType":"IMAGE",
+          "ownerType":"TUTORIAL",
+          "ownerId":$tutorialId,
+          "purpose":"upload_cover",
+          "fileName":"cover.png",
+          "contentType":"image/png",
+          "sizeBytes":12,
+          "sha256":"$VALID_SHA256"
+        }
+        """.trimIndent()
+
+    private fun sourceVideoPayload(tutorialId: Long, fileName: String): String =
+        """
+        {
+          "resourceType":"VIDEO",
+          "ownerType":"TUTORIAL",
+          "ownerId":$tutorialId,
+          "purpose":"upload_source_video",
+          "fileName":"$fileName",
+          "contentType":"video/mp4",
+          "sizeBytes":123,
+          "sha256":"$VALID_SHA256"
+        }
+        """.trimIndent()
+
+    private fun subtitlePayload(videoId: Long): String =
+        """
+        {
+          "resourceType":"SUBTITLE",
+          "ownerType":"VIDEO",
+          "ownerId":$videoId,
+          "purpose":"upload_subtitle",
+          "fileName":"zh.srt",
+          "contentType":"text/plain",
+          "sizeBytes":12,
+          "sha256":"$VALID_SHA256",
+          "metadata":{"language":"zh","format":"srt","label":"Chinese"}
+        }
+        """.trimIndent()
 
     private fun user(prefix: String): User {
         val unique = System.nanoTime().toString()

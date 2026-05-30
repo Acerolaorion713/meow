@@ -189,6 +189,7 @@ class ResourceService(
             is CreateUploadSessionResult.Created -> result.session
             CreateUploadSessionResult.TutorialNotFound,
             CreateUploadSessionResult.VideoNotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
+            CreateUploadSessionResult.StatusInvalid -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "tutorial is not editable")
         }
         val (bucket, key) = parseFileUrl(created.uploadUrl)
         val credential = credentialService.issueResourceCredential(
@@ -249,6 +250,7 @@ class ResourceService(
             CompleteUploadSessionResult.NotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "upload session not found")
             CompleteUploadSessionResult.InvalidState -> throw BusinessException(ApiErrorCodes.UPLOAD_SESSION_INVALID, "upload session is not completable")
             CompleteUploadSessionResult.InvalidPurpose -> throw BusinessException(ApiErrorCodes.PARAM_INVALID, "invalid upload session purpose")
+            CompleteUploadSessionResult.StatusInvalid -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "tutorial is not editable")
         }
         val completed = requireOwnedSession(uploadSessionId)
         if (completed.purpose == PURPOSE_AVATAR) {

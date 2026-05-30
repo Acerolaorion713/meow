@@ -332,7 +332,7 @@ class ResourceServiceTest {
 
         val result = dataGateway.transaction.completeUploadSession(CompleteUploadSessionCommand("bad-video-session", 10, "sha", "video/mp4"))
 
-        assertThat(result).isEqualTo(CompleteUploadSessionResult.InvalidState)
+        assertThat(result).isEqualTo(CompleteUploadSessionResult.StatusInvalid)
         assertThat(uploadSessionsMapper.findById("bad-video-session")?.status).isEqualTo("CREATED")
         assertThat(resourcesMapper.findById(resource.id!!)?.status).isEqualTo("CREATED")
     }

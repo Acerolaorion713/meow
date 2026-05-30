@@ -26,6 +26,8 @@
 
 本分支采用严格审核流，不保留 DRAFT 直接 approve 的 ADMIN bypass。旧测试应改为 `submit-review -> approve`。
 
+提交审核后内容冻结。Resource API 对 `upload_tutorial_source`、`upload_cover`、`upload_source_video`、`upload_subtitle` 会在创建 upload session 和 complete upload session 时检查所属 tutorial 是否仍可编辑；可编辑定义为 `tutorials.status=DRAFT` 且 `tutorials.review_status in DRAFT/REJECTED/WITHDRAWN`。审核中、已通过、已发布、已归档或已删除的教程不得通过 Resource API 替换 source、cover、video、subtitle。ADMIN 默认不绕过该冻结规则。
+
 ## 前端上传顺序
 
 1. 登录，带 `Authorization: Bearer <accessToken>`。
@@ -38,6 +40,8 @@
 8. `POST /api/tutorials/{tutorialId}/submit-review`。
 9. ADMIN 调 `POST /api/tutorials/{tutorialId}/review/approve` 或 `/review/reject`。
 10. Media sync 成功后，Home `GET /api/tutorials` 可见，Workspace `GET /api/tutorials/{id}/workspace` 可播放。
+
+第 8 步之后前端不应再发起 source、cover、video、subtitle 的上传会话或 complete；如果用户需要替换内容，应先撤回审核或等拒绝后回到可编辑状态。
 
 ## Source/Public 语义
 
@@ -58,7 +62,7 @@
 - `40003 REQUEST_BODY_INVALID`：JSON body malformed。
 - `40300 FORBIDDEN`：非 author 且非 ADMIN，或非 ADMIN 审核。
 - `40400 NOT_FOUND`：tutorial/community 不存在或 deleted。
-- `40920 STATUS_INVALID`：community 非 ACTIVE、教程状态不允许、审核状态不允许。
+- `40920 STATUS_INVALID`：community 非 ACTIVE、教程状态不允许、审核状态不允许、审核后内容冻结时创建或 complete authoring upload session。
 - `40936 RESOURCE_NOT_READY`：source/video/subtitle resource 未 READY，或 primary video 未 UPLOADED/READY。
 - `40937 RESOURCE_PROCESSING`：Media active pipeline exists 或 Media submit failed。
 

@@ -110,7 +110,7 @@ class TutorialAuthoringTxExecutor(
             ?: return@inTransaction TutorialDraftMutationResult.ResourceNotReady
         val video = videosMapper.findById(videoId)
             ?: return@inTransaction TutorialDraftMutationResult.ResourceNotReady
-        if (video.status !in setOf("UPLOADED", "READY")) {
+        if (video.status != "UPLOADED") {
             return@inTransaction TutorialDraftMutationResult.ResourceNotReady
         }
         val tracks = videoTracksMapper.listByVideoId(videoId)

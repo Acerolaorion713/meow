@@ -76,23 +76,26 @@ class P0PlaybackHomeApiTest {
     fun resourceTutorialSourceCompletesAndWorkspaceSourceIsFetchable() {
         val seed = seedPublishedReadyTutorial()
         val token = bearer(seed.author)
-        val createJson = mockMvc.perform(
-            post("/api/resources/upload-sessions")
-                .header("Authorization", token)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"resourceType":"TUTORIAL_SOURCE","ownerType":"TUTORIAL","ownerId":${seed.tutorialId},"purpose":"upload_tutorial_source","fileName":"tutorial.md","contentType":"text/markdown","sha256":"$SHA"}"""),
-            )
-            .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.url").value("/file/private/tutorials/${seed.tutorialId}/source/tutorial.md"))
-            .andReturn().response.contentAsString
-        val data = objectMapper.readTree(createJson)["data"]
-        val uploadUrl = data["url"].asText()
-        storageService.putObject("private", "tutorials/${seed.tutorialId}/source/tutorial.md", ByteArrayInputStream("# hello".toByteArray()), "text/markdown", 7)
-        `when`(storageHeadClient.head(uploadUrl)).thenReturn(StorageObjectHead(7, SHA, "text/markdown"))
+        val uploadUrl = withAuthoringUnlocked(seed) {
+            val createJson = mockMvc.perform(
+                post("/api/resources/upload-sessions")
+                    .header("Authorization", token)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"resourceType":"TUTORIAL_SOURCE","ownerType":"TUTORIAL","ownerId":${seed.tutorialId},"purpose":"upload_tutorial_source","fileName":"tutorial.md","contentType":"text/markdown","sha256":"$SHA"}"""),
+                )
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.data.url").value("/file/private/tutorials/${seed.tutorialId}/source/tutorial.md"))
+                .andReturn().response.contentAsString
+            val data = objectMapper.readTree(createJson)["data"]
+            val uploadUrl = data["url"].asText()
+            storageService.putObject("private", "tutorials/${seed.tutorialId}/source/tutorial.md", ByteArrayInputStream("# hello".toByteArray()), "text/markdown", 7)
+            `when`(storageHeadClient.head(uploadUrl)).thenReturn(StorageObjectHead(7, SHA, "text/markdown"))
 
-        mockMvc.perform(post("/api/resources/upload-sessions/${data["uploadSessionId"].asText()}/complete").header("Authorization", token))
-            .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+            mockMvc.perform(post("/api/resources/upload-sessions/${data["uploadSessionId"].asText()}/complete").header("Authorization", token))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+            uploadUrl
+        }
         val tutorialAfterComplete = tutorialsMapper.findById(seed.tutorialId)
         assertThat(tutorialAfterComplete?.sourceUrl).isEqualTo(uploadUrl)
         assertThat(tutorialAfterComplete?.publicSourceUrl).isNull()
@@ -254,7 +257,9 @@ class P0PlaybackHomeApiTest {
     fun resourceControlPlaneSupportsPublicAndPrivateResources() {
         val seed = seedPublishedReadyTutorial()
         val token = bearer(seed.author)
-        val coverResourceId = createAndCompleteUpload(token, "IMAGE", "TUTORIAL", seed.tutorialId, "upload_cover", "cover.png", "/file/public/tutorials/${seed.tutorialId}/cover.png", "image/png")
+        val coverResourceId = withAuthoringUnlocked(seed) {
+            createAndCompleteUpload(token, "IMAGE", "TUTORIAL", seed.tutorialId, "upload_cover", "cover.png", "/file/public/tutorials/${seed.tutorialId}/cover.png", "image/png")
+        }
 
         mockMvc.perform(get("/api/resources/$coverResourceId"))
             .andExpect(status().isOk)
@@ -265,6 +270,7 @@ class P0PlaybackHomeApiTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.url").value("/file/public/tutorials/${seed.tutorialId}/cover.png"))
 
+        unlockAuthoring(seed)
         val sourceJson = mockMvc.perform(
             post("/api/resources/upload-sessions")
                 .header("Authorization", token)
@@ -278,6 +284,7 @@ class P0PlaybackHomeApiTest {
         `when`(storageHeadClient.head(sourceData["url"].asText())).thenReturn(StorageObjectHead(10, SHA, "video/mp4"))
         mockMvc.perform(post("/api/resources/upload-sessions/${sourceData["uploadSessionId"].asText()}/complete").header("Authorization", token))
             .andExpect(status().isOk)
+        publishSeed(seed)
 
         mockMvc.perform(get("/api/resources/$privateResourceId"))
             .andExpect(status().isUnauthorized)
@@ -412,7 +419,9 @@ class P0PlaybackHomeApiTest {
     fun uploadCoverAndAvatarCompleteUpdatePublicUrls() {
         val seed = seedPublishedReadyTutorial()
         val token = bearer(seed.author)
-        createAndCompleteUpload(token, "IMAGE", "TUTORIAL", seed.tutorialId, "upload_cover", "cover.png", "/file/public/tutorials/${seed.tutorialId}/cover.png", "image/png")
+        withAuthoringUnlocked(seed) {
+            createAndCompleteUpload(token, "IMAGE", "TUTORIAL", seed.tutorialId, "upload_cover", "cover.png", "/file/public/tutorials/${seed.tutorialId}/cover.png", "image/png")
+        }
         createAndCompleteUpload(token, "AVATAR", "USER", seed.author.id!!, "upload_avatar", "avatar.png", "/file/public/avatars/${seed.author.id}/avatar.png", "image/png")
 
         mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/workspace").header("Authorization", token))
@@ -502,6 +511,33 @@ class P0PlaybackHomeApiTest {
         mockMvc.perform(post("/api/resources/upload-sessions/$uploadSessionId/complete").header("Authorization", token))
             .andExpect(status().isOk)
         return data["resourceId"].asLong()
+    }
+
+    private fun <T> withAuthoringUnlocked(seed: Seed, block: () -> T): T {
+        unlockAuthoring(seed)
+        return try {
+            block()
+        } finally {
+            publishSeed(seed)
+        }
+    }
+
+    private fun unlockAuthoring(seed: Seed) {
+        contentJdbc.update(
+            "UPDATE tutorials SET status = 'DRAFT', review_status = 'DRAFT', published_at = NULL WHERE id = ?",
+            seed.tutorialId,
+        )
+    }
+
+    private fun publishSeed(seed: Seed) {
+        contentJdbc.update(
+            "UPDATE tutorials SET status = 'PUBLISHED', review_status = 'APPROVED', published_at = CURRENT_TIMESTAMP WHERE id = ?",
+            seed.tutorialId,
+        )
+        val videoId = tutorialsMapper.findById(seed.tutorialId)?.primaryVideoId
+        if (videoId != null) {
+            videosMapper.markReady(videoId, "/file/public/videos/$videoId/hls/master.m3u8", "/file/public/videos/$videoId/poster/cover.jpg", java.time.OffsetDateTime.now())
+        }
     }
 
     private fun seedPublishedReadyTutorial(): Seed {

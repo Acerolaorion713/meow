@@ -71,6 +71,7 @@ sealed interface CreateUploadSessionResult {
     data class Created(val session: UploadSessionCreatedResult) : CreateUploadSessionResult
     data object TutorialNotFound : CreateUploadSessionResult
     data object VideoNotFound : CreateUploadSessionResult
+    data object StatusInvalid : CreateUploadSessionResult
 }
 
 data class CompleteUploadSessionCommand(
@@ -85,6 +86,7 @@ sealed interface CompleteUploadSessionResult {
     data object NotFound : CompleteUploadSessionResult
     data object InvalidState : CompleteUploadSessionResult
     data object InvalidPurpose : CompleteUploadSessionResult
+    data object StatusInvalid : CompleteUploadSessionResult
 }
 
 data class CancelUploadSessionCommand(val uploadSessionId: String)
