@@ -1,10 +1,10 @@
 import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
-import { collectWidgets, findWidgetNode, removeNode } from '@/composables/useCanvasLayout'
+import { collectWidgets, findWidgetNode, removeNode } from '@/composables/canvas/useCanvasLayout'
 import {
     defaultFloatingRects,
     FLOATING_BASE_Z_INDEX,
     loadHubPosition,
-} from '@/composables/useCanvasPersistence'
+} from '@/composables/canvas/useCanvasPersistence'
 import type {
     CanvasFloatingRect,
     CanvasLayoutNode,

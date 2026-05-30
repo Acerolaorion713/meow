@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AuthForm from '@/components/auth/AuthForm.vue'
-import { useAuthForm } from '@/composables/useAuthForm'
+import { useAuthForm } from '@/composables/shared/useAuthForm'
 import '@/styles/auth.scss'
 
 const {

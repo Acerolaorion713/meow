@@ -3,7 +3,7 @@ import { useRouter } from 'vue-router'
 import CommunityFeedToolbar from '@/components/community/CommunityFeedToolbar.vue'
 import CommunityPostList from '@/components/community/CommunityPostList.vue'
 import CommunitySidebar from '@/components/community/CommunitySidebar.vue'
-import { useCommunityFeed } from '@/composables/useCommunityFeed'
+import { useCommunityFeed } from '@/composables/community/useCommunityFeed'
 import '@/styles/home.scss'
 import '@/styles/community.scss'
 

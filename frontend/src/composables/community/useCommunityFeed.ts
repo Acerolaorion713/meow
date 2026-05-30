@@ -1,7 +1,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getCommunityDetail, getCommunityTutorials } from '@/api/community/communityRepository'
-import type { HomeViewMode } from '@/composables/useHomeFeed'
+import type { HomeViewMode } from '@/composables/home/useHomeFeed'
 import type { CommunityDetail } from '@/types/community'
 import type { HomeTutorialViewModel } from '@/types/home'
 

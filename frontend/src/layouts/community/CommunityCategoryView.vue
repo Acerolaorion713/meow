@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import CommunityDirectoryCard from '@/components/community/CommunityDirectoryCard.vue'
-import { useCommunityDirectory } from '@/composables/useCommunityDirectory'
+import { useCommunityDirectory } from '@/composables/community/useCommunityDirectory'
 import '@/styles/community.scss'
 
 const { activeCategory, categoryTabs, visibleCategories, toggleCategory, isCategoryExpanded } =
