@@ -4,6 +4,7 @@ import { API_BASE_URL } from '@/api/env'
 declare module 'axios' {
     export interface AxiosRequestConfig {
         skipAuth?: boolean
+        optionalAuth?: boolean
     }
 }
 
@@ -61,7 +62,8 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
     (response) => response,
     (error) => {
-        if (error?.response?.status === 401) {
+        const sentOptionalAuth = Boolean(error.config?.optionalAuth && error.config?.headers?.Authorization)
+        if (error?.response?.status === 401 && !error.config?.skipAuth && (!error.config?.optionalAuth || sentOptionalAuth)) {
             localStorage.removeItem('meow-auth')
             window.dispatchEvent(new CustomEvent('meow:auth-expired'))
         }
