@@ -5,6 +5,7 @@ import CanvasView from '@/layouts/canvas/CanvasView.vue'
 import CommunityCategoryView from '@/layouts/community/CommunityCategoryView.vue'
 import CommunityView from '@/layouts/community/CommunityView.vue'
 import HomeView from '@/layouts/home/HomeView.vue'
+import PublicProfileView from '@/layouts/profile/PublicProfileView.vue'
 import ProfileView from '@/layouts/profile/ProfileView.vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -37,6 +38,11 @@ const router = createRouter({
                     meta: {
                         requiresAuth: true,
                     },
+                },
+                {
+                    path: 'users/:userId',
+                    name: 'public-profile',
+                    component: PublicProfileView,
                 },
             ],
         },

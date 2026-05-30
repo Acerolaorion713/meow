@@ -1,188 +1,128 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
-import type { ProfileSettingsDTO, ProfileUserDTO } from '@/types/profile'
-import '@/styles/auth.scss'
+import { ref, watch } from 'vue'
+import DeactivateAccountDialog from '@/components/profile/DeactivateAccountDialog.vue'
+import PasswordDialog from '@/components/profile/PasswordDialog.vue'
+import type { ProfileHeaderViewModel } from '@/types/profile'
 
-defineProps<{
-    user: ProfileUserDTO
-    settings: ProfileSettingsDTO | null
+const props = defineProps<{
+    profile: ProfileHeaderViewModel
+    loading: boolean
+    error: string | null
+    success: string | null
 }>()
 
-const isPasswordDialogOpen = ref(false)
-const showCurrentPassword = ref(false)
-const showNewPassword = ref(false)
-const showConfirmPassword = ref(false)
-const passwordSuccess = ref(false)
-const passwordError = ref<string | null>(null)
-const passwordForm = reactive({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
-})
+const emit = defineEmits<{
+    saveNickname: [nickname: string]
+    uploadAvatar: [file: File]
+    clearAvatar: []
+    changePassword: [currentPassword: string, newPassword: string]
+    deactivate: [password: string, confirmText: string]
+}>()
 
-const canSubmitPassword = computed(
-    () =>
-        passwordForm.currentPassword.trim().length > 0 &&
-        passwordForm.newPassword.trim().length > 0 &&
-        passwordForm.confirmPassword.trim().length > 0,
+const nickname = ref(props.profile.displayName)
+const avatarInput = ref<HTMLInputElement | null>(null)
+const passwordDialogOpen = ref(false)
+const deactivateDialogOpen = ref(false)
+
+watch(
+    () => props.profile.displayName,
+    (value) => {
+        nickname.value = value
+    },
 )
 
-function resetPasswordDialog(): void {
-    passwordForm.currentPassword = ''
-    passwordForm.newPassword = ''
-    passwordForm.confirmPassword = ''
-    passwordError.value = null
-    passwordSuccess.value = false
-    showCurrentPassword.value = false
-    showNewPassword.value = false
-    showConfirmPassword.value = false
+function triggerAvatarUpload(): void {
+    avatarInput.value?.click()
 }
 
-function openPasswordDialog(): void {
-    resetPasswordDialog()
-    isPasswordDialogOpen.value = true
+function handleAvatarUpload(event: Event): void {
+    const input = event.target as HTMLInputElement
+    const file = input.files?.[0]
+    if (file) emit('uploadAvatar', file)
+    input.value = ''
 }
 
-function submitPasswordChange(): void {
-    passwordSuccess.value = false
-    passwordError.value = null
+function handlePasswordSubmit(currentPassword: string, newPassword: string): void {
+    emit('changePassword', currentPassword, newPassword)
+}
 
-    if (!canSubmitPassword.value) {
-        passwordError.value = '请填写完整的密码信息'
-        return
-    }
-
-    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-        passwordError.value = '两次输入的新密码不一致'
-        return
-    }
-
-    passwordSuccess.value = true
+function handleDeactivateSubmit(password: string, confirmText: string): void {
+    emit('deactivate', password, confirmText)
 }
 </script>
 
 <template>
     <div class="settings-stack">
+        <v-alert v-if="error" type="error" variant="tonal">{{ error }}</v-alert>
+        <v-alert v-if="success" type="success" variant="tonal">{{ success }}</v-alert>
+
         <v-card class="settings-card pa-5 pa-sm-7" variant="flat">
-            <h3>
-                <v-icon icon="mdi-account-outline" color="primary" />
-                个人资料
-            </h3>
-            <div class="settings-grid">
-                <v-text-field label="显示名称" :model-value="user.displayName" />
-                <v-text-field label="用户名" :model-value="user.username" />
+            <h3><v-icon icon="mdi-account-outline" color="primary" />个人资料</h3>
+            <div class="settings-avatar-row">
+                <v-avatar size="80"><v-img :src="profile.avatarUrl || undefined" /></v-avatar>
+                <div>
+                    <input ref="avatarInput" type="file" accept="image/*" hidden @change="handleAvatarUpload" />
+                    <div class="d-flex flex-wrap ga-2">
+                        <v-btn variant="tonal" color="on-surface" :loading="loading" @click="triggerAvatarUpload">
+                            上传新头像
+                        </v-btn>
+                        <v-btn
+                            variant="text"
+                            color="error"
+                            :disabled="loading || !profile.avatarUrl"
+                            @click="emit('clearAvatar')"
+                        >
+                            清空头像
+                        </v-btn>
+                    </div>
+                    <p>上传成功后将刷新个人资料。支持 JPG、PNG 格式。</p>
+                </div>
             </div>
-            <v-textarea label="简介" :model-value="user.bio" rows="3" />
-            <v-btn color="primary">保存资料</v-btn>
+            <div class="settings-grid">
+                <v-text-field v-model="nickname" label="昵称" />
+                <v-text-field label="用户名" :model-value="profile.username" readonly class="readonly-field" />
+                <v-text-field label="邮箱" :model-value="profile.email" readonly class="readonly-field" />
+                <v-text-field label="角色" :model-value="profile.roleText" readonly class="readonly-field" />
+                <v-text-field label="等级" :model-value="profile.levelText" readonly class="readonly-field" />
+                <v-text-field label="状态" :model-value="profile.statusText" readonly class="readonly-field" />
+            </div>
+            <v-btn color="primary" :loading="loading" @click="emit('saveNickname', nickname)">保存资料</v-btn>
+        </v-card>
 
-            <v-divider class="my-7" />
-
+        <v-card class="settings-card pa-5 pa-sm-7" variant="flat">
+            <h3><v-icon icon="mdi-shield-lock-outline" color="primary" />账号安全</h3>
             <div class="password-action-row">
                 <div>
-                    <h3><v-icon icon="mdi-key-outline" /> 修改密码</h3>
-                    <p>通过弹窗验证当前密码，并设置新的登录密码。</p>
+                    <h4>登录密码</h4>
+                    <p>定期修改密码有助于保护账号安全。</p>
                 </div>
-                <v-btn
-                    color="on-surface"
-                    variant="flat"
-                    prepend-icon="mdi-lock-reset"
-                    @click="openPasswordDialog"
-                >
+                <v-btn color="on-surface" variant="flat" prepend-icon="mdi-lock-reset" @click="passwordDialogOpen = true">
                     修改密码
                 </v-btn>
             </div>
         </v-card>
 
-        <v-card class="settings-card pa-5 pa-sm-7" variant="flat">
-            <h3>
-                <v-icon icon="mdi-bell-outline" color="primary" /> 学习偏好
-            </h3>
-            <div class="preference-row">
-                <div>
-                    <strong>学习提醒</strong>
-                    <span>提醒我继续未完成的教程</span>
-                </div>
-                <v-switch :model-value="settings?.learningReminders" color="primary" hide-details />
-            </div>
-            <div class="preference-row">
-                <div>
-                    <strong>社区互动</strong>
-                    <span>有人回复我的评论时发送通知</span>
-                </div>
-                <v-switch
-                    :model-value="settings?.communityInteractions"
-                    color="primary"
-                    hide-details
-                />
-            </div>
-        </v-card>
-
-        <v-card class="danger-card pa-5" variant="flat">
-            <h3>危险操作</h3>
-            <p>删除账号后无法恢复，请谨慎操作。</p>
-            <v-btn color="error" variant="tonal" prepend-icon="mdi-delete-outline">
-                删除账号
+        <v-card class="danger-card pa-5 pa-sm-7" variant="flat">
+            <h3>注销账号</h3>
+            <p>注销后账号将不可继续登录，但已发布内容和历史互动可能会保留。</p>
+            <v-btn color="error" variant="tonal" prepend-icon="mdi-alert-outline" @click="deactivateDialogOpen = true">
+                申请注销账号
             </v-btn>
         </v-card>
 
-        <v-dialog
-            v-model="isPasswordDialogOpen"
-            width="min(420px, 92vw)"
-            @after-leave="resetPasswordDialog"
-        >
-            <v-card class="auth-card pa-6">
-                <div class="text-h5 meow-heading mb-1">修改密码</div>
-                <div class="text-body-2 meow-muted mb-6">请输入当前密码，并确认两次新密码。</div>
+        <PasswordDialog
+            v-model="passwordDialogOpen"
+            :loading="loading"
+            :error="error"
+            :success="success"
+            @submit="handlePasswordSubmit"
+        />
 
-                <v-alert v-if="passwordError" type="error" variant="tonal" class="mb-4">
-                    {{ passwordError }}
-                </v-alert>
-                <v-alert v-if="passwordSuccess" type="success" variant="tonal" class="mb-4">
-                    密码修改信息已提交
-                </v-alert>
-
-                <v-form @submit.prevent="submitPasswordChange">
-                    <v-text-field
-                        v-model="passwordForm.currentPassword"
-                        label="当前密码"
-                        :type="showCurrentPassword ? 'text' : 'password'"
-                        prepend-inner-icon="mdi-lock-outline"
-                        :append-inner-icon="showCurrentPassword ? 'mdi-eye-off' : 'mdi-eye'"
-                        variant="outlined"
-                        class="mb-3"
-                        required
-                        @click:append-inner="showCurrentPassword = !showCurrentPassword"
-                    />
-
-                    <v-text-field
-                        v-model="passwordForm.newPassword"
-                        label="新密码"
-                        :type="showNewPassword ? 'text' : 'password'"
-                        prepend-inner-icon="mdi-lock-reset"
-                        :append-inner-icon="showNewPassword ? 'mdi-eye-off' : 'mdi-eye'"
-                        variant="outlined"
-                        class="mb-3"
-                        required
-                        @click:append-inner="showNewPassword = !showNewPassword"
-                    />
-
-                    <v-text-field
-                        v-model="passwordForm.confirmPassword"
-                        label="确认新密码"
-                        :type="showConfirmPassword ? 'text' : 'password'"
-                        prepend-inner-icon="mdi-lock-check-outline"
-                        :append-inner-icon="showConfirmPassword ? 'mdi-eye-off' : 'mdi-eye'"
-                        variant="outlined"
-                        required
-                        @click:append-inner="showConfirmPassword = !showConfirmPassword"
-                    />
-
-                    <v-btn color="primary" block class="mt-3" type="submit">更新密码</v-btn>
-                    <v-btn block variant="plain" class="mt-3" @click="isPasswordDialogOpen = false">
-                        取消
-                    </v-btn>
-                </v-form>
-            </v-card>
-        </v-dialog>
+        <DeactivateAccountDialog
+            v-model="deactivateDialogOpen"
+            :loading="loading"
+            :error="error"
+            @submit="handleDeactivateSubmit"
+        />
     </div>
 </template>

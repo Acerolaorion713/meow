@@ -1,0 +1,50 @@
+<script setup lang="ts">
+import type { PublicTutorialItemViewModel } from '@/types/profile'
+
+defineProps<{
+    tutorials: PublicTutorialItemViewModel[]
+    loading: boolean
+}>()
+
+const emit = defineEmits<{
+    openTutorial: [id: number]
+}>()
+</script>
+
+<template>
+    <section class="public-tutorial-section">
+        <div class="public-section-heading">
+            <h2>已发布教程</h2>
+            <v-chip size="small" variant="tonal">{{ tutorials.length }}</v-chip>
+        </div>
+
+        <v-skeleton-loader v-if="loading" type="card@3" />
+
+        <div v-else-if="tutorials.length" class="public-tutorial-grid">
+            <v-card
+                v-for="tutorial in tutorials"
+                :key="tutorial.id"
+                class="public-tutorial-card"
+                variant="flat"
+                link
+                @click="emit('openTutorial', tutorial.id)"
+            >
+                <v-img :src="tutorial.coverUrl || undefined" cover aspect-ratio="16/9">
+                    <v-chip class="ma-3" size="small" color="black">{{ tutorial.communityName }}</v-chip>
+                </v-img>
+                <div class="pa-4">
+                    <h3>{{ tutorial.title }}</h3>
+                    <p>{{ tutorial.summary }}</p>
+                    <div class="public-card-meta">
+                        <span>发布于 {{ tutorial.publishedAtText }}</span>
+                    </div>
+                </div>
+            </v-card>
+        </div>
+
+        <v-card v-else class="profile-empty-state pa-10" variant="flat">
+            <v-icon icon="mdi-video-outline" size="42" />
+            <p>该用户尚未发布任何教程</p>
+        </v-card>
+    </section>
+</template>

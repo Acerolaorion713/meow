@@ -1,72 +1,132 @@
 <script setup lang="ts">
-import type { ProfileLearningDTO } from '@/types/profile'
+import type { ProfileLearningItemViewModel } from '@/types/profile'
 
 defineProps<{
-    learning: ProfileLearningDTO[]
+    items: ProfileLearningItemViewModel[]
+    loading: boolean
+    error: string | null
+    managing: boolean
+    selectedIds: Set<number>
+    allSelected: boolean
 }>()
 
 const emit = defineEmits<{
-    openTutorial: [id: string | number]
+    openTutorial: [id: number]
+    reload: []
+    updateManaging: [value: boolean]
+    toggleSelect: [id: number]
+    toggleSelectAll: []
+    deleteOne: [id: number]
+    batchDelete: []
+    clearAll: []
 }>()
-
-function progressPercent(currentStep: number, totalSteps: number): number {
-    if (totalSteps <= 0) return 0
-    return Math.round((currentStep / totalSteps) * 100)
-}
 </script>
 
 <template>
     <div class="profile-list">
-        <v-card
-            v-for="item in learning"
-            :key="item.id"
-            class="learning-card pa-4 pa-sm-5"
-            variant="flat"
-            link
-            @click="emit('openTutorial', item.tutorial.id)"
-        >
-            <v-img :src="item.tutorial.cover?.url" cover class="learning-cover">
-                <v-chip class="ma-3" color="surface" size="small" variant="flat">
-                    {{ item.tutorial.category }}
-                </v-chip>
-            </v-img>
-            <div class="learning-body">
-                <div class="learning-heading">
-                    <h3>{{ item.tutorial.title }}</h3>
-                    <v-chip
-                        :color="item.status === 'COMPLETED' ? 'success' : 'primary'"
-                        variant="tonal"
+        <v-card class="profile-toolbar pa-3" variant="flat">
+            <h3>历史记录</h3>
+            <div v-if="items.length" class="profile-toolbar-actions">
+                <template v-if="managing">
+                    <v-btn variant="text" size="small" @click="emit('toggleSelectAll')">
+                        {{ allSelected ? '取消全选' : '全选' }}
+                    </v-btn>
+                    <v-btn
+                        color="error"
+                        variant="text"
                         size="small"
-                        :prepend-icon="item.status === 'COMPLETED' ? 'mdi-check-circle-outline' : 'mdi-play-outline'"
+                        :disabled="selectedIds.size === 0"
+                        @click="emit('batchDelete')"
                     >
-                        <span v-if="item.status === 'COMPLETED'">&#24050;&#23436;&#25104;</span>
-                        <span v-else>&#23398;&#20064;&#20013;</span>
-                    </v-chip>
-                </div>
-                <div class="profile-meta">
-                    <span><v-icon icon="mdi-clock-outline" /> &#26368;&#36817;&#23398;&#20064;&#65306;{{ item.lastLearningTime }}</span>
-                    <span>
-                        <v-icon icon="mdi-chart-bar" />
-                        &#31532; {{ item.currentStep }} / {{ item.totalSteps }} &#27493;
-                    </span>
-                </div>
-                <div class="learning-progress">
-                    <div>
-                        <span>&#25972;&#20307;&#36827;&#24230;</span>
-                        <strong>{{ progressPercent(item.currentStep, item.totalSteps) }}%</strong>
-                    </div>
-                    <v-progress-linear
-                        :model-value="progressPercent(item.currentStep, item.totalSteps)"
-                        height="8"
-                        rounded
-                        :color="item.status === 'COMPLETED' ? 'success' : 'primary'"
-                    />
-                </div>
-                <v-btn color="primary" class="learning-action" append-icon="mdi-chevron-right">
-                    <span v-if="item.status === 'COMPLETED'">&#22797;&#20064;&#25945;&#31243;</span>
-                    <span v-else>&#32487;&#32493;&#23398;&#20064;</span>
-                </v-btn>
+                        删除 {{ selectedIds.size ? `(${selectedIds.size})` : '' }}
+                    </v-btn>
+                    <v-btn color="primary" variant="text" size="small" @click="emit('updateManaging', false)">完成</v-btn>
+                </template>
+                <template v-else>
+                    <v-btn variant="text" size="small" @click="emit('updateManaging', true)">批量管理</v-btn>
+                    <v-btn color="error" variant="text" size="small" @click="emit('clearAll')">清空历史</v-btn>
+                </template>
             </div>
         </v-card>
+
+        <v-alert v-if="error" type="error" variant="tonal">
+            <div class="d-flex align-center justify-space-between ga-4">
+                <span>{{ error }}</span>
+                <v-btn variant="text" color="error" @click="emit('reload')">重试</v-btn>
+            </div>
+        </v-alert>
+
+        <v-skeleton-loader v-if="loading" type="list-item-avatar-three-line@3" />
+
+        <v-card v-else-if="!items.length" class="profile-empty-state pa-10" variant="flat">
+            <v-icon icon="mdi-book-open-page-variant-outline" size="42" />
+            <p>暂无学习记录</p>
+        </v-card>
+
+        <template v-else>
+            <v-card
+                v-for="item in items"
+                :key="item.tutorialId"
+                class="learning-card pa-4 pa-sm-5"
+                :class="{ 'is-selecting': managing, 'is-selected': selectedIds.has(item.tutorialId) }"
+                variant="flat"
+                @click="managing ? emit('toggleSelect', item.tutorialId) : emit('openTutorial', item.tutorialId)"
+            >
+                <div v-if="managing" class="learning-select">
+                    <v-icon :icon="selectedIds.has(item.tutorialId) ? 'mdi-checkbox-marked' : 'mdi-checkbox-blank-outline'" color="primary" />
+                </div>
+
+                <v-img :src="item.coverUrl || undefined" cover class="learning-cover">
+                    <div class="learning-progress-badge">{{ item.progress }}%</div>
+                </v-img>
+
+                <div class="learning-body">
+                    <div class="learning-heading">
+                        <h3>{{ item.title }}</h3>
+                        <v-btn
+                            v-if="!managing"
+                            icon="mdi-trash-can-outline"
+                            color="error"
+                            variant="text"
+                            size="small"
+                            @click.stop="emit('deleteOne', item.tutorialId)"
+                        />
+                    </div>
+                    <div class="profile-meta">
+                        <span><v-icon icon="mdi-account-outline" />{{ item.authorName }}</span>
+                        <span>{{ item.communityName }}</span>
+                        <span><v-icon icon="mdi-clock-outline" />最近观看：{{ item.lastViewedText }}</span>
+                        <span>首次观看：{{ item.firstViewedText }}</span>
+                        <span>观看到 {{ item.lastPositionText }}</span>
+                        <span>停留在 {{ item.currentStepText }}</span>
+                    </div>
+                    <div class="learning-progress">
+                        <div>
+                            <span>整体进度</span>
+                            <strong>{{ item.progress }}%</strong>
+                        </div>
+                        <v-progress-linear
+                            :model-value="item.progress"
+                            height="8"
+                            rounded
+                            :color="item.status === 'COMPLETED' ? 'success' : 'primary'"
+                        />
+                    </div>
+                    <div class="learning-footer">
+                        <v-chip
+                            :color="item.status === 'COMPLETED' ? 'success' : 'primary'"
+                            variant="tonal"
+                            size="small"
+                            :prepend-icon="item.status === 'COMPLETED' ? 'mdi-check-circle-outline' : 'mdi-play-outline'"
+                        >
+                            {{ item.statusText }}
+                        </v-chip>
+                        <v-btn v-if="!managing" color="primary" variant="text" append-icon="mdi-chevron-right">
+                            继续学习
+                        </v-btn>
+                    </div>
+                </div>
+            </v-card>
+        </template>
     </div>
 </template>
