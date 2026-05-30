@@ -14,6 +14,73 @@ interface TutorialsMapper {
     @Select("SELECT id, community_id, author_user_id, title, summary, cover_url, cover_updated_at, source_url, source_updated_at, public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at, status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at FROM tutorials WHERE id = #{id} LIMIT 1")
     fun findById(id: Long): Tutorials?
 
+    @Select(
+        """
+        <script>
+        SELECT id, community_id, author_user_id, title, summary, cover_url, cover_updated_at, source_url, source_updated_at, public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at, status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at
+        FROM tutorials
+        WHERE deleted_at IS NULL
+          AND status != 'DELETED'
+          <if test="authorUserId != null">
+            AND author_user_id = #{authorUserId}
+          </if>
+          <if test="status != null and status != ''">
+            AND status = #{status}
+          </if>
+          <if test="reviewStatus != null and reviewStatus != ''">
+            AND review_status = #{reviewStatus}
+          </if>
+          <if test="keyword != null and keyword != ''">
+            AND (LOWER(title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
+          </if>
+        ORDER BY
+          <choose>
+            <when test="sort == 'CREATED_DESC'">created_at DESC, id DESC</when>
+            <otherwise>updated_at DESC, id DESC</otherwise>
+          </choose>
+        LIMIT #{limit} OFFSET #{offset}
+        </script>
+        """
+    )
+    fun listAuthoringTutorials(
+        @Param("authorUserId") authorUserId: Long?,
+        @Param("status") status: String?,
+        @Param("reviewStatus") reviewStatus: String?,
+        @Param("keyword") keyword: String?,
+        @Param("sort") sort: String,
+        @Param("offset") offset: Int,
+        @Param("limit") limit: Int,
+    ): List<Tutorials>
+
+    @Select(
+        """
+        <script>
+        SELECT COUNT(1)
+        FROM tutorials
+        WHERE deleted_at IS NULL
+          AND status != 'DELETED'
+          <if test="authorUserId != null">
+            AND author_user_id = #{authorUserId}
+          </if>
+          <if test="status != null and status != ''">
+            AND status = #{status}
+          </if>
+          <if test="reviewStatus != null and reviewStatus != ''">
+            AND review_status = #{reviewStatus}
+          </if>
+          <if test="keyword != null and keyword != ''">
+            AND (LOWER(title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
+          </if>
+        </script>
+        """
+    )
+    fun countAuthoringTutorials(
+        @Param("authorUserId") authorUserId: Long?,
+        @Param("status") status: String?,
+        @Param("reviewStatus") reviewStatus: String?,
+        @Param("keyword") keyword: String?,
+    ): Long
+
     @Insert("INSERT INTO tutorials (community_id, author_user_id, title, summary, status, review_status) VALUES (#{communityId}, #{authorUserId}, #{title}, #{summary}, #{status}, #{reviewStatus})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     fun insert(entity: Tutorials): Int
@@ -24,7 +91,46 @@ interface TutorialsMapper {
     @Update("UPDATE tutorials SET review_status = 'APPROVED', reviewed_by = #{actorUserId}, reviewed_at = CURRENT_TIMESTAMP, rejected_reason = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = #{tutorialId}")
     fun approveReview(@Param("tutorialId") tutorialId: Long, @Param("actorUserId") actorUserId: Long): Int
 
-    @Update("UPDATE tutorials SET source_url = #{sourceUrl}, source_updated_at = #{now}, public_source_url = #{publicSourceUrl}, public_source_updated_at = #{now}, updated_at = #{now} WHERE id = #{tutorialId}")
+    @Update(
+        """
+        <script>
+        UPDATE tutorials
+        SET
+          <if test="communityId != null">community_id = #{communityId},</if>
+          <if test="title != null">title = #{title},</if>
+          <if test="summaryPresent">summary = #{summary},</if>
+          updated_at = #{now}
+        WHERE id = #{tutorialId}
+        </script>
+        """
+    )
+    fun updateDraftFields(
+        @Param("tutorialId") tutorialId: Long,
+        @Param("communityId") communityId: Long?,
+        @Param("title") title: String?,
+        @Param("summary") summary: String?,
+        @Param("summaryPresent") summaryPresent: Boolean,
+        @Param("now") now: OffsetDateTime,
+    ): Int
+
+    @Update("UPDATE tutorials SET review_status = 'PENDING_REVIEW', rejected_reason = NULL, updated_at = #{now} WHERE id = #{tutorialId}")
+    fun markPendingReview(@Param("tutorialId") tutorialId: Long, @Param("now") now: OffsetDateTime): Int
+
+    @Update("UPDATE tutorials SET review_status = 'WITHDRAWN', updated_at = #{now} WHERE id = #{tutorialId}")
+    fun markReviewWithdrawn(@Param("tutorialId") tutorialId: Long, @Param("now") now: OffsetDateTime): Int
+
+    @Update("UPDATE tutorials SET review_status = 'REJECTED', rejected_reason = #{reason}, reviewed_by = #{actorUserId}, reviewed_at = #{now}, updated_at = #{now} WHERE id = #{tutorialId}")
+    fun rejectReview(
+        @Param("tutorialId") tutorialId: Long,
+        @Param("actorUserId") actorUserId: Long,
+        @Param("reason") reason: String,
+        @Param("now") now: OffsetDateTime,
+    ): Int
+
+    @Update("UPDATE tutorials SET status = 'DELETED', deleted_at = #{now}, updated_at = #{now} WHERE id = #{tutorialId}")
+    fun softDelete(@Param("tutorialId") tutorialId: Long, @Param("now") now: OffsetDateTime): Int
+
+    @Update("UPDATE tutorials SET source_url = #{sourceUrl}, source_updated_at = #{now}, public_source_url = #{publicSourceUrl}, public_source_updated_at = CASE WHEN #{publicSourceUrl} IS NULL THEN NULL ELSE #{now} END, updated_at = #{now} WHERE id = #{tutorialId}")
     fun updateSource(
         @Param("tutorialId") tutorialId: Long,
         @Param("sourceUrl") sourceUrl: String,
