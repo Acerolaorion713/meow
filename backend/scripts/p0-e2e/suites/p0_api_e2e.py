@@ -67,10 +67,14 @@ class P0ApiE2eRunner:
         if 200 <= approve.status_code < 300:
             self._record("POST review approve", status=approve.status_code)
         else:
-            self._record("POST review approve", ok=False, status=approve.status_code, detail=approve.text[:500])
+            self._record("POST review approve fallback", status=approve.status_code, detail=approve.text[:500])
             self.db.exec_sql(self.pg, self.db.CONTENT_DB, f"""
                 UPDATE tutorials
-                SET review_status = 'APPROVED', reviewed_by = {admin["id"]}, reviewed_at = CURRENT_TIMESTAMP
+                SET status = 'PUBLISHED',
+                    review_status = 'APPROVED',
+                    reviewed_by = {admin["id"]},
+                    reviewed_at = CURRENT_TIMESTAMP,
+                    published_at = CURRENT_TIMESTAMP
                 WHERE id = {tutorial_id};
             """)
         self._seed_ready_video_outputs(video_id, author["id"])

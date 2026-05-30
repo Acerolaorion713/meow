@@ -130,7 +130,7 @@ interface TutorialsMapper {
     @Update("UPDATE tutorials SET status = 'DELETED', deleted_at = #{now}, updated_at = #{now} WHERE id = #{tutorialId}")
     fun softDelete(@Param("tutorialId") tutorialId: Long, @Param("now") now: OffsetDateTime): Int
 
-    @Update("UPDATE tutorials SET source_url = #{sourceUrl}, source_updated_at = #{now}, public_source_url = #{publicSourceUrl}, public_source_updated_at = CASE WHEN #{publicSourceUrl} IS NULL THEN NULL ELSE #{now} END, updated_at = #{now} WHERE id = #{tutorialId}")
+    @Update("UPDATE tutorials SET source_url = #{sourceUrl}, source_updated_at = #{now}, public_source_url = #{publicSourceUrl}, public_source_updated_at = NULL, updated_at = #{now} WHERE id = #{tutorialId}")
     fun updateSource(
         @Param("tutorialId") tutorialId: Long,
         @Param("sourceUrl") sourceUrl: String,

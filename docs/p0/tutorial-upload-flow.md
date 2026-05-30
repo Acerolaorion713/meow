@@ -80,5 +80,8 @@ P0 阶段 cover 可选。`submit-review` 不因 `cover_url` 缺失失败。前�
 - 专项：`./mvnw -Dtest=TutorialAuthoringApiTest test`，`Tests run: 4, Failures: 0, Errors: 0, Skipped: 0`。
 - 回归专项：`./mvnw -Dtest=TutorialAuthoringApiTest,TutorialReviewApproveTest,ResourceServiceTest,ResourceControlPlaneApiTest,P0PlaybackHomeApiTest,MediaDataGatewayTransactionTest,MediaUploadToWorkspaceApiE2ETest,MediaUploadToWorkspaceE2ETest test`，`Tests run: 58, Failures: 0, Errors: 0, Skipped: 0`。
 - 最终全量：`./mvnw test`，`Tests run: 262, Failures: 0, Errors: 0, Skipped: 2`。
+- 状态机补丁后专项：`./mvnw -Dtest=TutorialAuthoringApiTest,ResourceServiceTest,P0PlaybackHomeApiTest test`，`Tests run: 30, Failures: 0, Errors: 0, Skipped: 0`。
+- 状态机补丁后全量：`./mvnw test`，`Tests run: 265, Failures: 0, Errors: 0, Skipped: 2`。
+- P0 Python E2E：`python3 backend/scripts/p0-e2e/run_e2e.py --start-db --start-backend --pg-host localhost --pg-port 5432 --pg-user postgres --pg-password funare --verbose`，通过，报告 `backend/target/p0-e2e-reports/p0-api-e2e-report.json` 状态为 `passed`。本地 P0 E2E 未启动真实 media；`approve` 在 `meow.media.enabled=false` 下返回 `40937` 后，脚本使用 SQL fallback 发布并植入 READY media outputs，继续验证 Home/Workspace/Resource/互动链路。
 
 本地尝试 `git fetch origin` 时远端 SSH 连接被关闭，未能确认最新远端 main。当前实现基于本地 `feat/backend-tutorial-upload`。
