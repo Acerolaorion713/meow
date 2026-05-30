@@ -312,8 +312,17 @@ class ResourceTxExecutor(
     }
 
     fun approveTutorialReview(command: ApproveTutorialReviewCommand): ApproveTutorialReviewResult = inTransaction {
+        if (!command.actorIsAdmin) {
+            return@inTransaction ApproveTutorialReviewResult.Forbidden
+        }
         val tutorial = tutorialsMapper.findById(command.tutorialId)
             ?: return@inTransaction ApproveTutorialReviewResult.TutorialNotFound
+        if (tutorial.deletedAt != null || tutorial.status == "DELETED") {
+            return@inTransaction ApproveTutorialReviewResult.TutorialNotFound
+        }
+        if (tutorial.reviewStatus != "PENDING_REVIEW") {
+            return@inTransaction ApproveTutorialReviewResult.InvalidReviewState
+        }
         val videoId = tutorial.primaryVideoId
             ?: return@inTransaction ApproveTutorialReviewResult.PrimaryVideoNotFound
         val video = videosMapper.findById(videoId)
