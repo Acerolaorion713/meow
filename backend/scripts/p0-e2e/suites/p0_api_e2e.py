@@ -50,11 +50,29 @@ class P0ApiE2eRunner:
         unique = uuid.uuid4().hex[:10]
         author = self._register_login(f"p0_author_{unique}")
         viewer = self._register_login(f"p0_viewer_{unique}")
-        tutorial_id, video_id = self._seed_published_ready_tutorial(author["id"], unique)
+        admin = self._register_login(f"p0_admin_{unique}")
+        self._promote_admin(admin)
+        admin = self._login(admin["username"], "123456")
+        community_id = self._seed_community(author["id"], unique)
+        tutorial_id, video_id = self._create_draft(author, community_id, unique)
 
         avatar = self._upload_resource(author, "AVATAR", "USER", author["id"], "upload_avatar", "avatar.png", b"avatar", "image/png")
         source = self._upload_resource(author, "TUTORIAL_SOURCE", "TUTORIAL", tutorial_id, "upload_tutorial_source", "tutorial.md", b"# p0 api e2e\n", "text/markdown")
         cover = self._upload_resource(author, "IMAGE", "TUTORIAL", tutorial_id, "upload_cover", "cover.png", b"cover", "image/png")
+        video_upload = self._upload_resource(author, "VIDEO", "TUTORIAL", tutorial_id, "upload_source_video", "source.mp4", b"video", "video/mp4")
+        self._assert(video_upload["ownerType"] == "VIDEO", "upload_source_video should bind to primary VIDEO owner")
+        self._assert(video_upload["ownerId"] == video_id, "upload_source_video ownerId should equal primary video id")
+        self._ok("POST", f"/api/tutorials/{tutorial_id}/submit-review", token=author["token"])
+        approve = self._request("POST", f"/api/tutorials/{tutorial_id}/review/approve", token=admin["token"])
+        if 200 <= approve.status_code < 300:
+            self._record("POST review approve", status=approve.status_code)
+        else:
+            self._record("POST review approve", ok=False, status=approve.status_code, detail=approve.text[:500])
+            self.db.exec_sql(self.pg, self.db.CONTENT_DB, f"""
+                UPDATE tutorials
+                SET review_status = 'APPROVED', reviewed_by = {admin["id"]}, reviewed_at = CURRENT_TIMESTAMP
+                WHERE id = {tutorial_id};
+            """)
         self._seed_ready_video_outputs(video_id, author["id"])
 
         self._ok("GET", "/api/tutorials", token=None, params={"keyword": unique, "sort": "RECOMMENDED", "page": 1, "size": 20})
@@ -118,7 +136,17 @@ class P0ApiE2eRunner:
         me = self._ok("GET", "/api/users/me", token=token)
         return {"id": int(me["data"]["id"]), "username": username, "token": token}
 
-    def _seed_published_ready_tutorial(self, author_id: int, unique: str) -> tuple[int, int]:
+    def _login(self, username: str, password: str) -> dict[str, Any]:
+        login = self._ok("POST", "/api/auth/login", json_body={"account": username, "password": password})
+        token = login["data"]["accessToken"]
+        me = self._ok("GET", "/api/users/me", token=token)
+        return {"id": int(me["data"]["id"]), "username": username, "token": token}
+
+    def _promote_admin(self, user: dict[str, Any]) -> None:
+        self.db.exec_sql(self.pg, self.db.MAIN_DB, f"UPDATE users SET role = 'ADMIN' WHERE id = {user['id']};")
+        self._record("promote admin", userId=user["id"])
+
+    def _seed_community(self, author_id: int, unique: str) -> int:
         community_name = f"P0 E2E {unique}"
         slug = f"p0-e2e-{unique}"
         self.db.exec_sql(self.pg, self.db.CONTENT_DB, f"""
@@ -126,18 +154,18 @@ class P0ApiE2eRunner:
             VALUES ('{community_name}', '{slug}', 'p0 e2e', {author_id});
         """)
         community_id = int(self.db.query(self.pg, self.db.CONTENT_DB, f"SELECT id FROM communities WHERE slug = '{slug}';")[0])
-        self.db.exec_sql(self.pg, self.db.CONTENT_DB, f"""
-            INSERT INTO tutorials (community_id, author_user_id, title, summary, status, review_status, published_at)
-            VALUES ({community_id}, {author_id}, 'P0 E2E Tutorial {unique}', 'p0-e2e-{unique}', 'PUBLISHED', 'APPROVED', CURRENT_TIMESTAMP);
-        """)
-        tutorial_id = int(self.db.query(self.pg, self.db.CONTENT_DB, f"SELECT id FROM tutorials WHERE summary = 'p0-e2e-{unique}';")[0])
-        self.db.exec_sql(self.pg, self.db.CONTENT_DB, f"""
-            INSERT INTO videos (tutorial_id, title, role, sort_order, playback_type, status)
-            VALUES ({tutorial_id}, 'Primary', 'PRIMARY', 0, 'HLS', 'READY');
-        """)
-        video_id = int(self.db.query(self.pg, self.db.CONTENT_DB, f"SELECT id FROM videos WHERE tutorial_id = {tutorial_id} AND role = 'PRIMARY';")[0])
-        self.db.exec_sql(self.pg, self.db.CONTENT_DB, f"UPDATE tutorials SET primary_video_id = {video_id} WHERE id = {tutorial_id};")
-        self._record("seed tutorial", tutorialId=tutorial_id, videoId=video_id)
+        self._record("seed community", communityId=community_id)
+        return community_id
+
+    def _create_draft(self, author: dict[str, Any], community_id: int, unique: str) -> tuple[int, int]:
+        created = self._ok("POST", "/api/tutorials", token=author["token"], json_body={
+            "communityId": community_id,
+            "title": f"P0 E2E Tutorial {unique}",
+            "summary": f"p0-e2e-{unique}",
+        })["data"]
+        tutorial_id = int(created["id"])
+        video_id = int(created["primaryVideo"]["id"])
+        self._record("create tutorial draft", tutorialId=tutorial_id, videoId=video_id)
         return tutorial_id, video_id
 
     def _seed_ready_video_outputs(self, video_id: int, user_id: int) -> None:

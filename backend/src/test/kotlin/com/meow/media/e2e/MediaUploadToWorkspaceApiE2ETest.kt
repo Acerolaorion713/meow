@@ -79,6 +79,7 @@ class MediaUploadToWorkspaceApiE2ETest {
         val ids = seedTutorial()
         val authorToken = bearer(ids.author)
         val adminToken = bearer(ids.admin.apply { role = "ADMIN" })
+        uploadTutorialSource(ids, authorToken)
 
         val createJson = mockMvc.perform(
             post("/api/resources/upload-sessions")
@@ -118,6 +119,8 @@ class MediaUploadToWorkspaceApiE2ETest {
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+
+        submitReview(ids, authorToken)
 
         val approveJson = mockMvc.perform(
             post("/api/tutorials/${ids.tutorialId}/review/approve")
@@ -206,7 +209,9 @@ class MediaUploadToWorkspaceApiE2ETest {
         val ids = seedTutorial()
         val authorToken = bearer(ids.author)
         val adminToken = bearer(ids.admin.apply { role = "ADMIN" })
+        uploadTutorialSource(ids, authorToken)
         uploadSourceVideo(ids, authorToken)
+        submitReview(ids, authorToken)
         `when`(mediaClient.submitPipeline(anySubmitCommand())).thenThrow(MediaClientException("media unavailable"))
 
         mockMvc.perform(
@@ -222,7 +227,9 @@ class MediaUploadToWorkspaceApiE2ETest {
         val ids = seedTutorial()
         val authorToken = bearer(ids.author)
         val adminToken = bearer(ids.admin.apply { role = "ADMIN" })
+        uploadTutorialSource(ids, authorToken)
         uploadSourceVideo(ids, authorToken)
+        submitReview(ids, authorToken)
 
         val approveJson = mockMvc.perform(
             post("/api/tutorials/${ids.tutorialId}/review/approve")
@@ -355,6 +362,50 @@ class MediaUploadToWorkspaceApiE2ETest {
         )
             .andExpect(status().isOk)
         return videoId
+    }
+
+    private fun uploadTutorialSource(ids: SeedIds, authorToken: String) {
+        val createJson = mockMvc.perform(
+            post("/api/resources/upload-sessions")
+                .header("Authorization", authorToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "resourceType": "TUTORIAL_SOURCE",
+                      "ownerType": "TUTORIAL",
+                      "ownerId": ${ids.tutorialId},
+                      "purpose": "upload_tutorial_source",
+                      "fileName": "tutorial.md",
+                      "contentType": "text/markdown",
+                      "sizeBytes": 12,
+                      "sha256": "$VALID_SHA256"
+                    }
+                    """.trimIndent(),
+                ),
+        )
+            .andExpect(status().isOk)
+            .andReturn()
+            .response
+            .contentAsString
+        val create = objectMapper.readTree(createJson)["data"]
+        val uploadSessionId = create["uploadSessionId"].asText()
+        val uploadUrl = create["uploadUrl"].asText()
+        `when`(storageHeadClient.head(uploadUrl)).thenReturn(StorageObjectHead(12, VALID_SHA256, "text/markdown"))
+        mockMvc.perform(
+            post("/api/resources/upload-sessions/$uploadSessionId/complete")
+                .header("Authorization", authorToken),
+        )
+            .andExpect(status().isOk)
+    }
+
+    private fun submitReview(ids: SeedIds, authorToken: String) {
+        mockMvc.perform(
+            post("/api/tutorials/${ids.tutorialId}/submit-review")
+                .header("Authorization", authorToken),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.reviewStatus").value("PENDING_REVIEW"))
     }
 
     private fun anyCredentialRequest(): IssueResourceCredentialRequest =
