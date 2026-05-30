@@ -72,7 +72,7 @@ export function deleteProfileLearning(tutorialId: string | number): Promise<void
     return profileApi.deleteProfileLearning(tutorialId)
 }
 
-export function batchDeleteProfileLearning(tutorialIds: Array<string | number>): Promise<{ deletedCount: number }> {
+export function batchDeleteProfileLearning(tutorialIds: (string | number)[]): Promise<{ deletedCount: number }> {
     return profileApi.batchDeleteProfileLearning(tutorialIds)
 }
 

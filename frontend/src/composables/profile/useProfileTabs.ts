@@ -97,7 +97,7 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
         }
     }
 
-    async function runSetting(action: () => Promise<ProfileHeaderViewModel | void>, successMessage: string): Promise<void> {
+    async function runSetting(action: () => Promise<unknown>, successMessage: string): Promise<void> {
         settingsLoading.value = true
         settingsError.value = null
         settingsSuccess.value = null

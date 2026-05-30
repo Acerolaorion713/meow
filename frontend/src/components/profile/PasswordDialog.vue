@@ -25,7 +25,9 @@ const form = reactive({
 
 const isOpen = computed({
     get: () => props.modelValue,
-    set: (value: boolean) => emit('update:modelValue', value),
+    set: (value: boolean) => {
+        emit('update:modelValue', value)
+    },
 })
 
 function reset(): void {

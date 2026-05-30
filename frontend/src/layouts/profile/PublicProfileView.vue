@@ -8,7 +8,7 @@ import '@/styles/profile.scss'
 
 const route = useRoute()
 const router = useRouter()
-const userId = computed(() => String(route.params.userId || ''))
+const userId = computed(() => String(route.params.userId ?? ''))
 const publicProfile = usePublicProfile(userId)
 
 function openTutorial(id: number): void {

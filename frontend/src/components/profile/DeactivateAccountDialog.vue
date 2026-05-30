@@ -20,7 +20,9 @@ const form = reactive({
 
 const isOpen = computed({
     get: () => props.modelValue,
-    set: (value: boolean) => emit('update:modelValue', value),
+    set: (value: boolean) => {
+        emit('update:modelValue', value)
+    },
 })
 
 const canSubmit = computed(() => form.password.trim().length > 0 && form.confirmText === '注销账号')

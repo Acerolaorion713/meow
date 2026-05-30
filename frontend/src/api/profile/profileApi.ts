@@ -55,7 +55,7 @@ export function deleteProfileLearning(tutorialId: string | number): Promise<void
     })
 }
 
-export function batchDeleteProfileLearning(tutorialIds: Array<string | number>): Promise<{ deletedCount: number }> {
+export function batchDeleteProfileLearning(tutorialIds: (string | number)[]): Promise<{ deletedCount: number }> {
     return request<{ deletedCount: number }>('/api/profile/learning/batch-delete', {
         method: 'POST',
         data: {

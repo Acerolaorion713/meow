@@ -32,7 +32,7 @@ function roleText(role: UserRole): string {
         CREATOR: '创作者',
         ADMIN: '管理员',
     }
-    return map[role] ?? role
+    return map[role]
 }
 
 function statusText(status: UserStatus): string {
@@ -42,7 +42,7 @@ function statusText(status: UserStatus): string {
         LOCKED: '已锁定',
         BANNED: '已封禁',
     }
-    return map[status] ?? status
+    return map[status]
 }
 
 function learningStatusText(status: ProfileLearningDTO['status']): string {
@@ -50,7 +50,8 @@ function learningStatusText(status: ProfileLearningDTO['status']): string {
 }
 
 function safeSummary(value: string | null): string {
-    return value?.trim() || '暂无摘要'
+    const summary = value?.trim()
+    return summary === undefined || summary.length === 0 ? '暂无摘要' : summary
 }
 
 function progressPercent(value: number): number {
