@@ -1,27 +1,46 @@
 <script setup lang="ts">
+import { reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import CommunityFeedToolbar from '@/components/community/CommunityFeedToolbar.vue'
-import CommunityPostList from '@/components/community/CommunityPostList.vue'
 import CommunitySidebar from '@/components/community/CommunitySidebar.vue'
+import CommunityTutorialList from '@/components/community/CommunityTutorialList.vue'
+import { mapFollowCommunityError } from '@/api/community/communityErrors'
 import { useCommunityFeed } from '@/composables/community/useCommunityFeed'
 import '@/styles/home.scss'
 import '@/styles/community.scss'
 
 const router = useRouter()
+const snackbar = reactive({
+    show: false,
+    message: '',
+})
 
 const {
     viewMode,
     currentCommunity,
-    communityPosts,
+    communityTutorials,
+    currentPage,
+    pageCount,
     isLoading,
+    isFollowLoading,
     errorMessage,
     loadCommunityFeed,
+    toggleFollow,
     toggleSummary,
     isSummaryOpen,
 } = useCommunityFeed()
 
 function openVideo(id: string | number): void {
     void router.push(`/canvas/${String(id)}`)
+}
+
+async function handleToggleFollow(): Promise<void> {
+    try {
+        await toggleFollow()
+    } catch (error) {
+        snackbar.message = mapFollowCommunityError(error)
+        snackbar.show = true
+    }
 }
 </script>
 
@@ -33,46 +52,54 @@ function openVideo(id: string | number): void {
     >
         <div class="home-grid community-detail-grid">
             <section class="feed-column community-feed-column">
-                <div v-if="currentCommunity" class="community-mobile-summary">
-                    <div class="community-avatar size-lg" :class="`is-${currentCommunity.tone}`">
-                        {{ currentCommunity.icon }}
-                    </div>
-                    <div>
-                        <h1 class="text-h6 meow-heading">{{ currentCommunity.name }}</h1>
-                        <p class="text-body-2 meow-muted">{{ currentCommunity.description }}</p>
-                    </div>
-                </div>
-
                 <CommunityFeedToolbar v-model:view-mode="viewMode" />
 
                 <v-alert v-if="errorMessage" type="error" variant="tonal" class="mt-4">
                     <div class="d-flex align-center justify-space-between ga-4">
                         <span>{{ errorMessage }}</span>
-                        <v-btn color="error" variant="text" @click="loadCommunityFeed">Retry</v-btn>
+                        <v-btn color="error" variant="text" @click="loadCommunityFeed">重试</v-btn>
                     </div>
                 </v-alert>
 
                 <v-skeleton-loader v-else-if="isLoading" class="mt-4" type="card, card, card" />
 
                 <template v-else>
-                    <div v-if="communityPosts.length === 0" class="community-empty-state">
-                        <v-icon icon="mdi-post-outline" size="28" />
-                        <strong>No posts yet</strong>
-                        <span>This community does not have tutorials to show yet.</span>
+                    <div v-if="communityTutorials.length === 0" class="community-empty-state">
+                        <v-icon icon="mdi-book-open-page-variant-outline" size="28" />
+                        <strong>暂无教程</strong>
+                        <span>这个社区还没有可浏览的结构化教程。</span>
                     </div>
 
-                    <CommunityPostList
+                    <CommunityTutorialList
                         v-else
-                        :posts="communityPosts"
+                        :tutorials="communityTutorials"
                         :view-mode="viewMode"
                         :is-summary-open="isSummaryOpen"
                         @open-video="openVideo"
                         @toggle-summary="toggleSummary"
                     />
+
+                    <div v-if="pageCount > 1" class="community-pagination">
+                        <v-pagination
+                            v-model="currentPage"
+                            :length="pageCount"
+                            :total-visible="7"
+                            rounded="circle"
+                        />
+                    </div>
                 </template>
             </section>
 
-            <CommunitySidebar v-if="currentCommunity" :community="currentCommunity" />
+            <CommunitySidebar
+                v-if="currentCommunity"
+                :community="currentCommunity"
+                :follow-loading="isFollowLoading"
+                @toggle-follow="handleToggleFollow"
+            />
         </div>
+
+        <v-snackbar v-model="snackbar.show" color="error" location="top right">
+            {{ snackbar.message }}
+        </v-snackbar>
     </v-container>
 </template>

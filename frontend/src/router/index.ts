@@ -2,7 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import AppShell from '@/layouts/app/AppShell.vue'
 import AuthView from '@/layouts/auth/AuthView.vue'
 import CanvasView from '@/layouts/canvas/CanvasView.vue'
-import CommunityCategoryView from '@/layouts/community/CommunityCategoryView.vue'
+import CommunityDirectoryView from '@/layouts/community/CommunityDirectoryView.vue'
 import CommunityView from '@/layouts/community/CommunityView.vue'
 import HomeView from '@/layouts/home/HomeView.vue'
 import PublicProfileView from '@/layouts/profile/PublicProfileView.vue'
@@ -24,7 +24,7 @@ const router = createRouter({
                 {
                     path: 'community',
                     name: 'community',
-                    component: CommunityCategoryView,
+                    component: CommunityDirectoryView,
                 },
                 {
                     path: 'community/:id',
