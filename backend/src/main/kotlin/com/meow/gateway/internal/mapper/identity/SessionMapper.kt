@@ -5,10 +5,12 @@ import com.meow.common.mybatis.UUIDTypeHandler
 import org.apache.ibatis.annotations.Insert
 import org.apache.ibatis.annotations.Mapper
 import org.apache.ibatis.annotations.Options
+import org.apache.ibatis.annotations.Param
 import org.apache.ibatis.annotations.Result
 import org.apache.ibatis.annotations.Results
 import org.apache.ibatis.annotations.Select
 import org.apache.ibatis.annotations.Update
+import java.time.LocalDateTime
 import java.util.UUID
 
 @Mapper
@@ -70,4 +72,19 @@ interface SessionMapper {
         """
     )
     fun updateById(session: Session): Int
+
+    @Update(
+        """
+        UPDATE sessions
+        SET revoked = TRUE,
+            revoked_at = #{revokedAt},
+            updated_at = #{revokedAt}
+        WHERE user_id = #{userId}
+          AND revoked = FALSE
+        """
+    )
+    fun revokeActiveByUserId(
+        @Param("userId") userId: Long,
+        @Param("revokedAt") revokedAt: LocalDateTime,
+    ): Int
 }

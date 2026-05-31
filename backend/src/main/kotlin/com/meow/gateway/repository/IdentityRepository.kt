@@ -7,6 +7,7 @@ import com.meow.gateway.internal.mapper.identity.AuthMapper
 import com.meow.gateway.internal.mapper.identity.SessionMapper
 import com.meow.gateway.internal.mapper.identity.UserMapper
 import org.springframework.stereotype.Component
+import java.time.LocalDateTime
 
 @Component
 class IdentityRepository(
@@ -27,6 +28,9 @@ class IdentityRepository(
     fun createSession(session: Session): Int = sessionMapper.insert(session)
 
     fun updateSession(session: Session): Int = sessionMapper.updateById(session)
+
+    fun revokeActiveSessionsByUserId(userId: Long, revokedAt: LocalDateTime): Int =
+        sessionMapper.revokeActiveByUserId(userId, revokedAt)
 
     fun updateUserAvatar(userId: Long, avatarUrl: String): Int = userMapper.updateAvatar(userId, avatarUrl)
 }

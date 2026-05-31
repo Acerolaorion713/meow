@@ -14,6 +14,8 @@ import com.meow.gateway.transaction.RecordLoginSuccessCommand
 import com.meow.gateway.transaction.RecordLoginSuccessResult
 import com.meow.gateway.transaction.RevokeSessionCommand
 import com.meow.gateway.transaction.RevokeSessionResult
+import com.meow.gateway.transaction.ResetUserPasswordCommand
+import com.meow.gateway.transaction.ResetUserPasswordResult
 import com.meow.gateway.transaction.MarkSessionUsedCommand
 import com.meow.gateway.transaction.MarkSessionUsedResult
 import com.meow.gateway.transaction.UpdateUserAvatarCommand
@@ -125,6 +127,23 @@ class IdentityTxExecutor(
             ),
         )
         RevokeSessionResult.Revoked
+    }
+
+    fun resetUserPassword(command: ResetUserPasswordCommand): ResetUserPasswordResult = inTransaction {
+        val auth = identityRepository.findAuthByUserId(command.userId) ?: return@inTransaction ResetUserPasswordResult.AuthNotFound
+        identityRepository.updateAuth(
+            auth.copy(
+                passwordHash = command.passwordHash,
+                passwordUpdatedAt = command.updatedAt,
+                loginFailCount = 0,
+                lockedUntil = null,
+                updatedAt = command.updatedAt,
+            ),
+        )
+        if (command.revokeRefreshSessions) {
+            identityRepository.revokeActiveSessionsByUserId(command.userId, command.updatedAt)
+        }
+        ResetUserPasswordResult.Updated
     }
 
     fun updateUserAvatar(command: UpdateUserAvatarCommand): UpdateUserAvatarResult = inTransaction {
