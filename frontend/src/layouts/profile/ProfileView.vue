@@ -1,45 +1,68 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import ProfileFavoritesTab from '@/components/profile/ProfileFavoritesTab.vue'
-import ProfileHeader from '@/components/profile/ProfileHeader.vue'
 import ProfileLearningTab from '@/components/profile/ProfileLearningTab.vue'
+import ProfileDetailDialog from '@/components/profile/ProfileDetailDialog.vue'
+import ProfileHeader from '@/components/profile/ProfileHeader.vue'
 import ProfileNotesTab from '@/components/profile/ProfileNotesTab.vue'
+import ProfileSavesTab from '@/components/profile/ProfileSavesTab.vue'
 import ProfileSettingsTab from '@/components/profile/ProfileSettingsTab.vue'
 import ProfileSubmissionsTab from '@/components/profile/ProfileSubmissionsTab.vue'
 import ProfileTabs from '@/components/profile/ProfileTabs.vue'
-import { useProfilePage } from '@/composables/useProfilePage'
+import { useProfileCenter } from '@/composables/profile/useProfileCenter'
+import { useProfileLearning } from '@/composables/profile/useProfileLearning'
+import { useProfileTabs } from '@/composables/profile/useProfileTabs'
+import type { ProfileDetailDialogType, ProfileTab } from '@/types/profile'
 import '@/styles/profile.scss'
 
 const router = useRouter()
+const activeTab = ref<ProfileTab>('learning')
 
-const {
-    activeTab,
-    isLoading,
-    errorMessage,
-    user,
-    learning,
-    notes,
-    favorites,
-    submissions,
-    settings,
-    loadProfile,
-} = useProfilePage()
+const center = useProfileCenter()
+const learning = useProfileLearning()
+const tabs = useProfileTabs(center.refreshProfile)
 
-function openTutorial(id: string | number): void {
+function openTutorial(id: number): void {
     void router.push(`/canvas/${String(id)}`)
+}
+
+function openUser(id: number): void {
+    void router.push(`/users/${String(id)}`)
+    center.closeDialog()
+}
+
+function openCommunity(id: number): void {
+    void router.push(`/community/${String(id)}`)
+    center.closeDialog()
+}
+
+function openDetail(type: ProfileDetailDialogType): void {
+    if (type === 'likes') void center.openLikes()
+    if (type === 'followingUsers') void center.openFollowingUsers()
+    if (type === 'followingCommunities') void center.openFollowingCommunities()
+}
+
+function handleLearningManaging(value: boolean): void {
+    learning.managing.value = value
+    if (!value) learning.clearSelection()
+}
+
+function handleAvatarUpload(file: File): void {
+    if (!center.profile.value) return
+    void tabs.uploadAvatar(center.profile.value.id, file)
 }
 </script>
 
 <template>
     <v-container fluid class="profile-page pa-0">
-        <v-alert v-if="errorMessage" type="error" variant="tonal" class="ma-6">
+        <v-alert v-if="center.error.value" type="error" variant="tonal" class="ma-6">
             <div class="d-flex align-center justify-space-between ga-4">
-                <span>{{ errorMessage }}</span>
-                <v-btn variant="text" color="error" @click="loadProfile">&#37325;&#35797;</v-btn>
+                <span>{{ center.error.value }}</span>
+                <v-btn variant="text" color="error" @click="center.refreshProfile">重试</v-btn>
             </div>
         </v-alert>
 
-        <template v-if="isLoading || !user">
+        <template v-if="center.loading.value || !center.profile.value">
             <div class="profile-cover-skeleton" />
             <div class="profile-content">
                 <v-card class="profile-summary-card pa-6" variant="flat">
@@ -50,33 +73,91 @@ function openTutorial(id: string | number): void {
         </template>
 
         <template v-else>
-            <ProfileHeader :user="user" @edit="activeTab = 'settings'" />
+            <ProfileHeader
+                :profile="center.profile.value"
+                :local-cover-url="center.localCoverUrl.value"
+                @edit-profile="activeTab = 'settings'"
+                @upload-cover="center.uploadLocalCover"
+                @reset-cover="center.resetLocalCover"
+                @update-tab="activeTab = $event"
+                @open-stat-detail="openDetail"
+            />
 
             <div class="profile-content">
                 <ProfileTabs v-model:active-tab="activeTab" />
 
                 <v-window v-model="activeTab" class="profile-window">
                     <v-window-item value="learning">
-                        <ProfileLearningTab :learning="learning" @open-tutorial="openTutorial" />
+                        <ProfileLearningTab
+                            :items="learning.items.value"
+                            :loading="learning.loading.value"
+                            :error="learning.error.value"
+                            :managing="learning.managing.value"
+                            :selected-ids="learning.selectedTutorialIds.value"
+                            :all-selected="learning.allSelected.value"
+                            @open-tutorial="openTutorial"
+                            @reload="learning.loadLearning"
+                            @update-managing="handleLearningManaging"
+                            @toggle-select="learning.toggleSelect"
+                            @toggle-select-all="learning.toggleSelectAll"
+                            @delete-one="learning.deleteOne"
+                            @batch-delete="learning.batchDelete"
+                            @clear-all="learning.clearAll"
+                        />
+                    </v-window-item>
+
+                    <v-window-item value="saves">
+                        <ProfileSavesTab
+                            :saves="tabs.saves.value"
+                            :loading="tabs.savesLoading.value"
+                            :error="tabs.savesError.value"
+                            @open-tutorial="openTutorial"
+                            @reload="tabs.loadSaves"
+                            @unsave="tabs.unsave"
+                        />
                     </v-window-item>
 
                     <v-window-item value="notes">
-                        <ProfileNotesTab :notes="notes" @open-tutorial="openTutorial" />
-                    </v-window-item>
-
-                    <v-window-item value="favorites">
-                        <ProfileFavoritesTab :favorites="favorites" @open-tutorial="openTutorial" />
+                        <ProfileNotesTab :notes="[]" />
                     </v-window-item>
 
                     <v-window-item value="submissions">
-                        <ProfileSubmissionsTab :submissions="submissions" @open-tutorial="openTutorial" />
+                        <ProfileSubmissionsTab
+                            :submissions="tabs.submissions.value"
+                            :loading="tabs.submissionsLoading.value"
+                            :error="tabs.submissionsError.value"
+                            @reload="tabs.loadSubmissions"
+                        />
                     </v-window-item>
 
                     <v-window-item value="settings">
-                        <ProfileSettingsTab :user="user" :settings="settings" />
+                        <ProfileSettingsTab
+                            :profile="center.profile.value"
+                            :loading="tabs.settingsLoading.value"
+                            :error="tabs.settingsError.value"
+                            :success="tabs.settingsSuccess.value"
+                            @save-nickname="tabs.updateNickname"
+                            @upload-avatar="handleAvatarUpload"
+                            @clear-avatar="tabs.clearAvatar"
+                            @change-password="tabs.changePassword"
+                            @deactivate="tabs.deactivate"
+                        />
                     </v-window-item>
                 </v-window>
             </div>
         </template>
+
+        <ProfileDetailDialog
+            :active-dialog="center.activeDialog.value"
+            :likes="center.likes.value"
+            :following-users="center.followingUsers.value"
+            :following-communities="center.followingCommunities.value"
+            :loading="center.dialogLoading.value"
+            :error="center.dialogError.value"
+            @close="center.closeDialog"
+            @open-tutorial="openTutorial"
+            @open-user="openUser"
+            @open-community="openCommunity"
+        />
     </v-container>
 </template>

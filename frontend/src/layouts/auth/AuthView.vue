@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AuthForm from '@/components/auth/AuthForm.vue'
-import { useAuthForm } from '@/composables/useAuthForm'
+import { useAuthForm } from '@/composables/shared/useAuthForm'
 import '@/styles/auth.scss'
 
 const {
@@ -27,13 +27,14 @@ const {
             </div>
 
             <AuthForm
+                v-model:show-password="showPassword"
+                v-model:show-confirm-password="showConfirmPassword"
                 :is-login="isLogin"
                 :form="form"
                 :display-error="displayError"
                 :helper-text="helperText"
                 :is-submitting="isSubmitting"
-                v-model:show-password="showPassword"
-                v-model:show-confirm-password="showConfirmPassword"
+                @update:form="Object.assign(form, $event)"
                 @submit="handleSubmit"
                 @toggle-mode="toggleMode"
             />

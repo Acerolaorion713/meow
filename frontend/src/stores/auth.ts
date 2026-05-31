@@ -57,6 +57,10 @@ export const useAuthStore = defineStore('auth', () => {
         localStorage.removeItem(STORAGE_KEY)
     }
 
+    if (typeof window !== 'undefined') {
+        window.addEventListener('meow:auth-expired', clearAuthState)
+    }
+
     async function login(payload: LoginPayload): Promise<void> {
         isLoading.value = true
         errorMessage.value = null
@@ -114,6 +118,7 @@ export const useAuthStore = defineStore('auth', () => {
         login,
         register,
         logout,
+        clearAuthState,
         clearError,
     }
 })

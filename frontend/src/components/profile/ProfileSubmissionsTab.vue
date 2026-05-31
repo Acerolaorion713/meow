@@ -1,51 +1,104 @@
 <script setup lang="ts">
-import type { ProfileSubmissionDTO } from '@/types/profile'
+import { useRouter } from 'vue-router'
+import type { ProfileSubmissionItemViewModel } from '@/types/profile'
 
 defineProps<{
-    submissions: ProfileSubmissionDTO[]
+    submissions: ProfileSubmissionItemViewModel[]
+    loading: boolean
+    error: string | null
 }>()
 
 const emit = defineEmits<{
-    openTutorial: [id: string | number]
+    reload: []
 }>()
+
+const router = useRouter()
+
+function goCreator(): void {
+    void router.push('/creator')
+}
+
+function goCreate(): void {
+    void router.push('/creator/new')
+}
+
+function goEdit(id: number): void {
+    void router.push(`/creator/edit/${String(id)}`)
+}
+
+function goPreview(id: number): void {
+    void router.push(`/canvas/${String(id)}`)
+}
 </script>
 
 <template>
-    <v-card class="submission-card" variant="flat">
-        <div class="submission-header">
-            <h3>&#20320;&#30340;&#25945;&#31243;</h3>
-            <v-btn color="primary" variant="text" prepend-icon="mdi-plus">&#26032;&#24314;&#25945;&#31243;</v-btn>
-        </div>
-        <v-list class="bg-transparent">
-            <v-list-item
+    <div class="submission-stack">
+        <v-card class="submission-action-card pa-5" variant="flat">
+            <div>
+                <h3>创作中心</h3>
+                <p>管理你创建的教程、审核状态和主视频处理状态。</p>
+            </div>
+            <div class="submission-top-actions">
+                <v-btn variant="tonal" color="on-surface" @click="goCreator">进入创作中心</v-btn>
+                <v-btn color="primary" prepend-icon="mdi-plus" @click="goCreate">创建新教程</v-btn>
+            </div>
+        </v-card>
+
+        <v-alert v-if="error" type="error" variant="tonal">
+            <div class="d-flex align-center justify-space-between ga-4">
+                <span>{{ error }}</span>
+                <v-btn variant="text" color="error" @click="emit('reload')">重试</v-btn>
+            </div>
+        </v-alert>
+
+        <v-skeleton-loader v-if="loading" type="list-item-avatar-three-line@3" />
+
+        <v-card v-else-if="!submissions.length" class="profile-empty-state pa-10" variant="flat">
+            <v-icon icon="mdi-cloud-upload-outline" size="42" />
+            <p>暂无投稿</p>
+        </v-card>
+
+        <template v-else>
+            <v-card
                 v-for="submission in submissions"
                 :key="submission.id"
-                class="submission-row"
-                @click="emit('openTutorial', submission.tutorialId)"
+                class="submission-item-card pa-4 pa-sm-5"
+                variant="flat"
             >
-                <template #title>
-                    <div class="submission-title">
-                        {{ submission.title }}
-                        <v-chip
-                            size="x-small"
-                            :color="submission.status === 'PUBLISHED' ? 'success' : undefined"
-                            variant="tonal"
-                        >
-                            <span v-if="submission.status === 'PUBLISHED'">&#24050;&#21457;&#24067;</span>
-                            <span v-else>&#33609;&#31295;</span>
+                <v-img :src="submission.coverUrl || undefined" cover class="submission-cover" />
+                <div class="submission-body">
+                    <div class="submission-title-row">
+                        <h3>{{ submission.title }}</h3>
+                        <v-chip size="small" :color="submission.statusColor" variant="tonal">
+                            {{ submission.statusText }}
                         </v-chip>
                     </div>
-                </template>
-                <template #subtitle>
-                    {{ submission.stepCount }} &#27493; &middot; &#26368;&#36817;&#32534;&#36753;&#65306;{{ submission.lastEdited }}
-                </template>
-                <template #append>
-                    <div class="submission-actions">
-                        <v-btn variant="outlined" size="small">&#39044;&#35272;</v-btn>
-                        <v-btn color="on-surface" variant="flat" size="small">&#32534;&#36753;&#20869;&#23481;</v-btn>
+                    <p>{{ submission.summary }}</p>
+
+                    <v-alert
+                        v-if="submission.rejectedReason"
+                        type="error"
+                        variant="tonal"
+                        density="compact"
+                        class="submission-reject"
+                    >
+                        {{ submission.rejectedReason }}
+                    </v-alert>
+
+                    <div class="profile-meta">
+                        <span>{{ submission.communityName }}</span>
+                        <span>审核：{{ submission.reviewStatus }}</span>
+                        <span>主视频：{{ submission.primaryVideoText }}</span>
+                        <span>创建：{{ submission.createdAtText }}</span>
+                        <span>最后更新：{{ submission.updatedAtText }}</span>
+                        <span v-if="submission.publishedAtText !== '-'">发布：{{ submission.publishedAtText }}</span>
                     </div>
-                </template>
-            </v-list-item>
-        </v-list>
-    </v-card>
+                </div>
+                <div class="submission-actions">
+                    <v-btn color="on-surface" variant="flat" @click="goEdit(submission.id)">继续编辑</v-btn>
+                    <v-btn variant="tonal" color="primary" @click="goPreview(submission.id)">查看预览</v-btn>
+                </div>
+            </v-card>
+        </template>
+    </div>
 </template>

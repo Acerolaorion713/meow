@@ -26,19 +26,11 @@ const mainLinks = [
         to: '/profile',
         match: 'profile',
     },
-    {
-        title: '\u4e2a\u4eba\u4e2d\u5fc3 Mock',
-        icon: 'mdi-account-box-outline',
-        activeIcon: 'mdi-account-box',
-        to: '/profile-mock',
-        match: 'profile-mock',
-    },
 ]
 
 const activeKey = computed(() => {
     if (route.path === '/') return 'home'
     if (route.path.startsWith('/community')) return 'community'
-    if (route.path === '/profile-mock') return 'profile-mock'
     if (route.path === '/profile') return 'profile'
     return ''
 })

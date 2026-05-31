@@ -1,0 +1,137 @@
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import {
+    followCommunity,
+    getCommunityDetail,
+    getCommunityTutorials,
+    unfollowCommunity,
+} from '@/api/community/communityRepository'
+import { mapCommunityLoadError } from '@/api/community/communityErrors'
+import type { HomeViewMode } from '@/composables/home/useHomeFeed'
+import type { CommunitySidebarViewModel } from '@/types/community'
+import type { HomeTutorialViewModel } from '@/types/home'
+import { formatCompactNumber } from '@/utils/format'
+
+const DEFAULT_PAGE_SIZE = 20
+
+export function useCommunityFeed() {
+    const route = useRoute()
+    const viewMode = ref<HomeViewMode>('card')
+    const expandedSummaries = ref<Record<string, boolean>>({})
+    const currentCommunity = ref<CommunitySidebarViewModel | null>(null)
+    const communityTutorials = ref<HomeTutorialViewModel[]>([])
+    const currentPage = ref(1)
+    const pageSize = ref(DEFAULT_PAGE_SIZE)
+    const total = ref(0)
+    const hasNext = ref(false)
+    const isLoading = ref(false)
+    const isFollowLoading = ref(false)
+    const errorMessage = ref<string | null>(null)
+
+    const communityIdOrSlug = computed(() => String(route.params.id ?? route.params.slug ?? ''))
+    const pageCount = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
+
+    async function loadCommunityFeed(): Promise<void> {
+        if (!communityIdOrSlug.value) {
+            currentCommunity.value = null
+            communityTutorials.value = []
+            errorMessage.value = '社区不存在或已不可访问'
+            return
+        }
+
+        isLoading.value = true
+        errorMessage.value = null
+        try {
+            const [detail, tutorialsResult] = await Promise.all([
+                getCommunityDetail(communityIdOrSlug.value),
+                getCommunityTutorials(communityIdOrSlug.value, {
+                    page: currentPage.value,
+                    size: pageSize.value,
+                }),
+            ])
+            currentCommunity.value = detail
+            communityTutorials.value = tutorialsResult.items
+            currentPage.value = tutorialsResult.page
+            pageSize.value = tutorialsResult.size
+            total.value = tutorialsResult.total
+            hasNext.value = tutorialsResult.hasNext
+        } catch (error) {
+            currentCommunity.value = null
+            communityTutorials.value = []
+            errorMessage.value = mapCommunityLoadError(error)
+        } finally {
+            isLoading.value = false
+        }
+    }
+
+    function toggleSummary(id: string | number): void {
+        const key = String(id)
+        expandedSummaries.value = {
+            ...expandedSummaries.value,
+            [key]: !expandedSummaries.value[key],
+        }
+    }
+
+    function isSummaryOpen(id: string | number): boolean {
+        return Boolean(expandedSummaries.value[String(id)])
+    }
+
+    async function toggleFollow(): Promise<void> {
+        if (!currentCommunity.value) return
+
+        const community = currentCommunity.value
+        isFollowLoading.value = true
+
+        try {
+            const result = community.followed
+                ? await unfollowCommunity(community.slug)
+                : await followCommunity(community.slug)
+
+            currentCommunity.value = {
+                ...community,
+                followed: result.followed,
+                followerCount: result.followerCount,
+                followerLabel: `${formatCompactNumber(result.followerCount)} 关注`,
+            }
+        } finally {
+            isFollowLoading.value = false
+        }
+    }
+
+    function setPage(page: number): void {
+        currentPage.value = page
+    }
+
+    onMounted(() => {
+        void loadCommunityFeed()
+    })
+
+    watch(communityIdOrSlug, () => {
+        currentPage.value = 1
+        void loadCommunityFeed()
+    })
+
+    watch(currentPage, () => {
+        void loadCommunityFeed()
+    })
+
+    return {
+        communityIdOrSlug,
+        viewMode,
+        currentCommunity,
+        communityTutorials,
+        currentPage,
+        pageSize,
+        pageCount,
+        total,
+        hasNext,
+        isLoading,
+        isFollowLoading,
+        errorMessage,
+        loadCommunityFeed,
+        toggleFollow,
+        setPage,
+        toggleSummary,
+        isSummaryOpen,
+    }
+}

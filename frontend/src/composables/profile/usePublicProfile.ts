@@ -1,0 +1,111 @@
+import { onMounted, ref, watch, type Ref } from 'vue'
+import {
+    followPublicUser,
+    getPublicUser,
+    getPublicUserTutorials,
+    unfollowPublicUser,
+} from '@/api/profile/profileRepository'
+import type { PublicProfileHeaderViewModel, PublicTutorialItemViewModel, PublicTutorialSort } from '@/types/profile'
+
+export function usePublicProfile(userId: Ref<string | number>) {
+    const profile = ref<PublicProfileHeaderViewModel | null>(null)
+    const tutorials = ref<PublicTutorialItemViewModel[]>([])
+    const page = ref(1)
+    const size = ref(20)
+    const total = ref(0)
+    const hasNext = ref(false)
+    const sort = ref<PublicTutorialSort>('PUBLISHED_DESC')
+    const keyword = ref('')
+    const loading = ref(false)
+    const tutorialsLoading = ref(false)
+    const followLoading = ref(false)
+    const error = ref<string | null>(null)
+
+    async function loadProfile(): Promise<void> {
+        loading.value = true
+        error.value = null
+        try {
+            profile.value = await getPublicUser(userId.value)
+        } catch (caught) {
+            error.value = caught instanceof Error ? caught.message : '公开主页加载失败'
+        } finally {
+            loading.value = false
+        }
+    }
+
+    async function loadTutorials(nextPage = page.value): Promise<void> {
+        tutorialsLoading.value = true
+        error.value = null
+        try {
+            const result = await getPublicUserTutorials(userId.value, {
+                page: nextPage,
+                size: size.value,
+                sort: sort.value,
+                keyword: keyword.value || undefined,
+            })
+            tutorials.value = result.items
+            page.value = result.page
+            size.value = result.size
+            total.value = result.total
+            hasNext.value = result.hasNext
+        } catch (caught) {
+            error.value = caught instanceof Error ? caught.message : '已发布教程加载失败'
+        } finally {
+            tutorialsLoading.value = false
+        }
+    }
+
+    async function loadPublicProfile(): Promise<void> {
+        await Promise.all([loadProfile(), loadTutorials(1)])
+    }
+
+    async function toggleFollow(): Promise<void> {
+        if (!profile.value || profile.value.self) return
+        followLoading.value = true
+        error.value = null
+        try {
+            const result = profile.value.followed
+                ? await unfollowPublicUser(profile.value.id)
+                : await followPublicUser(profile.value.id)
+            profile.value = {
+                ...profile.value,
+                followed: result.followed,
+                stats: {
+                    ...profile.value.stats,
+                    followers: result.followerCount,
+                },
+            }
+        } catch (caught) {
+            error.value = caught instanceof Error ? caught.message : '关注状态更新失败'
+        } finally {
+            followLoading.value = false
+        }
+    }
+
+    onMounted(() => {
+        void loadPublicProfile()
+    })
+
+    watch(userId, () => {
+        void loadPublicProfile()
+    })
+
+    return {
+        profile,
+        tutorials,
+        page,
+        size,
+        total,
+        hasNext,
+        sort,
+        keyword,
+        loading,
+        tutorialsLoading,
+        followLoading,
+        error,
+        loadProfile,
+        loadTutorials,
+        loadPublicProfile,
+        toggleFollow,
+    }
+}

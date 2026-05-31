@@ -1,38 +1,15 @@
 <script setup lang="ts">
-import type { ProfileNoteDTO } from '@/types/profile'
-
 defineProps<{
-    notes: ProfileNoteDTO[]
-}>()
-
-const emit = defineEmits<{
-    openTutorial: [id: string | number]
+    notes: unknown[]
 }>()
 </script>
 
 <template>
-    <div class="notes-grid">
-        <v-card
-            v-for="note in notes"
-            :key="note.id"
-            class="note-card pa-5"
-            variant="flat"
-            link
-            @click="emit('openTutorial', note.tutorial.id)"
-        >
-            <div class="note-time"><v-icon icon="mdi-clock-outline" />{{ note.updatedTime }}</div>
-            <h3><v-icon icon="mdi-book-open-outline" color="primary" />{{ note.tutorial.title }}</h3>
-            <div class="note-quote">{{ note.contentSnippet }}</div>
-            <div class="note-footer">
-                <div class="tag-row">
-                    <v-chip v-for="tag in note.tags" :key="tag" size="x-small" prepend-icon="mdi-tag-outline">
-                        {{ tag }}
-                    </v-chip>
-                </div>
-                <v-btn variant="text" color="primary" size="small" append-icon="mdi-open-in-new">
-                    &#26597;&#30475;&#25945;&#31243;
-                </v-btn>
-            </div>
-        </v-card>
-    </div>
+    <v-card class="profile-empty-state profile-notes-placeholder pa-10" variant="flat">
+        <div class="profile-empty-icon">
+            <v-icon icon="mdi-note-text-outline" size="42" />
+        </div>
+        <h3>笔记聚合暂未开放</h3>
+        <p>当前版本暂未开放笔记聚合功能，未来这里会展示你在各个教程 Step 中记录的学习笔记。</p>
+    </v-card>
 </template>

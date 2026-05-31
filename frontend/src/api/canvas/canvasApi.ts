@@ -135,20 +135,15 @@ export function unfollowCanvasAuthor(
 }
 
 export function getCanvasMyNote(_tutorialId: string | number): Promise<CanvasNote | null> {
-    return Promise.resolve(null)
+    return request<CanvasNote | null>(`/api/tutorials/${String(_tutorialId)}/note`)
 }
 
 export function saveCanvasMyNote(
     tutorialId: string | number,
     input: { content: string; contentType: CanvasNoteContentType },
 ): Promise<CanvasNote> {
-    const note: CanvasNote = {
-        id: `local-note-${String(tutorialId)}`,
-        tutorialId,
-        content: input.content,
-        contentType: input.contentType,
-        updatedAt: new Date().toISOString(),
-    }
-    localStorage.setItem(`meow:canvas:note:${String(tutorialId)}`, JSON.stringify(note))
-    return Promise.resolve(note)
+    return request<CanvasNote>(`/api/tutorials/${String(tutorialId)}/note`, {
+        method: 'PUT',
+        data: input,
+    })
 }

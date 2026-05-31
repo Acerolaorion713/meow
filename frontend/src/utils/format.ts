@@ -13,13 +13,13 @@ export function formatDuration(durationMs: number): string {
 
 export function formatCompactNumber(value: number): string {
     if (value >= 100_000_000) {
-        return `${Number.parseFloat((value / 100_000_000).toFixed(1))}\u4ebf`
+        return `${String(Number.parseFloat((value / 100_000_000).toFixed(1)))}\u4ebf`
     }
     if (value >= 10_000) {
-        return `${Number.parseFloat((value / 10_000).toFixed(value >= 100_000 ? 0 : 1))}\u4e07`
+        return `${String(Number.parseFloat((value / 10_000).toFixed(value >= 100_000 ? 0 : 1)))}\u4e07`
     }
     if (value >= 1_000) {
-        return `${Number.parseFloat((value / 1_000).toFixed(1))}K`
+        return `${String(Number.parseFloat((value / 1_000).toFixed(1)))}K`
     }
     return String(value)
 }

@@ -4,7 +4,7 @@ import HomeCompactVideoItem from '@/components/home/HomeCompactVideoItem.vue'
 import HomeFeedToolbar from '@/components/home/HomeFeedToolbar.vue'
 import HomeSidebar from '@/components/home/HomeSidebar.vue'
 import HomeVideoCard from '@/components/home/HomeVideoCard.vue'
-import { useHomeFeed } from '@/composables/useHomeFeed'
+import { useHomeFeed } from '@/composables/home/useHomeFeed'
 import '@/styles/home.scss'
 
 const router = useRouter()
@@ -24,7 +24,7 @@ const {
 } = useHomeFeed()
 
 function openVideo(id: string | number): void {
-    void router.push(`/canvas/${id}`)
+    void router.push(`/canvas/${String(id)}`)
 }
 </script>
 

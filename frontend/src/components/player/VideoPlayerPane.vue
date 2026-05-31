@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import PlyrPlayer, { type PlayerStepMarker } from '@/components/player/PlyrPlayer.vue'
-import { useLocalPlaybackProgress } from '@/composables/useLocalPlaybackProgress'
+import { useLocalPlaybackProgress } from '@/composables/canvas/useLocalPlaybackProgress'
 import { useCanvasStore } from '@/stores/canvasStore'
 import { usePlayerStore } from '@/stores/player'
 import { useTutorialPlayerStore } from '@/stores/tutorialPlayer'
@@ -17,7 +17,15 @@ let restoredMessageTimer: ReturnType<typeof window.setTimeout> | null = null
 let lastProgressReportAt = 0
 
 const manifest = computed(() => tutorialStore.manifest)
-const playerReady = computed(() => Boolean(manifest.value) && tutorialStore.tutorialReady)
+const playerReady = computed(() => Boolean(manifest.value?.video.src) && tutorialStore.tutorialReady)
+const videoStatusMessage = computed(() => {
+    if (playerReady.value) return null
+    if (canvasStore.loading) return '正在加载播放器资源'
+    const workspace = canvasStore.workspace
+    if (!workspace) return '暂无可播放视频'
+    if (!workspace.video.playbackUrl) return '视频尚未就绪，请稍后再试'
+    return '暂无可播放视频'
+})
 const playerStepMarkers = computed<PlayerStepMarker[]>(() =>
     tutorialStore.stepsForPlayer.map((step) => ({
         id: step.id,
@@ -94,7 +102,7 @@ watch(
         if (playerStore.playing) {
             progress.saveThrottled(currentTimeMs)
             const now = Date.now()
-            if (now - lastProgressReportAt >= 5000) {
+            if (now - lastProgressReportAt >= 10000) {
                 lastProgressReportAt = now
                 void canvasStore.reportProgress({
                     lastPositionMs: currentTimeMs,
@@ -132,6 +140,11 @@ onBeforeUnmount(() => {
     if (restoredMessageTimer) {
         window.clearTimeout(restoredMessageTimer)
     }
+    void canvasStore.reportProgress({
+        lastPositionMs: playerStore.currentTimeMs,
+        progressPercent: playerStore.durationMs > 0 ? playerStore.currentTimeMs / playerStore.durationMs : 0,
+        currentStepIndex: tutorialStore.currentStepIndex,
+    })
 })
 </script>
 
@@ -173,7 +186,15 @@ onBeforeUnmount(() => {
                 @seeked="handleSeeked"
                 @seeking="handleSeeking"
                 @play="playerStore.setPlaying(true)"
-                @pause="() => { playerStore.setPlaying(false); progress.save(playerStore.currentTimeMs) }"
+                @pause="() => {
+                    playerStore.setPlaying(false)
+                    progress.save(playerStore.currentTimeMs)
+                    void canvasStore.reportProgress({
+                        lastPositionMs: playerStore.currentTimeMs,
+                        progressPercent: playerStore.durationMs > 0 ? playerStore.currentTimeMs / playerStore.durationMs : 0,
+                        currentStepIndex: tutorialStore.currentStepIndex,
+                    })
+                }"
                 @error="playerStore.setError"
                 @loaded-metadata="handleLoadedMetadata"
                 @pending-seek-handled="playerStore.clearPendingSeek"
@@ -185,7 +206,7 @@ onBeforeUnmount(() => {
                 </div>
             </transition>
             <div v-if="!playerReady" class="video-player-pane__empty">
-                &#27491;&#22312;&#21152;&#36733;&#25773;&#25918;&#22120;&#36164;&#28304;
+                {{ videoStatusMessage }}
             </div>
         </div>
     </section>

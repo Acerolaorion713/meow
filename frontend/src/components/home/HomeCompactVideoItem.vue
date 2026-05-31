@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { HomeVideo } from '@/composables/useHomeFeed'
+import type { HomeVideo } from '@/composables/home/useHomeFeed'
 
 defineProps<{
     video: HomeVideo

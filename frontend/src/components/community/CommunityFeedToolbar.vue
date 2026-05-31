@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { HomeViewMode } from '@/composables/useHomeFeed'
+import type { HomeViewMode } from '@/composables/home/useHomeFeed'
 
 defineProps<{
     viewMode: HomeViewMode
@@ -12,7 +12,7 @@ const emit = defineEmits<{
 
 <template>
     <div class="community-feed-toolbar">
-        <h1 class="text-h6 meow-heading">Posts</h1>
+        <h1 class="text-h6 meow-heading">教程</h1>
         <v-btn-toggle
             :model-value="viewMode"
             mandatory
