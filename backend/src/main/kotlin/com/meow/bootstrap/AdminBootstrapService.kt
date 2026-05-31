@@ -4,15 +4,21 @@ import com.meow.auth.enums.UserRole
 import com.meow.auth.enums.UserStatus
 import com.meow.common.util.PasswordUtil
 import com.meow.gateway.DataGateway
+import com.meow.gateway.query.FindLoginCredentialByUserIdQuery
 import com.meow.gateway.query.FindUserByEmailQuery
 import com.meow.gateway.query.FindUserByUsernameQuery
 import com.meow.gateway.query.UserAccountSnapshot
+import com.meow.gateway.query.findLoginCredentialByUserId
 import com.meow.gateway.query.findUserByEmail
 import com.meow.gateway.query.findUserByUsername
 import com.meow.gateway.transaction.CreateUserWithAuthCommand
 import com.meow.gateway.transaction.CreateUserWithAuthResult
+import com.meow.gateway.transaction.ResetUserPasswordCommand
+import com.meow.gateway.transaction.ResetUserPasswordResult
 import com.meow.gateway.transaction.createUserWithAuth
+import com.meow.gateway.transaction.resetUserPassword
 import org.springframework.stereotype.Service
+import java.time.LocalDateTime
 
 @Service
 class AdminBootstrapService(
@@ -31,7 +37,7 @@ class AdminBootstrapService(
 
         if (userByUsername != null) {
             validateExistingAdmin(userByUsername, userByEmail)
-            return AdminBootstrapResult.AlreadyExists(properties.username)
+            return syncExistingAdminPassword(userByUsername)
         }
         if (userByEmail != null) {
             throw IllegalStateException("Admin bootstrap email already belongs to another user")
@@ -52,6 +58,27 @@ class AdminBootstrapService(
         ) {
             is CreateUserWithAuthResult.Created -> AdminBootstrapResult.Created(properties.username)
             CreateUserWithAuthResult.UserIdMissing -> throw IllegalStateException("Admin bootstrap failed to create user")
+        }
+    }
+
+    private fun syncExistingAdminPassword(user: UserAccountSnapshot): AdminBootstrapResult {
+        val credential = dataGateway.query.findLoginCredentialByUserId(FindLoginCredentialByUserIdQuery(user.userId))
+            ?: throw IllegalStateException("Admin bootstrap auth not found")
+        if (passwordUtil.matches(properties.password, credential.passwordHash)) {
+            return AdminBootstrapResult.AlreadyExists(properties.username)
+        }
+
+        return when (
+            dataGateway.transaction.resetUserPassword(
+                ResetUserPasswordCommand(
+                    userId = user.userId,
+                    passwordHash = passwordUtil.encode(properties.password),
+                    updatedAt = LocalDateTime.now(),
+                ),
+            )
+        ) {
+            ResetUserPasswordResult.Updated -> AdminBootstrapResult.PasswordReset(properties.username)
+            ResetUserPasswordResult.AuthNotFound -> throw IllegalStateException("Admin bootstrap auth not found")
         }
     }
 
@@ -95,4 +122,5 @@ sealed interface AdminBootstrapResult {
     data object Disabled : AdminBootstrapResult
     data class Created(val username: String) : AdminBootstrapResult
     data class AlreadyExists(val username: String) : AdminBootstrapResult
+    data class PasswordReset(val username: String) : AdminBootstrapResult
 }

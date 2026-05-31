@@ -73,6 +73,18 @@ enum class RevokeSessionResult {
     SessionNotFound,
 }
 
+data class ResetUserPasswordCommand(
+    val userId: Long,
+    val passwordHash: String,
+    val updatedAt: LocalDateTime,
+    val revokeRefreshSessions: Boolean = true,
+)
+
+sealed interface ResetUserPasswordResult {
+    data object Updated : ResetUserPasswordResult
+    data object AuthNotFound : ResetUserPasswordResult
+}
+
 data class UpdateUserAvatarCommand(
     val userId: Long,
     val avatarUrl: String,
@@ -100,6 +112,9 @@ fun DataTransaction.markSessionUsed(command: MarkSessionUsedCommand): MarkSessio
 
 fun DataTransaction.revokeSession(command: RevokeSessionCommand): RevokeSessionResult =
     identityTxExecutor.revokeSession(command)
+
+fun DataTransaction.resetUserPassword(command: ResetUserPasswordCommand): ResetUserPasswordResult =
+    identityTxExecutor.resetUserPassword(command)
 
 fun DataTransaction.updateUserAvatar(command: UpdateUserAvatarCommand): UpdateUserAvatarResult =
     identityTxExecutor.updateUserAvatar(command)

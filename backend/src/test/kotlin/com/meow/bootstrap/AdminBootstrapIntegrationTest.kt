@@ -18,6 +18,7 @@ import com.meow.media.pipeline.MediaPipelineStatus
 import com.meow.resource.dto.StorageObjectHead
 import com.meow.resource.service.StorageHeadClient
 import org.assertj.core.api.Assertions.assertThat
+import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -35,6 +36,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import java.util.UUID
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -103,9 +105,30 @@ class AdminBootstrapIntegrationTest {
     fun adminCanExecuteAdminFunction() {
         service.ensureAdminUser()
         val adminToken = login(properties.username, properties.password)["accessToken"].asText()
+        assertAdminCanApproveTutorial(adminToken)
+    }
+
+    @Test
+    fun adminPasswordResetCanStillExecuteAdminFunction() {
+        properties.password = "oldpass"
+        service.ensureAdminUser()
+        assertThat(login(properties.username, "oldpass")["user"]["role"].asText()).isEqualTo("ADMIN")
+
+        properties.password = "newpass"
+        val result = service.ensureAdminUser()
+
+        assertThat(result).isEqualTo(AdminBootstrapResult.PasswordReset(properties.username))
+        loginShouldFail(properties.username, "oldpass")
+        val adminToken = login(properties.username, "newpass")["accessToken"].asText()
+        assertThat(login(properties.email, "newpass")["user"]["role"].asText()).isEqualTo("ADMIN")
+        assertAdminCanApproveTutorial(adminToken)
+    }
+
+    private fun assertAdminCanApproveTutorial(adminToken: String) {
         val author = authFactory.createUserWithPassword("boot_author", "Boot Author", "boot_author@example.com", "123456")
         val authorToken = login(author.username, "123456")["accessToken"].asText()
-        val community = communityFactory.createCommunity("Bootstrap Review", "bootstrap-review", author.id!!)
+        val suffix = UUID.randomUUID().toString().take(8)
+        val community = communityFactory.createCommunity("Bootstrap Review $suffix", "bootstrap-review-$suffix", author.id!!)
         val tutorialId = createDraft(authorToken, community.id!!)
 
         uploadTutorialSource(authorToken, tutorialId)
@@ -135,6 +158,16 @@ class AdminBootstrapIntegrationTest {
                 .response
                 .contentAsString,
         )["data"]
+
+    private fun loginShouldFail(account: String, password: String) {
+        mockMvc.perform(
+            post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"account":"$account","password":"$password"}"""),
+        )
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.message").value(containsString("账号或密码错误")))
+    }
 
     private fun createDraft(token: String, communityId: Long): Long =
         objectMapper.readTree(

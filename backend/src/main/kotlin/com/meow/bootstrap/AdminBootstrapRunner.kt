@@ -16,6 +16,7 @@ class AdminBootstrapRunner(
             AdminBootstrapResult.Disabled -> logger.info("Admin bootstrap disabled")
             is AdminBootstrapResult.Created -> logger.info("Admin user created: username={}", result.username)
             is AdminBootstrapResult.AlreadyExists -> logger.info("Admin user already exists: username={}", result.username)
+            is AdminBootstrapResult.PasswordReset -> logger.info("Admin user password reset from environment: username={}", result.username)
         }
     }
 

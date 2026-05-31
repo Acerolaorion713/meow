@@ -31,11 +31,14 @@ Spring Boot 会从环境变量或 Spring properties 绑定这些值。`.env` 文
 ## 安全规则
 
 - 不记录密码或密码哈希。
-- 已存在且状态为 `ACTIVE` 的 `ADMIN` 用户会被跳过，不会重置密码。
+- 已存在且状态为 `ACTIVE` 的 `ADMIN` 用户会先校验为同一组 username/email，然后将密码同步为 `MEOW_BOOTSTRAP_ADMIN_PASSWORD`。
+- 如果当前密码已匹配环境变量密码，则不更新。
+- 如果当前密码不同，则重置密码、清除登录失败锁定状态，并撤销该用户已有 refresh sessions。
 - 如果启动引导用户名已属于非 `ADMIN` 用户，启动失败。
 - 如果启动引导用户名已属于非 `ACTIVE` 管理员，启动失败。
-- 邮箱冲突时启动失败。
+- 如果 email 被其他用户占用，启动失败。
 - 已存在启动引导用户名但邮箱不匹配时启动失败。
+- 已签发 access token 可能在过期前仍有效；refresh session 会被撤销。
 - 不提供用于创建管理员的公开 HTTP API。
 
 ## 测试命令

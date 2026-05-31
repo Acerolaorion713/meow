@@ -1,6 +1,7 @@
 package com.meow.bootstrap
 
 import com.meow.auth.dto.request.LoginRequest
+import com.meow.auth.dto.request.RefreshTokenRequest
 import com.meow.auth.enums.UserRole
 import com.meow.auth.enums.UserStatus
 import com.meow.auth.fixture.AuthTestDataFactory
@@ -21,6 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase
+import java.time.LocalDateTime
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -90,17 +92,71 @@ class AdminBootstrapServiceTest {
     }
 
     @Test
-    fun existingAdminPasswordIsNotReset() {
+    fun existingAdminPasswordIsResetFromEnvironment() {
         properties.enabled = true
         properties.password = "oldpass"
         service.ensureAdminUser()
 
         properties.password = "newpass"
+        val result = service.ensureAdminUser()
+
+        assertThat(result).isEqualTo(AdminBootstrapResult.PasswordReset("admin"))
+        assertThat(authService.login(LoginRequest("admin", "newpass")).accessToken).isNotBlank()
+        assertThatThrownBy { authService.login(LoginRequest("admin", "oldpass")) }
+            .isInstanceOf(RuntimeException::class.java)
+    }
+
+    @Test
+    fun existingAdminWithSameEnvPasswordDoesNotReset() {
+        properties.enabled = true
+        properties.password = "samepass"
+        service.ensureAdminUser()
+        val user = userMapper.findByUsername("admin")!!
+        val passwordUpdatedAt = authMapper.findByUserId(user.id!!)?.passwordUpdatedAt
+
+        val result = service.ensureAdminUser()
+
+        assertThat(result).isEqualTo(AdminBootstrapResult.AlreadyExists("admin"))
+        assertThat(count("auth", "user_id", user.id!!)).isEqualTo(1)
+        assertThat(authMapper.findByUserId(user.id!!)?.passwordUpdatedAt).isEqualTo(passwordUpdatedAt)
+    }
+
+    @Test
+    fun passwordResetClearsLockState() {
+        properties.enabled = true
+        properties.password = "oldpass"
+        service.ensureAdminUser()
+        val user = userMapper.findByUsername("admin")!!
+        val auth = authMapper.findByUserId(user.id!!)!!
+        authMapper.updateById(
+            auth.copy(
+                loginFailCount = 5,
+                lockedUntil = LocalDateTime.now().plusMinutes(30),
+            ),
+        )
+
+        properties.password = "newpass"
         service.ensureAdminUser()
 
-        assertThat(authService.login(LoginRequest("admin", "oldpass")).accessToken).isNotBlank()
-        assertThatThrownBy { authService.login(LoginRequest("admin", "newpass")) }
+        val updatedAuth = authMapper.findByUserId(user.id!!)!!
+        assertThat(updatedAuth.loginFailCount).isEqualTo(0)
+        assertThat(updatedAuth.lockedUntil).isNull()
+        assertThat(authService.login(LoginRequest("admin", "newpass")).accessToken).isNotBlank()
+    }
+
+    @Test
+    fun passwordResetRevokesRefreshSessions() {
+        properties.enabled = true
+        properties.password = "oldpass"
+        service.ensureAdminUser()
+        val oldLogin = authService.login(LoginRequest("admin", "oldpass"))
+
+        properties.password = "newpass"
+        service.ensureAdminUser()
+
+        assertThatThrownBy { authService.refreshToken(RefreshTokenRequest(oldLogin.refreshToken)) }
             .isInstanceOf(RuntimeException::class.java)
+        assertThat(authService.login(LoginRequest("admin", "newpass")).accessToken).isNotBlank()
     }
 
     @Test
