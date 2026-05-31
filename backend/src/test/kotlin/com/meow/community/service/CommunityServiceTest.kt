@@ -1,8 +1,9 @@
 package com.meow.community.service
 
 import com.meow.auth.fixture.AuthTestDataFactory
+import com.meow.auth.enums.UserRole
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.BusinessException
-import com.meow.common.exception.ErrorCode
 import com.meow.common.util.TestSql
 import com.meow.community.dto.request.CreateCommunityRequest
 import com.meow.gateway.internal.mapper.content.CommunityMembersMapper
@@ -43,13 +44,21 @@ class CommunityServiceTest {
 
     @Test
     fun createCommunityShouldCreateOwnerAndRejectDuplicateNameAndSlug() {
-        val creator = authTestDataFactory.createUserWithPassword("creator_5", "Creator Five", "creator5@test.com", "123456")
+        val creator = authTestDataFactory.createUserWithPassword(
+            "creator_5",
+            "Creator Five",
+            "creator5@test.com",
+            "123456",
+            role = UserRole.CREATOR.name,
+        )
         SecurityContextHolder.getContext().authentication =
             UsernamePasswordAuthenticationToken(LoginUser(creator.id!!, creator.username, creator.role), null, emptyList())
 
         val created = communityService.createCommunity(CreateCommunityRequest("Community E", "community-e", "desc"))
-        assertThat(created.communityId).isGreaterThan(0)
-        val ownerMember = communityMembersMapper.findByCommunityIdAndUserId(created.communityId, creator.id!!)
+        assertThat(created.id).isGreaterThan(0)
+        assertThat(created.followed).isTrue
+        assertThat(created.followerCount).isEqualTo(1)
+        val ownerMember = communityMembersMapper.findByCommunityIdAndUserId(created.id, creator.id!!)
         assertThat(ownerMember).isNotNull
         assertThat(ownerMember!!.role).isEqualTo("OWNER")
         assertThat(ownerMember.status).isEqualTo("ACTIVE")
@@ -57,11 +66,38 @@ class CommunityServiceTest {
         val duplicateName = assertThrows<BusinessException> {
             communityService.createCommunity(CreateCommunityRequest("Community E", "community-e-2", "desc"))
         }
-        assertThat(duplicateName.code).isEqualTo(ErrorCode.COMMUNITY_NAME_ALREADY_EXISTS.code)
+        assertThat(duplicateName.code).isEqualTo(ApiErrorCodes.COMMUNITY_NAME_EXISTS)
 
         val duplicateSlug = assertThrows<BusinessException> {
             communityService.createCommunity(CreateCommunityRequest("Community E2", "community-e", "desc"))
         }
-        assertThat(duplicateSlug.code).isEqualTo(ErrorCode.COMMUNITY_SLUG_ALREADY_EXISTS.code)
+        assertThat(duplicateSlug.code).isEqualTo(ApiErrorCodes.COMMUNITY_SLUG_EXISTS)
+    }
+
+    @Test
+    fun createCommunityShouldValidateRoleAndPayload() {
+        val user = authTestDataFactory.createUserWithPassword("plain_user", "Plain User", "plain_user@test.com", "123456")
+        SecurityContextHolder.getContext().authentication =
+            UsernamePasswordAuthenticationToken(LoginUser(user.id!!, user.username, user.role), null, emptyList())
+
+        val forbidden = assertThrows<BusinessException> {
+            communityService.createCommunity(CreateCommunityRequest("Community F", "community-f", "desc"))
+        }
+        assertThat(forbidden.code).isEqualTo(ApiErrorCodes.FORBIDDEN)
+
+        val creator = authTestDataFactory.createUserWithPassword(
+            "creator_6",
+            "Creator Six",
+            "creator6@test.com",
+            "123456",
+            role = UserRole.CREATOR.name,
+        )
+        SecurityContextHolder.getContext().authentication =
+            UsernamePasswordAuthenticationToken(LoginUser(creator.id!!, creator.username, creator.role), null, emptyList())
+
+        val invalidSlug = assertThrows<BusinessException> {
+            communityService.createCommunity(CreateCommunityRequest("Community G", "Bad-Slug", "desc"))
+        }
+        assertThat(invalidSlug.code).isEqualTo(ApiErrorCodes.PARAM_INVALID)
     }
 }

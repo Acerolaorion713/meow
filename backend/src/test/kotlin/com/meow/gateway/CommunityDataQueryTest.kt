@@ -43,7 +43,8 @@ class CommunityDataQueryTest {
         val result = dataGateway.query.listCommunities(ListCommunitiesQuery(page = 1, size = 10))
 
         val item = result.items.first { it.slug == "community-a-$unique" }
-        assertThat(item.creator?.username).isEqualTo("creator_1")
+        assertThat(item.id).isEqualTo(community.id)
         assertThat(item.followerCount).isEqualTo(1)
+        assertThat(item.followed).isFalse
     }
 }
