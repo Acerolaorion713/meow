@@ -1,62 +1,114 @@
-import { computed, onMounted, ref } from 'vue'
-import { getCommunityDirectory } from '@/api/community/communityRepository'
-import type { CommunityCategory, CommunityCategoryId } from '@/types/community'
+import { computed, onMounted, ref, watch } from 'vue'
+import { getCommunityList, getCommunityOverview } from '@/api/community/communityRepository'
+import { isAuthError, mapCommunityLoadError } from '@/api/community/communityErrors'
+import type { PageResponse } from '@/types/api'
+import type {
+    CommunityCardViewModel,
+    CommunityListView,
+    CommunityOverviewViewModel,
+} from '@/types/community'
+
+const DEFAULT_PAGE_SIZE = 24
 
 export function useCommunityDirectory() {
-    const activeCategory = ref<CommunityCategoryId>('all')
-    const expandedCategories = ref<Record<string, boolean>>({})
-    const categories = ref<CommunityCategory[]>([])
+    const activeView = ref<CommunityListView>('ALL')
+    const overview = ref<CommunityOverviewViewModel>({
+        communityCount: 0,
+        tutorialCount: 0,
+        followCount: 0,
+    })
+    const communities = ref<CommunityCardViewModel[]>([])
+    const currentPage = ref(1)
+    const pageSize = ref(DEFAULT_PAGE_SIZE)
+    const total = ref(0)
+    const hasNext = ref(false)
     const isLoading = ref(false)
     const errorMessage = ref<string | null>(null)
+    const followedViewAuthRequired = ref(false)
 
-    const categoryTabs = computed(() => [
-        { id: 'all' as CommunityCategoryId, title: '全部' },
-        ...categories.value.map((category) => ({ id: category.id, title: category.title })),
-    ])
+    const viewTabs = [
+        { id: 'ALL' as const, title: '全部社区' },
+        { id: 'HOT' as const, title: '热门社区' },
+        { id: 'LATEST' as const, title: '最新社区' },
+        { id: 'FOLLOWED' as const, title: '我关注的' },
+    ]
 
-    const visibleCategories = computed(() => {
-        if (activeCategory.value === 'all') return categories.value
-        return categories.value.filter((category) => category.id === activeCategory.value)
-    })
+    const pageCount = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
 
-    async function loadDirectory(): Promise<void> {
+    function applyPage(page: PageResponse<CommunityCardViewModel>): void {
+        communities.value = page.items
+        currentPage.value = page.page
+        pageSize.value = page.size
+        total.value = page.total
+        hasNext.value = page.hasNext
+    }
+
+    async function loadOverview(): Promise<void> {
+        overview.value = await getCommunityOverview()
+    }
+
+    async function loadCommunities(): Promise<void> {
+        followedViewAuthRequired.value = false
+        const page = await getCommunityList({
+            view: activeView.value,
+            page: currentPage.value,
+            size: pageSize.value,
+        })
+        applyPage(page)
+    }
+
+    async function reload(): Promise<void> {
         isLoading.value = true
         errorMessage.value = null
         try {
-            const result = await getCommunityDirectory()
-            categories.value = result.categories
+            await Promise.all([loadOverview(), loadCommunities()])
         } catch (error) {
-            categories.value = []
-            errorMessage.value = error instanceof Error ? error.message : '社区分类加载失败'
+            communities.value = []
+            total.value = 0
+            if (activeView.value === 'FOLLOWED' && isAuthError(error)) {
+                followedViewAuthRequired.value = true
+                return
+            }
+            errorMessage.value = mapCommunityLoadError(error)
         } finally {
             isLoading.value = false
         }
     }
 
-    function toggleCategory(id: string): void {
-        expandedCategories.value = {
-            ...expandedCategories.value,
-            [id]: !expandedCategories.value[id],
-        }
+    function changeView(view: CommunityListView): void {
+        activeView.value = view
+        currentPage.value = 1
     }
 
-    function isCategoryExpanded(id: string): boolean {
-        return activeCategory.value !== 'all' || Boolean(expandedCategories.value[id])
+    function changePage(page: number): void {
+        currentPage.value = page
     }
+
+    watch([activeView, currentPage], () => {
+        void reload()
+    })
 
     onMounted(() => {
-        void loadDirectory()
+        void reload()
     })
 
     return {
-        activeCategory,
-        categoryTabs,
-        visibleCategories,
-        expandedCategories,
+        activeView,
+        viewTabs,
+        overview,
+        communities,
+        currentPage,
+        pageSize,
+        pageCount,
+        total,
+        hasNext,
         isLoading,
         errorMessage,
-        loadDirectory,
-        toggleCategory,
-        isCategoryExpanded,
+        followedViewAuthRequired,
+        loadOverview,
+        loadCommunities,
+        changeView,
+        changePage,
+        reload,
     }
 }
