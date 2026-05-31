@@ -21,6 +21,7 @@ import com.meow.resource.dto.StorageObjectHead
 import com.meow.resource.service.ResourceService
 import com.meow.resource.service.StorageHeadClient
 import com.meow.security.LoginUser
+import com.meow.tutorial.authoring.service.TutorialAuthoringService
 import com.meow.tutorial.service.TutorialMediaService
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -46,6 +47,7 @@ import org.springframework.test.context.jdbc.Sql.ExecutionPhase
 @Sql(scripts = [TestSql.IDENTITY_CLEANUP, TestSql.CONTENT_CLEANUP, TestSql.RECORD_CLEANUP, TestSql.STORAGE_CLEANUP], executionPhase = ExecutionPhase.AFTER_TEST_METHOD)
 class MediaUploadToWorkspaceE2ETest {
     @Autowired private lateinit var resourceService: ResourceService
+    @Autowired private lateinit var tutorialAuthoringService: TutorialAuthoringService
     @Autowired private lateinit var tutorialMediaService: TutorialMediaService
     @Autowired private lateinit var mediaOrchestrationService: MediaOrchestrationService
     @Autowired private lateinit var authTestDataFactory: AuthTestDataFactory
@@ -73,6 +75,20 @@ class MediaUploadToWorkspaceE2ETest {
     fun uploadCompleteApproveSyncShouldExposePlayableWorkspace() {
         val ids = seedTutorial()
         login(ids.userId, "ADMIN")
+        val source = resourceService.createUploadSession(
+            CreateUploadSessionRequest(
+                resourceType = "TUTORIAL_SOURCE",
+                ownerType = "TUTORIAL",
+                ownerId = ids.tutorialId,
+                purpose = "upload_tutorial_source",
+                fileName = "tutorial.md",
+                contentType = "text/markdown",
+                sizeBytes = 12,
+                sha256 = "source-sha",
+            )
+        )
+        `when`(storageHeadClient.head(source.uploadUrl)).thenReturn(StorageObjectHead(12, "source-sha", "text/markdown"))
+        resourceService.completeUploadSession(source.uploadSessionId)
         val upload = resourceService.createUploadSession(
             CreateUploadSessionRequest(
                 resourceType = "VIDEO",
@@ -89,6 +105,7 @@ class MediaUploadToWorkspaceE2ETest {
 
         resourceService.completeUploadSession(upload.uploadSessionId)
         assertThat(videosMapper.findById(upload.ownerId)?.status).isEqualTo("UPLOADED")
+        tutorialAuthoringService.submitReview(ids.tutorialId)
 
         `when`(mediaClient.submitPipeline(anySubmitCommand())).thenAnswer { invocation ->
             val command = invocation.getArgument<SubmitMediaPipelineCommand>(0)

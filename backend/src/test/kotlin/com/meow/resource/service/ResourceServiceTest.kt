@@ -166,10 +166,15 @@ class ResourceServiceTest {
         val video = videosMapper.findById(session.ownerId)
         val resource = resourcesMapper.findByUrl(session.uploadUrl)
         assertThat(completed.status).isEqualTo("COMPLETED")
+        assertThat(uploadSessionsMapper.findById(session.uploadSessionId)?.ownerType).isEqualTo("VIDEO")
+        assertThat(uploadSessionsMapper.findById(session.uploadSessionId)?.ownerId).isEqualTo(session.ownerId)
+        assertThat(resource?.ownerType).isEqualTo("VIDEO")
+        assertThat(resource?.ownerId).isEqualTo(session.ownerId)
         assertThat(resource?.status).isEqualTo("READY")
         assertThat(resource?.sizeBytes).isEqualTo(100)
         assertThat(video?.status).isEqualTo("UPLOADED")
         assertThat(video?.sourceUrl).isEqualTo(session.uploadUrl)
+        assertThat(video?.sourceUrl).isEqualTo("/file/private/videos/${session.ownerId}/raw/source.mp4")
         assertThat(video?.playbackUrl).isNull()
     }
 
@@ -327,7 +332,7 @@ class ResourceServiceTest {
 
         val result = dataGateway.transaction.completeUploadSession(CompleteUploadSessionCommand("bad-video-session", 10, "sha", "video/mp4"))
 
-        assertThat(result).isEqualTo(CompleteUploadSessionResult.InvalidState)
+        assertThat(result).isEqualTo(CompleteUploadSessionResult.StatusInvalid)
         assertThat(uploadSessionsMapper.findById("bad-video-session")?.status).isEqualTo("CREATED")
         assertThat(resourcesMapper.findById(resource.id!!)?.status).isEqualTo("CREATED")
     }

@@ -1,0 +1,79 @@
+package com.meow.gateway.transaction
+
+data class CreateTutorialDraftCommand(
+    val actorUserId: Long,
+    val actorIsAdmin: Boolean,
+    val communityId: Long,
+    val title: String,
+    val summary: String?,
+)
+
+data class UpdateTutorialDraftCommand(
+    val tutorialId: Long,
+    val actorUserId: Long,
+    val actorIsAdmin: Boolean,
+    val communityId: Long?,
+    val title: String?,
+    val summary: String?,
+    val summaryPresent: Boolean,
+)
+
+data class SubmitTutorialReviewCommand(
+    val tutorialId: Long,
+    val actorUserId: Long,
+    val actorIsAdmin: Boolean,
+)
+
+data class WithdrawTutorialReviewCommand(
+    val tutorialId: Long,
+    val actorUserId: Long,
+    val actorIsAdmin: Boolean,
+)
+
+data class RejectTutorialReviewCommand(
+    val tutorialId: Long,
+    val actorUserId: Long,
+    val actorIsAdmin: Boolean,
+    val reason: String,
+)
+
+data class DeleteTutorialDraftCommand(
+    val tutorialId: Long,
+    val actorUserId: Long,
+    val actorIsAdmin: Boolean,
+)
+
+data class TutorialDraftMutationSnapshot(
+    val tutorialId: Long,
+    val primaryVideoId: Long?,
+    val status: String,
+    val reviewStatus: String,
+)
+
+sealed interface TutorialDraftMutationResult {
+    data class Succeeded(val snapshot: TutorialDraftMutationSnapshot) : TutorialDraftMutationResult
+    data object TutorialNotFound : TutorialDraftMutationResult
+    data object CommunityNotFound : TutorialDraftMutationResult
+    data object CommunityInactive : TutorialDraftMutationResult
+    data object Forbidden : TutorialDraftMutationResult
+    data object InvalidTutorialStatus : TutorialDraftMutationResult
+    data object ResourceNotReady : TutorialDraftMutationResult
+}
+
+fun DataTransaction.createTutorialDraft(command: CreateTutorialDraftCommand): TutorialDraftMutationResult =
+    tutorialAuthoringTxExecutor.createTutorialDraft(command)
+
+fun DataTransaction.updateTutorialDraft(command: UpdateTutorialDraftCommand): TutorialDraftMutationResult =
+    tutorialAuthoringTxExecutor.updateTutorialDraft(command)
+
+fun DataTransaction.submitTutorialReview(command: SubmitTutorialReviewCommand): TutorialDraftMutationResult =
+    tutorialAuthoringTxExecutor.submitTutorialReview(command)
+
+fun DataTransaction.withdrawTutorialReview(command: WithdrawTutorialReviewCommand): TutorialDraftMutationResult =
+    tutorialAuthoringTxExecutor.withdrawTutorialReview(command)
+
+fun DataTransaction.rejectTutorialReview(command: RejectTutorialReviewCommand): TutorialDraftMutationResult =
+    tutorialAuthoringTxExecutor.rejectTutorialReview(command)
+
+fun DataTransaction.deleteTutorialDraft(command: DeleteTutorialDraftCommand): TutorialDraftMutationResult =
+    tutorialAuthoringTxExecutor.deleteTutorialDraft(command)

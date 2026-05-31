@@ -53,6 +53,9 @@ class ResourceTxExecutor(
     fun createSourceVideoUploadSession(command: CreateSourceVideoUploadSessionCommand): CreateUploadSessionResult = inTransaction {
         val tutorial = tutorialsMapper.findById(command.tutorialId)
             ?: return@inTransaction CreateUploadSessionResult.TutorialNotFound
+        if (!tutorial.isAuthoringEditable()) {
+            return@inTransaction CreateUploadSessionResult.StatusInvalid
+        }
         val video = tutorial.primaryVideoId?.let { videosMapper.findById(it) }
             ?: videosMapper.findPrimaryByTutorialId(command.tutorialId)
             ?: Videos(
@@ -104,8 +107,13 @@ class ResourceTxExecutor(
     }
 
     fun createSubtitleUploadSession(command: CreateSubtitleUploadSessionCommand): CreateUploadSessionResult = inTransaction {
-        videosMapper.findById(command.videoId)
+        val video = videosMapper.findById(command.videoId)
             ?: return@inTransaction CreateUploadSessionResult.VideoNotFound
+        val tutorial = video.tutorialId?.let { tutorialsMapper.findById(it) }
+            ?: return@inTransaction CreateUploadSessionResult.TutorialNotFound
+        if (!tutorial.isAuthoringEditable()) {
+            return@inTransaction CreateUploadSessionResult.StatusInvalid
+        }
         val existingTrack = videoTracksMapper.findByVideoLanguageKind(command.videoId, command.language, "SUBTITLE")
         if (existingTrack == null) {
             videoTracksMapper.insert(
@@ -152,8 +160,11 @@ class ResourceTxExecutor(
     }
 
     fun createTutorialAssetUploadSession(command: CreateTutorialAssetUploadSessionCommand): CreateUploadSessionResult = inTransaction {
-        tutorialsMapper.findById(command.tutorialId)
+        val tutorial = tutorialsMapper.findById(command.tutorialId)
             ?: return@inTransaction CreateUploadSessionResult.TutorialNotFound
+        if (!tutorial.isAuthoringEditable()) {
+            return@inTransaction CreateUploadSessionResult.StatusInvalid
+        }
         val resource = findOrCreateResource(
             url = command.uploadUrl,
             resourceType = command.resourceType,
@@ -228,6 +239,9 @@ class ResourceTxExecutor(
             return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
         }
         val resourceId = session.resourceId ?: return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
+        if (!isUploadSessionAuthoringEditable(session)) {
+            return@inTransactionWithStatus CompleteUploadSessionResult.StatusInvalid
+        }
         val now = OffsetDateTime.now()
         if (resourcesMapper.markReadyFromUpload(resourceId, command.contentType, command.sizeBytes, command.sha256) == 0) {
             tx.setRollbackOnly()
@@ -312,8 +326,17 @@ class ResourceTxExecutor(
     }
 
     fun approveTutorialReview(command: ApproveTutorialReviewCommand): ApproveTutorialReviewResult = inTransaction {
+        if (!command.actorIsAdmin) {
+            return@inTransaction ApproveTutorialReviewResult.Forbidden
+        }
         val tutorial = tutorialsMapper.findById(command.tutorialId)
             ?: return@inTransaction ApproveTutorialReviewResult.TutorialNotFound
+        if (tutorial.deletedAt != null || tutorial.status == "DELETED") {
+            return@inTransaction ApproveTutorialReviewResult.TutorialNotFound
+        }
+        if (tutorial.reviewStatus != "PENDING_REVIEW") {
+            return@inTransaction ApproveTutorialReviewResult.InvalidReviewState
+        }
         val videoId = tutorial.primaryVideoId
             ?: return@inTransaction ApproveTutorialReviewResult.PrimaryVideoNotFound
         val video = videosMapper.findById(videoId)
@@ -368,6 +391,23 @@ class ResourceTxExecutor(
 
     private fun subtitleLanguageFromUrl(url: String): String? =
         url.substringAfterLast('/').substringBeforeLast('.', missingDelimiterValue = "").takeIf { it.isNotBlank() }
+
+    private fun isUploadSessionAuthoringEditable(session: ResourceUploadSessions): Boolean =
+        when (session.purpose) {
+            "upload_source_video", "upload_subtitle" -> {
+                val video = videosMapper.findById(session.ownerId) ?: return false
+                val tutorial = video.tutorialId?.let { tutorialsMapper.findById(it) } ?: return false
+                tutorial.isAuthoringEditable()
+            }
+            "upload_tutorial_source", "upload_cover" -> {
+                val tutorial = tutorialsMapper.findById(session.ownerId) ?: return false
+                tutorial.isAuthoringEditable()
+            }
+            else -> true
+        }
+
+    private fun com.meow.content.entity.Tutorials.isAuthoringEditable(): Boolean =
+        status == "DRAFT" && reviewStatus in setOf("DRAFT", "REJECTED", "WITHDRAWN")
 
     private fun <T> inTransaction(block: () -> T): T = template.execute { block() }
         ?: throw IllegalStateException("content transaction returned null")

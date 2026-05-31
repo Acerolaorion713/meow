@@ -71,6 +71,7 @@ sealed interface CreateUploadSessionResult {
     data class Created(val session: UploadSessionCreatedResult) : CreateUploadSessionResult
     data object TutorialNotFound : CreateUploadSessionResult
     data object VideoNotFound : CreateUploadSessionResult
+    data object StatusInvalid : CreateUploadSessionResult
 }
 
 data class CompleteUploadSessionCommand(
@@ -85,6 +86,7 @@ sealed interface CompleteUploadSessionResult {
     data object NotFound : CompleteUploadSessionResult
     data object InvalidState : CompleteUploadSessionResult
     data object InvalidPurpose : CompleteUploadSessionResult
+    data object StatusInvalid : CompleteUploadSessionResult
 }
 
 data class CancelUploadSessionCommand(val uploadSessionId: String)
@@ -114,13 +116,19 @@ sealed interface CreateCommentResult {
     data object ParentInvalid : CreateCommentResult
 }
 
-data class ApproveTutorialReviewCommand(val tutorialId: Long, val actorUserId: Long)
+data class ApproveTutorialReviewCommand(
+    val tutorialId: Long,
+    val actorUserId: Long,
+    val actorIsAdmin: Boolean,
+)
 
 sealed interface ApproveTutorialReviewResult {
     data class Approved(val reviewRecordId: Long, val videoId: Long, val videoStatus: String) : ApproveTutorialReviewResult
     data object TutorialNotFound : ApproveTutorialReviewResult
+    data object Forbidden : ApproveTutorialReviewResult
     data object PrimaryVideoNotFound : ApproveTutorialReviewResult
     data object InvalidVideoState : ApproveTutorialReviewResult
+    data object InvalidReviewState : ApproveTutorialReviewResult
 }
 
 fun DataTransaction.createSourceVideoUploadSession(command: CreateSourceVideoUploadSessionCommand): CreateUploadSessionResult =

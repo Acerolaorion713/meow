@@ -75,7 +75,7 @@ class TutorialReviewApproveTest {
 
         val ex = assertThrows<BusinessException> { service.approveReview(ids.tutorialId) }
 
-        assertThat(ex.code).isEqualTo(ApiErrorCodes.STATUS_INVALID)
+        assertThat(ex.code).isEqualTo(ApiErrorCodes.RESOURCE_NOT_READY)
     }
 
     @Test
@@ -111,7 +111,7 @@ class TutorialReviewApproveTest {
         val unique = System.nanoTime().toString()
         val admin = authTestDataFactory.createUserWithPassword("review_admin_$unique", "Admin", "review_admin_$unique@test.com", "123456")
         val community = communityTestDataFactory.createCommunity("Review $unique", "review-$unique", admin.id!!)
-        val tutorial = Tutorials(communityId = community.id!!, authorUserId = admin.id!!, title = "Review Tutorial")
+        val tutorial = Tutorials(communityId = community.id!!, authorUserId = admin.id!!, title = "Review Tutorial", reviewStatus = "PENDING_REVIEW")
         tutorialsMapper.insert(tutorial)
         val video = Videos(tutorialId = tutorial.id!!, sourceUrl = "/file/private/videos/$unique/raw/source.mp4", status = videoStatus)
         videosMapper.insert(video)

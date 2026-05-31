@@ -1,0 +1,460 @@
+package com.meow.tutorial.authoring
+
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.meow.auth.entity.User
+import com.meow.auth.fixture.AuthTestDataFactory
+import com.meow.common.exception.ApiErrorCodes
+import com.meow.common.support.TestTokenHelper
+import com.meow.common.util.TestSql
+import com.meow.community.fixture.CommunityTestDataFactory
+import com.meow.credential.dto.IssueResourceCredentialRequest
+import com.meow.credential.dto.SignedCredentialResponse
+import com.meow.credential.service.CredentialService
+import com.meow.gateway.internal.mapper.content.TutorialReviewRecordsMapper
+import com.meow.gateway.internal.mapper.content.TutorialsMapper
+import com.meow.gateway.internal.mapper.content.VideosMapper
+import com.meow.media.client.MediaClient
+import com.meow.media.client.dto.MediaObjectRef
+import com.meow.media.client.dto.MediaOutputRef
+import com.meow.media.client.dto.SubmitMediaPipelineCommand
+import com.meow.media.client.dto.SubmitMediaPipelineResult
+import com.meow.media.pipeline.MediaPipelineStatus
+import com.meow.resource.dto.StorageObjectHead
+import com.meow.resource.service.StorageHeadClient
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.any
+import org.mockito.Mockito.`when`
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.mock.mockito.MockBean
+import org.springframework.http.MediaType
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.jdbc.Sql
+import org.springframework.test.context.jdbc.Sql.ExecutionPhase
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Sql(
+    scripts = [TestSql.IDENTITY_SCHEMA, TestSql.CONTENT_SCHEMA, TestSql.RECORD_SCHEMA, TestSql.STORAGE_SCHEMA, TestSql.IDENTITY_CLEANUP, TestSql.CONTENT_CLEANUP, TestSql.RECORD_CLEANUP, TestSql.STORAGE_CLEANUP],
+    executionPhase = ExecutionPhase.BEFORE_TEST_METHOD,
+)
+@Sql(scripts = [TestSql.IDENTITY_CLEANUP, TestSql.CONTENT_CLEANUP, TestSql.RECORD_CLEANUP, TestSql.STORAGE_CLEANUP], executionPhase = ExecutionPhase.AFTER_TEST_METHOD)
+class TutorialAuthoringApiTest {
+    @Autowired private lateinit var mockMvc: MockMvc
+    @Autowired private lateinit var objectMapper: ObjectMapper
+    @Autowired private lateinit var tokenHelper: TestTokenHelper
+    @Autowired private lateinit var authFactory: AuthTestDataFactory
+    @Autowired private lateinit var communityFactory: CommunityTestDataFactory
+    @Autowired private lateinit var tutorialsMapper: TutorialsMapper
+    @Autowired private lateinit var videosMapper: VideosMapper
+    @Autowired private lateinit var reviewRecordsMapper: TutorialReviewRecordsMapper
+    @Autowired @Qualifier("contentJdbcTemplate") private lateinit var contentJdbc: JdbcTemplate
+
+    @MockBean private lateinit var storageHeadClient: StorageHeadClient
+    @MockBean private lateinit var credentialService: CredentialService
+    @MockBean private lateinit var mediaClient: MediaClient
+
+    @BeforeEach
+    fun setupMocks() {
+        `when`(credentialService.issueResourceCredential(anyCredentialRequest()))
+            .thenReturn(SignedCredentialResponse("write-token", java.time.Instant.now().plusSeconds(900).epochSecond, "test-key"))
+        `when`(mediaClient.submitPipeline(anySubmitCommand())).thenAnswer { invocation ->
+            val command = invocation.getArgument<SubmitMediaPipelineCommand>(0)
+            SubmitMediaPipelineResult(command.pipelineId, MediaPipelineStatus.QUEUED, true)
+        }
+    }
+
+    @Test
+    fun createDraftShouldValidateCommunityAndCreatePrimaryVideo() {
+        val author = user("author")
+        val community = communityFactory.createCommunity("Authoring Active", "authoring-active", author.id!!)
+        val inactive = communityFactory.createCommunity("Authoring Old", "authoring-old", author.id!!)
+        contentJdbc.update("UPDATE communities SET status = 'ARCHIVED' WHERE id = ?", inactive.id!!)
+
+        mockMvc.perform(
+            post("/api/tutorials")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"communityId":${community.id},"title":" "}"""),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PARAM_INVALID))
+
+        mockMvc.perform(
+            post("/api/tutorials")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"communityId":999999,"title":"Draft"}"""),
+        )
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
+
+        mockMvc.perform(
+            post("/api/tutorials")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"communityId":${inactive.id},"title":"Draft"}"""),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.STATUS_INVALID))
+
+        val json = mockMvc.perform(
+            post("/api/tutorials")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"communityId":${community.id},"title":"Draft","summary":"Hello"}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DRAFT"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("DRAFT"))
+            .andExpect(jsonPath("$.data.primaryVideo.status").value("CREATED"))
+            .andReturn()
+            .response
+            .contentAsString
+
+        val data = objectMapper.readTree(json)["data"]
+        val tutorial = tutorialsMapper.findById(data["id"].asLong())
+        val video = videosMapper.findById(data["primaryVideo"]["id"].asLong())
+        assertThat(tutorial?.primaryVideoId).isEqualTo(video?.id)
+        assertThat(video?.status).isEqualTo("CREATED")
+    }
+
+    @Test
+    fun updateAndListShouldEnforceAuthorAndFilterValidation() {
+        val author = user("update_author")
+        val other = user("update_other")
+        val community = communityFactory.createCommunity("Authoring Update", "authoring-update", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+
+        mockMvc.perform(
+            patch("/api/tutorials/$tutorialId")
+                .header("Authorization", bearer(other))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"title":"Nope"}"""),
+        )
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
+
+        mockMvc.perform(
+            get("/api/me/tutorials?status=BAD")
+                .header("Authorization", bearer(author)),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PARAM_INVALID))
+
+        mockMvc.perform(
+            get("/api/me/tutorials?status=DRAFT&reviewStatus=DRAFT&sort=UPDATED_DESC&page=1&size=20")
+                .header("Authorization", bearer(author)),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items[0].id").value(tutorialId))
+    }
+
+    @Test
+    fun submitRejectAndApproveShouldUseStrictReviewStateAndErrorCodes() {
+        val author = user("flow_author")
+        val admin = user("flow_admin").apply { role = "ADMIN" }
+        val community = communityFactory.createCommunity("Authoring Flow", "authoring-flow", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+
+        mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_NOT_READY))
+
+        uploadTutorialSource(author, tutorialId)
+        mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_NOT_READY))
+
+        mockMvc.perform(
+            post("/api/tutorials/$tutorialId/review/reject")
+                .header("Authorization", bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"reason":"not pending"}"""),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.STATUS_INVALID))
+
+        mockMvc.perform(post("/api/tutorials/$tutorialId/review/approve").header("Authorization", bearer(admin)))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.STATUS_INVALID))
+
+        uploadSourceVideo(author, tutorialId)
+        mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.reviewStatus").value("PENDING_REVIEW"))
+        assertThat(reviewRecordsMapper.countByTutorialIdAndAction(tutorialId, "SUBMIT")).isEqualTo(1)
+
+        mockMvc.perform(
+            post("/api/tutorials/$tutorialId/review/reject")
+                .header("Authorization", bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"reason":" "}"""),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PARAM_INVALID))
+
+        mockMvc.perform(
+            post("/api/tutorials/$tutorialId/review/reject")
+                .header("Authorization", bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"reason":"needs changes"}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.reviewStatus").value("REJECTED"))
+    }
+
+    @Test
+    fun approveShouldMapActiveMediaPipelineToResourceProcessing() {
+        val author = user("active_author")
+        val admin = user("active_admin").apply { role = "ADMIN" }
+        val community = communityFactory.createCommunity("Authoring Active Pipeline", "authoring-active-pipeline", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        uploadTutorialSource(author, tutorialId)
+        val videoId = uploadSourceVideo(author, tutorialId)
+        mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+
+        contentJdbc.update(
+            "INSERT INTO media_pipelines (pipeline_id, tutorial_id, video_id, source_url, output_prefix_url, status, submitted_by) VALUES (?, ?, ?, ?, ?, 'CREATED', ?)",
+            "active-$tutorialId",
+            tutorialId,
+            videoId,
+            "/file/private/videos/$videoId/raw/source.mp4",
+            "/file/public/videos/$videoId/",
+            admin.id!!,
+        )
+
+        mockMvc.perform(post("/api/tutorials/$tutorialId/review/approve").header("Authorization", bearer(admin)))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_PROCESSING))
+    }
+
+    @Test
+    fun uploadSessionsShouldBeLockedAfterPendingReview() {
+        val author = user("lock_author")
+        val community = communityFactory.createCommunity("Authoring Lock", "authoring-lock", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        uploadTutorialSource(author, tutorialId)
+        val videoId = uploadSourceVideo(author, tutorialId)
+        mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+
+        createUploadSessionShouldFail(author, tutorialSourcePayload(tutorialId, "locked.md"), ApiErrorCodes.STATUS_INVALID)
+        createUploadSessionShouldFail(author, coverPayload(tutorialId), ApiErrorCodes.STATUS_INVALID)
+        createUploadSessionShouldFail(author, sourceVideoPayload(tutorialId, "locked.mp4"), ApiErrorCodes.STATUS_INVALID)
+        createUploadSessionShouldFail(author, subtitlePayload(videoId), ApiErrorCodes.STATUS_INVALID)
+    }
+
+    @Test
+    fun completeUploadSessionShouldRecheckAuthoringLockAfterSubmitReview() {
+        val author = user("complete_lock_author")
+        val community = communityFactory.createCommunity("Authoring Complete Lock", "authoring-complete-lock", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        val lateSource = createUploadSession(author, tutorialSourcePayload(tutorialId, "replacement.md"))
+        val lateVideo = createUploadSession(author, sourceVideoPayload(tutorialId, "replacement.mov"))
+
+        uploadTutorialSource(author, tutorialId)
+        uploadSourceVideo(author, tutorialId)
+        val sourceBefore = tutorialsMapper.findById(tutorialId)?.sourceUrl
+        val videoId = tutorialsMapper.findById(tutorialId)?.primaryVideoId!!
+        val videoSourceBefore = videosMapper.findById(videoId)?.sourceUrl
+        mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+
+        completeUploadShouldFail(
+            author,
+            lateSource["uploadSessionId"].asText(),
+            lateSource["uploadUrl"].asText(),
+            StorageObjectHead(12, VALID_SHA256, "text/markdown"),
+            ApiErrorCodes.STATUS_INVALID,
+        )
+        completeUploadShouldFail(
+            author,
+            lateVideo["uploadSessionId"].asText(),
+            lateVideo["uploadUrl"].asText(),
+            StorageObjectHead(123, VALID_SHA256, "video/mp4"),
+            ApiErrorCodes.STATUS_INVALID,
+        )
+
+        assertThat(tutorialsMapper.findById(tutorialId)?.sourceUrl).isEqualTo(sourceBefore)
+        assertThat(videosMapper.findById(videoId)?.sourceUrl).isEqualTo(videoSourceBefore)
+    }
+
+    @Test
+    fun submitReviewShouldRejectReadyPrimaryVideoToMatchApproveContract() {
+        val author = user("ready_author")
+        val community = communityFactory.createCommunity("Authoring Ready Video", "authoring-ready-video", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        uploadTutorialSource(author, tutorialId)
+        val videoId = uploadSourceVideo(author, tutorialId)
+        contentJdbc.update("UPDATE videos SET status = 'READY' WHERE id = ?", videoId)
+
+        mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_NOT_READY))
+    }
+
+    private fun createDraft(author: User, communityId: Long): Long {
+        val json = mockMvc.perform(
+            post("/api/tutorials")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"communityId":$communityId,"title":"Draft"}"""),
+        )
+            .andExpect(status().isOk)
+            .andReturn()
+            .response
+            .contentAsString
+        return objectMapper.readTree(json)["data"]["id"].asLong()
+    }
+
+    private fun uploadTutorialSource(author: User, tutorialId: Long) {
+        val create = createUploadSession(author, tutorialSourcePayload(tutorialId, "tutorial.md"))
+        completeUpload(author, create["uploadSessionId"].asText(), create["uploadUrl"].asText(), StorageObjectHead(12, VALID_SHA256, "text/markdown"))
+    }
+
+    private fun uploadSourceVideo(author: User, tutorialId: Long): Long {
+        val create = createUploadSession(author, sourceVideoPayload(tutorialId, "source.mp4"))
+        completeUpload(author, create["uploadSessionId"].asText(), create["uploadUrl"].asText(), StorageObjectHead(123, VALID_SHA256, "video/mp4"))
+        return create["ownerId"].asLong()
+    }
+
+    private fun createUploadSession(author: User, payload: String) =
+        objectMapper.readTree(
+            mockMvc.perform(
+                post("/api/resources/upload-sessions")
+                    .header("Authorization", bearer(author))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(payload),
+            )
+                .andExpect(status().isOk)
+                .andReturn()
+                .response
+                .contentAsString,
+        )["data"]
+
+    private fun createUploadSessionShouldFail(author: User, payload: String, code: Int) {
+        mockMvc.perform(
+            post("/api/resources/upload-sessions")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(code))
+    }
+
+    private fun completeUpload(author: User, sessionId: String, url: String, head: StorageObjectHead) {
+        `when`(storageHeadClient.head(url)).thenReturn(head)
+        mockMvc.perform(
+            post("/api/resources/upload-sessions/$sessionId/complete")
+                .header("Authorization", bearer(author)),
+        )
+            .andExpect(status().isOk)
+    }
+
+    private fun completeUploadShouldFail(author: User, sessionId: String, url: String, head: StorageObjectHead, code: Int) {
+        `when`(storageHeadClient.head(url)).thenReturn(head)
+        mockMvc.perform(
+            post("/api/resources/upload-sessions/$sessionId/complete")
+                .header("Authorization", bearer(author)),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(code))
+    }
+
+    private fun tutorialSourcePayload(tutorialId: Long, fileName: String): String =
+        """
+        {
+          "resourceType":"TUTORIAL_SOURCE",
+          "ownerType":"TUTORIAL",
+          "ownerId":$tutorialId,
+          "purpose":"upload_tutorial_source",
+          "fileName":"$fileName",
+          "contentType":"text/markdown",
+          "sizeBytes":12,
+          "sha256":"$VALID_SHA256"
+        }
+        """.trimIndent()
+
+    private fun coverPayload(tutorialId: Long): String =
+        """
+        {
+          "resourceType":"IMAGE",
+          "ownerType":"TUTORIAL",
+          "ownerId":$tutorialId,
+          "purpose":"upload_cover",
+          "fileName":"cover.png",
+          "contentType":"image/png",
+          "sizeBytes":12,
+          "sha256":"$VALID_SHA256"
+        }
+        """.trimIndent()
+
+    private fun sourceVideoPayload(tutorialId: Long, fileName: String): String =
+        """
+        {
+          "resourceType":"VIDEO",
+          "ownerType":"TUTORIAL",
+          "ownerId":$tutorialId,
+          "purpose":"upload_source_video",
+          "fileName":"$fileName",
+          "contentType":"video/mp4",
+          "sizeBytes":123,
+          "sha256":"$VALID_SHA256"
+        }
+        """.trimIndent()
+
+    private fun subtitlePayload(videoId: Long): String =
+        """
+        {
+          "resourceType":"SUBTITLE",
+          "ownerType":"VIDEO",
+          "ownerId":$videoId,
+          "purpose":"upload_subtitle",
+          "fileName":"zh.srt",
+          "contentType":"text/plain",
+          "sizeBytes":12,
+          "sha256":"$VALID_SHA256",
+          "metadata":{"language":"zh","format":"srt","label":"Chinese"}
+        }
+        """.trimIndent()
+
+    private fun user(prefix: String): User {
+        val unique = System.nanoTime().toString()
+        return authFactory.createUserWithPassword("${prefix}_$unique", prefix, "$prefix$unique@test.com", "123456")
+    }
+
+    private fun bearer(user: User): String = tokenHelper.bearer(tokenHelper.createAccessToken(user, 3600))
+
+    private fun anyCredentialRequest(): IssueResourceCredentialRequest =
+        any(IssueResourceCredentialRequest::class.java)
+            ?: IssueResourceCredentialRequest("oss:PutObject", "private", "dummy", "1", "upload_source_video")
+
+    private fun anySubmitCommand(): SubmitMediaPipelineCommand =
+        any(SubmitMediaPipelineCommand::class.java)
+            ?: SubmitMediaPipelineCommand(
+                pipelineId = "dummy",
+                videoId = 0,
+                sourceObject = MediaObjectRef("private", "dummy"),
+                outputObject = MediaOutputRef("public", "videos/0/"),
+                stages = emptyList(),
+            )
+
+    private companion object {
+        const val VALID_SHA256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+}

@@ -96,12 +96,14 @@ class TutorialMediaService(
             throw BusinessException(ApiErrorCodes.FORBIDDEN, "admin role is required")
         }
         val approved = when (val result = dataGateway.transaction.approveTutorialReview(
-            ApproveTutorialReviewCommand(tutorialId, loginUser.userId)
+            ApproveTutorialReviewCommand(tutorialId, loginUser.userId, true)
         )) {
             is ApproveTutorialReviewResult.Approved -> result
-            ApproveTutorialReviewResult.TutorialNotFound,
-            ApproveTutorialReviewResult.PrimaryVideoNotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial primary video not found")
-            ApproveTutorialReviewResult.InvalidVideoState -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "primary video must be UPLOADED")
+            ApproveTutorialReviewResult.TutorialNotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
+            ApproveTutorialReviewResult.Forbidden -> throw BusinessException(ApiErrorCodes.FORBIDDEN, "admin role is required")
+            ApproveTutorialReviewResult.PrimaryVideoNotFound -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video not found")
+            ApproveTutorialReviewResult.InvalidVideoState -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video must be UPLOADED")
+            ApproveTutorialReviewResult.InvalidReviewState -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "tutorial review status must be PENDING_REVIEW")
         }
         val submission = try {
             mediaOrchestrationService.submitForVideo(approved.videoId, loginUser.userId, approved.reviewRecordId)

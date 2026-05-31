@@ -1,0 +1,214 @@
+package com.meow.gateway.internal.tx
+
+import com.meow.content.entity.TutorialReviewRecords
+import com.meow.content.entity.Tutorials
+import com.meow.content.entity.Videos
+import com.meow.gateway.internal.mapper.content.CommunitiesMapper
+import com.meow.gateway.internal.mapper.content.ResourcesMapper
+import com.meow.gateway.internal.mapper.content.TutorialReviewRecordsMapper
+import com.meow.gateway.internal.mapper.content.TutorialsMapper
+import com.meow.gateway.internal.mapper.content.VideoTracksMapper
+import com.meow.gateway.internal.mapper.content.VideosMapper
+import com.meow.gateway.transaction.CreateTutorialDraftCommand
+import com.meow.gateway.transaction.DeleteTutorialDraftCommand
+import com.meow.gateway.transaction.RejectTutorialReviewCommand
+import com.meow.gateway.transaction.SubmitTutorialReviewCommand
+import com.meow.gateway.transaction.TutorialDraftMutationResult
+import com.meow.gateway.transaction.TutorialDraftMutationSnapshot
+import com.meow.gateway.transaction.UpdateTutorialDraftCommand
+import com.meow.gateway.transaction.WithdrawTutorialReviewCommand
+import java.time.OffsetDateTime
+import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.stereotype.Component
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
+
+@Component
+class TutorialAuthoringTxExecutor(
+    @Qualifier("contentTransactionManager") transactionManager: PlatformTransactionManager,
+    private val communitiesMapper: CommunitiesMapper,
+    private val tutorialsMapper: TutorialsMapper,
+    private val videosMapper: VideosMapper,
+    private val videoTracksMapper: VideoTracksMapper,
+    private val resourcesMapper: ResourcesMapper,
+    private val reviewRecordsMapper: TutorialReviewRecordsMapper,
+) {
+    private val template = TransactionTemplate(transactionManager)
+
+    fun createTutorialDraft(command: CreateTutorialDraftCommand): TutorialDraftMutationResult = inTransaction {
+        val community = communitiesMapper.findById(command.communityId)
+            ?: return@inTransaction TutorialDraftMutationResult.CommunityNotFound
+        if (community.deletedAt != null || community.status == "DELETED") {
+            return@inTransaction TutorialDraftMutationResult.CommunityNotFound
+        }
+        if (community.status != "ACTIVE") {
+            return@inTransaction TutorialDraftMutationResult.CommunityInactive
+        }
+        val tutorial = Tutorials(
+            communityId = command.communityId,
+            authorUserId = command.actorUserId,
+            title = command.title,
+            summary = command.summary,
+            status = "DRAFT",
+            reviewStatus = "DRAFT",
+        )
+        tutorialsMapper.insert(tutorial)
+        val video = Videos(
+            tutorialId = requireNotNull(tutorial.id),
+            role = "PRIMARY",
+            sortOrder = 0,
+            playbackType = "HLS",
+            status = "CREATED",
+        )
+        videosMapper.insert(video)
+        tutorialsMapper.updatePrimaryVideo(requireNotNull(tutorial.id), requireNotNull(video.id))
+        success(requireNotNull(tutorial.id), video.id, "DRAFT", "DRAFT")
+    }
+
+    fun updateTutorialDraft(command: UpdateTutorialDraftCommand): TutorialDraftMutationResult = inTransaction {
+        val tutorial = findActiveTutorial(command.tutorialId)
+            ?: return@inTransaction TutorialDraftMutationResult.TutorialNotFound
+        if (!canAct(command.actorUserId, command.actorIsAdmin, tutorial)) {
+            return@inTransaction TutorialDraftMutationResult.Forbidden
+        }
+        if (!isEditableDraft(tutorial)) {
+            return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
+        }
+        command.communityId?.let { communityId ->
+            val community = communitiesMapper.findById(communityId)
+                ?: return@inTransaction TutorialDraftMutationResult.CommunityNotFound
+            if (community.deletedAt != null || community.status == "DELETED") {
+                return@inTransaction TutorialDraftMutationResult.CommunityNotFound
+            }
+            if (community.status != "ACTIVE") {
+                return@inTransaction TutorialDraftMutationResult.CommunityInactive
+            }
+        }
+        val now = OffsetDateTime.now()
+        tutorialsMapper.updateDraftFields(command.tutorialId, command.communityId, command.title, command.summary, command.summaryPresent, now)
+        val updated = requireNotNull(tutorialsMapper.findById(command.tutorialId))
+        success(requireNotNull(updated.id), updated.primaryVideoId, updated.status, updated.reviewStatus)
+    }
+
+    fun submitTutorialReview(command: SubmitTutorialReviewCommand): TutorialDraftMutationResult = inTransaction {
+        val tutorial = findActiveTutorial(command.tutorialId)
+            ?: return@inTransaction TutorialDraftMutationResult.TutorialNotFound
+        if (!canAct(command.actorUserId, command.actorIsAdmin, tutorial)) {
+            return@inTransaction TutorialDraftMutationResult.Forbidden
+        }
+        if (tutorial.status != "DRAFT" || tutorial.reviewStatus !in SUBMITTABLE_REVIEW_STATUS) {
+            return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
+        }
+        val sourceUrl = tutorial.sourceUrl?.takeIf { it.isNotBlank() }
+            ?: return@inTransaction TutorialDraftMutationResult.ResourceNotReady
+        val source = resourcesMapper.findByUrl(sourceUrl)
+            ?: return@inTransaction TutorialDraftMutationResult.ResourceNotReady
+        if (source.status != "READY") {
+            return@inTransaction TutorialDraftMutationResult.ResourceNotReady
+        }
+        val videoId = tutorial.primaryVideoId
+            ?: return@inTransaction TutorialDraftMutationResult.ResourceNotReady
+        val video = videosMapper.findById(videoId)
+            ?: return@inTransaction TutorialDraftMutationResult.ResourceNotReady
+        if (video.status != "UPLOADED") {
+            return@inTransaction TutorialDraftMutationResult.ResourceNotReady
+        }
+        val tracks = videoTracksMapper.listByVideoId(videoId)
+        tracks.filter { !it.rawUrl.isNullOrBlank() }.forEach { track ->
+            val raw = resourcesMapper.findByUrl(requireNotNull(track.rawUrl))
+                ?: return@inTransaction TutorialDraftMutationResult.ResourceNotReady
+            if (raw.status != "READY") {
+                return@inTransaction TutorialDraftMutationResult.ResourceNotReady
+            }
+        }
+        val now = OffsetDateTime.now()
+        reviewRecordsMapper.insert(
+            TutorialReviewRecords(
+                tutorialId = command.tutorialId,
+                communityId = tutorial.communityId,
+                actorUserId = command.actorUserId,
+                action = "SUBMIT",
+            )
+        )
+        tutorialsMapper.markPendingReview(command.tutorialId, now)
+        success(command.tutorialId, videoId, tutorial.status, "PENDING_REVIEW")
+    }
+
+    fun withdrawTutorialReview(command: WithdrawTutorialReviewCommand): TutorialDraftMutationResult = inTransaction {
+        val tutorial = findActiveTutorial(command.tutorialId)
+            ?: return@inTransaction TutorialDraftMutationResult.TutorialNotFound
+        if (!canAct(command.actorUserId, command.actorIsAdmin, tutorial)) {
+            return@inTransaction TutorialDraftMutationResult.Forbidden
+        }
+        if (tutorial.reviewStatus != "PENDING_REVIEW") {
+            return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
+        }
+        val now = OffsetDateTime.now()
+        tutorialsMapper.markReviewWithdrawn(command.tutorialId, now)
+        reviewRecordsMapper.insert(
+            TutorialReviewRecords(
+                tutorialId = command.tutorialId,
+                communityId = tutorial.communityId,
+                actorUserId = command.actorUserId,
+                action = "WITHDRAW",
+            )
+        )
+        success(command.tutorialId, tutorial.primaryVideoId, tutorial.status, "WITHDRAWN")
+    }
+
+    fun rejectTutorialReview(command: RejectTutorialReviewCommand): TutorialDraftMutationResult = inTransaction {
+        if (!command.actorIsAdmin) {
+            return@inTransaction TutorialDraftMutationResult.Forbidden
+        }
+        val tutorial = findActiveTutorial(command.tutorialId)
+            ?: return@inTransaction TutorialDraftMutationResult.TutorialNotFound
+        if (tutorial.reviewStatus != "PENDING_REVIEW") {
+            return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
+        }
+        val now = OffsetDateTime.now()
+        tutorialsMapper.rejectReview(command.tutorialId, command.actorUserId, command.reason, now)
+        reviewRecordsMapper.insert(
+            TutorialReviewRecords(
+                tutorialId = command.tutorialId,
+                communityId = tutorial.communityId,
+                actorUserId = command.actorUserId,
+                action = "REJECT",
+                reason = command.reason,
+            )
+        )
+        success(command.tutorialId, tutorial.primaryVideoId, tutorial.status, "REJECTED")
+    }
+
+    fun deleteTutorialDraft(command: DeleteTutorialDraftCommand): TutorialDraftMutationResult = inTransaction {
+        val tutorial = findActiveTutorial(command.tutorialId)
+            ?: return@inTransaction TutorialDraftMutationResult.TutorialNotFound
+        if (!canAct(command.actorUserId, command.actorIsAdmin, tutorial)) {
+            return@inTransaction TutorialDraftMutationResult.Forbidden
+        }
+        if (tutorial.status in setOf("PUBLISHED", "ARCHIVED", "DELETED") || tutorial.reviewStatus in setOf("PENDING_REVIEW", "APPROVED")) {
+            return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
+        }
+        tutorialsMapper.softDelete(command.tutorialId, OffsetDateTime.now())
+        success(command.tutorialId, tutorial.primaryVideoId, "DELETED", tutorial.reviewStatus)
+    }
+
+    private fun findActiveTutorial(tutorialId: Long): Tutorials? =
+        tutorialsMapper.findById(tutorialId)?.takeIf { it.deletedAt == null && it.status != "DELETED" }
+
+    private fun canAct(actorUserId: Long, actorIsAdmin: Boolean, tutorial: Tutorials): Boolean =
+        actorIsAdmin || tutorial.authorUserId == actorUserId
+
+    private fun isEditableDraft(tutorial: Tutorials): Boolean =
+        tutorial.status == "DRAFT" && tutorial.reviewStatus in EDITABLE_REVIEW_STATUS
+
+    private fun success(tutorialId: Long, primaryVideoId: Long?, status: String, reviewStatus: String): TutorialDraftMutationResult.Succeeded =
+        TutorialDraftMutationResult.Succeeded(TutorialDraftMutationSnapshot(tutorialId, primaryVideoId, status, reviewStatus))
+
+    private fun <T> inTransaction(block: () -> T): T = template.execute { block() }
+        ?: throw IllegalStateException("content transaction returned null")
+
+    private companion object {
+        val EDITABLE_REVIEW_STATUS = setOf("DRAFT", "REJECTED", "WITHDRAWN")
+        val SUBMITTABLE_REVIEW_STATUS = setOf("DRAFT", "REJECTED", "WITHDRAWN")
+    }
+}
