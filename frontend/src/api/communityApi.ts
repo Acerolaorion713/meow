@@ -1,48 +1,73 @@
-import { adaptBackendCommunityDetail, adaptBackendCommunityDirectory } from '@/api/adapters/communityAdapter'
 import {
+    createRealCommunity,
     followRealCommunity,
     getRealCommunityDetail,
+    getRealCommunityOverview,
     getRealCommunityPage,
     getRealCommunityTutorials,
     unfollowRealCommunity,
 } from '@/api/real/communityRealApi'
-import type { HomeTutorialDTO, HomeTutorialQuery } from '@/types/home'
 import type { PageResponse } from '@/types/api'
-import type { CommunityCategoriesDTO, CommunityDetail } from '@/types/community'
-import type { BackendCommunityDTO } from '@/api/adapters/communityAdapter'
+import type {
+    CommunityDetailDTO,
+    CommunityFollowStateDTO,
+    CommunityListView,
+    CommunityOverviewDTO,
+    CommunitySummaryDTO,
+    CommunityTutorialDTO,
+    CreateCommunityRequest,
+    CreateCommunityResponseDTO,
+} from '@/types/community'
 
-export function getCommunityPageApi(page = 1, size = 20): Promise<PageResponse<BackendCommunityDTO>> {
-    return getRealCommunityPage(page, size)
+function getOverview(): Promise<CommunityOverviewDTO> {
+    return getRealCommunityOverview()
 }
 
-export function getCommunityDirectoryApi(): Promise<CommunityCategoriesDTO> {
-    return getCommunityPageApi().then(adaptBackendCommunityDirectory)
+function getCommunityPage(params: {
+    view?: CommunityListView
+    page?: number
+    size?: number
+} = {}): Promise<PageResponse<CommunitySummaryDTO>> {
+    return getRealCommunityPage(params)
 }
 
-export function getCommunityDetailApi(communityId: string | number): Promise<CommunityDetail> {
-    return getRealCommunityDetail(communityId).then(adaptBackendCommunityDetail)
+function createCommunity(payload: CreateCommunityRequest): Promise<CreateCommunityResponseDTO> {
+    return createRealCommunity(payload)
 }
 
-export async function followCommunityApi(communityId: string | number): Promise<void> {
-    return followRealCommunity(communityId)
+function getCommunityDetail(communityIdOrSlug: string | number): Promise<CommunityDetailDTO> {
+    return getRealCommunityDetail(communityIdOrSlug)
 }
 
-export async function unfollowCommunityApi(communityId: string | number): Promise<void> {
-    return unfollowRealCommunity(communityId)
+function getCommunityTutorials(
+    communityIdOrSlug: string | number,
+    params: { page?: number; size?: number } = {},
+): Promise<PageResponse<CommunityTutorialDTO>> {
+    return getRealCommunityTutorials(communityIdOrSlug, params)
 }
 
-export async function getCommunityTutorialsApi(
-    communityId: string | number,
-    query: HomeTutorialQuery = {},
-): Promise<PageResponse<HomeTutorialDTO>> {
-    return getRealCommunityTutorials(communityId, query)
+function followCommunity(communityIdOrSlug: string | number): Promise<CommunityFollowStateDTO> {
+    return followRealCommunity(communityIdOrSlug)
+}
+
+function unfollowCommunity(communityIdOrSlug: string | number): Promise<CommunityFollowStateDTO> {
+    return unfollowRealCommunity(communityIdOrSlug)
 }
 
 export const communityApi = {
-    getCommunities: getCommunityDirectoryApi,
-    getCommunityPage: getCommunityPageApi,
-    getCommunity: getCommunityDetailApi,
-    followCommunity: followCommunityApi,
-    unfollowCommunity: unfollowCommunityApi,
-    getCommunityTutorials: getCommunityTutorialsApi,
+    getOverview,
+    getCommunityPage,
+    createCommunity,
+    getCommunityDetail,
+    getCommunityTutorials,
+    followCommunity,
+    unfollowCommunity,
 }
+
+export const getCommunityOverviewApi = getOverview
+export const getCommunityPageApi = getCommunityPage
+export const createCommunityApi = createCommunity
+export const getCommunityDetailApi = getCommunityDetail
+export const getCommunityTutorialsApi = getCommunityTutorials
+export const followCommunityApi = followCommunity
+export const unfollowCommunityApi = unfollowCommunity

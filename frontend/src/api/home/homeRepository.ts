@@ -9,7 +9,7 @@ import type {
     HomeTutorialViewModel,
     PageResponse,
 } from '@/types/home'
-import type { BackendCommunityDTO } from '@/api/adapters/communityAdapter'
+import type { CommunitySummaryDTO } from '@/types/community'
 export async function getHomeTutorials(
     query?: HomeTutorialQuery,
 ): Promise<PageResponse<HomeTutorialViewModel>> {
@@ -23,7 +23,7 @@ export async function getContinueLearning(): Promise<ContinueLearningViewModel |
 }
 
 export async function getHomeCommunities(): Promise<HomeCommunitiesViewModel> {
-    const page = await getCommunityPageApi()
+    const page = await getCommunityPageApi({ view: 'HOT', page: 1, size: 8 })
     const items = page.items.map(adaptBackendCommunityToHomeCommunity)
     const communities: HomeCommunitiesDTO = {
         followedCommunities: items.filter((item) => item.growthRate !== undefined).slice(0, 6),
@@ -32,20 +32,20 @@ export async function getHomeCommunities(): Promise<HomeCommunitiesViewModel> {
     return adaptHomeCommunities(communities)
 }
 
-function adaptBackendCommunityToHomeCommunity(dto: BackendCommunityDTO) {
+function adaptBackendCommunityToHomeCommunity(dto: CommunitySummaryDTO) {
     return {
-        id: dto.id ?? dto.communityId ?? dto.slug,
+        id: dto.id,
         name: dto.name,
         avatar: dto.coverUrl
             ? {
-                resourceId: dto.id ?? dto.communityId ?? dto.slug,
+                resourceId: dto.id,
                 url: dto.coverUrl,
             }
             : null,
-        memberCount: dto.followerCount ?? 0,
+        memberCount: dto.followerCount,
         description: dto.description ?? '',
         growthRate: dto.followed ? 0.08 : undefined,
-        hotScore: dto.followerCount ?? 0,
-        updatedAt: dto.updatedAt ?? dto.createdAt,
+        hotScore: dto.followerCount,
+        updatedAt: dto.updatedAt,
     }
 }

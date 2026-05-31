@@ -1,38 +1,76 @@
 import {
-    adaptCommunityDetail,
-    adaptCommunityDirectory,
+    adaptCommunityOverview,
+    adaptCommunityPage,
+    adaptCommunitySidebar,
     adaptCommunityTutorialPage,
 } from '@/api/community/communityAdapter'
 import {
+    createCommunityApi,
+    followCommunityApi,
     getCommunityDetailApi,
-    getCommunityDirectoryApi,
+    getCommunityOverviewApi,
+    getCommunityPageApi,
     getCommunityTutorialsApi,
+    unfollowCommunityApi,
 } from '@/api/communityApi'
-import type { HomeTutorialQuery, HomeTutorialViewModel, PageResponse } from '@/types/home'
-import type { CommunityDetail, CommunityDirectoryViewModel } from '@/types/community'
+import type { PageResponse } from '@/types/api'
+import type {
+    CommunityCardViewModel,
+    CommunityFollowStateDTO,
+    CommunityListView,
+    CommunityOverviewViewModel,
+    CommunitySidebarViewModel,
+    CreateCommunityRequest,
+} from '@/types/community'
+import type { HomeTutorialViewModel } from '@/types/home'
 
-export async function getCommunityDirectory(): Promise<CommunityDirectoryViewModel> {
-    const directory = await getCommunityDirectoryApi()
-    return adaptCommunityDirectory(directory)
+/**
+ * Community module boundary:
+ * - Community is a tutorial aggregation space.
+ * - It is not a category system and not a post/forum system.
+ * - Supported views: ALL / HOT / LATEST / FOLLOWED.
+ * - Unsupported: categories, tags, rules, online members, posts.
+ * - Community module is real API only; no mock/hybrid fallback.
+ */
+export async function getCommunityOverview(): Promise<CommunityOverviewViewModel> {
+    const overview = await getCommunityOverviewApi()
+    return adaptCommunityOverview(overview)
 }
 
-export async function getCommunityDetail(communityId: string): Promise<CommunityDetail> {
-    try {
-        return await getCommunityDetailApi(communityId)
-    } catch {
-        const directory = await getCommunityDirectory()
-        const community = directory.categories
-            .flatMap((category) => category.communities)
-            .find((item) => item.id === communityId)
-        if (!community) throw new Error('Community not found')
-        return adaptCommunityDetail(community, directory.defaults)
-    }
+export async function getCommunityList(params: {
+    view: CommunityListView
+    page: number
+    size: number
+}): Promise<PageResponse<CommunityCardViewModel>> {
+    const page = await getCommunityPageApi(params)
+    return adaptCommunityPage(page)
+}
+
+export async function createCommunity(payload: CreateCommunityRequest): Promise<CommunitySidebarViewModel> {
+    const community = await createCommunityApi(payload)
+    return adaptCommunitySidebar(community)
+}
+
+export async function getCommunityDetail(communityIdOrSlug: string): Promise<CommunitySidebarViewModel> {
+    const community = await getCommunityDetailApi(communityIdOrSlug)
+    return adaptCommunitySidebar(community)
 }
 
 export async function getCommunityTutorials(
-    communityId: string,
-    query?: HomeTutorialQuery,
+    communityIdOrSlug: string,
+    params: {
+        page: number
+        size: number
+    },
 ): Promise<PageResponse<HomeTutorialViewModel>> {
-    const page = await getCommunityTutorialsApi(communityId, query)
+    const page = await getCommunityTutorialsApi(communityIdOrSlug, params)
     return adaptCommunityTutorialPage(page)
+}
+
+export function followCommunity(communityIdOrSlug: string): Promise<CommunityFollowStateDTO> {
+    return followCommunityApi(communityIdOrSlug)
+}
+
+export function unfollowCommunity(communityIdOrSlug: string): Promise<CommunityFollowStateDTO> {
+    return unfollowCommunityApi(communityIdOrSlug)
 }
