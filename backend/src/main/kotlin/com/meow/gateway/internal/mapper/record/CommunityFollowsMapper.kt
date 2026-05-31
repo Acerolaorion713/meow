@@ -42,6 +42,28 @@ interface CommunityFollowsMapper {
     @Select("SELECT EXISTS(SELECT 1 FROM community_follows WHERE user_id = #{userId} AND community_id = #{communityId})")
     fun existsByUserIdAndCommunityId(@Param("userId") userId: Long, @Param("communityId") communityId: Long): Boolean
 
+    @Select(
+        """
+        <script>
+        SELECT community_id
+        FROM community_follows
+        WHERE user_id = #{userId}
+          AND community_id IN
+        <foreach item="communityId" collection="communityIds" open="(" separator="," close=")">
+            #{communityId}
+        </foreach>
+        ORDER BY created_at DESC, id DESC
+        </script>
+        """
+    )
+    fun findFollowedCommunityIds(@Param("userId") userId: Long, @Param("communityIds") communityIds: List<Long>): List<Long>
+
+    @Select("SELECT community_id FROM community_follows WHERE user_id = #{userId} ORDER BY created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}")
+    fun listFollowedCommunityIds(@Param("userId") userId: Long, @Param("limit") limit: Int, @Param("offset") offset: Int): List<Long>
+
+    @Select("SELECT COUNT(1) FROM community_follows WHERE user_id = #{userId}")
+    fun countFollowedCommunities(userId: Long): Long
+
     @Delete("DELETE FROM community_follows WHERE user_id = #{userId} AND community_id = #{communityId}")
     fun deleteByUserIdAndCommunityId(@Param("userId") userId: Long, @Param("communityId") communityId: Long): Int
 

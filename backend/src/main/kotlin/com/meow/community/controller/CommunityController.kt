@@ -2,10 +2,13 @@ package com.meow.community.controller
 
 import com.meow.common.api.ApiResponse
 import com.meow.community.dto.request.CreateCommunityRequest
-import com.meow.community.dto.response.CommunityDetailResponse
+import com.meow.community.dto.response.CommunityDetailDto
+import com.meow.community.dto.response.CommunityFollowStateDto
+import com.meow.community.dto.response.CommunityOverviewDto
 import com.meow.community.dto.response.CommunityPageResponse
-import com.meow.community.dto.response.CreateCommunityResponse
+import com.meow.community.dto.response.CommunityTutorialDto
 import com.meow.community.service.CommunityService
+import com.meow.tutorial.dto.PageResponse
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
@@ -25,30 +28,38 @@ import org.springframework.web.bind.annotation.RestController
 class CommunityController(
     private val communityService: CommunityService,
 ) {
+    @GetMapping("/overview")
+    fun getOverview(): ApiResponse<CommunityOverviewDto> = ApiResponse.success(communityService.getOverview())
+
     @GetMapping
     fun listCommunities(
+        @RequestParam(defaultValue = "ALL") view: String?,
+        @RequestParam(defaultValue = "1") @Min(1) page: Int,
+        @RequestParam(defaultValue = "24") @Min(1) @Max(100) size: Int,
+    ): ApiResponse<CommunityPageResponse> = ApiResponse.success(communityService.listCommunities(view, page, size))
+
+    @GetMapping("/{communityIdOrSlug}")
+    fun getCommunityDetail(
+        @PathVariable communityIdOrSlug: String,
+    ): ApiResponse<CommunityDetailDto> = ApiResponse.success(communityService.getCommunityDetail(communityIdOrSlug))
+
+    @GetMapping("/{communityIdOrSlug}/tutorials")
+    fun listCommunityTutorials(
+        @PathVariable communityIdOrSlug: String,
         @RequestParam(defaultValue = "1") @Min(1) page: Int,
         @RequestParam(defaultValue = "20") @Min(1) @Max(100) size: Int,
-    ): ApiResponse<CommunityPageResponse> = ApiResponse.success(communityService.listCommunities(page, size))
-
-    @GetMapping("/{communityId}")
-    fun getCommunityDetail(
-        @PathVariable communityId: Long,
-    ): ApiResponse<CommunityDetailResponse> = ApiResponse.success(communityService.getCommunityDetail(communityId))
+    ): ApiResponse<PageResponse<CommunityTutorialDto>> =
+        ApiResponse.success(communityService.listCommunityTutorials(communityIdOrSlug, page, size))
 
     @PostMapping
-    fun createCommunity(@Valid @RequestBody request: CreateCommunityRequest): ApiResponse<CreateCommunityResponse> =
+    fun createCommunity(@Valid @RequestBody request: CreateCommunityRequest): ApiResponse<CommunityDetailDto> =
         ApiResponse.success(communityService.createCommunity(request))
 
-    @PostMapping("/{communityId}/follow")
-    fun followCommunity(@PathVariable communityId: Long): ApiResponse<Void> {
-        communityService.followCommunity(communityId)
-        return ApiResponse.success("关注成功")
-    }
+    @PostMapping("/{communityIdOrSlug}/follow")
+    fun followCommunity(@PathVariable communityIdOrSlug: String): ApiResponse<CommunityFollowStateDto> =
+        ApiResponse.success(communityService.followCommunity(communityIdOrSlug))
 
-    @DeleteMapping("/{communityId}/follow")
-    fun unfollowCommunity(@PathVariable communityId: Long): ApiResponse<Void> {
-        communityService.unfollowCommunity(communityId)
-        return ApiResponse.success("取消关注成功")
-    }
+    @DeleteMapping("/{communityIdOrSlug}/follow")
+    fun unfollowCommunity(@PathVariable communityIdOrSlug: String): ApiResponse<CommunityFollowStateDto> =
+        ApiResponse.success(communityService.unfollowCommunity(communityIdOrSlug))
 }

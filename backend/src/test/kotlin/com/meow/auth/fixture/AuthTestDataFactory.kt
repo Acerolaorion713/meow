@@ -78,6 +78,7 @@ class AuthTestDataFactory(
         email: String,
         password: String,
         status: String = UserStatus.ACTIVE.name,
+        role: String = UserRole.USER.name,
         lockMinutes: Long? = null,
         loginFailCount: Int = 0,
     ): User {
@@ -86,7 +87,7 @@ class AuthTestDataFactory(
             username = username,
             nickname = nickname,
             email = email,
-            role = UserRole.USER.name,
+            role = role,
             status = status,
             level = 1,
             createdAt = now,

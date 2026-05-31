@@ -13,4 +13,18 @@ class CommunityFollowReader(
         if (communityIds.isEmpty()) return emptyMap()
         return communityFollowsMapper.countByCommunityIds(communityIds.toList()).associate { it.communityId to it.followerCount }
     }
+
+    fun existsByUserIdAndCommunityId(userId: Long, communityId: Long): Boolean =
+        communityFollowsMapper.existsByUserIdAndCommunityId(userId, communityId)
+
+    fun followedCommunityIds(userId: Long, communityIds: Set<Long>): Set<Long> =
+        if (communityIds.isEmpty()) emptySet() else communityFollowsMapper.findFollowedCommunityIds(userId, communityIds.toList()).toSet()
+
+    fun listFollowedCommunityIds(userId: Long, offset: Int, limit: Int): List<Long> =
+        communityFollowsMapper.listFollowedCommunityIds(userId, limit, offset)
+
+    fun countFollowedCommunities(userId: Long): Long = communityFollowsMapper.countFollowedCommunities(userId)
+
+    fun countAllFollowsForActiveCommunityIds(communityIds: List<Long>): Long =
+        if (communityIds.isEmpty()) 0 else communityFollowsMapper.countByCommunityIds(communityIds).sumOf { it.followerCount }
 }

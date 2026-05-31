@@ -5,6 +5,8 @@ import com.meow.gateway.internal.mapper.content.TutorialsMapper
 import com.meow.gateway.internal.mapper.content.VideoTracksMapper
 import com.meow.gateway.internal.mapper.content.VideosMapper
 import com.meow.gateway.query.FindMediaWorkspaceQuery
+import com.meow.content.entity.Communities
+import com.meow.gateway.query.CommunityTutorial
 import com.meow.gateway.query.HomeTutorialSnapshot
 import com.meow.gateway.query.MediaWorkspaceSnapshot
 import com.meow.gateway.query.TutorialAccessSnapshot
@@ -93,6 +95,41 @@ class WorkspaceReader(
     }
 
     fun countHomeTutorials(keyword: String?): Long = tutorialsMapper.countPublishedCandidates(keyword)
+
+    fun countPublishedApprovedByCommunityIds(communityIds: Set<Long>): Map<Long, Long> =
+        if (communityIds.isEmpty()) emptyMap() else tutorialsMapper.countPublishedApprovedByCommunityIds(communityIds.toList())
+            .associate { it.communityId to it.count }
+
+    fun latestPublishedAtByCommunityIds(communityIds: Set<Long>): Map<Long, java.time.OffsetDateTime> =
+        if (communityIds.isEmpty()) emptyMap() else tutorialsMapper.latestPublishedAtByCommunityIds(communityIds.toList())
+            .associate { it.communityId to it.latestPublishedAt }
+
+    fun countPublishedApprovedAllActiveCommunities(): Long = tutorialsMapper.countPublishedApprovedAllActiveCommunities()
+
+    fun listCommunityTutorials(community: Communities, offset: Int, limit: Int): List<CommunityTutorial> {
+        val communityId = requireNotNull(community.id)
+        val tutorials = tutorialsMapper.listPublishedApprovedByCommunityId(communityId, limit, offset)
+        if (tutorials.isEmpty()) return emptyList()
+        val videos = videosMapper.findReadyPrimaryByTutorialIds(tutorials.map { requireNotNull(it.id) })
+            .associateBy { requireNotNull(it.tutorialId) }
+        return tutorials.map { tutorial ->
+            val tutorialId = requireNotNull(tutorial.id)
+            CommunityTutorial(
+                id = tutorialId,
+                title = tutorial.title,
+                summary = tutorial.summary,
+                coverUrl = tutorial.coverUrl,
+                authorUserId = tutorial.authorUserId,
+                publishedAt = tutorial.publishedAt,
+                durationMs = videos[tutorialId]?.durationMs,
+                communityId = communityId,
+                communitySlug = community.slug,
+                communityName = community.name,
+            )
+        }
+    }
+
+    fun countCommunityTutorials(communityId: Long): Long = tutorialsMapper.countPublishedApprovedByCommunityId(communityId)
 
     fun countComments(tutorialIds: Set<Long>): Map<Long, Long> =
         if (tutorialIds.isEmpty()) emptyMap() else commentsMapper.countByTutorialIds(tutorialIds.toList()).associate { it.tutorialId to it.count }

@@ -136,6 +136,8 @@ class GlobalExceptionHandler {
         ApiErrorCodes.SIZE_MISMATCH,
         ApiErrorCodes.HASH_MISMATCH,
         ApiErrorCodes.STATUS_INVALID,
+        ApiErrorCodes.COMMUNITY_NAME_EXISTS,
+        ApiErrorCodes.COMMUNITY_SLUG_EXISTS,
         ApiErrorCodes.UPLOAD_SESSION_EXPIRED,
         ApiErrorCodes.UPLOAD_SESSION_INVALID,
         ApiErrorCodes.UPLOAD_VERIFY_FAILED,
