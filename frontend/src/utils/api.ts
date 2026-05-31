@@ -2,6 +2,18 @@ import axios, { type AxiosRequestConfig } from 'axios'
 import { apiClient } from '@/api/client'
 import type { ApiResponse } from '@/types/api'
 
+export class ApiRequestError extends Error {
+    code?: number
+    status?: number
+
+    constructor(message: string, options: { code?: number; status?: number } = {}) {
+        super(message)
+        this.name = 'ApiRequestError'
+        this.code = options.code
+        this.status = options.status
+    }
+}
+
 export async function request<T>(path: string, config: AxiosRequestConfig = {}): Promise<T> {
     try {
         const response = await apiClient.request<ApiResponse<T>>({
@@ -12,7 +24,7 @@ export async function request<T>(path: string, config: AxiosRequestConfig = {}):
         const body = response.data
 
         if (body.code !== 0) {
-            throw new Error(body.message || 'Request failed')
+            throw new ApiRequestError(body.message || 'Request failed', { code: body.code })
         }
 
         if (body.data === null || typeof body.data === 'undefined') {
@@ -24,9 +36,14 @@ export async function request<T>(path: string, config: AxiosRequestConfig = {}):
         if (axios.isAxiosError(error)) {
             const data = error.response?.data as ApiResponse<unknown> | undefined
             if (data?.message) {
-                throw new Error(data.message)
+                throw new ApiRequestError(data.message, {
+                    code: data.code,
+                    status: error.response?.status,
+                })
             }
-            throw new Error(error.message || 'Request failed')
+            throw new ApiRequestError(error.message || 'Request failed', {
+                status: error.response?.status,
+            })
         }
         throw error
     }
@@ -42,7 +59,7 @@ export async function requestNullable<T>(path: string, config: AxiosRequestConfi
         const body = response.data
 
         if (body.code !== 0) {
-            throw new Error(body.message || 'Request failed')
+            throw new ApiRequestError(body.message || 'Request failed', { code: body.code })
         }
 
         return body.data ?? null
@@ -50,9 +67,14 @@ export async function requestNullable<T>(path: string, config: AxiosRequestConfi
         if (axios.isAxiosError(error)) {
             const data = error.response?.data as ApiResponse<unknown> | undefined
             if (data?.message) {
-                throw new Error(data.message)
+                throw new ApiRequestError(data.message, {
+                    code: data.code,
+                    status: error.response?.status,
+                })
             }
-            throw new Error(error.message || 'Request failed')
+            throw new ApiRequestError(error.message || 'Request failed', {
+                status: error.response?.status,
+            })
         }
         throw error
     }
