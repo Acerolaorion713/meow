@@ -18,6 +18,40 @@ interface CommunitiesMapper {
     @Select("SELECT COUNT(1) FROM communities")
     fun countAll(): Long
 
+    @Select("SELECT id, name, slug, description, cover_url, status, created_by, created_at, updated_at, deleted_at FROM communities WHERE id = #{id} AND status = 'ACTIVE' AND deleted_at IS NULL LIMIT 1")
+    fun findActiveById(id: Long): Communities?
+
+    @Select("SELECT id, name, slug, description, cover_url, status, created_by, created_at, updated_at, deleted_at FROM communities WHERE slug = #{slug} AND status = 'ACTIVE' AND deleted_at IS NULL LIMIT 1")
+    fun findActiveBySlug(slug: String): Communities?
+
+    @Select("SELECT id, name, slug, description, cover_url, status, created_by, created_at, updated_at, deleted_at FROM communities WHERE status = 'ACTIVE' AND deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}")
+    fun listActiveByCreatedAtDesc(@Param("limit") limit: Int, @Param("offset") offset: Int): List<Communities>
+
+    @Select("SELECT id, name, slug, description, cover_url, status, created_by, created_at, updated_at, deleted_at FROM communities WHERE status = 'ACTIVE' AND deleted_at IS NULL ORDER BY created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}")
+    fun listActiveHot(@Param("limit") limit: Int, @Param("offset") offset: Int): List<Communities>
+
+    @Select(
+        """
+        <script>
+        SELECT id, name, slug, description, cover_url, status, created_by, created_at, updated_at, deleted_at
+        FROM communities
+        WHERE status = 'ACTIVE'
+          AND deleted_at IS NULL
+          AND id IN
+        <foreach item="id" collection="ids" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        </script>
+        """
+    )
+    fun listActiveByIds(@Param("ids") ids: List<Long>): List<Communities>
+
+    @Select("SELECT id FROM communities WHERE status = 'ACTIVE' AND deleted_at IS NULL")
+    fun listActiveIds(): List<Long>
+
+    @Select("SELECT COUNT(1) FROM communities WHERE status = 'ACTIVE' AND deleted_at IS NULL")
+    fun countActive(): Long
+
     @Select("SELECT COUNT(1) FROM communities WHERE slug = #{slug}")
     fun countBySlug(slug: String): Long
 

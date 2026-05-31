@@ -3,62 +3,60 @@ package com.meow.gateway.internal.assembler
 import com.meow.content.entity.Communities
 import com.meow.gateway.query.CommunityDetail
 import com.meow.gateway.query.CommunitySummary
-import com.meow.gateway.query.UserAccountSnapshot
-import com.meow.gateway.query.UserPublicProfileSummary
 import org.springframework.stereotype.Component
+import java.time.OffsetDateTime
 
 @Component
 class CommunityAssembler {
     fun toCommunitySummary(
         community: Communities,
-        creator: UserAccountSnapshot?,
         followerCount: Long,
+        tutorialCount: Long,
+        followed: Boolean,
+        latestTutorialPublishedAt: OffsetDateTime?,
     ): CommunitySummary {
         val communityId = requireNotNull(community.id) { "community id is required" }
         val createdAt = requireNotNull(community.createdAt) { "community createdAt is required" }
         val updatedAt = requireNotNull(community.updatedAt) { "community updatedAt is required" }
         return CommunitySummary(
-            communityId = communityId,
+            id = communityId,
             name = community.name,
             slug = community.slug,
             description = community.description,
             coverUrl = community.coverUrl,
-            status = community.status,
-            createdBy = community.createdBy,
-            creator = creator?.toPublicProfileSummary(),
+            status = "ACTIVE",
             followerCount = followerCount,
+            tutorialCount = tutorialCount,
+            followed = followed,
             createdAt = createdAt,
             updatedAt = updatedAt,
+            latestTutorialPublishedAt = latestTutorialPublishedAt,
         )
     }
 
     fun toCommunityDetail(
         community: Communities,
-        creator: UserAccountSnapshot?,
         followerCount: Long,
+        tutorialCount: Long,
+        followed: Boolean,
+        latestTutorialPublishedAt: OffsetDateTime?,
     ): CommunityDetail {
         val communityId = requireNotNull(community.id) { "community id is required" }
         val createdAt = requireNotNull(community.createdAt) { "community createdAt is required" }
         val updatedAt = requireNotNull(community.updatedAt) { "community updatedAt is required" }
         return CommunityDetail(
-            communityId = communityId,
+            id = communityId,
             name = community.name,
             slug = community.slug,
             description = community.description,
             coverUrl = community.coverUrl,
-            status = community.status,
-            createdBy = community.createdBy,
-            creator = creator?.toPublicProfileSummary(),
+            status = "ACTIVE",
             followerCount = followerCount,
+            tutorialCount = tutorialCount,
+            followed = followed,
             createdAt = createdAt,
             updatedAt = updatedAt,
+            latestTutorialPublishedAt = latestTutorialPublishedAt,
         )
     }
-
-    private fun UserAccountSnapshot.toPublicProfileSummary(): UserPublicProfileSummary = UserPublicProfileSummary(
-        userId = userId,
-        username = username,
-        nickname = nickname,
-        avatarUrl = avatarUrl,
-    )
 }

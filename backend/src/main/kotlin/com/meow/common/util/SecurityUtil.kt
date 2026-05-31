@@ -16,4 +16,11 @@ object SecurityUtil {
     }
 
     fun getCurrentUserId(): Long = getCurrentLoginUser().userId
+
+    fun getCurrentLoginUserOrNull(): LoginUser? {
+        val principal = SecurityContextHolder.getContext().authentication?.principal
+        return principal as? LoginUser
+    }
+
+    fun getCurrentUserIdOrNull(): Long? = getCurrentLoginUserOrNull()?.userId
 }

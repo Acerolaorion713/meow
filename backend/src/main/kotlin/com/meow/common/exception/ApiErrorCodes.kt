@@ -39,6 +39,10 @@ object ApiErrorCodes {
     // Tutorial / Media state
     const val STATUS_INVALID = 40920
 
+    // Community
+    const val COMMUNITY_NAME_EXISTS = 40941
+    const val COMMUNITY_SLUG_EXISTS = 40942
+
     // Resource
     const val UPLOAD_SESSION_EXPIRED = 40930
     const val UPLOAD_SESSION_INVALID = 40931

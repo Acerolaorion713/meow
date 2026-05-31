@@ -9,6 +9,16 @@ import org.apache.ibatis.annotations.Update
 import org.apache.ibatis.annotations.Param
 import java.time.OffsetDateTime
 
+data class CommunityTutorialCountRow(
+    val communityId: Long,
+    val count: Long,
+)
+
+data class CommunityLatestPublishedAtRow(
+    val communityId: Long,
+    val latestPublishedAt: OffsetDateTime,
+)
+
 @Mapper
 interface TutorialsMapper {
     @Select("SELECT id, community_id, author_user_id, title, summary, cover_url, cover_updated_at, source_url, source_updated_at, public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at, status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at FROM tutorials WHERE id = #{id} LIMIT 1")
@@ -238,4 +248,90 @@ interface TutorialsMapper {
         """
     )
     fun countPublishedCandidates(@Param("keyword") keyword: String?): Long
+
+    @Select(
+        """
+        <script>
+        SELECT community_id AS communityId, COUNT(1) AS count
+        FROM tutorials
+        WHERE status = 'PUBLISHED'
+          AND review_status = 'APPROVED'
+          AND deleted_at IS NULL
+          AND community_id IN
+        <foreach item="communityId" collection="communityIds" open="(" separator="," close=")">
+            #{communityId}
+        </foreach>
+        GROUP BY community_id
+        </script>
+        """
+    )
+    fun countPublishedApprovedByCommunityIds(@Param("communityIds") communityIds: List<Long>): List<CommunityTutorialCountRow>
+
+    @Select(
+        """
+        <script>
+        SELECT community_id AS communityId, MAX(published_at) AS latestPublishedAt
+        FROM tutorials
+        WHERE status = 'PUBLISHED'
+          AND review_status = 'APPROVED'
+          AND deleted_at IS NULL
+          AND community_id IN
+        <foreach item="communityId" collection="communityIds" open="(" separator="," close=")">
+            #{communityId}
+        </foreach>
+        GROUP BY community_id
+        </script>
+        """
+    )
+    fun latestPublishedAtByCommunityIds(@Param("communityIds") communityIds: List<Long>): List<CommunityLatestPublishedAtRow>
+
+    @Select(
+        """
+        SELECT COUNT(1)
+        FROM tutorials t
+        INNER JOIN communities c ON c.id = t.community_id
+        WHERE t.status = 'PUBLISHED'
+          AND t.review_status = 'APPROVED'
+          AND t.deleted_at IS NULL
+          AND c.status = 'ACTIVE'
+          AND c.deleted_at IS NULL
+        """
+    )
+    fun countPublishedApprovedAllActiveCommunities(): Long
+
+    @Select(
+        """
+        SELECT t.id, t.community_id, t.author_user_id, t.title, t.summary, t.cover_url, t.cover_updated_at, t.source_url, t.source_updated_at, t.public_source_url, t.public_source_updated_at, t.primary_video_id, t.primary_video_updated_at, t.status, t.review_status, t.reviewed_by, t.reviewed_at, t.rejected_reason, t.published_at, t.created_at, t.updated_at, t.deleted_at
+        FROM tutorials t
+        INNER JOIN communities c ON c.id = t.community_id
+        WHERE t.community_id = #{communityId}
+          AND t.status = 'PUBLISHED'
+          AND t.review_status = 'APPROVED'
+          AND t.deleted_at IS NULL
+          AND c.status = 'ACTIVE'
+          AND c.deleted_at IS NULL
+        ORDER BY t.published_at DESC, t.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+        """
+    )
+    fun listPublishedApprovedByCommunityId(
+        @Param("communityId") communityId: Long,
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<Tutorials>
+
+    @Select(
+        """
+        SELECT COUNT(1)
+        FROM tutorials t
+        INNER JOIN communities c ON c.id = t.community_id
+        WHERE t.community_id = #{communityId}
+          AND t.status = 'PUBLISHED'
+          AND t.review_status = 'APPROVED'
+          AND t.deleted_at IS NULL
+          AND c.status = 'ACTIVE'
+          AND c.deleted_at IS NULL
+        """
+    )
+    fun countPublishedApprovedByCommunityId(communityId: Long): Long
 }
