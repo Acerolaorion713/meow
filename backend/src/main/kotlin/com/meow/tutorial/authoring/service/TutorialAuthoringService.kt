@@ -214,7 +214,7 @@ class TutorialAuthoringService(
     fun validateSource(tutorialId: Long, content: String?): SourceValidationResultDTO {
         val detail = detail(tutorialId)
         val text = content ?: detail.sourceUrl?.let { storageObjectClient.readText(it, MAX_SOURCE_BYTES) }.orEmpty()
-        return validateMarkdown(text, detail.primaryVideo?.durationMs, detail.primaryVideo?.status, enforceReadyVideo = true)
+        return validateMarkdown(text, detail.primaryVideo?.durationMs, detail.primaryVideo?.status, enforceReadyVideo = false)
     }
 
     fun transcode(tutorialId: Long, videoId: Long): TranscodeStatusDTO {
@@ -427,6 +427,9 @@ class TutorialAuthoringService(
         var coverage: Long? = null
         val timestamp = Regex("""\[(\d{1,2}):(\d{2})(?::(\d{2}))?\s*-\s*(\d{1,2}):(\d{2})(?::(\d{2}))?]""")
         lines.forEachIndexed { index, line ->
+            if (isMalformedTimestampLine(line, timestamp)) {
+                errors += ValidationIssueDTO("TIMESTAMP_FORMAT_INVALID", "timestamp format is invalid", index + 1, "ERROR")
+            }
             timestamp.findAll(line).forEach { match ->
                 val start = parseTimestamp(match.groupValues[1], match.groupValues[2], match.groupValues[3])
                 val end = parseTimestamp(match.groupValues[4], match.groupValues[5], match.groupValues[6])
@@ -445,6 +448,16 @@ class TutorialAuthoringService(
             warnings += ValidationIssueDTO("VIDEO_NOT_READY", "video is not ready", severity = "WARNING")
         }
         return SourceValidationResultDTO(errors.isEmpty(), errors, warnings, stepCount, coverage)
+    }
+
+    private fun isMalformedTimestampLine(line: String, timestamp: Regex): Boolean {
+        val trimmed = line.trimStart()
+        if (!trimmed.startsWith("[")) return false
+        val close = trimmed.indexOf(']')
+        if (close <= 1) return false
+        val bracketed = trimmed.substring(0, close + 1)
+        val content = bracketed.substring(1, bracketed.length - 1)
+        return "-" in content && (content.any { it.isDigit() } || ":" in content) && !timestamp.matches(bracketed)
     }
 
     private fun parseTimestamp(a: String, b: String, c: String): Long {

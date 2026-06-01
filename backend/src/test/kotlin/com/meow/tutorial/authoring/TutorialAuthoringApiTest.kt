@@ -333,6 +333,45 @@ class TutorialAuthoringApiTest {
     }
 
     @Test
+    fun validateSourceShouldRejectMalformedTimestampBrackets() {
+        val author = user("validate_bad_timestamp")
+        val community = communityFactory.createCommunity("Authoring Bad Timestamp", "authoring-bad-timestamp", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        val content = objectMapper.writeValueAsString("## Step 1\n[00:00-]\nBad cue")
+
+        mockMvc.perform(
+            post("/api/me/tutorials/$tutorialId/source/validate")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":$content}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.valid").value(false))
+            .andExpect(jsonPath("$.data.errors[0].code").value("TIMESTAMP_FORMAT_INVALID"))
+            .andExpect(jsonPath("$.data.errors[0].line").value(2))
+            .andExpect(jsonPath("$.data.errors[0].severity").value("ERROR"))
+    }
+
+    @Test
+    fun validateSourceShouldAllowMarkdownLinksAndWarnWhenVideoIsNotReady() {
+        val author = user("validate_link")
+        val community = communityFactory.createCommunity("Authoring Link", "authoring-link", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        val content = objectMapper.writeValueAsString("## Step 1\n[00:00 - 00:01]\nRead [OpenAI](https://openai.com).")
+
+        mockMvc.perform(
+            post("/api/me/tutorials/$tutorialId/source/validate")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":$content}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.valid").value(true))
+            .andExpect(jsonPath("$.data.errors").isEmpty())
+            .andExpect(jsonPath("$.data.warnings[0].code").value("VIDEO_NOT_READY"))
+    }
+
+    @Test
     fun previewWorkspaceShouldSignPrivateVttUrlsAndReturnAuthorProfile() {
         val author = user("preview_author")
         val avatarUrl = "/file/public/avatars/${author.id}/avatar.png"
@@ -368,6 +407,33 @@ class TutorialAuthoringApiTest {
             .andExpect(jsonPath("$.data.tracks[0].vttUrl").value("/file/public/videos/$videoId/subtitles/en.vtt"))
             .andExpect(jsonPath("$.data.tracks[1].vttUrl").value(org.hamcrest.Matchers.containsString("?expires=")))
             .andExpect(jsonPath("$.data.tracks[1].vttUrl").value(org.hamcrest.Matchers.containsString("&sign=")))
+    }
+
+    @Test
+    fun previewWorkspaceShouldSignUploadedVttSubtitleReadyTrack() {
+        val author = user("preview_vtt_author")
+        val community = communityFactory.createCommunity("Authoring Preview VTT", "authoring-preview-vtt", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        uploadTutorialSource(author, tutorialId)
+        val videoId = uploadSourceVideo(author, tutorialId)
+        contentJdbc.update(
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "/file/public/videos/$videoId/hls/master.m3u8",
+            "/file/public/videos/$videoId/poster/cover.jpg",
+            videoId,
+        )
+        val subtitle = createUploadSession(
+            author,
+            subtitlePayload(videoId, fileName = "zh-CN.vtt", contentType = "text/vtt", language = "zh-CN", format = "vtt"),
+        )
+        completeUpload(author, subtitle["uploadSessionId"].asText(), subtitle["uploadUrl"].asText(), StorageObjectHead(12, VALID_SHA256, "text/vtt"))
+
+        mockMvc.perform(get("/api/me/tutorials/$tutorialId/preview-workspace").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.tracks[0].status").value("READY"))
+            .andExpect(jsonPath("$.data.tracks[0].rawUrl").value("/file/private/videos/$videoId/raw/subtitles/zh-CN.vtt"))
+            .andExpect(jsonPath("$.data.tracks[0].vttUrl").value(org.hamcrest.Matchers.containsString("?expires=")))
+            .andExpect(jsonPath("$.data.tracks[0].vttUrl").value(org.hamcrest.Matchers.containsString("&sign=")))
     }
 
     @Test
@@ -545,18 +611,24 @@ class TutorialAuthoringApiTest {
         }
         """.trimIndent()
 
-    private fun subtitlePayload(videoId: Long): String =
+    private fun subtitlePayload(
+        videoId: Long,
+        fileName: String = "zh.srt",
+        contentType: String = "text/plain",
+        language: String = "zh",
+        format: String = "srt",
+    ): String =
         """
         {
           "resourceType":"SUBTITLE",
           "ownerType":"VIDEO",
           "ownerId":$videoId,
           "purpose":"upload_subtitle",
-          "fileName":"zh.srt",
-          "contentType":"text/plain",
+          "fileName":"$fileName",
+          "contentType":"$contentType",
           "sizeBytes":12,
           "sha256":"$VALID_SHA256",
-          "metadata":{"language":"zh","format":"srt","label":"Chinese"}
+          "metadata":{"language":"$language","format":"$format","label":"Chinese"}
         }
         """.trimIndent()
 

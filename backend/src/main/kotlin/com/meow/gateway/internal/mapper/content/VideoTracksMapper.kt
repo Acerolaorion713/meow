@@ -98,6 +98,25 @@ interface VideoTracksMapper {
     @Update(
         """
         UPDATE video_tracks
+        SET raw_url = #{url},
+            raw_uploaded_at = #{now},
+            vtt_url = #{url},
+            vtt_updated_at = #{now},
+            status = 'READY',
+            updated_at = #{now}
+        WHERE video_id = #{videoId} AND language = #{language} AND kind = 'SUBTITLE'
+        """
+    )
+    fun markSubtitleVttUploadedReady(
+        @Param("videoId") videoId: Long,
+        @Param("language") language: String,
+        @Param("url") url: String,
+        @Param("now") now: OffsetDateTime,
+    ): Int
+
+    @Update(
+        """
+        UPDATE video_tracks
         SET raw_url = #{rawUrl}, raw_uploaded_at = #{now}, status = 'UPLOADED', updated_at = #{now}
         WHERE video_id = #{videoId} AND language = #{language} AND kind = 'SUBTITLE'
         """
