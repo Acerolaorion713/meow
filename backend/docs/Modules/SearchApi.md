@@ -18,7 +18,7 @@
 
 Response is `ApiResponse<SearchResponseDTO>`.
 
-`SearchResponseDTO` contains `query`, `type`, `sort`, `page`, `size`, `total`, `hasNext`, `items`, and `counts`.
+`SearchResponseDTO` contains `query`, `type`, `sort`, `items`, `page`, `size`, `total`, and `hasNext`. It does not expose per-type `counts`.
 
 `SearchResultDTO` uses a sealed-like JSON shape:
 
@@ -26,11 +26,13 @@ Response is `ApiResponse<SearchResponseDTO>`.
 - `type=USER`: `user` is present.
 - `type=COMMUNITY`: `community` is present.
 
-Tutorial results align with `HomeTutorialDto` fields and add `community`. `viewCount` is currently always `0` because there is no global view table yet.
+Tutorial results use the search-specific tutorial card shape and add `community`. `stats` contains only `likeCount`, `commentCount`, and `saveCount`; search does not return `viewCount`.
 
-User results return `avatarUrl`, not `ResourceRef`, because the current `users` table stores only `avatar_url`.
+Anonymous tutorial results return `viewerState: null`. Authenticated tutorial results return `viewerState: { liked, saved }`.
 
-Community results reuse the `CommunitySummaryDto` shape.
+User results return `avatarUrl`, not `ResourceRef`, because the current `users` table stores only `avatar_url`. User counters are nested under `stats: { publishedTutorialCount, followerCount }`; viewer flags are nested under `viewerState: { followed, self }` and are `null` for anonymous requests.
+
+Community results use a search-specific shape, not `CommunitySummaryDto`. Counters are nested under `stats: { tutorialCount, followerCount }`; `status` is not returned.
 
 ## Visibility
 
@@ -51,21 +53,21 @@ Community search only returns `communities.status='ACTIVE'` and `deleted_at IS N
 
 Tutorial fields:
 
-- `tutorials.title`
-- `tutorials.summary`
-- author nickname
-- `communities.name`
+- `TITLE`: `tutorials.title`
+- `SUMMARY`: `tutorials.summary`
+- `AUTHOR_NICKNAME`: author nickname
+- `COMMUNITY_NAME`: `communities.name`
 
 User fields:
 
-- `users.username`
-- `users.nickname`
+- `USERNAME`: `users.username`
+- `NICKNAME`: `users.nickname`
 
 Community fields:
 
-- `communities.name`
-- `communities.slug`
-- `communities.description`
+- `COMMUNITY_NAME`: `communities.name`
+- `COMMUNITY_SLUG`: `communities.slug`
+- `COMMUNITY_DESCRIPTION`: `communities.description`
 
 The MVP uses case-insensitive DB `LIKE` style matching. It does not do Chinese segmentation, spelling correction, synonym expansion, Markdown full-text, step search, comment search, or code-block search.
 
@@ -73,27 +75,30 @@ The MVP uses case-insensitive DB `LIKE` style matching. It does not do Chinese s
 
 `RELEVANCE` uses deterministic integer scores:
 
-- exact title/name/username/slug: `100`
-- prefix title/name/username/slug: `80`
-- contains title/name/username/slug: `60`
-- summary/description contains: `40`
-- tutorial author nickname/community name contains: `30`
+- Tutorial title exact/prefix/contains: `100/80/60`
+- Tutorial summary contains: `40`
+- Tutorial author nickname/community name contains: `30`
+- User nickname exact/prefix/contains: `100/80/60`
+- User username contains: `30`
+- Community name exact/prefix/contains: `100/80/60`
+- Community description contains: `40`
+- Community slug contains: `30`
 
-Tie-break: latest publish/create time, then id desc.
+Tie-break: `hotScore DESC`, latest publish/create time desc, then id desc.
 
-`LATEST` sorts by published time for tutorials and created time for users/communities.
+`LATEST` sorts by published time for tutorials and created time for users/communities. Tie-break: `score DESC`, then id desc.
 
 `HOT` is a DB MVP score:
 
 - Tutorial: `likeCount * 5 + saveCount * 5 + commentCount * 3`
-- User: `followerCount * 5 + level * 2`
+- User: `followerCount * 5 + publishedTutorialCount * 3`
 - Community: `followerCount * 5 + tutorialCount * 3`
 
-Tie-break: latest activity/create time, then id desc.
+Tie-break: `score DESC`, latest activity/create time desc, then id desc.
 
 ## ALL Pagination
 
-For `type=ALL`, the query layer fetches candidates from Tutorial, User, and Community independently. Each type fetches at least `page * size` candidates, capped at `200`, then all candidates are merged, globally sorted, and sliced with `(page - 1) * size .. page * size`.
+For `type=ALL`, the query layer fetches `page * size` candidates from Tutorial, User, and Community independently, then all candidates are merged, globally sorted, and sliced with `(page - 1) * size .. page * size`.
 
 `total = tutorialTotal + userTotal + communityTotal`.
 

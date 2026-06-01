@@ -1,10 +1,8 @@
 package com.meow.search.dto
 
-import com.meow.community.dto.response.CommunitySummaryDto
 import com.meow.tutorial.dto.HomeAuthorDto
 import com.meow.tutorial.dto.HomeViewerStateDto
 import com.meow.tutorial.dto.ResourceRefDto
-import com.meow.tutorial.dto.TutorialStatsDto
 
 data class SearchResponseDTO(
     val query: String,
@@ -15,13 +13,6 @@ data class SearchResponseDTO(
     val total: Long,
     val hasNext: Boolean,
     val items: List<SearchResultDTO>,
-    val counts: SearchCountsDTO,
-)
-
-data class SearchCountsDTO(
-    val tutorials: Long,
-    val users: Long,
-    val communities: Long,
 )
 
 data class SearchResultDTO(
@@ -41,9 +32,15 @@ data class TutorialSearchDTO(
     val durationMs: Long?,
     val publishedAt: String?,
     val author: HomeAuthorDto,
-    val stats: TutorialStatsDto,
+    val stats: TutorialSearchStatsDTO,
     val viewerState: HomeViewerStateDto?,
     val community: TutorialCommunityDTO,
+)
+
+data class TutorialSearchStatsDTO(
+    val likeCount: Long,
+    val commentCount: Long,
+    val saveCount: Long,
 )
 
 data class TutorialCommunityDTO(
@@ -58,9 +55,34 @@ data class UserSearchDTO(
     val nickname: String,
     val avatarUrl: String?,
     val level: Int,
+    val stats: UserSearchStatsDTO,
+    val viewerState: UserSearchViewerStateDTO?,
+)
+
+data class UserSearchStatsDTO(
+    val publishedTutorialCount: Long,
     val followerCount: Long,
+)
+
+data class UserSearchViewerStateDTO(
     val followed: Boolean,
     val self: Boolean,
 )
 
-typealias CommunitySearchDTO = CommunitySummaryDto
+data class CommunitySearchDTO(
+    val id: Long,
+    val slug: String,
+    val name: String,
+    val description: String?,
+    val coverUrl: String?,
+    val stats: CommunitySearchStatsDTO,
+    val followed: Boolean,
+    val createdAt: String,
+    val updatedAt: String,
+    val latestTutorialPublishedAt: String?,
+)
+
+data class CommunitySearchStatsDTO(
+    val tutorialCount: Long,
+    val followerCount: Long,
+)

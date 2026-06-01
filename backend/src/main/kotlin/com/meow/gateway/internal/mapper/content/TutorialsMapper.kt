@@ -33,6 +33,11 @@ data class SearchTutorialRow(
     val durationMs: Long?,
 )
 
+data class AuthorTutorialCountRow(
+    val authorUserId: Long,
+    val tutorialCount: Long,
+)
+
 @Mapper
 interface TutorialsMapper {
     @Select("SELECT id, community_id, author_user_id, title, summary, cover_url, cover_updated_at, source_url, source_updated_at, public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at, status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at FROM tutorials WHERE id = #{id} LIMIT 1")
@@ -433,4 +438,32 @@ interface TutorialsMapper {
         @Param("keyword") keyword: String,
         @Param("authorUserIds") authorUserIds: List<Long>,
     ): Long
+
+    @Select(
+        """
+        <script>
+        SELECT t.author_user_id AS authorUserId, COUNT(1) AS tutorialCount
+        FROM tutorials t
+        INNER JOIN communities c ON c.id = t.community_id
+        INNER JOIN videos v ON v.id = t.primary_video_id
+          AND v.tutorial_id = t.id
+          AND v.role = 'PRIMARY'
+          AND v.status = 'READY'
+          AND v.deleted_at IS NULL
+        WHERE t.status = 'PUBLISHED'
+          AND t.review_status = 'APPROVED'
+          AND t.deleted_at IS NULL
+          AND c.status = 'ACTIVE'
+          AND c.deleted_at IS NULL
+          AND t.author_user_id IN
+          <foreach item="authorUserId" collection="authorUserIds" open="(" separator="," close=")">
+            #{authorUserId}
+          </foreach>
+        GROUP BY t.author_user_id
+        </script>
+        """
+    )
+    fun countPublishedTutorialsByAuthorIds(
+        @Param("authorUserIds") authorUserIds: List<Long>,
+    ): List<AuthorTutorialCountRow>
 }

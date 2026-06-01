@@ -103,6 +103,17 @@ interface UserMapper {
 
     @Select(
         """
+        SELECT id, username, nickname, avatar_url AS avatarUrl, level, created_at AS createdAt
+        FROM users
+        WHERE status = 'ACTIVE'
+          AND LOWER(nickname) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+        ORDER BY created_at DESC, id DESC
+        """
+    )
+    fun searchActiveUserNicknameMatches(keyword: String): List<SearchUserRow>
+
+    @Select(
+        """
         SELECT COUNT(1)
         FROM users
         WHERE status = 'ACTIVE'

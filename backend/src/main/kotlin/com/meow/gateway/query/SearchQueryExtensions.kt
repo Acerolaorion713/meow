@@ -64,6 +64,7 @@ data class TutorialSearchSnapshot(
     val likeCount: Long,
     val commentCount: Long,
     val saveCount: Long,
+    val viewerStateAvailable: Boolean,
     val liked: Boolean,
     val saved: Boolean,
 ) : SearchResultSnapshot()
@@ -78,7 +79,9 @@ data class UserSearchSnapshot(
     val nickname: String,
     val avatarUrl: String?,
     val level: Int,
+    val publishedTutorialCount: Long,
     val followerCount: Long,
+    val viewerStateAvailable: Boolean,
     val followed: Boolean,
     val self: Boolean,
 ) : SearchResultSnapshot()
@@ -93,7 +96,6 @@ data class CommunitySearchSnapshot(
     val name: String,
     val description: String?,
     val coverUrl: String?,
-    val status: String,
     val followerCount: Long,
     val tutorialCount: Long,
     val followed: Boolean,
@@ -103,13 +105,9 @@ data class CommunitySearchSnapshot(
 ) : SearchResultSnapshot()
 
 fun DataQuery.search(query: SearchQuery): SearchResultPage {
-    val candidateLimit = if (query.type == SearchType.ALL) {
-        200
-    } else {
-        (query.page * query.size).coerceAtMost(200)
-    }
+    val candidateLimit = query.page * query.size
     val authorMatches = if (query.type == SearchType.ALL || query.type == SearchType.TUTORIAL) {
-        searchReader.searchActiveUsers(query.keyword, 200).filter { containsMatch(it.nickname, query.keyword) }
+        searchReader.searchActiveUserNicknameMatches(query.keyword)
     } else {
         emptyList()
     }
@@ -206,6 +204,7 @@ private fun DataQuery.toTutorialSnapshots(
             likeCount = likeCount,
             commentCount = commentCount,
             saveCount = saveCount,
+            viewerStateAvailable = query.viewerUserId != null,
             liked = viewer?.likedTutorialIds?.contains(row.tutorialId) ?: false,
             saved = viewer?.savedTutorialIds?.contains(row.tutorialId) ?: false,
         )
@@ -219,20 +218,25 @@ private fun DataQuery.toUserSnapshots(
     if (rows.isEmpty()) return emptyList()
     val userIds = rows.map { it.id }.toSet()
     val followerCounts = countUserFollowers(CountUserFollowersQuery(userIds))
+    val publishedTutorialCounts = searchReader.countPublishedTutorialsByAuthorIds(userIds)
     val followedIds = query.viewerUserId?.let { findViewerFollowState(FindViewerFollowStateQuery(it, userIds)) } ?: emptySet()
     return rows.map { row ->
         val matched = userMatchedFields(row, query.keyword)
+        val publishedTutorialCount = publishedTutorialCounts[row.id] ?: 0
+        val followerCount = followerCounts[row.id] ?: 0
         UserSearchSnapshot(
-            score = maxOf(scorePrimary(row.username, query.keyword), scorePrimary(row.nickname, query.keyword)),
+            score = maxOf(scoreSecondary(row.username, query.keyword, 30), scorePrimary(row.nickname, query.keyword)),
             matchedFields = matched,
             sortAt = row.createdAt.atOffset(java.time.ZoneOffset.UTC),
             id = row.id,
-            hotScore = (followerCounts[row.id] ?: 0) * 5 + row.level * 2L,
+            hotScore = followerCount * 5 + publishedTutorialCount * 3,
             username = row.username,
             nickname = row.nickname,
             avatarUrl = row.avatarUrl,
             level = row.level,
-            followerCount = followerCounts[row.id] ?: 0,
+            publishedTutorialCount = publishedTutorialCount,
+            followerCount = followerCount,
+            viewerStateAvailable = query.viewerUserId != null,
             followed = followedIds.contains(row.id),
             self = query.viewerUserId == row.id,
         )
@@ -253,7 +257,11 @@ private fun DataQuery.toCommunitySnapshots(
         val tutorialCount = tutorialCounts[row.id] ?: 0
         val followerCount = followerCounts[row.id] ?: 0
         CommunitySearchSnapshot(
-            score = maxOf(scorePrimary(row.name, query.keyword), scorePrimary(row.slug, query.keyword), scoreSecondary(row.description, query.keyword, 40)),
+            score = maxOf(
+                scorePrimary(row.name, query.keyword),
+                scoreSecondary(row.description, query.keyword, 40),
+                scoreSecondary(row.slug, query.keyword, 30),
+            ),
             matchedFields = communityMatchedFields(row, query.keyword),
             sortAt = row.createdAt,
             id = row.id,
@@ -262,7 +270,6 @@ private fun DataQuery.toCommunitySnapshots(
             name = row.name,
             description = row.description,
             coverUrl = row.coverUrl,
-            status = row.status,
             followerCount = followerCount,
             tutorialCount = tutorialCount,
             followed = followedIds.contains(row.id),
@@ -276,34 +283,37 @@ private fun DataQuery.toCommunitySnapshots(
 private fun searchComparator(sort: SearchSort): Comparator<SearchResultSnapshot> =
     when (sort) {
         SearchSort.RELEVANCE -> compareByDescending<SearchResultSnapshot> { it.score }
+            .thenByDescending { it.hotScore }
             .thenByDescending { it.sortAt }
             .thenByDescending { it.id }
         SearchSort.LATEST -> compareByDescending<SearchResultSnapshot> { it.sortAt }
+            .thenByDescending { it.score }
             .thenByDescending { it.id }
         SearchSort.HOT -> compareByDescending<SearchResultSnapshot> { it.hotScore }
+            .thenByDescending { it.score }
             .thenByDescending { it.sortAt }
             .thenByDescending { it.id }
     }
 
 private fun tutorialMatchedFields(row: com.meow.gateway.internal.mapper.content.SearchTutorialRow, authorNickname: String, keyword: String): List<String> =
     buildList {
-        if (containsMatch(row.title, keyword)) add("title")
-        if (containsMatch(row.summary, keyword)) add("summary")
-        if (containsMatch(authorNickname, keyword)) add("author")
-        if (containsMatch(row.communityName, keyword)) add("community")
+        if (containsMatch(row.title, keyword)) add("TITLE")
+        if (containsMatch(row.summary, keyword)) add("SUMMARY")
+        if (containsMatch(authorNickname, keyword)) add("AUTHOR_NICKNAME")
+        if (containsMatch(row.communityName, keyword)) add("COMMUNITY_NAME")
     }
 
 private fun userMatchedFields(row: com.meow.gateway.internal.mapper.identity.SearchUserRow, keyword: String): List<String> =
     buildList {
-        if (containsMatch(row.username, keyword)) add("username")
-        if (containsMatch(row.nickname, keyword)) add("nickname")
+        if (containsMatch(row.username, keyword)) add("USERNAME")
+        if (containsMatch(row.nickname, keyword)) add("NICKNAME")
     }
 
 private fun communityMatchedFields(row: com.meow.gateway.internal.mapper.content.SearchCommunityRow, keyword: String): List<String> =
     buildList {
-        if (containsMatch(row.name, keyword)) add("name")
-        if (containsMatch(row.slug, keyword)) add("slug")
-        if (containsMatch(row.description, keyword)) add("description")
+        if (containsMatch(row.name, keyword)) add("COMMUNITY_NAME")
+        if (containsMatch(row.slug, keyword)) add("COMMUNITY_SLUG")
+        if (containsMatch(row.description, keyword)) add("COMMUNITY_DESCRIPTION")
     }
 
 private fun scorePrimary(value: String?, keyword: String): Int =

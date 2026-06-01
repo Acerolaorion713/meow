@@ -48,7 +48,7 @@ class SearchSecurityTest {
 
         mockMvc.perform(get("/api/search").param("q", "Security").param("type", "TUTORIAL"))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.items[0].tutorial.viewerState.liked").value(false))
+            .andExpect(jsonPath("$.data.items[0].tutorial.viewerState").doesNotExist())
 
         mockMvc.perform(get("/api/search").header("Authorization", "Bearer invalid").param("q", "Security").param("type", "TUTORIAL"))
             .andExpect(status().isUnauthorized)

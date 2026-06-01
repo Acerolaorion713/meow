@@ -12,16 +12,19 @@ import com.meow.gateway.query.SearchType
 import com.meow.gateway.query.TutorialSearchSnapshot
 import com.meow.gateway.query.UserSearchSnapshot
 import com.meow.gateway.query.search
-import com.meow.search.dto.SearchCountsDTO
+import com.meow.search.dto.CommunitySearchDTO
+import com.meow.search.dto.CommunitySearchStatsDTO
 import com.meow.search.dto.SearchResponseDTO
 import com.meow.search.dto.SearchResultDTO
 import com.meow.search.dto.TutorialCommunityDTO
 import com.meow.search.dto.TutorialSearchDTO
+import com.meow.search.dto.TutorialSearchStatsDTO
 import com.meow.search.dto.UserSearchDTO
+import com.meow.search.dto.UserSearchStatsDTO
+import com.meow.search.dto.UserSearchViewerStateDTO
 import com.meow.tutorial.dto.HomeAuthorDto
 import com.meow.tutorial.dto.HomeViewerStateDto
 import com.meow.tutorial.dto.ResourceRefDto
-import com.meow.tutorial.dto.TutorialStatsDto
 import org.springframework.stereotype.Service
 
 @Service
@@ -63,11 +66,6 @@ class SearchService(
             total = result.total,
             hasNext = result.page.toLong() * result.size < result.total,
             items = result.items.map { it.toDto() },
-            counts = SearchCountsDTO(
-                tutorials = result.counts.tutorials,
-                users = result.counts.users,
-                communities = result.counts.communities,
-            ),
         )
     }
 
@@ -89,13 +87,16 @@ class SearchService(
                         nickname = author.nickname,
                         avatar = author.avatarUrl?.let { ResourceRefDto(null, it) },
                     ),
-                    stats = TutorialStatsDto(
-                        viewCount = 0,
+                    stats = TutorialSearchStatsDTO(
                         likeCount = likeCount,
                         commentCount = commentCount,
                         saveCount = saveCount,
                     ),
-                    viewerState = HomeViewerStateDto(liked = liked, saved = saved),
+                    viewerState = if (viewerStateAvailable) {
+                        HomeViewerStateDto(liked = liked, saved = saved)
+                    } else {
+                        null
+                    },
                     community = TutorialCommunityDTO(
                         id = communityId,
                         slug = communitySlug,
@@ -113,28 +114,35 @@ class SearchService(
                     nickname = nickname,
                     avatarUrl = avatarUrl,
                     level = level,
-                    followerCount = followerCount,
-                    followed = followed,
-                    self = self,
+                    stats = UserSearchStatsDTO(
+                        publishedTutorialCount = publishedTutorialCount,
+                        followerCount = followerCount,
+                    ),
+                    viewerState = if (viewerStateAvailable) {
+                        UserSearchViewerStateDTO(followed = followed, self = self)
+                    } else {
+                        null
+                    },
                 ),
             )
             is CommunitySearchSnapshot -> SearchResultDTO(
                 type = SearchType.COMMUNITY.name,
                 score = score,
                 matchedFields = matchedFields,
-                community = com.meow.community.dto.response.CommunitySummaryDto(
+                community = CommunitySearchDTO(
                     id = id,
                     slug = slug,
                     name = name,
                     description = description,
                     coverUrl = coverUrl,
-                    status = status,
-                    followerCount = followerCount,
-                    tutorialCount = tutorialCount,
+                    stats = CommunitySearchStatsDTO(
+                        tutorialCount = tutorialCount,
+                        followerCount = followerCount,
+                    ),
                     followed = followed,
-                    createdAt = createdAt,
-                    updatedAt = updatedAt,
-                    latestTutorialPublishedAt = latestTutorialPublishedAt,
+                    createdAt = createdAt.toString(),
+                    updatedAt = updatedAt.toString(),
+                    latestTutorialPublishedAt = latestTutorialPublishedAt?.toString(),
                 ),
             )
         }

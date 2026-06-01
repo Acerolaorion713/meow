@@ -41,25 +41,25 @@ class SearchDataGatewayQueryTest {
     fun relevanceOrdersExactBeforePrefixAndContains() {
         val author = authFactory.createUserWithPassword("gateway_author", "Gateway Author", "gateway_author@test.com", "123456")
         val community = communityFactory.createCommunity("Gateway Search", "gateway-search", author.id!!)
-        val contains = seedTutorial(author.id!!, community.id!!, "Learning Kotlin Fast")
-        val prefix = seedTutorial(author.id!!, community.id!!, "Kotlin Basics")
-        val exact = seedTutorial(author.id!!, community.id!!, "Kotlin")
+        val contains = seedTutorial(author.id!!, community.id!!, "Learning GatewayKotlin Fast")
+        val prefix = seedTutorial(author.id!!, community.id!!, "GatewayKotlin Basics")
+        val exact = seedTutorial(author.id!!, community.id!!, "GatewayKotlin")
 
-        val result = dataGateway.query.search(SearchQuery("Kotlin", SearchType.TUTORIAL, SearchSort.RELEVANCE, page = 1, size = 10, viewerUserId = null))
+        val result = dataGateway.query.search(SearchQuery("GatewayKotlin", SearchType.TUTORIAL, SearchSort.RELEVANCE, page = 1, size = 10, viewerUserId = null))
 
         assertThat(result.total).isGreaterThanOrEqualTo(3)
         assertThat(result.items.map { it.id }.take(3)).containsExactly(exact, prefix, contains)
-        assertThat((result.items.first() as TutorialSearchSnapshot).matchedFields).contains("title")
+        assertThat((result.items.first() as TutorialSearchSnapshot).matchedFields).contains("TITLE")
     }
 
     @Test
     fun allSearchUsesGlobalPaginationAfterMergingTypes() {
-        val author = authFactory.createUserWithPassword("merge_author", "Merge Needle", "merge_author@test.com", "123456")
-        val community = communityFactory.createCommunity("Merge Needle", "merge-needle", author.id!!)
-        seedTutorial(author.id!!, community.id!!, "Merge Needle")
+        val author = authFactory.createUserWithPassword("merge_author", "MergeXyzz", "merge_author@test.com", "123456")
+        val community = communityFactory.createCommunity("MergeXyzz", "merge-xyzz", author.id!!)
+        seedTutorial(author.id!!, community.id!!, "MergeXyzz")
 
-        val page1 = dataGateway.query.search(SearchQuery("Needle", SearchType.ALL, SearchSort.RELEVANCE, page = 1, size = 2, viewerUserId = null))
-        val page2 = dataGateway.query.search(SearchQuery("Needle", SearchType.ALL, SearchSort.RELEVANCE, page = 2, size = 2, viewerUserId = null))
+        val page1 = dataGateway.query.search(SearchQuery("MergeXyzz", SearchType.ALL, SearchSort.RELEVANCE, page = 1, size = 2, viewerUserId = null))
+        val page2 = dataGateway.query.search(SearchQuery("MergeXyzz", SearchType.ALL, SearchSort.RELEVANCE, page = 2, size = 2, viewerUserId = null))
 
         assertThat(page1.total).isGreaterThanOrEqualTo(3)
         assertThat(page1.items).hasSize(2)

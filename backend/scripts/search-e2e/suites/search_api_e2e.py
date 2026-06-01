@@ -139,9 +139,40 @@ class SearchApiE2eRunner:
     def _assert_search(self, name: str, token: str | None, params: dict[str, str], expected_type: str, expected_id: int) -> None:
         query = urllib.parse.urlencode(params)
         response = self._request_json("GET", f"/api/search?{query}", None, token)
-        items = response["data"]["items"]
-        ok = any(item["type"] == expected_type and (item[expected_type.lower()]["id"] == expected_id) for item in items)
+        data = response["data"]
+        items = data["items"]
+        ok = "counts" not in data and any(item["type"] == expected_type and (item[expected_type.lower()]["id"] == expected_id) for item in items)
+        for item in items:
+            if item["type"] != expected_type or item[expected_type.lower()]["id"] != expected_id:
+                continue
+            ok = ok and self._matches_contract(item, token is not None)
+            break
         self._record(name, ok, f"expected {expected_type} id={expected_id}, got {items}")
+
+    def _matches_contract(self, item: dict[str, Any], authenticated: bool) -> bool:
+        matched_fields = item.get("matchedFields", [])
+        if any(field != field.upper() for field in matched_fields):
+            return False
+        if item["type"] == "TUTORIAL":
+            tutorial = item["tutorial"]
+            return (
+                set(tutorial["stats"].keys()) == {"likeCount", "commentCount", "saveCount"}
+                and ("viewerState" in tutorial)
+                and ((tutorial["viewerState"] is not None) == authenticated)
+            )
+        if item["type"] == "USER":
+            user = item["user"]
+            return (
+                set(user["stats"].keys()) == {"publishedTutorialCount", "followerCount"}
+                and "followerCount" not in user
+                and "followed" not in user
+                and "self" not in user
+                and ((user.get("viewerState") is not None) == authenticated)
+            )
+        if item["type"] == "COMMUNITY":
+            community = item["community"]
+            return set(community["stats"].keys()) == {"tutorialCount", "followerCount"} and "status" not in community
+        return False
 
     def _put_object(self, path: str, write_token: str, body: bytes, content_type: str) -> None:
         request = urllib.request.Request(f"{self.base_url}{path}", data=body, method="PUT")
