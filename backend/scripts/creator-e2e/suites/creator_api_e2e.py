@@ -92,16 +92,23 @@ class CreatorApiE2eRunner:
         not_ready = self._request("GET", f"/api/me/tutorials/{tutorial_id}/preview-workspace", token=creator["token"])
         self._expect_error(not_ready, 409, 40936, "preview before transcode should require READY video")
 
+        empty_source = self._ok("GET", f"/api/me/tutorials/{tutorial_id}/source", token=creator["token"])["data"]
+        self._assert(empty_source["content"] == "", "new draft source should return empty content")
+        self._assert(empty_source["sha256"] is None, "new draft source sha256 should be null")
+
         source = "## Step 1\n[00:00 - 00:01]\nCreate the thing.\n\n## Step 2\n[00:01 - 00:02]\nShip it."
         put_source = self._ok("PUT", f"/api/me/tutorials/{tutorial_id}/source", token=creator["token"], json_body={"content": source})["data"]
         self._assert(put_source["content"] == source, "PUT source should echo stored content")
+        self._assert(put_source["sha256"], "PUT source should return sha256")
         get_source = self._ok("GET", f"/api/me/tutorials/{tutorial_id}/source", token=creator["token"])["data"]
         self._assert(get_source["content"] == source, "GET source should return stored content")
+        self._assert(get_source["sha256"], "GET source should return sha256")
 
         validated = self._ok("POST", f"/api/me/tutorials/{tutorial_id}/source/validate", token=creator["token"], json_body={"content": source})["data"]
         self._assert(validated["valid"] is True, "valid source should pass before video READY")
         self._assert(not validated["errors"], "valid source should have no errors")
-        self._assert(any(item["code"] == "VIDEO_NOT_READY" for item in validated["warnings"]), "video not ready should be a warning during validate")
+        self._assert("hints" in validated, "source validation should expose hints")
+        self._assert(any(item["code"] == "VIDEO_NOT_READY" for item in validated["hints"]), "video not ready should be a hint during validate")
 
         malformed = self._ok(
             "POST",
@@ -124,10 +131,11 @@ class CreatorApiE2eRunner:
             "video/mp4",
         )
         transcode = self._ok("POST", f"/api/me/tutorials/{tutorial_id}/videos/{video_id}/transcode", token=creator["token"])["data"]
-        self._assert(transcode["status"] == "READY", "media-disabled transcode fallback should mark video READY")
+        self._assert(transcode["videoStatus"] == "READY", "media-disabled transcode fallback should mark video READY")
+        self._assert(transcode["pipeline"]["status"] == "SUCCEEDED", "transcode should expose nested pipeline status")
         self._assert(transcode["playbackUrl"] and transcode["posterUrl"], "transcode fallback should fill playback and poster")
         status = self._ok("GET", f"/api/me/tutorials/{tutorial_id}/videos/{video_id}/transcode-status", token=creator["token"])["data"]
-        self._assert(status["status"] == "READY" and status["mediaCompletedAt"], "transcode-status should expose READY completion")
+        self._assert(status["videoStatus"] == "READY" and status["pipeline"]["status"] == "SUCCEEDED", "transcode-status should expose READY pipeline")
 
         vtt_body = b"WEBVTT\n\n00:00.000 --> 00:01.000\nCreate the thing.\n"
         completed_vtt = self._upload_resource(
@@ -142,16 +150,37 @@ class CreatorApiE2eRunner:
             metadata={"language": "zh-CN", "format": "vtt", "label": "Chinese"},
         )
         self._assert(completed_vtt["status"] == "COMPLETED", "VTT upload session should complete")
+        rejected_srt = self._request(
+            "POST",
+            "/api/resources/upload-sessions",
+            token=creator["token"],
+            json_body={
+                "resourceType": "SUBTITLE",
+                "ownerType": "VIDEO",
+                "ownerId": video_id,
+                "purpose": "upload_subtitle",
+                "fileName": "zh-CN.srt",
+                "contentType": "application/x-subrip",
+                "sizeBytes": 10,
+                "sha256": self._sha(b"bad-subtitle"),
+                "metadata": {"language": "zh-CN", "format": "srt", "label": "Chinese"},
+            },
+        )
+        self._expect_error(rejected_srt, 400, 40002, "SRT subtitle upload should be rejected")
 
         preview = self._ok("GET", f"/api/me/tutorials/{tutorial_id}/preview-workspace", token=creator["token"])["data"]
-        self._assert(preview["author"]["id"] == creator["id"] and preview["author"]["nickname"], "preview should include author id and nickname")
-        self._assert(preview["source"]["content"] == source, "preview should include source content")
+        self._assert(preview["author"]["id"] == creator["id"] and "avatarUrl" in preview["author"], "preview should include author id and avatarUrl")
+        self._assert("content" not in preview["source"], "preview source should not include source content")
+        self._assert("?expires=" in preview["source"]["url"] and "&sign=" in preview["source"]["url"], "preview source URL should be signed")
+        self._assert(preview["viewerState"]["liked"] is False, "preview viewerState should default liked false")
+        self._assert(preview["tutorial"]["stats"]["viewCount"] == 0, "preview tutorial stats should default viewCount 0")
         self._assert(preview["video"]["playbackUrl"], "preview should include playback URL")
-        track = self._find_track(preview["tracks"], "zh-CN")
-        self._assert(track["status"] == "READY", "uploaded VTT track should be READY in preview")
-        self._assert("?expires=" in track["vttUrl"] and "&sign=" in track["vttUrl"], "private VTT preview URL should be signed")
+        track = self._find_track(preview["video"]["tracks"], "zh-CN")
+        self._assert(track["url"], "uploaded VTT track should have preview URL")
+        self._assert("?expires=" in track["url"] and "&sign=" in track["url"], "private VTT preview URL should be signed")
 
         submitted = self._ok("POST", f"/api/tutorials/{tutorial_id}/submit-review", token=creator["token"])["data"]
+        self._assert(submitted["id"] == tutorial_id, "submit-review should return id")
         self._assert(submitted["reviewStatus"] == "PENDING_REVIEW", "submit-review should move to PENDING_REVIEW")
         locked = self._request("PUT", f"/api/me/tutorials/{tutorial_id}/source", token=creator["token"], json_body={"content": "## Changed"})
         self._expect_error(locked, 409, 40920, "PUT source should be locked after submit-review")
@@ -159,6 +188,7 @@ class CreatorApiE2eRunner:
         self._assert(locked_source["content"] == source, "locked source should remain unchanged")
 
         approved = self._ok("POST", f"/api/tutorials/{tutorial_id}/review/approve", token=admin["token"])["data"]
+        self._assert(approved["id"] == tutorial_id and approved["publishedAt"], "approval should return id and publishedAt")
         self._assert(approved["videoStatus"] == "READY", "approval should keep READY video")
         detail = self._ok("GET", f"/api/me/tutorials/{tutorial_id}", token=creator["token"])["data"]
         self._assert(detail["status"] == "PUBLISHED" and detail["reviewStatus"] == "APPROVED", "detail should show published approved tutorial")
@@ -220,7 +250,12 @@ class CreatorApiE2eRunner:
         )
         self._assert(put.status_code in (200, 201, 204), f"PUT {created['url']} failed: {put.status_code} {put.text[:200]}")
         self._record("PUT upload object", method="PUT", path=created["url"], status=put.status_code, assertion=f"{purpose} object uploaded")
-        return self._ok("POST", f"/api/resources/upload-sessions/{created['uploadSessionId']}/complete", token=user["token"])["data"]
+        return self._ok(
+            "POST",
+            f"/api/resources/upload-sessions/{created['uploadSessionId']}/complete",
+            token=user["token"],
+            json_body={"sizeBytes": len(body), "sha256": self._sha(body)},
+        )["data"]
 
     def _request(
         self,

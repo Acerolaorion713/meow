@@ -38,6 +38,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
@@ -164,6 +165,10 @@ class TutorialAuthoringApiTest {
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.items[0].id").value(tutorialId))
+            .andExpect(jsonPath("$.data.items[0].community.id").value(community.id!!))
+            .andExpect(jsonPath("$.data.items[0].community.name").value(community.name))
+            .andExpect(jsonPath("$.data.items[0].community.slug").value(community.slug))
+            .andExpect(jsonPath("$.data.items[0].primaryVideo.playbackType").exists())
     }
 
     @Test
@@ -204,7 +209,9 @@ class TutorialAuthoringApiTest {
         )
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
             .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.id").value(tutorialId))
             .andExpect(jsonPath("$.data.reviewStatus").value("PENDING_REVIEW"))
+            .andExpect(jsonPath("$.data.updatedAt").exists())
         assertThat(reviewRecordsMapper.countByTutorialIdAndAction(tutorialId, "SUBMIT")).isEqualTo(1)
 
         mockMvc.perform(
@@ -223,7 +230,9 @@ class TutorialAuthoringApiTest {
                 .content("""{"reason":"needs changes"}"""),
         )
             .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.id").value(tutorialId))
             .andExpect(jsonPath("$.data.reviewStatus").value("REJECTED"))
+            .andExpect(jsonPath("$.data.rejectedReason").value("needs changes"))
     }
 
     @Test
@@ -255,6 +264,9 @@ class TutorialAuthoringApiTest {
 
         mockMvc.perform(post("/api/tutorials/$tutorialId/review/approve").header("Authorization", bearer(admin)))
             .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.id").value(tutorialId))
+            .andExpect(jsonPath("$.data.reviewStatus").value("APPROVED"))
+            .andExpect(jsonPath("$.data.publishedAt").exists())
             .andExpect(jsonPath("$.data.videoStatus").value("READY"))
     }
 
@@ -347,7 +359,10 @@ class TutorialAuthoringApiTest {
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.valid").value(false))
+            .andExpect(jsonPath("$.data.hints").exists())
             .andExpect(jsonPath("$.data.errors[0].code").value("TIMESTAMP_FORMAT_INVALID"))
+            .andExpect(jsonPath("$.data.errors[0].message").exists())
+            .andExpect(jsonPath("$.data.errors[0].stepIndex").hasJsonPath())
             .andExpect(jsonPath("$.data.errors[0].line").value(2))
             .andExpect(jsonPath("$.data.errors[0].severity").value("ERROR"))
     }
@@ -368,6 +383,7 @@ class TutorialAuthoringApiTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.valid").value(true))
             .andExpect(jsonPath("$.data.errors").isEmpty())
+            .andExpect(jsonPath("$.data.hints[0].code").value("VIDEO_NOT_READY"))
             .andExpect(jsonPath("$.data.warnings[0].code").value("VIDEO_NOT_READY"))
     }
 
@@ -403,7 +419,17 @@ class TutorialAuthoringApiTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.author.id").value(author.id!!))
             .andExpect(jsonPath("$.data.author.nickname").value(author.nickname))
-            .andExpect(jsonPath("$.data.author.avatar").value(avatarUrl))
+            .andExpect(jsonPath("$.data.author.avatarUrl").value(avatarUrl))
+            .andExpect(jsonPath("$.data.tutorial.stats.viewCount").value(0))
+            .andExpect(jsonPath("$.data.video.status").value("READY"))
+            .andExpect(jsonPath("$.data.video.tracks[1].kind").value("subtitles"))
+            .andExpect(jsonPath("$.data.video.tracks[1].srclang").value("zh-CN"))
+            .andExpect(jsonPath("$.data.video.tracks[1].url").value(org.hamcrest.Matchers.containsString("?expires=")))
+            .andExpect(jsonPath("$.data.video.tracks[1].url").value(org.hamcrest.Matchers.containsString("&sign=")))
+            .andExpect(jsonPath("$.data.source.url").value(org.hamcrest.Matchers.containsString("?expires=")))
+            .andExpect(jsonPath("$.data.source.url").value(org.hamcrest.Matchers.containsString("&sign=")))
+            .andExpect(jsonPath("$.data.source.content").doesNotExist())
+            .andExpect(jsonPath("$.data.viewerState.liked").value(false))
             .andExpect(jsonPath("$.data.tracks[0].vttUrl").value("/file/public/videos/$videoId/subtitles/en.vtt"))
             .andExpect(jsonPath("$.data.tracks[1].vttUrl").value(org.hamcrest.Matchers.containsString("?expires=")))
             .andExpect(jsonPath("$.data.tracks[1].vttUrl").value(org.hamcrest.Matchers.containsString("&sign=")))
@@ -430,10 +456,12 @@ class TutorialAuthoringApiTest {
 
         mockMvc.perform(get("/api/me/tutorials/$tutorialId/preview-workspace").header("Authorization", bearer(author)))
             .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.video.tracks[0].srclang").value("zh-CN"))
+            .andExpect(jsonPath("$.data.video.tracks[0].url").value(org.hamcrest.Matchers.containsString("?expires=")))
+            .andExpect(jsonPath("$.data.video.tracks[0].url").value(org.hamcrest.Matchers.containsString("&sign=")))
+            .andExpect(jsonPath("$.data.tracks[0].videoId").value(videoId))
+            .andExpect(jsonPath("$.data.tracks[0].isDefault").value(false))
             .andExpect(jsonPath("$.data.tracks[0].status").value("READY"))
-            .andExpect(jsonPath("$.data.tracks[0].rawUrl").value("/file/private/videos/$videoId/raw/subtitles/zh-CN.vtt"))
-            .andExpect(jsonPath("$.data.tracks[0].vttUrl").value(org.hamcrest.Matchers.containsString("?expires=")))
-            .andExpect(jsonPath("$.data.tracks[0].vttUrl").value(org.hamcrest.Matchers.containsString("&sign=")))
     }
 
     @Test
@@ -613,10 +641,10 @@ class TutorialAuthoringApiTest {
 
     private fun subtitlePayload(
         videoId: Long,
-        fileName: String = "zh.srt",
-        contentType: String = "text/plain",
+        fileName: String = "zh.vtt",
+        contentType: String = "text/vtt",
         language: String = "zh",
-        format: String = "srt",
+        format: String = "vtt",
     ): String =
         """
         {
