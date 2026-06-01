@@ -40,6 +40,7 @@ import com.meow.gateway.transaction.createTutorialAssetUploadSession
 import com.meow.gateway.transaction.deleteResource
 import com.meow.gateway.transaction.updateUserAvatar
 import com.meow.resource.dto.CreateUploadSessionRequest
+import com.meow.resource.dto.CompleteUploadSessionRequest
 import com.meow.resource.dto.ResourceAccessUrlResponse
 import com.meow.resource.dto.ResourceMetadataResponse
 import com.meow.resource.dto.StorageObjectHead
@@ -104,7 +105,9 @@ class ResourceService(
                 val language = metadata["language"]?.takeIf { LANGUAGE_REGEX.matches(it) }
                     ?: throw BusinessException(ApiErrorCodes.PARAM_INVALID, "metadata.language is invalid")
                 val format = (metadata["format"] ?: ext).lowercase()
-                requireParam(format in setOf("srt", "vtt"))
+                requireParam(format == "vtt")
+                requireParam(ext == "vtt")
+                request.contentType?.let { requireParam(it in VTT_CONTENT_TYPES) }
                 val uploadUrl = "/file/private/videos/${request.ownerId}/raw/subtitles/$language.$format"
                 dataGateway.transaction.createSubtitleUploadSession(
                     CreateSubtitleUploadSessionCommand(
@@ -241,11 +244,15 @@ class ResourceService(
     fun getUploadSession(uploadSessionId: String): UploadSessionResponse =
         requireOwnedSession(uploadSessionId).toResponse()
 
-    fun completeUploadSession(uploadSessionId: String): UploadSessionResponse {
+    fun completeUploadSession(uploadSessionId: String, request: CompleteUploadSessionRequest? = null): UploadSessionResponse {
         val session = requireOwnedSession(uploadSessionId)
         if (session.status != "CREATED") throw BusinessException(ApiErrorCodes.UPLOAD_SESSION_INVALID, "upload session is not completable")
         if (session.expiresAt.isBefore(OffsetDateTime.now())) throw BusinessException(ApiErrorCodes.UPLOAD_SESSION_EXPIRED, "upload session expired")
         val head = storageHeadClient.head(session.url) ?: throw BusinessException(ApiErrorCodes.UPLOAD_VERIFY_FAILED, "uploaded object not found")
+        request?.sizeBytes?.let { if (it != head.sizeBytes) throw BusinessException(ApiErrorCodes.PARAM_INVALID, "sizeBytes does not match uploaded object") }
+        request?.sha256?.let { expected ->
+            if (!head.sha256.equals(expected, ignoreCase = true)) throw BusinessException(ApiErrorCodes.PARAM_INVALID, "sha256 does not match uploaded object")
+        }
         verifyHead(session, head)
         when (val result = dataGateway.transaction.completeUploadSession(
             CompleteUploadSessionCommand(
@@ -433,6 +440,7 @@ class ResourceService(
         val LANGUAGE_REGEX = Regex("[a-zA-Z0-9_-]+")
         val EXT_REGEX = Regex("[a-z0-9]{1,12}")
         val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp", "gif")
+        val VTT_CONTENT_TYPES = setOf("text/vtt", "text/x-vtt")
         val SOURCE_CONTENT_TYPES = setOf("text/markdown", "text/plain", "application/octet-stream", "application/x-meow")
     }
 }

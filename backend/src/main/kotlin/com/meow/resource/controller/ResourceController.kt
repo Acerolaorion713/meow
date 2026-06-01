@@ -1,6 +1,7 @@
 package com.meow.resource.controller
 
 import com.meow.common.api.ApiResponse
+import com.meow.resource.dto.CompleteUploadSessionRequest
 import com.meow.resource.dto.CreateUploadSessionRequest
 import com.meow.resource.dto.ResourceAccessUrlResponse
 import com.meow.resource.dto.ResourceMetadataResponse
@@ -43,8 +44,11 @@ class ResourceController(
         ApiResponse.success(resourceService.getUploadSession(uploadSessionId))
 
     @PostMapping("/upload-sessions/{uploadSessionId}/complete")
-    fun completeUploadSession(@PathVariable uploadSessionId: String): ApiResponse<UploadSessionResponse> =
-        ApiResponse.success(resourceService.completeUploadSession(uploadSessionId))
+    fun completeUploadSession(
+        @PathVariable uploadSessionId: String,
+        @Valid @RequestBody(required = false) request: CompleteUploadSessionRequest?,
+    ): ApiResponse<UploadSessionResponse> =
+        ApiResponse.success(resourceService.completeUploadSession(uploadSessionId, request))
 
     @PostMapping("/upload-sessions/{uploadSessionId}/cancel")
     fun cancelUploadSession(@PathVariable uploadSessionId: String): ApiResponse<UploadSessionResponse> =

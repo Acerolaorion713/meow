@@ -271,22 +271,15 @@ class ResourceServiceTest {
     }
 
     @Test
-    fun createAndCompleteSubtitleUploadShouldOnlyUploadRawSubtitle() {
+    fun createSrtSubtitleUploadShouldBeRejected() {
         val ids = seedTutorialWithUploadedVideo()
         login(ids.userId)
-        val session = resourceService.createUploadSession(
-            subtitleRequest(ids.videoId, "zh")
-        )
-        `when`(storageHeadClient.head(session.uploadUrl)).thenReturn(StorageObjectHead(50, "def", "application/x-subrip"))
 
-        resourceService.completeUploadSession(session.uploadSessionId)
+        val error = assertThrows<BusinessException> {
+            resourceService.createUploadSession(srtSubtitleRequest(ids.videoId, "zh"))
+        }
 
-        val track = videoTracksMapper.listByVideoId(ids.videoId).single()
-        assertThat(session.uploadUrl).isEqualTo("/file/private/videos/${ids.videoId}/raw/subtitles/zh.srt")
-        assertThat(track.kind).isEqualTo("SUBTITLE")
-        assertThat(track.status).isEqualTo("UPLOADED")
-        assertThat(track.rawUrl).isEqualTo(session.uploadUrl)
-        assertThat(track.vttUrl).isNull()
+        assertThat(error.code).isEqualTo(ApiErrorCodes.PARAM_INVALID)
     }
 
     @Test
@@ -404,6 +397,18 @@ class ResourceServiceTest {
     )
 
     private fun subtitleRequest(videoId: Long, language: String) = CreateUploadSessionRequest(
+        resourceType = "SUBTITLE",
+        ownerType = "VIDEO",
+        ownerId = videoId,
+        purpose = "upload_subtitle",
+        fileName = "$language.vtt",
+        contentType = "text/vtt",
+        sizeBytes = 50,
+        sha256 = "def",
+        metadata = mapOf("language" to language, "format" to "vtt", "label" to language),
+    )
+
+    private fun srtSubtitleRequest(videoId: Long, language: String) = CreateUploadSessionRequest(
         resourceType = "SUBTITLE",
         ownerType = "VIDEO",
         ownerId = videoId,
