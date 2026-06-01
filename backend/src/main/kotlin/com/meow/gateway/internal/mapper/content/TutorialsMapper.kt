@@ -19,6 +19,20 @@ data class CommunityLatestPublishedAtRow(
     val latestPublishedAt: OffsetDateTime,
 )
 
+data class SearchTutorialRow(
+    val tutorialId: Long,
+    val title: String,
+    val summary: String?,
+    val coverUrl: String?,
+    val publishedAt: OffsetDateTime?,
+    val createdAt: OffsetDateTime?,
+    val authorUserId: Long,
+    val communityId: Long,
+    val communitySlug: String,
+    val communityName: String,
+    val durationMs: Long?,
+)
+
 @Mapper
 interface TutorialsMapper {
     @Select("SELECT id, community_id, author_user_id, title, summary, cover_url, cover_updated_at, source_url, source_updated_at, public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at, status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at FROM tutorials WHERE id = #{id} LIMIT 1")
@@ -335,4 +349,88 @@ interface TutorialsMapper {
         """
     )
     fun countPublishedApprovedByCommunityId(communityId: Long): Long
+
+    @Select(
+        """
+        <script>
+        SELECT
+          t.id AS tutorialId,
+          t.title AS title,
+          t.summary AS summary,
+          t.cover_url AS coverUrl,
+          t.published_at AS publishedAt,
+          t.created_at AS createdAt,
+          t.author_user_id AS authorUserId,
+          c.id AS communityId,
+          c.slug AS communitySlug,
+          c.name AS communityName,
+          v.duration_ms AS durationMs
+        FROM tutorials t
+        INNER JOIN communities c ON c.id = t.community_id
+        INNER JOIN videos v ON v.id = t.primary_video_id
+          AND v.tutorial_id = t.id
+          AND v.role = 'PRIMARY'
+          AND v.status = 'READY'
+          AND v.deleted_at IS NULL
+        WHERE t.status = 'PUBLISHED'
+          AND t.review_status = 'APPROVED'
+          AND t.deleted_at IS NULL
+          AND c.status = 'ACTIVE'
+          AND c.deleted_at IS NULL
+          AND (
+            LOWER(t.title) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+            OR LOWER(COALESCE(t.summary, '')) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+            OR LOWER(c.name) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+            <if test="authorUserIds != null and authorUserIds.size() > 0">
+              OR t.author_user_id IN
+              <foreach item="authorUserId" collection="authorUserIds" open="(" separator="," close=")">
+                #{authorUserId}
+              </foreach>
+            </if>
+          )
+        ORDER BY t.published_at DESC, t.id DESC
+        LIMIT #{limit}
+        </script>
+        """
+    )
+    fun searchPublishedTutorialCandidates(
+        @Param("keyword") keyword: String,
+        @Param("authorUserIds") authorUserIds: List<Long>,
+        @Param("limit") limit: Int,
+    ): List<SearchTutorialRow>
+
+    @Select(
+        """
+        <script>
+        SELECT COUNT(1)
+        FROM tutorials t
+        INNER JOIN communities c ON c.id = t.community_id
+        INNER JOIN videos v ON v.id = t.primary_video_id
+          AND v.tutorial_id = t.id
+          AND v.role = 'PRIMARY'
+          AND v.status = 'READY'
+          AND v.deleted_at IS NULL
+        WHERE t.status = 'PUBLISHED'
+          AND t.review_status = 'APPROVED'
+          AND t.deleted_at IS NULL
+          AND c.status = 'ACTIVE'
+          AND c.deleted_at IS NULL
+          AND (
+            LOWER(t.title) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+            OR LOWER(COALESCE(t.summary, '')) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+            OR LOWER(c.name) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+            <if test="authorUserIds != null and authorUserIds.size() > 0">
+              OR t.author_user_id IN
+              <foreach item="authorUserId" collection="authorUserIds" open="(" separator="," close=")">
+                #{authorUserId}
+              </foreach>
+            </if>
+          )
+        </script>
+        """
+    )
+    fun countPublishedTutorialMatches(
+        @Param("keyword") keyword: String,
+        @Param("authorUserIds") authorUserIds: List<Long>,
+    ): Long
 }

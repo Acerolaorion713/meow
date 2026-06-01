@@ -6,6 +6,18 @@ import org.apache.ibatis.annotations.Mapper
 import org.apache.ibatis.annotations.Options
 import org.apache.ibatis.annotations.Param
 import org.apache.ibatis.annotations.Select
+import java.time.OffsetDateTime
+
+data class SearchCommunityRow(
+    val id: Long,
+    val slug: String,
+    val name: String,
+    val description: String?,
+    val coverUrl: String?,
+    val status: String,
+    val createdAt: OffsetDateTime,
+    val updatedAt: OffsetDateTime,
+)
 
 @Mapper
 interface CommunitiesMapper {
@@ -61,4 +73,36 @@ interface CommunitiesMapper {
     @Insert("INSERT INTO communities (name, slug, description, cover_url, status, created_by) VALUES (#{name}, #{slug}, #{description}, #{coverUrl}, #{status}, #{createdBy})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     fun insert(entity: Communities): Int
+
+    @Select(
+        """
+        SELECT id, slug, name, description, cover_url AS coverUrl, status, created_at AS createdAt, updated_at AS updatedAt
+        FROM communities
+        WHERE status = 'ACTIVE'
+          AND deleted_at IS NULL
+          AND (
+            LOWER(name) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+            OR LOWER(slug) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+            OR LOWER(COALESCE(description, '')) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+          )
+        ORDER BY created_at DESC, id DESC
+        LIMIT #{limit}
+        """
+    )
+    fun searchActiveCommunities(@Param("keyword") keyword: String, @Param("limit") limit: Int): List<SearchCommunityRow>
+
+    @Select(
+        """
+        SELECT COUNT(1)
+        FROM communities
+        WHERE status = 'ACTIVE'
+          AND deleted_at IS NULL
+          AND (
+            LOWER(name) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+            OR LOWER(slug) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+            OR LOWER(COALESCE(description, '')) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+          )
+        """
+    )
+    fun countActiveCommunityMatches(keyword: String): Long
 }
