@@ -43,6 +43,16 @@ data class DeleteTutorialDraftCommand(
     val actorIsAdmin: Boolean,
 )
 
+data class UpsertTutorialSourceCommand(
+    val tutorialId: Long,
+    val actorUserId: Long,
+    val actorIsAdmin: Boolean,
+    val sourceUrl: String,
+    val contentType: String,
+    val sizeBytes: Long,
+    val sha256: String?,
+)
+
 data class TutorialDraftMutationSnapshot(
     val tutorialId: Long,
     val primaryVideoId: Long?,
@@ -77,3 +87,6 @@ fun DataTransaction.rejectTutorialReview(command: RejectTutorialReviewCommand): 
 
 fun DataTransaction.deleteTutorialDraft(command: DeleteTutorialDraftCommand): TutorialDraftMutationResult =
     tutorialAuthoringTxExecutor.deleteTutorialDraft(command)
+
+fun DataTransaction.upsertTutorialSource(command: UpsertTutorialSourceCommand): TutorialDraftMutationResult =
+    tutorialAuthoringTxExecutor.upsertTutorialSource(command)

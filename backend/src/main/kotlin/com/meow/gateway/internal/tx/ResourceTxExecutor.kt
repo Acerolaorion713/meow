@@ -56,18 +56,23 @@ class ResourceTxExecutor(
         if (!tutorial.isAuthoringEditable()) {
             return@inTransaction CreateUploadSessionResult.StatusInvalid
         }
-        val video = tutorial.primaryVideoId?.let { videosMapper.findById(it) }
-            ?: videosMapper.findPrimaryByTutorialId(command.tutorialId)
-            ?: Videos(
-                tutorialId = command.tutorialId,
-                role = "PRIMARY",
-                sortOrder = 0,
-                playbackType = "HLS",
-                status = "CREATED",
-            ).also {
-                videosMapper.insert(it)
-                tutorialsMapper.updatePrimaryVideo(command.tutorialId, requireNotNull(it.id))
-            }
+        val video = if (command.videoId != null) {
+            videosMapper.findById(command.videoId)?.takeIf { it.tutorialId == command.tutorialId }
+                ?: return@inTransaction CreateUploadSessionResult.VideoNotFound
+        } else {
+            tutorial.primaryVideoId?.let { videosMapper.findById(it) }
+                ?: videosMapper.findPrimaryByTutorialId(command.tutorialId)
+                ?: Videos(
+                    tutorialId = command.tutorialId,
+                    role = "PRIMARY",
+                    sortOrder = 0,
+                    playbackType = "HLS",
+                    status = "CREATED",
+                ).also {
+                    videosMapper.insert(it)
+                    tutorialsMapper.updatePrimaryVideo(command.tutorialId, requireNotNull(it.id))
+                }
+        }
         if (tutorial.primaryVideoId == null && video.id != null) {
             tutorialsMapper.updatePrimaryVideo(command.tutorialId, requireNotNull(video.id))
         }
@@ -341,7 +346,7 @@ class ResourceTxExecutor(
             ?: return@inTransaction ApproveTutorialReviewResult.PrimaryVideoNotFound
         val video = videosMapper.findById(videoId)
             ?: return@inTransaction ApproveTutorialReviewResult.PrimaryVideoNotFound
-        if (video.status != "UPLOADED") {
+        if (video.status != "READY") {
             return@inTransaction ApproveTutorialReviewResult.InvalidVideoState
         }
         val record = TutorialReviewRecords(

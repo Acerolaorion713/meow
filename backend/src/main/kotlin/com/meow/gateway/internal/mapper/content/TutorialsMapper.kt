@@ -46,6 +46,7 @@ interface TutorialsMapper {
         ORDER BY
           <choose>
             <when test="sort == 'CREATED_DESC'">created_at DESC, id DESC</when>
+            <when test="sort == 'PUBLISHED_DESC'">published_at DESC NULLS LAST, id DESC</when>
             <otherwise>updated_at DESC, id DESC</otherwise>
           </choose>
         LIMIT #{limit} OFFSET #{offset}
@@ -98,7 +99,7 @@ interface TutorialsMapper {
     @Update("UPDATE tutorials SET primary_video_id = #{videoId}, primary_video_updated_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = #{tutorialId}")
     fun updatePrimaryVideo(@Param("tutorialId") tutorialId: Long, @Param("videoId") videoId: Long): Int
 
-    @Update("UPDATE tutorials SET review_status = 'APPROVED', reviewed_by = #{actorUserId}, reviewed_at = CURRENT_TIMESTAMP, rejected_reason = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = #{tutorialId}")
+    @Update("UPDATE tutorials SET review_status = 'APPROVED', status = 'PUBLISHED', published_at = COALESCE(published_at, CURRENT_TIMESTAMP), reviewed_by = #{actorUserId}, reviewed_at = CURRENT_TIMESTAMP, rejected_reason = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = #{tutorialId}")
     fun approveReview(@Param("tutorialId") tutorialId: Long, @Param("actorUserId") actorUserId: Long): Int
 
     @Update(

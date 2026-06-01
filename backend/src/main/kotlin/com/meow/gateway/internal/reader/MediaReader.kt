@@ -7,6 +7,7 @@ import com.meow.gateway.internal.mapper.content.MediaPipelinesMapper
 import com.meow.gateway.internal.mapper.content.VideoTracksMapper
 import com.meow.gateway.internal.mapper.content.VideosMapper
 import com.meow.gateway.query.FindMediaPipelineQuery
+import com.meow.gateway.query.FindLatestMediaPipelineByVideoQuery
 import com.meow.gateway.query.FindMediaVideoQuery
 import com.meow.gateway.query.ListActiveMediaPipelinesQuery
 import com.meow.gateway.query.ListMediaTracksQuery
@@ -29,6 +30,9 @@ class MediaReader(
 
     fun findMediaPipeline(query: FindMediaPipelineQuery): MediaPipelineSnapshot? =
         mediaPipelinesMapper.findByPipelineId(query.pipelineId)?.toSnapshot()
+
+    fun findLatestMediaPipelineByVideo(query: FindLatestMediaPipelineByVideoQuery): MediaPipelineSnapshot? =
+        mediaPipelinesMapper.findLatestByVideoId(query.videoId)?.toSnapshot()
 
     fun listActiveMediaPipelines(query: ListActiveMediaPipelinesQuery): List<MediaPipelineSnapshot> {
         val limit = query.limit.coerceIn(1, 200)

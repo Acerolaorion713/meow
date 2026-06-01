@@ -70,12 +70,21 @@ class ResourceService(
         val tokenExpiresAt = now.plusMinutes(15)
         val result = when (request.purpose) {
             PURPOSE_SOURCE_VIDEO -> {
-                requireParam(request.resourceType == "VIDEO" && request.ownerType == "TUTORIAL")
-                requireTutorialUploadAccess(request.ownerId, userId, isAdmin)
+                requireParam(request.resourceType == "VIDEO" && request.ownerType in setOf("TUTORIAL", "VIDEO"))
+                val (tutorialId, videoId) = if (request.ownerType == "VIDEO") {
+                    val video = dataGateway.query.findVideoForUpload(FindUploadVideoQuery(request.ownerId))
+                        ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
+                    requireTutorialUploadAccess(video.tutorialId, userId, isAdmin)
+                    video.tutorialId to request.ownerId
+                } else {
+                    requireTutorialUploadAccess(request.ownerId, userId, isAdmin)
+                    request.ownerId to null
+                }
                 dataGateway.transaction.createSourceVideoUploadSession(
                     CreateSourceVideoUploadSessionCommand(
                         uploadSessionId = uploadSessionId,
-                        tutorialId = request.ownerId,
+                        tutorialId = tutorialId,
+                        videoId = videoId,
                         userId = userId,
                         fileName = request.fileName,
                         contentType = request.contentType,
