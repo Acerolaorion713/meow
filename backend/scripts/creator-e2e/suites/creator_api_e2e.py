@@ -78,6 +78,14 @@ class CreatorApiE2eRunner:
         )["data"]
         community_id = int(community["id"])
 
+        missing_summary = self._request(
+            "POST",
+            "/api/tutorials",
+            token=creator["token"],
+            json_body={"communityId": community_id, "title": f"Creator Tutorial {unique}"},
+        )
+        self._expect_error(missing_summary, 400, 40002, "create tutorial without summary should be rejected")
+
         created = self._ok(
             "POST",
             "/api/tutorials",
@@ -96,7 +104,20 @@ class CreatorApiE2eRunner:
         self._assert(empty_source["content"] == "", "new draft source should return empty content")
         self._assert(empty_source["sha256"] is None, "new draft source sha256 should be null")
 
-        source = "## Step 1\n[00:00 - 00:01]\nCreate the thing.\n\n## Step 2\n[00:01 - 00:02]\nShip it."
+        source = (
+            "---\n"
+            "00:00:00.000 - 00:00:01.000\n"
+            ">- Create the thing <-\n"
+            "---\n"
+            "## Step 1\n"
+            "Create the thing.\n\n"
+            "---\n"
+            "00:00:01.000 - 00:00:02.000\n"
+            ">- Ship it <-\n"
+            "---\n"
+            "## Step 2\n"
+            "Ship it."
+        )
         put_source = self._ok("PUT", f"/api/me/tutorials/{tutorial_id}/source", token=creator["token"], json_body={"content": source})["data"]
         self._assert(put_source["content"] == source, "PUT source should echo stored content")
         self._assert(put_source["sha256"], "PUT source should return sha256")
@@ -109,15 +130,25 @@ class CreatorApiE2eRunner:
         self._assert(not validated["errors"], "valid source should have no errors")
         self._assert("hints" in validated, "source validation should expose hints")
         self._assert(any(item["code"] == "VIDEO_NOT_READY" for item in validated["hints"]), "video not ready should be a hint during validate")
+        self._assert(any(item["code"] == "COVER_NOT_UPLOADED" for item in validated["hints"]), "missing cover should be a hint during validate")
+        self._assert(any(item["code"] == "SUBTITLE_NOT_UPLOADED" for item in validated["hints"]), "missing subtitle should be a hint during validate")
 
         malformed = self._ok(
             "POST",
             f"/api/me/tutorials/{tutorial_id}/source/validate",
             token=creator["token"],
-            json_body={"content": "## Step 1\n[00:00-]\nBad cue"},
+            json_body={"content": "---\n00:xx:00 - 00:00:20\n>- bad <-\n---\n## Step 1"},
         )["data"]
         self._assert(malformed["valid"] is False, "malformed timestamp should fail validation")
         self._assert(any(error["code"] == "TIMESTAMP_FORMAT_INVALID" for error in malformed["errors"]), "malformed timestamp code should be returned")
+
+        empty_brief = self._ok(
+            "POST",
+            f"/api/me/tutorials/{tutorial_id}/source/validate",
+            token=creator["token"],
+            json_body={"content": "---\n00:00:00.000 - 00:00:01.000\n---\n## Step 1"},
+        )["data"]
+        self._assert(any(item["code"] == "STEP_BRIEF_EMPTY" for item in empty_brief["hints"]), "empty metadata brief should be a hint")
 
         video_body = b"creator e2e video bytes"
         self._upload_resource(
@@ -175,6 +206,7 @@ class CreatorApiE2eRunner:
         self._assert(preview["viewerState"]["liked"] is False, "preview viewerState should default liked false")
         self._assert(preview["tutorial"]["stats"]["viewCount"] == 0, "preview tutorial stats should default viewCount 0")
         self._assert(preview["video"]["playbackUrl"], "preview should include playback URL")
+        self._assert(preview["video"]["durationMs"], "preview should include durationMs")
         track = self._find_track(preview["video"]["tracks"], "zh-CN")
         self._assert(track["url"], "uploaded VTT track should have preview URL")
         self._assert("?expires=" in track["url"] and "&sign=" in track["url"], "private VTT preview URL should be signed")
