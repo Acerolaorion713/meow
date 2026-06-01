@@ -199,8 +199,18 @@ class CommunityApiE2eRunner:
         )["data"]
         tutorial_id = int(created["id"])
         video_id = int(created["primaryVideo"]["id"])
-        self._upload_resource(admin, "TUTORIAL_SOURCE", "TUTORIAL", tutorial_id, "upload_tutorial_source", "tutorial.md", b"# community e2e\n", "text/markdown")
+        self._upload_resource(
+            admin,
+            "TUTORIAL_SOURCE",
+            "TUTORIAL",
+            tutorial_id,
+            "upload_tutorial_source",
+            "tutorial.md",
+            b"## Step 1\n[00:00 - 00:01]\ncommunity e2e\n",
+            "text/markdown",
+        )
         self._upload_resource(admin, "VIDEO", "TUTORIAL", tutorial_id, "upload_source_video", "source.mp4", b"video", "video/mp4")
+        self._ok("POST", f"/api/me/tutorials/{tutorial_id}/videos/{video_id}/transcode", token=admin["token"])
         self._ok("POST", f"/api/tutorials/{tutorial_id}/submit-review", token=admin["token"])
         approve = self._request("POST", f"/api/tutorials/{tutorial_id}/review/approve", token=admin["token"])
         if 200 <= approve.status_code < 300:

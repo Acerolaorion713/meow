@@ -43,7 +43,7 @@ Preview returns tutorial detail, author profile (`id`, `nickname`, `avatar`), RE
 
 The backend prechecks author/admin permission and editable status before writing any storage object. It then writes the canonical object through `StorageObjectClient`, upserts a READY `TUTORIAL_SOURCE` resource, and updates `tutorials.source_url`. The transaction keeps the same permission/status checks as a concurrency guard. Failed precheck requests must not create or replace `/file/private/tutorials/{tutorialId}/source/tutorial.md`. The endpoint does not write `public_source_url`.
 
-Validation MVP checks non-empty content, at least one step heading, timestamp range syntax, `end > start`, and duration bounds when video duration exists. Missing optional media can be warnings.
+Validation MVP checks non-empty content, at least one step heading, timestamp range syntax, `end > start`, and duration bounds when video duration exists. Lines that start with timestamp-like brackets but do not match `[mm:ss - mm:ss]` or `[hh:mm:ss - hh:mm:ss]` return `TIMESTAMP_FORMAT_INVALID`. Markdown links such as `[OpenAI](https://openai.com)` are ignored by timestamp validation. Missing optional media can be warnings; `source/validate` warns when the primary video is not READY, while `submit-review` enforces READY as an error.
 
 ## Upload Compatibility
 
@@ -57,7 +57,12 @@ Legacy compatible upload:
 
 Both paths store the final resource owner as `VIDEO` and write `/file/private/videos/{videoId}/raw/source.{ext}`. Complete marks the video `UPLOADED`.
 
-Subtitle upload complete currently marks subtitle tracks `UPLOADED`. Uploaded VTT files are not promoted directly to `READY` in this flow yet; they become previewable after the media/subtitle pipeline writes `vtt_url` and marks the track `READY`.
+Subtitle upload complete behavior depends on the submitted format:
+
+- Non-VTT subtitle uploads, such as SRT, mark subtitle tracks `UPLOADED` and set `raw_url/raw_uploaded_at`.
+- VTT uploads (`format=vtt`, `.vtt`, or `text/vtt`) mark subtitle tracks `READY`, set `raw_url/raw_uploaded_at`, and use the same private URL as `vtt_url/vtt_updated_at`.
+
+READY VTT uploads are immediately previewable. Private VTT URLs are signed in `preview-workspace`.
 
 ## Transcode
 
@@ -101,4 +106,22 @@ Useful JVM commands:
 
 Creator E2E should follow the same flow: create draft, PUT source, upload raw video with `ownerType=VIDEO`, transcode, wait READY, preview, submit, approve, then verify home/workspace.
 
-Remaining item: dedicated Creator black-box E2E scripts have not been added yet.
+Dedicated Creator black-box E2E:
+
+```bash
+python3 backend/scripts/creator-e2e/run_e2e.py \
+  --pg-host localhost \
+  --pg-port 5432 \
+  --pg-user postgres \
+  --pg-password funare \
+  --start-db \
+  --start-backend
+```
+
+The runner writes `backend/target/creator-e2e-reports/creator-api-e2e-report.json`. It covers draft creation, pre-READY preview rejection, PUT/GET source, valid and malformed source validation, raw video upload, media-disabled transcode fallback to READY, direct VTT upload READY, signed preview VTT, submit-review lock, admin approval, home list, and public workspace.
+
+Local verification on 2026-06-01:
+
+- `python3 backend/scripts/creator-e2e/run_e2e.py --pg-host localhost --pg-port 5432 --pg-user postgres --pg-password funare --start-db --start-backend --verbose`: passed, 27 steps, 0 failed.
+- `python3 backend/scripts/p0-e2e/run_e2e.py --pg-host localhost --pg-port 5432 --pg-user postgres --pg-password funare --start-db --start-backend`: passed.
+- `python3 backend/scripts/community-e2e/run_e2e.py --pg-host localhost --pg-port 5432 --pg-user postgres --pg-password funare --start-db --start-backend`: passed.

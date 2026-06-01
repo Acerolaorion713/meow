@@ -100,6 +100,40 @@ class ResourceServiceTest {
     }
 
     @Test
+    fun createAndCompleteSourceVideoUploadShouldAcceptPrimaryVideoOwner() {
+        val ids = seedTutorialWithUploadedVideo()
+        login(ids.userId)
+
+        val session = resourceService.createUploadSession(
+            CreateUploadSessionRequest(
+                resourceType = "VIDEO",
+                ownerType = "VIDEO",
+                ownerId = ids.videoId,
+                purpose = "upload_source_video",
+                fileName = "source.mp4",
+                contentType = "video/mp4",
+                sizeBytes = 100,
+                sha256 = "abc",
+            )
+        )
+        `when`(storageHeadClient.head(session.uploadUrl)).thenReturn(StorageObjectHead(100, "abc", "video/mp4"))
+
+        val completed = resourceService.completeUploadSession(session.uploadSessionId)
+
+        val video = videosMapper.findById(ids.videoId)
+        val resource = resourcesMapper.findByUrl(session.uploadUrl)
+        assertThat(session.ownerType).isEqualTo("VIDEO")
+        assertThat(session.ownerId).isEqualTo(ids.videoId)
+        assertThat(session.uploadUrl).isEqualTo("/file/private/videos/${ids.videoId}/raw/source.mp4")
+        assertThat(completed.status).isEqualTo("COMPLETED")
+        assertThat(resource?.ownerType).isEqualTo("VIDEO")
+        assertThat(resource?.ownerId).isEqualTo(ids.videoId)
+        assertThat(resource?.status).isEqualTo("READY")
+        assertThat(video?.status).isEqualTo("UPLOADED")
+        assertThat(video?.sourceUrl).isEqualTo(session.uploadUrl)
+    }
+
+    @Test
     fun authorAndAdminCanCreateSourceVideoUploadSessionButOtherUserCannot() {
         val ids = seedTutorial()
 

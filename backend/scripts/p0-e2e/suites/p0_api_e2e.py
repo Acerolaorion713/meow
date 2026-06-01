@@ -57,11 +57,13 @@ class P0ApiE2eRunner:
         tutorial_id, video_id = self._create_draft(author, community_id, unique)
 
         avatar = self._upload_resource(author, "AVATAR", "USER", author["id"], "upload_avatar", "avatar.png", b"avatar", "image/png")
-        source = self._upload_resource(author, "TUTORIAL_SOURCE", "TUTORIAL", tutorial_id, "upload_tutorial_source", "tutorial.md", b"# p0 api e2e\n", "text/markdown")
+        source_body = b"## Step 1\n[00:00 - 00:01]\np0 api e2e\n"
+        source = self._upload_resource(author, "TUTORIAL_SOURCE", "TUTORIAL", tutorial_id, "upload_tutorial_source", "tutorial.md", source_body, "text/markdown")
         cover = self._upload_resource(author, "IMAGE", "TUTORIAL", tutorial_id, "upload_cover", "cover.png", b"cover", "image/png")
         video_upload = self._upload_resource(author, "VIDEO", "TUTORIAL", tutorial_id, "upload_source_video", "source.mp4", b"video", "video/mp4")
         self._assert(video_upload["ownerType"] == "VIDEO", "upload_source_video should bind to primary VIDEO owner")
         self._assert(video_upload["ownerId"] == video_id, "upload_source_video ownerId should equal primary video id")
+        self._seed_ready_video_outputs(video_id, author["id"])
         self._ok("POST", f"/api/tutorials/{tutorial_id}/submit-review", token=author["token"])
         approve = self._request("POST", f"/api/tutorials/{tutorial_id}/review/approve", token=admin["token"])
         if 200 <= approve.status_code < 300:
@@ -77,8 +79,6 @@ class P0ApiE2eRunner:
                     published_at = CURRENT_TIMESTAMP
                 WHERE id = {tutorial_id};
             """)
-        self._seed_ready_video_outputs(video_id, author["id"])
-
         self._ok("GET", "/api/tutorials", token=None, params={"keyword": unique, "sort": "RECOMMENDED", "page": 1, "size": 20})
         workspace = self._ok("GET", f"/api/tutorials/{tutorial_id}/workspace", token=viewer["token"])
         workspace_source_url = workspace["data"]["source"]["url"]
@@ -86,7 +86,7 @@ class P0ApiE2eRunner:
         self._assert(workspace_source_url.startswith(source["url"] + "?"), "workspace source url should be signed from private source")
         self._assert("expires=" in workspace_source_url and "sign=" in workspace_source_url, "workspace private source url should include signature query")
         source_get = self.session.get(self.base_url + workspace_source_url, timeout=30)
-        self._assert(source_get.status_code == 200 and source_get.text == "# p0 api e2e\n", f"GET workspace source failed: {source_get.status_code} {source_get.text[:200]}")
+        self._assert(source_get.status_code == 200 and source_get.content == source_body, f"GET workspace source failed: {source_get.status_code} {source_get.text[:200]}")
         self._record("GET workspace source", status=source_get.status_code, url=workspace_source_url)
 
         self._ok("PATCH", f"/api/tutorials/{tutorial_id}/progress", token=viewer["token"], json_body={"lastPositionMs": 12345, "progressPercent": 0.5, "currentStepIndex": 2})
@@ -117,7 +117,7 @@ class P0ApiE2eRunner:
         self._record("GET resource access-url", status=cover_get.status_code, url=cover_access["url"])
         source_access = self._ok("POST", f"/api/resources/{source['resourceId']}/access-url", token=author["token"])["data"]
         source_access_get = self.session.get(self.base_url + source_access["url"], timeout=30)
-        self._assert(source_access_get.status_code == 200 and source_access_get.text == "# p0 api e2e\n", f"GET private source access-url failed: {source_access_get.status_code} {source_access_get.text[:200]}")
+        self._assert(source_access_get.status_code == 200 and source_access_get.content == source_body, f"GET private source access-url failed: {source_access_get.status_code} {source_access_get.text[:200]}")
         self._record("GET private source access-url", status=source_access_get.status_code, url=source_access["url"])
         self._ok("GET", f"/api/resources/{avatar['resourceId']}", token=None)
         self._ok("DELETE", f"/api/resources/{avatar['resourceId']}", token=author["token"])
