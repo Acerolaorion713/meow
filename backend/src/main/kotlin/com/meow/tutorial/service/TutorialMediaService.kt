@@ -8,6 +8,8 @@ import com.meow.gateway.query.CountTutorialEngagementQuery
 import com.meow.gateway.query.CountUserFollowersQuery
 import com.meow.gateway.query.FindResourceByUrlQuery
 import com.meow.gateway.query.FindResourcesByUrlsQuery
+import com.meow.gateway.query.FindAuthoringTutorialDetailQuery
+import com.meow.gateway.query.FindAuthoringTutorialDetailResult
 import com.meow.gateway.query.FindMediaWorkspaceQuery
 import com.meow.gateway.query.FindPlayableHomeTutorialsByIdsQuery
 import com.meow.gateway.query.FindTutorialAccessQuery
@@ -28,6 +30,7 @@ import com.meow.gateway.query.countTutorialEngagement
 import com.meow.gateway.query.countUserFollowers
 import com.meow.gateway.query.findResourceByUrl
 import com.meow.gateway.query.findResourcesByUrls
+import com.meow.gateway.query.findAuthoringTutorialDetail
 import com.meow.gateway.query.findPlayableHomeTutorialsByIds
 import com.meow.gateway.query.findTutorialAccess
 import com.meow.gateway.query.findTutorialProgress
@@ -102,8 +105,17 @@ class TutorialMediaService(
             ApproveTutorialReviewResult.InvalidVideoState -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video must be READY")
             ApproveTutorialReviewResult.InvalidReviewState -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "tutorial review status must be PENDING_REVIEW")
         }
+        val detail = when (val result = dataGateway.query.findAuthoringTutorialDetail(FindAuthoringTutorialDetailQuery(tutorialId, loginUser.userId, true))) {
+            is FindAuthoringTutorialDetailResult.Found -> result.detail
+            FindAuthoringTutorialDetailResult.NotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
+            FindAuthoringTutorialDetailResult.Forbidden -> throw BusinessException(ApiErrorCodes.FORBIDDEN, "admin role is required")
+        }
         return ReviewApproveResponse(
+            id = tutorialId,
             tutorialId = tutorialId,
+            status = detail.status,
+            reviewStatus = detail.reviewStatus,
+            publishedAt = detail.publishedAt?.toString(),
             videoId = approved.videoId,
             pipelineId = "",
             videoStatus = approved.videoStatus,

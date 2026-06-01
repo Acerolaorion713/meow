@@ -45,6 +45,7 @@ import com.meow.media.config.MediaProperties
 import com.meow.media.orchestration.MediaOrchestrationService
 import com.meow.oss.security.PrivateReadUrlSigner
 import com.meow.tutorial.authoring.dto.AuthoringPrimaryVideo
+import com.meow.tutorial.authoring.dto.AuthoringPipelineDTO
 import com.meow.tutorial.authoring.dto.AuthoringResourceRef
 import com.meow.tutorial.authoring.dto.AuthoringTrack
 import com.meow.tutorial.authoring.dto.AuthoringCommunityDTO
@@ -53,6 +54,13 @@ import com.meow.tutorial.authoring.dto.AuthoringTutorialListItemDTO
 import com.meow.tutorial.authoring.dto.AuthoringTutorialListResponse
 import com.meow.tutorial.authoring.dto.AuthoringVideoSummaryDTO
 import com.meow.tutorial.authoring.dto.CreateTutorialDraftRequest
+import com.meow.tutorial.authoring.dto.PreviewAuthorDTO
+import com.meow.tutorial.authoring.dto.PreviewSourceDTO
+import com.meow.tutorial.authoring.dto.PreviewTutorialDTO
+import com.meow.tutorial.authoring.dto.PreviewTutorialStatsDTO
+import com.meow.tutorial.authoring.dto.PreviewTrackDTO
+import com.meow.tutorial.authoring.dto.PreviewVideoDTO
+import com.meow.tutorial.authoring.dto.PreviewViewerStateDTO
 import com.meow.tutorial.authoring.dto.PreviewWorkspaceDTO
 import com.meow.tutorial.authoring.dto.RejectTutorialReviewRequest
 import com.meow.tutorial.authoring.dto.SourceResponse
@@ -151,33 +159,45 @@ class TutorialAuthoringService(
     fun submitReview(tutorialId: Long): SubmitReviewResponse {
         val actor = currentActor()
         validateSourceForSubmit(tutorialId)
-        return mutationOrThrow(dataGateway.transaction.submitTutorialReview(SubmitTutorialReviewCommand(tutorialId, actor.userId, actor.isAdmin))).toResponse()
+        mutationOrThrow(dataGateway.transaction.submitTutorialReview(SubmitTutorialReviewCommand(tutorialId, actor.userId, actor.isAdmin)))
+        return detail(tutorialId).toReviewStateResponse()
     }
 
     fun withdrawReview(tutorialId: Long): SubmitReviewResponse {
         val actor = currentActor()
-        return mutationOrThrow(dataGateway.transaction.withdrawTutorialReview(WithdrawTutorialReviewCommand(tutorialId, actor.userId, actor.isAdmin))).toResponse()
+        mutationOrThrow(dataGateway.transaction.withdrawTutorialReview(WithdrawTutorialReviewCommand(tutorialId, actor.userId, actor.isAdmin)))
+        return detail(tutorialId).toReviewStateResponse()
     }
 
     fun rejectReview(tutorialId: Long, request: RejectTutorialReviewRequest): SubmitReviewResponse {
         val actor = currentActor()
         val reason = validateReason(request.reason)
-        return mutationOrThrow(dataGateway.transaction.rejectTutorialReview(RejectTutorialReviewCommand(tutorialId, actor.userId, actor.isAdmin, reason))).toResponse()
+        mutationOrThrow(dataGateway.transaction.rejectTutorialReview(RejectTutorialReviewCommand(tutorialId, actor.userId, actor.isAdmin, reason)))
+        return detail(tutorialId).toReviewStateResponse()
     }
 
-    fun deleteDraft(tutorialId: Long): SubmitReviewResponse {
+    fun deleteDraft(tutorialId: Long) {
         val actor = currentActor()
-        return mutationOrThrow(dataGateway.transaction.deleteTutorialDraft(DeleteTutorialDraftCommand(tutorialId, actor.userId, actor.isAdmin))).toResponse()
+        mutationOrThrow(dataGateway.transaction.deleteTutorialDraft(DeleteTutorialDraftCommand(tutorialId, actor.userId, actor.isAdmin)))
     }
 
     fun getSource(tutorialId: Long): SourceResponse {
         val detail = detail(tutorialId)
-        val sourceUrl = detail.sourceUrl ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "source not found")
+        val sourceUrl = detail.sourceUrl
+            ?: return SourceResponse(
+                tutorialId = tutorialId,
+                sourceUrl = null,
+                content = "",
+                contentType = "text/markdown",
+                sha256 = null,
+                updatedAt = detail.updatedAt,
+            )
         return SourceResponse(
             tutorialId = tutorialId,
             sourceUrl = sourceUrl,
-            content = storageObjectClient.readText(sourceUrl, MAX_SOURCE_BYTES),
+            content = readSourceTextOrNotReady(sourceUrl),
             contentType = detail.source?.contentType ?: "text/markdown",
+            sha256 = detail.source?.sha256,
             updatedAt = detail.source?.updatedAt ?: detail.updatedAt,
         )
     }
@@ -253,9 +273,20 @@ class TutorialAuthoringService(
         val detail = detail(tutorialId)
         val video = requireVideo(detail, videoId)
         val pipeline = latestKnownPipeline(videoId)
+        val pipelineDto = pipeline?.let {
+            AuthoringPipelineDTO(
+                pipelineId = it.pipelineId,
+                status = it.status,
+                errorMessage = it.errorMessage,
+                submittedAt = video.mediaSubmittedAt,
+                completedAt = video.mediaCompletedAt,
+            )
+        }
         return TranscodeStatusDTO(
             tutorialId = tutorialId,
             videoId = videoId,
+            videoStatus = video.status,
+            pipeline = pipelineDto,
             status = video.status,
             pipelineStatus = pipeline?.status,
             pipelineId = pipeline?.pipelineId,
@@ -277,19 +308,49 @@ class TutorialAuthoringService(
         if (video.status != "READY") throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video must be READY")
         val author = dataGateway.query.findUserById(FindUserByIdQuery(detail.authorUserId))
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "author not found")
-        val source = detail.sourceUrl?.let {
-            SourceResponse(tutorialId, it, storageObjectClient.readText(it, MAX_SOURCE_BYTES), detail.source?.contentType ?: "text/markdown", detail.source?.updatedAt)
-        }
+        val sourceUrl = detail.sourceUrl ?: throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "source not found")
+        val signedSourceUrl = signPrivateReadUrlIfNeeded(sourceUrl) ?: sourceUrl
+        val signedTracks = detail.tracks.map { it.copy(vttUrl = signPrivateReadUrlIfNeeded(it.vttUrl)) }
         return PreviewWorkspaceDTO(
-            tutorial = detail,
-            author = mapOf(
-                "id" to author.userId,
-                "nickname" to author.nickname,
-                "avatar" to author.avatarUrl,
+            tutorial = PreviewTutorialDTO(
+                id = detail.id,
+                title = detail.title,
+                summary = detail.summary,
+                coverUrl = detail.coverUrl,
+                status = detail.status,
+                reviewStatus = detail.reviewStatus,
+                stats = PreviewTutorialStatsDTO(),
             ),
-            video = video,
-            source = source,
-            tracks = detail.tracks.map { it.copy(vttUrl = signPrivateReadUrlIfNeeded(it.vttUrl)) },
+            author = PreviewAuthorDTO(
+                id = author.userId,
+                nickname = author.nickname,
+                avatarUrl = author.avatarUrl,
+            ),
+            video = PreviewVideoDTO(
+                id = video.id,
+                playbackType = video.playbackType,
+                playbackUrl = video.playbackUrl,
+                posterUrl = video.posterUrl,
+                durationMs = video.durationMs,
+                status = video.status,
+                tracks = signedTracks
+                    .filter { it.kind == "SUBTITLE" && !it.vttUrl.isNullOrBlank() }
+                    .map {
+                        PreviewTrackDTO(
+                            label = it.label,
+                            srclang = it.language,
+                            url = it.vttUrl,
+                            default = it.isDefault,
+                        )
+                    },
+            ),
+            source = PreviewSourceDTO(
+                url = signedSourceUrl,
+                contentType = detail.source?.contentType ?: "text/markdown",
+                updatedAt = detail.source?.updatedAt ?: detail.updatedAt,
+            ),
+            viewerState = PreviewViewerStateDTO(),
+            tracks = signedTracks,
         )
     }
 
@@ -341,7 +402,21 @@ class TutorialAuthoringService(
         cover = cover?.toRef(),
         source = source?.toRef(),
         primaryVideo = primaryVideo?.toDto(),
-        tracks = tracks.map { AuthoringTrack(it.id, it.language, it.label, it.kind, it.rawUrl, it.vttUrl, it.status, it.createdAt?.toString(), it.updatedAt?.toString()) },
+        tracks = tracks.map {
+            AuthoringTrack(
+                id = it.id,
+                videoId = it.videoId,
+                language = it.language,
+                label = it.label,
+                kind = it.kind,
+                isDefault = it.isDefault,
+                rawUrl = it.rawUrl,
+                vttUrl = it.vttUrl,
+                status = it.status,
+                createdAt = it.createdAt?.toString(),
+                updatedAt = it.updatedAt?.toString(),
+            )
+        },
         createdAt = createdAt?.toString(),
         updatedAt = updatedAt?.toString(),
         coverUrl = coverUrl,
@@ -447,7 +522,7 @@ class TutorialAuthoringService(
         } else if (!enforceReadyVideo && videoStatus != "READY") {
             warnings += ValidationIssueDTO("VIDEO_NOT_READY", "video is not ready", severity = "WARNING")
         }
-        return SourceValidationResultDTO(errors.isEmpty(), errors, warnings, stepCount, coverage)
+        return SourceValidationResultDTO(errors.isEmpty(), errors, warnings, warnings, stepCount, coverage)
     }
 
     private fun isMalformedTimestampLine(line: String, timestamp: Regex): Boolean {
@@ -521,8 +596,23 @@ class TutorialAuthoringService(
         return rest.substringBefore('/') to rest.substringAfter('/')
     }
 
-    private fun com.meow.gateway.transaction.TutorialDraftMutationSnapshot.toResponse() =
-        SubmitReviewResponse(tutorialId, status, reviewStatus)
+    private fun readSourceTextOrNotReady(sourceUrl: String): String =
+        try {
+            storageObjectClient.readText(sourceUrl, MAX_SOURCE_BYTES)
+        } catch (ex: BusinessException) {
+            throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, ex.message ?: "source object is not ready")
+        }
+
+    private fun AuthoringTutorialDetailResponse.toReviewStateResponse() =
+        SubmitReviewResponse(
+            id = id,
+            tutorialId = id,
+            status = status,
+            reviewStatus = reviewStatus,
+            rejectedReason = rejectedReason,
+            updatedAt = updatedAt,
+            publishedAt = publishedAt,
+        )
 
     private data class Actor(val userId: Long, val isAdmin: Boolean)
 

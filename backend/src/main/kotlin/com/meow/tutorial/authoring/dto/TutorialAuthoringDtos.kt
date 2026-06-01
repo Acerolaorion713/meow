@@ -1,5 +1,7 @@
 package com.meow.tutorial.authoring.dto
 
+import com.fasterxml.jackson.annotation.JsonProperty
+
 data class CreateTutorialDraftRequest(
     val communityId: Long?,
     val title: String?,
@@ -17,9 +19,13 @@ data class RejectTutorialReviewRequest(
 )
 
 data class SubmitReviewResponse(
+    val id: Long,
     val tutorialId: Long,
     val status: String,
     val reviewStatus: String,
+    val rejectedReason: String? = null,
+    val updatedAt: String? = null,
+    val publishedAt: String? = null,
 )
 
 data class AuthoringTutorialListResponse(
@@ -112,9 +118,12 @@ data class AuthoringPrimaryVideo(
 
 data class AuthoringTrack(
     val id: Long?,
+    val videoId: Long,
     val language: String,
     val label: String?,
     val kind: String,
+    @get:JsonProperty("isDefault")
+    val isDefault: Boolean,
     val rawUrl: String?,
     val vttUrl: String?,
     val status: String,
@@ -129,6 +138,7 @@ data class SourceResponse(
     val sourceUrl: String?,
     val content: String?,
     val contentType: String,
+    val sha256: String?,
     val updatedAt: String?,
 )
 
@@ -137,6 +147,7 @@ data class SourceValidateRequest(val content: String? = null)
 data class SourceValidationResultDTO(
     val valid: Boolean,
     val errors: List<ValidationIssueDTO>,
+    val hints: List<ValidationIssueDTO>,
     val warnings: List<ValidationIssueDTO>,
     val stepCount: Int,
     val durationCoverageMs: Long?,
@@ -147,11 +158,23 @@ data class ValidationIssueDTO(
     val message: String,
     val line: Int? = null,
     val severity: String,
+    val stepIndex: Int? = null,
+    val stepTitle: String? = null,
+)
+
+data class AuthoringPipelineDTO(
+    val pipelineId: String?,
+    val status: String?,
+    val errorMessage: String?,
+    val submittedAt: String?,
+    val completedAt: String?,
 )
 
 data class TranscodeStatusDTO(
     val tutorialId: Long,
     val videoId: Long,
+    val videoStatus: String,
+    val pipeline: AuthoringPipelineDTO?,
     val status: String,
     val pipelineStatus: String?,
     val pipelineId: String?,
@@ -167,11 +190,68 @@ data class TranscodeStatusDTO(
 )
 
 data class PreviewWorkspaceDTO(
-    val tutorial: AuthoringTutorialDetailResponse,
-    val author: Map<String, Any?>,
-    val video: AuthoringPrimaryVideo,
-    val source: SourceResponse?,
-    val tracks: List<AuthoringTrack>,
+    val tutorial: PreviewTutorialDTO,
+    val author: PreviewAuthorDTO,
+    val video: PreviewVideoDTO,
+    val source: PreviewSourceDTO,
+    val viewerState: PreviewViewerStateDTO,
+    val tracks: List<AuthoringTrack> = emptyList(),
     val stats: Map<String, Any?> = emptyMap(),
-    val viewerState: Map<String, Any?> = emptyMap(),
+)
+
+data class PreviewTutorialDTO(
+    val id: Long,
+    val title: String,
+    val summary: String?,
+    val coverUrl: String?,
+    val status: String,
+    val reviewStatus: String,
+    val stats: PreviewTutorialStatsDTO,
+)
+
+data class PreviewTutorialStatsDTO(
+    val viewCount: Long = 0,
+    val likeCount: Long = 0,
+    val commentCount: Long = 0,
+    val saveCount: Long = 0,
+)
+
+data class PreviewAuthorDTO(
+    val id: Long,
+    val nickname: String,
+    val avatarUrl: String?,
+    val avatar: String? = avatarUrl,
+)
+
+data class PreviewVideoDTO(
+    val id: Long,
+    val playbackType: String?,
+    val playbackUrl: String?,
+    val posterUrl: String?,
+    val durationMs: Long?,
+    val status: String,
+    val tracks: List<PreviewTrackDTO>,
+)
+
+data class PreviewTrackDTO(
+    val kind: String = "subtitles",
+    val label: String?,
+    val srclang: String,
+    val url: String?,
+    val format: String = "VTT",
+    val default: Boolean,
+)
+
+data class PreviewSourceDTO(
+    val url: String,
+    val contentType: String,
+    val updatedAt: String?,
+)
+
+data class PreviewViewerStateDTO(
+    val liked: Boolean = false,
+    val saved: Boolean = false,
+    val lastPositionMs: Long = 0,
+    val progressPercent: Int = 0,
+    val currentStepIndex: Int = 0,
 )

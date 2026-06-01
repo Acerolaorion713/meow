@@ -116,9 +116,11 @@ class AuthoringReader(
 
     private fun VideoTracks.toTrackSnapshot() = AuthoringTrackSnapshot(
         id = id,
+        videoId = videoId,
         language = language,
         label = label,
         kind = kind,
+        isDefault = isDefault,
         rawUrl = rawUrl,
         vttUrl = vttUrl,
         status = status,
