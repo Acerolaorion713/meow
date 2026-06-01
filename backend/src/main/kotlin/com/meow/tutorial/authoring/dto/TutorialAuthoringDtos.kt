@@ -226,9 +226,9 @@ data class PreviewAuthorDTO(
 data class PreviewVideoDTO(
     val id: Long,
     val playbackType: String?,
-    val playbackUrl: String?,
+    val playbackUrl: String,
     val posterUrl: String?,
-    val durationMs: Long?,
+    val durationMs: Long,
     val status: String,
     val tracks: List<PreviewTrackDTO>,
 )
