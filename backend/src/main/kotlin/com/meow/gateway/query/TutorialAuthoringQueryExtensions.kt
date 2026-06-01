@@ -22,12 +22,18 @@ data class ListMyTutorialsQuery(
 data class AuthoringTutorialDetailSnapshot(
     val id: Long,
     val communityId: Long,
+    val communityName: String?,
+    val communitySlug: String?,
     val authorUserId: Long,
     val title: String,
     val summary: String?,
+    val coverUrl: String?,
+    val sourceUrl: String?,
+    val publicSourceUrl: String?,
     val status: String,
     val reviewStatus: String,
     val rejectedReason: String?,
+    val publishedAt: OffsetDateTime?,
     val cover: ResourceSnapshot?,
     val source: ResourceSnapshot?,
     val primaryVideo: AuthoringPrimaryVideoSnapshot?,
@@ -38,10 +44,21 @@ data class AuthoringTutorialDetailSnapshot(
 
 data class AuthoringPrimaryVideoSnapshot(
     val id: Long,
+    val title: String?,
+    val role: String?,
+    val sortOrder: Int?,
     val sourceUrl: String?,
     val playbackUrl: String?,
     val posterUrl: String?,
+    val playbackType: String?,
+    val durationMs: Long?,
+    val width: Int?,
+    val height: Int?,
     val status: String,
+    val mediaSubmittedAt: OffsetDateTime?,
+    val mediaCompletedAt: OffsetDateTime?,
+    val createdAt: OffsetDateTime?,
+    val updatedAt: OffsetDateTime?,
 )
 
 data class AuthoringTrackSnapshot(
@@ -52,6 +69,8 @@ data class AuthoringTrackSnapshot(
     val rawUrl: String?,
     val vttUrl: String?,
     val status: String,
+    val createdAt: OffsetDateTime?,
+    val updatedAt: OffsetDateTime?,
 )
 
 sealed interface FindAuthoringTutorialDetailResult {

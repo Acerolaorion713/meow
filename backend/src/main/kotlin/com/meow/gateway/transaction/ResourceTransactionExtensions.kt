@@ -5,6 +5,7 @@ import java.time.OffsetDateTime
 data class CreateSourceVideoUploadSessionCommand(
     val uploadSessionId: String,
     val tutorialId: Long,
+    val videoId: Long? = null,
     val userId: Long,
     val fileName: String?,
     val contentType: String?,

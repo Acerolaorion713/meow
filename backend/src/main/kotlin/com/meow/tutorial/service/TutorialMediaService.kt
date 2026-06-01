@@ -55,8 +55,6 @@ import com.meow.gateway.transaction.setTutorialLike
 import com.meow.gateway.transaction.setTutorialSave
 import com.meow.gateway.transaction.setUserFollow
 import com.meow.gateway.transaction.upsertTutorialProgress
-import com.meow.media.client.exception.MediaClientException
-import com.meow.media.orchestration.MediaOrchestrationService
 import com.meow.oss.security.PrivateReadUrlSigner
 import com.meow.tutorial.dto.ReviewApproveResponse
 import com.meow.tutorial.dto.ContinueLearningDto
@@ -87,7 +85,6 @@ import org.springframework.stereotype.Service
 @Service
 class TutorialMediaService(
     private val dataGateway: DataGateway,
-    private val mediaOrchestrationService: MediaOrchestrationService,
     private val privateReadUrlSigner: PrivateReadUrlSigner,
 ) {
     fun approveReview(tutorialId: Long): ReviewApproveResponse {
@@ -102,22 +99,15 @@ class TutorialMediaService(
             ApproveTutorialReviewResult.TutorialNotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
             ApproveTutorialReviewResult.Forbidden -> throw BusinessException(ApiErrorCodes.FORBIDDEN, "admin role is required")
             ApproveTutorialReviewResult.PrimaryVideoNotFound -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video not found")
-            ApproveTutorialReviewResult.InvalidVideoState -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video must be UPLOADED")
+            ApproveTutorialReviewResult.InvalidVideoState -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video must be READY")
             ApproveTutorialReviewResult.InvalidReviewState -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "tutorial review status must be PENDING_REVIEW")
-        }
-        val submission = try {
-            mediaOrchestrationService.submitForVideo(approved.videoId, loginUser.userId, approved.reviewRecordId)
-        } catch (ex: MediaClientException) {
-            throw BusinessException(ApiErrorCodes.RESOURCE_PROCESSING, ex.message ?: "media service unavailable")
-        } catch (ex: IllegalStateException) {
-            throw BusinessException(ApiErrorCodes.RESOURCE_PROCESSING, ex.message ?: "media pipeline is processing")
         }
         return ReviewApproveResponse(
             tutorialId = tutorialId,
             videoId = approved.videoId,
-            pipelineId = submission.pipelineId,
-            videoStatus = "PROCESSING",
-            pipelineStatus = submission.status,
+            pipelineId = "",
+            videoStatus = approved.videoStatus,
+            pipelineStatus = "",
         )
     }
 

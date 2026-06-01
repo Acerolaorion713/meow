@@ -11,11 +11,7 @@ import com.meow.gateway.internal.mapper.content.ResourcesMapper
 import com.meow.gateway.internal.mapper.content.TutorialsMapper
 import com.meow.gateway.internal.mapper.content.VideosMapper
 import com.meow.media.client.MediaClient
-import com.meow.media.client.dto.MediaPipelineStatusResult
 import com.meow.media.client.dto.SubmitMediaPipelineCommand
-import com.meow.media.client.dto.SubmitMediaPipelineResult
-import com.meow.media.orchestration.MediaOrchestrationService
-import com.meow.media.pipeline.MediaPipelineStatus
 import com.meow.resource.dto.CreateUploadSessionRequest
 import com.meow.resource.dto.StorageObjectHead
 import com.meow.resource.service.ResourceService
@@ -27,7 +23,6 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
-import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -49,7 +44,6 @@ class MediaUploadToWorkspaceE2ETest {
     @Autowired private lateinit var resourceService: ResourceService
     @Autowired private lateinit var tutorialAuthoringService: TutorialAuthoringService
     @Autowired private lateinit var tutorialMediaService: TutorialMediaService
-    @Autowired private lateinit var mediaOrchestrationService: MediaOrchestrationService
     @Autowired private lateinit var authTestDataFactory: AuthTestDataFactory
     @Autowired private lateinit var communityTestDataFactory: CommunityTestDataFactory
     @Autowired private lateinit var tutorialsMapper: TutorialsMapper
@@ -75,20 +69,7 @@ class MediaUploadToWorkspaceE2ETest {
     fun uploadCompleteApproveSyncShouldExposePlayableWorkspace() {
         val ids = seedTutorial()
         login(ids.userId, "ADMIN")
-        val source = resourceService.createUploadSession(
-            CreateUploadSessionRequest(
-                resourceType = "TUTORIAL_SOURCE",
-                ownerType = "TUTORIAL",
-                ownerId = ids.tutorialId,
-                purpose = "upload_tutorial_source",
-                fileName = "tutorial.md",
-                contentType = "text/markdown",
-                sizeBytes = 12,
-                sha256 = "source-sha",
-            )
-        )
-        `when`(storageHeadClient.head(source.uploadUrl)).thenReturn(StorageObjectHead(12, "source-sha", "text/markdown"))
-        resourceService.completeUploadSession(source.uploadSessionId)
+        tutorialAuthoringService.putSource(ids.tutorialId, "## Step 1\n[00:00 - 00:01]\nDo it")
         val upload = resourceService.createUploadSession(
             CreateUploadSessionRequest(
                 resourceType = "VIDEO",
@@ -105,20 +86,12 @@ class MediaUploadToWorkspaceE2ETest {
 
         resourceService.completeUploadSession(upload.uploadSessionId)
         assertThat(videosMapper.findById(upload.ownerId)?.status).isEqualTo("UPLOADED")
+        val transcode = tutorialAuthoringService.transcode(ids.tutorialId, upload.ownerId)
+        assertThat(transcode.status).isEqualTo("READY")
         tutorialAuthoringService.submitReview(ids.tutorialId)
 
-        `when`(mediaClient.submitPipeline(anySubmitCommand())).thenAnswer { invocation ->
-            val command = invocation.getArgument<SubmitMediaPipelineCommand>(0)
-            SubmitMediaPipelineResult(command.pipelineId, MediaPipelineStatus.QUEUED, true)
-        }
-        `when`(mediaClient.getPipelineStatus(anyString())).thenAnswer { invocation ->
-            MediaPipelineStatusResult(invocation.getArgument(0), MediaPipelineStatus.SUCCEEDED)
-        }
-
         val approved = tutorialMediaService.approveReview(ids.tutorialId)
-        assertThat(videosMapper.findById(upload.ownerId)?.status).isEqualTo("PROCESSING")
-
-        mediaOrchestrationService.syncPipeline(approved.pipelineId)
+        assertThat(approved.videoStatus).isEqualTo("READY")
 
         val readyVideo = videosMapper.findById(upload.ownerId)
         val workspace = tutorialMediaService.getWorkspace(ids.tutorialId)

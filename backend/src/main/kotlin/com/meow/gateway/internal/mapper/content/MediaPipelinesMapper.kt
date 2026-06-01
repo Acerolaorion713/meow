@@ -17,6 +17,9 @@ interface MediaPipelinesMapper {
     @Select("SELECT id, pipeline_id, tutorial_id, video_id, source_url, output_prefix_url, status, submitted_by, submitted_at, completed_at, error_message, review_record_id, created_at, updated_at FROM media_pipelines WHERE pipeline_id = #{pipelineId} LIMIT 1")
     fun findByPipelineId(pipelineId: String): MediaPipelines?
 
+    @Select("SELECT id, pipeline_id, tutorial_id, video_id, source_url, output_prefix_url, status, submitted_by, submitted_at, completed_at, error_message, review_record_id, created_at, updated_at FROM media_pipelines WHERE video_id = #{videoId} ORDER BY created_at DESC, id DESC LIMIT 1")
+    fun findLatestByVideoId(videoId: Long): MediaPipelines?
+
     @Select(
         """
         SELECT id, pipeline_id, tutorial_id, video_id, source_url, output_prefix_url, status, submitted_by, submitted_at, completed_at, error_message, review_record_id, created_at, updated_at

@@ -56,18 +56,23 @@ class ResourceTxExecutor(
         if (!tutorial.isAuthoringEditable()) {
             return@inTransaction CreateUploadSessionResult.StatusInvalid
         }
-        val video = tutorial.primaryVideoId?.let { videosMapper.findById(it) }
-            ?: videosMapper.findPrimaryByTutorialId(command.tutorialId)
-            ?: Videos(
-                tutorialId = command.tutorialId,
-                role = "PRIMARY",
-                sortOrder = 0,
-                playbackType = "HLS",
-                status = "CREATED",
-            ).also {
-                videosMapper.insert(it)
-                tutorialsMapper.updatePrimaryVideo(command.tutorialId, requireNotNull(it.id))
-            }
+        val video = if (command.videoId != null) {
+            videosMapper.findById(command.videoId)?.takeIf { it.tutorialId == command.tutorialId }
+                ?: return@inTransaction CreateUploadSessionResult.VideoNotFound
+        } else {
+            tutorial.primaryVideoId?.let { videosMapper.findById(it) }
+                ?: videosMapper.findPrimaryByTutorialId(command.tutorialId)
+                ?: Videos(
+                    tutorialId = command.tutorialId,
+                    role = "PRIMARY",
+                    sortOrder = 0,
+                    playbackType = "HLS",
+                    status = "CREATED",
+                ).also {
+                    videosMapper.insert(it)
+                    tutorialsMapper.updatePrimaryVideo(command.tutorialId, requireNotNull(it.id))
+                }
+        }
         if (tutorial.primaryVideoId == null && video.id != null) {
             tutorialsMapper.updatePrimaryVideo(command.tutorialId, requireNotNull(video.id))
         }
@@ -264,7 +269,12 @@ class ResourceTxExecutor(
                         tx.setRollbackOnly()
                         return@inTransactionWithStatus CompleteUploadSessionResult.InvalidPurpose
                     }
-                if (videoTracksMapper.markSubtitleRawUploaded(session.ownerId, language, session.url, now) == 0) {
+                val updated = if (isVttSubtitle(session, command.contentType)) {
+                    videoTracksMapper.markSubtitleVttUploadedReady(session.ownerId, language, session.url, now)
+                } else {
+                    videoTracksMapper.markSubtitleRawUploaded(session.ownerId, language, session.url, now)
+                }
+                if (updated == 0) {
                     tx.setRollbackOnly()
                     return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
                 }
@@ -341,7 +351,7 @@ class ResourceTxExecutor(
             ?: return@inTransaction ApproveTutorialReviewResult.PrimaryVideoNotFound
         val video = videosMapper.findById(videoId)
             ?: return@inTransaction ApproveTutorialReviewResult.PrimaryVideoNotFound
-        if (video.status != "UPLOADED") {
+        if (video.status != "READY") {
             return@inTransaction ApproveTutorialReviewResult.InvalidVideoState
         }
         val record = TutorialReviewRecords(
@@ -392,6 +402,14 @@ class ResourceTxExecutor(
     private fun subtitleLanguageFromUrl(url: String): String? =
         url.substringAfterLast('/').substringBeforeLast('.', missingDelimiterValue = "").takeIf { it.isNotBlank() }
 
+    private fun isVttSubtitle(session: ResourceUploadSessions, completedContentType: String?): Boolean {
+        val contentTypes = listOfNotNull(completedContentType, session.contentType)
+            .map { it.substringBefore(';').trim().lowercase() }
+        return contentTypes.any { it in VTT_CONTENT_TYPES } ||
+            session.url.endsWith(".vtt", ignoreCase = true) ||
+            session.fileName?.endsWith(".vtt", ignoreCase = true) == true
+    }
+
     private fun isUploadSessionAuthoringEditable(session: ResourceUploadSessions): Boolean =
         when (session.purpose) {
             "upload_source_video", "upload_subtitle" -> {
@@ -408,6 +426,10 @@ class ResourceTxExecutor(
 
     private fun com.meow.content.entity.Tutorials.isAuthoringEditable(): Boolean =
         status == "DRAFT" && reviewStatus in setOf("DRAFT", "REJECTED", "WITHDRAWN")
+
+    private companion object {
+        val VTT_CONTENT_TYPES = setOf("text/vtt", "text/x-vtt")
+    }
 
     private fun <T> inTransaction(block: () -> T): T = template.execute { block() }
         ?: throw IllegalStateException("content transaction returned null")

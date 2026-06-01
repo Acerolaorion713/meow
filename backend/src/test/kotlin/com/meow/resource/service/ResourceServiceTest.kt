@@ -100,6 +100,40 @@ class ResourceServiceTest {
     }
 
     @Test
+    fun createAndCompleteSourceVideoUploadShouldAcceptPrimaryVideoOwner() {
+        val ids = seedTutorialWithUploadedVideo()
+        login(ids.userId)
+
+        val session = resourceService.createUploadSession(
+            CreateUploadSessionRequest(
+                resourceType = "VIDEO",
+                ownerType = "VIDEO",
+                ownerId = ids.videoId,
+                purpose = "upload_source_video",
+                fileName = "source.mp4",
+                contentType = "video/mp4",
+                sizeBytes = 100,
+                sha256 = "abc",
+            )
+        )
+        `when`(storageHeadClient.head(session.uploadUrl)).thenReturn(StorageObjectHead(100, "abc", "video/mp4"))
+
+        val completed = resourceService.completeUploadSession(session.uploadSessionId)
+
+        val video = videosMapper.findById(ids.videoId)
+        val resource = resourcesMapper.findByUrl(session.uploadUrl)
+        assertThat(session.ownerType).isEqualTo("VIDEO")
+        assertThat(session.ownerId).isEqualTo(ids.videoId)
+        assertThat(session.uploadUrl).isEqualTo("/file/private/videos/${ids.videoId}/raw/source.mp4")
+        assertThat(completed.status).isEqualTo("COMPLETED")
+        assertThat(resource?.ownerType).isEqualTo("VIDEO")
+        assertThat(resource?.ownerId).isEqualTo(ids.videoId)
+        assertThat(resource?.status).isEqualTo("READY")
+        assertThat(video?.status).isEqualTo("UPLOADED")
+        assertThat(video?.sourceUrl).isEqualTo(session.uploadUrl)
+    }
+
+    @Test
     fun authorAndAdminCanCreateSourceVideoUploadSessionButOtherUserCannot() {
         val ids = seedTutorial()
 
@@ -241,17 +275,7 @@ class ResourceServiceTest {
         val ids = seedTutorialWithUploadedVideo()
         login(ids.userId)
         val session = resourceService.createUploadSession(
-            CreateUploadSessionRequest(
-                resourceType = "SUBTITLE",
-                ownerType = "VIDEO",
-                ownerId = ids.videoId,
-                purpose = "upload_subtitle",
-                fileName = "zh.srt",
-                contentType = "application/x-subrip",
-                sizeBytes = 50,
-                sha256 = "def",
-                metadata = mapOf("language" to "zh", "format" to "srt", "label" to "Chinese"),
-            )
+            subtitleRequest(ids.videoId, "zh")
         )
         `when`(storageHeadClient.head(session.uploadUrl)).thenReturn(StorageObjectHead(50, "def", "application/x-subrip"))
 
@@ -263,6 +287,37 @@ class ResourceServiceTest {
         assertThat(track.status).isEqualTo("UPLOADED")
         assertThat(track.rawUrl).isEqualTo(session.uploadUrl)
         assertThat(track.vttUrl).isNull()
+    }
+
+    @Test
+    fun createAndCompleteVttSubtitleUploadShouldMarkTrackReady() {
+        val ids = seedTutorialWithUploadedVideo()
+        login(ids.userId)
+        val session = resourceService.createUploadSession(
+            CreateUploadSessionRequest(
+                resourceType = "SUBTITLE",
+                ownerType = "VIDEO",
+                ownerId = ids.videoId,
+                purpose = "upload_subtitle",
+                fileName = "zh-CN.vtt",
+                contentType = "text/vtt",
+                sizeBytes = 50,
+                sha256 = "def",
+                metadata = mapOf("language" to "zh-CN", "format" to "vtt", "label" to "Chinese"),
+            )
+        )
+        `when`(storageHeadClient.head(session.uploadUrl)).thenReturn(StorageObjectHead(50, "def", "text/vtt"))
+
+        resourceService.completeUploadSession(session.uploadSessionId)
+
+        val track = videoTracksMapper.listByVideoId(ids.videoId).single()
+        assertThat(session.uploadUrl).isEqualTo("/file/private/videos/${ids.videoId}/raw/subtitles/zh-CN.vtt")
+        assertThat(track.kind).isEqualTo("SUBTITLE")
+        assertThat(track.status).isEqualTo("READY")
+        assertThat(track.rawUrl).isEqualTo(session.uploadUrl)
+        assertThat(track.rawUploadedAt).isNotNull()
+        assertThat(track.vttUrl).isEqualTo(session.uploadUrl)
+        assertThat(track.vttUpdatedAt).isNotNull()
     }
 
     @Test

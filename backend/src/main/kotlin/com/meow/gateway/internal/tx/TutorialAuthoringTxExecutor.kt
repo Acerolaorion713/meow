@@ -1,6 +1,7 @@
 package com.meow.gateway.internal.tx
 
 import com.meow.content.entity.TutorialReviewRecords
+import com.meow.content.entity.Resources
 import com.meow.content.entity.Tutorials
 import com.meow.content.entity.Videos
 import com.meow.gateway.internal.mapper.content.CommunitiesMapper
@@ -16,6 +17,7 @@ import com.meow.gateway.transaction.SubmitTutorialReviewCommand
 import com.meow.gateway.transaction.TutorialDraftMutationResult
 import com.meow.gateway.transaction.TutorialDraftMutationSnapshot
 import com.meow.gateway.transaction.UpdateTutorialDraftCommand
+import com.meow.gateway.transaction.UpsertTutorialSourceCommand
 import com.meow.gateway.transaction.WithdrawTutorialReviewCommand
 import java.time.OffsetDateTime
 import org.springframework.beans.factory.annotation.Qualifier
@@ -110,7 +112,7 @@ class TutorialAuthoringTxExecutor(
             ?: return@inTransaction TutorialDraftMutationResult.ResourceNotReady
         val video = videosMapper.findById(videoId)
             ?: return@inTransaction TutorialDraftMutationResult.ResourceNotReady
-        if (video.status != "UPLOADED") {
+        if (video.status != "READY") {
             return@inTransaction TutorialDraftMutationResult.ResourceNotReady
         }
         val tracks = videoTracksMapper.listByVideoId(videoId)
@@ -190,6 +192,35 @@ class TutorialAuthoringTxExecutor(
         }
         tutorialsMapper.softDelete(command.tutorialId, OffsetDateTime.now())
         success(command.tutorialId, tutorial.primaryVideoId, "DELETED", tutorial.reviewStatus)
+    }
+
+    fun upsertTutorialSource(command: UpsertTutorialSourceCommand): TutorialDraftMutationResult = inTransaction {
+        val tutorial = findActiveTutorial(command.tutorialId)
+            ?: return@inTransaction TutorialDraftMutationResult.TutorialNotFound
+        if (!canAct(command.actorUserId, command.actorIsAdmin, tutorial)) {
+            return@inTransaction TutorialDraftMutationResult.Forbidden
+        }
+        if (!isEditableDraft(tutorial)) {
+            return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
+        }
+        resourcesMapper.upsertReadyMediaOutputResource(
+            Resources(
+                url = command.sourceUrl,
+                resourceType = "TUTORIAL_SOURCE",
+                ownerType = "TUTORIAL",
+                ownerId = command.tutorialId,
+                fileName = "tutorial.md",
+                contentType = command.contentType,
+                sizeBytes = command.sizeBytes,
+                sha256 = command.sha256,
+                visibility = "PRIVATE",
+                status = "READY",
+                createdBy = command.actorUserId,
+            )
+        )
+        val now = OffsetDateTime.now()
+        tutorialsMapper.updateSource(command.tutorialId, command.sourceUrl, null, now)
+        success(command.tutorialId, tutorial.primaryVideoId, tutorial.status, tutorial.reviewStatus)
     }
 
     private fun findActiveTutorial(tutorialId: Long): Tutorials? =

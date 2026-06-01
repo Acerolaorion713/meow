@@ -5,7 +5,13 @@ import com.meow.tutorial.authoring.dto.AuthoringTutorialDetailResponse
 import com.meow.tutorial.authoring.dto.AuthoringTutorialListResponse
 import com.meow.tutorial.authoring.dto.CreateTutorialDraftRequest
 import com.meow.tutorial.authoring.dto.RejectTutorialReviewRequest
+import com.meow.tutorial.authoring.dto.PreviewWorkspaceDTO
+import com.meow.tutorial.authoring.dto.SourceResponse
+import com.meow.tutorial.authoring.dto.SourceUpsertRequest
+import com.meow.tutorial.authoring.dto.SourceValidateRequest
+import com.meow.tutorial.authoring.dto.SourceValidationResultDTO
 import com.meow.tutorial.authoring.dto.SubmitReviewResponse
+import com.meow.tutorial.authoring.dto.TranscodeStatusDTO
 import com.meow.tutorial.authoring.dto.UpdateTutorialDraftRequest
 import com.meow.tutorial.authoring.service.TutorialAuthoringService
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -13,6 +19,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -48,6 +55,49 @@ class TutorialAuthoringController(
     @GetMapping("/me/tutorials/{tutorialId}")
     fun detail(@PathVariable tutorialId: Long): ApiResponse<AuthoringTutorialDetailResponse> =
         ApiResponse.success(service.detail(tutorialId))
+
+    @GetMapping("/me/tutorials/{tutorialId}/source")
+    fun getSource(@PathVariable tutorialId: Long): ApiResponse<SourceResponse> =
+        ApiResponse.success(service.getSource(tutorialId))
+
+    @PutMapping("/me/tutorials/{tutorialId}/source")
+    fun putSource(
+        @PathVariable tutorialId: Long,
+        @RequestBody request: SourceUpsertRequest,
+    ): ApiResponse<SourceResponse> =
+        ApiResponse.success(service.putSource(tutorialId, request.content))
+
+    @PostMapping("/me/tutorials/{tutorialId}/source/validate")
+    fun validateSource(
+        @PathVariable tutorialId: Long,
+        @RequestBody(required = false) request: SourceValidateRequest?,
+    ): ApiResponse<SourceValidationResultDTO> =
+        ApiResponse.success(service.validateSource(tutorialId, request?.content))
+
+    @PostMapping("/me/tutorials/{tutorialId}/videos/{videoId}/transcode")
+    fun transcode(
+        @PathVariable tutorialId: Long,
+        @PathVariable videoId: Long,
+    ): ApiResponse<TranscodeStatusDTO> =
+        ApiResponse.success(service.transcode(tutorialId, videoId))
+
+    @GetMapping("/me/tutorials/{tutorialId}/videos/{videoId}/transcode-status")
+    fun transcodeStatus(
+        @PathVariable tutorialId: Long,
+        @PathVariable videoId: Long,
+    ): ApiResponse<TranscodeStatusDTO> =
+        ApiResponse.success(service.transcodeStatus(tutorialId, videoId))
+
+    @PostMapping("/me/tutorials/{tutorialId}/videos/{videoId}/retry-transcode")
+    fun retryTranscode(
+        @PathVariable tutorialId: Long,
+        @PathVariable videoId: Long,
+    ): ApiResponse<TranscodeStatusDTO> =
+        ApiResponse.success(service.retryTranscode(tutorialId, videoId))
+
+    @GetMapping("/me/tutorials/{tutorialId}/preview-workspace")
+    fun previewWorkspace(@PathVariable tutorialId: Long): ApiResponse<PreviewWorkspaceDTO> =
+        ApiResponse.success(service.previewWorkspace(tutorialId))
 
     @PostMapping("/tutorials/{tutorialId}/submit-review")
     fun submitReview(@PathVariable tutorialId: Long): ApiResponse<SubmitReviewResponse> =
