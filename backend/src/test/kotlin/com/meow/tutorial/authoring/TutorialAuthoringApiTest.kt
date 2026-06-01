@@ -19,6 +19,7 @@ import com.meow.media.client.dto.MediaOutputRef
 import com.meow.media.client.dto.SubmitMediaPipelineCommand
 import com.meow.media.client.dto.SubmitMediaPipelineResult
 import com.meow.media.pipeline.MediaPipelineStatus
+import com.meow.oss.mapper.ObjectMetaDataMapper
 import com.meow.resource.dto.StorageObjectHead
 import com.meow.resource.service.StorageHeadClient
 import org.assertj.core.api.Assertions.assertThat
@@ -61,6 +62,8 @@ class TutorialAuthoringApiTest {
     @Autowired private lateinit var tutorialsMapper: TutorialsMapper
     @Autowired private lateinit var videosMapper: VideosMapper
     @Autowired private lateinit var reviewRecordsMapper: TutorialReviewRecordsMapper
+    @Autowired private lateinit var objectMetaDataMapper: ObjectMetaDataMapper
+    @Autowired @Qualifier("identityJdbcTemplate") private lateinit var identityJdbc: JdbcTemplate
     @Autowired @Qualifier("contentJdbcTemplate") private lateinit var contentJdbc: JdbcTemplate
 
     @MockBean private lateinit var storageHeadClient: StorageHeadClient
@@ -278,6 +281,96 @@ class TutorialAuthoringApiTest {
     }
 
     @Test
+    fun putSourceShouldPrecheckAuthorBeforeWritingStorageObject() {
+        val author = user("source_author")
+        val other = user("source_other")
+        val community = communityFactory.createCommunity("Authoring Source Guard", "authoring-source-guard", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+
+        mockMvc.perform(
+            put("/api/me/tutorials/$tutorialId/source")
+                .header("Authorization", bearer(other))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"## Bad\n[00:00 - 00:01]\nNope"}"""),
+        )
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
+
+        assertThat(tutorialsMapper.findById(tutorialId)?.sourceUrl).isNull()
+        assertThat(storageObjectCount("private", "tutorials/$tutorialId/source/tutorial.md")).isZero()
+    }
+
+    @Test
+    fun putSourceShouldPrecheckReviewStatusBeforeReplacingStorageObject() {
+        val author = user("source_lock_author")
+        val community = communityFactory.createCommunity("Authoring Source Lock", "authoring-source-lock", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        val originalContent = "## Step 1\n[00:00 - 00:01]\nOriginal"
+        putTutorialSource(author, tutorialId, originalContent)
+        val videoId = uploadSourceVideo(author, tutorialId)
+        contentJdbc.update(
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "/file/public/videos/$videoId/hls/master.m3u8",
+            "/file/public/videos/$videoId/poster/cover.jpg",
+            videoId,
+        )
+        mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+
+        mockMvc.perform(
+            put("/api/me/tutorials/$tutorialId/source")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"## Step 1\n[00:00 - 00:01]\nReplacement"}"""),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.STATUS_INVALID))
+
+        assertThat(storageObjectCount("private", "tutorials/$tutorialId/source/tutorial.md")).isEqualTo(1)
+        mockMvc.perform(get("/api/me/tutorials/$tutorialId/source").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.content").value(originalContent))
+    }
+
+    @Test
+    fun previewWorkspaceShouldSignPrivateVttUrlsAndReturnAuthorProfile() {
+        val author = user("preview_author")
+        val avatarUrl = "/file/public/avatars/${author.id}/avatar.png"
+        identityJdbc.update("UPDATE users SET avatar_url = ? WHERE id = ?", avatarUrl, author.id!!)
+        val community = communityFactory.createCommunity("Authoring Preview", "authoring-preview", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        uploadTutorialSource(author, tutorialId)
+        val videoId = uploadSourceVideo(author, tutorialId)
+        contentJdbc.update(
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "/file/public/videos/$videoId/hls/master.m3u8",
+            "/file/public/videos/$videoId/poster/cover.jpg",
+            videoId,
+        )
+        contentJdbc.update(
+            "INSERT INTO video_tracks (video_id, language, label, kind, raw_url, vtt_url, status) VALUES (?, 'zh-CN', 'Chinese', 'SUBTITLE', ?, ?, 'READY')",
+            videoId,
+            "/file/private/videos/$videoId/raw/subtitles/zh-CN.vtt",
+            "/file/private/videos/$videoId/raw/subtitles/zh-CN.vtt",
+        )
+        contentJdbc.update(
+            "INSERT INTO video_tracks (video_id, language, label, kind, raw_url, vtt_url, status) VALUES (?, 'en', 'English', 'SUBTITLE', ?, ?, 'READY')",
+            videoId,
+            "/file/public/videos/$videoId/subtitles/en.vtt",
+            "/file/public/videos/$videoId/subtitles/en.vtt",
+        )
+
+        mockMvc.perform(get("/api/me/tutorials/$tutorialId/preview-workspace").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.author.id").value(author.id!!))
+            .andExpect(jsonPath("$.data.author.nickname").value(author.nickname))
+            .andExpect(jsonPath("$.data.author.avatar").value(avatarUrl))
+            .andExpect(jsonPath("$.data.tracks[0].vttUrl").value("/file/public/videos/$videoId/subtitles/en.vtt"))
+            .andExpect(jsonPath("$.data.tracks[1].vttUrl").value(org.hamcrest.Matchers.containsString("?expires=")))
+            .andExpect(jsonPath("$.data.tracks[1].vttUrl").value(org.hamcrest.Matchers.containsString("&sign=")))
+    }
+
+    @Test
     fun completeUploadSessionShouldRecheckAuthoringLockAfterSubmitReview() {
         val author = user("complete_lock_author")
         val community = communityFactory.createCommunity("Authoring Complete Lock", "authoring-complete-lock", author.id!!)
@@ -346,11 +439,16 @@ class TutorialAuthoringApiTest {
     }
 
     private fun uploadTutorialSource(author: User, tutorialId: Long) {
+        putTutorialSource(author, tutorialId, "## Step 1\n[00:00 - 00:01]\nDo it")
+    }
+
+    private fun putTutorialSource(author: User, tutorialId: Long, content: String) {
+        val escaped = objectMapper.writeValueAsString(content)
         mockMvc.perform(
             put("/api/me/tutorials/$tutorialId/source")
                 .header("Authorization", bearer(author))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"content":"## Step 1\n[00:00 - 00:01]\nDo it"}"""),
+                .content("""{"content":$escaped}"""),
         )
             .andExpect(status().isOk)
     }
@@ -468,6 +566,9 @@ class TutorialAuthoringApiTest {
     }
 
     private fun bearer(user: User): String = tokenHelper.bearer(tokenHelper.createAccessToken(user, 3600))
+
+    private fun storageObjectCount(bucket: String, key: String): Int =
+        if (objectMetaDataMapper.findByBucketAndKey(bucket, key) == null) 0 else 1
 
     private fun anyCredentialRequest(): IssueResourceCredentialRequest =
         any(IssueResourceCredentialRequest::class.java)

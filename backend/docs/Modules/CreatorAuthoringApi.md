@@ -35,13 +35,13 @@ Source returns `tutorialId`, `sourceUrl`, `content`, `contentType`, and `updated
 
 Transcode status returns `tutorialId`, `videoId`, `status`, `pipelineStatus`, `pipelineId`, playback/poster fields, dimensions, media timestamps, and `errorMessage`.
 
-Preview returns tutorial detail, author stub, READY video, source content, tracks, empty stats, and empty viewer state.
+Preview returns tutorial detail, author profile (`id`, `nickname`, `avatar`), READY video, source content, fetchable tracks, empty stats, and empty viewer state.
 
 ## Source Rules
 
 `PUT source` is allowed only for the author or admin while the tutorial is editable: `status=DRAFT` and `reviewStatus in DRAFT|REJECTED|WITHDRAWN`.
 
-The backend writes the object through `StorageObjectClient`, then upserts a READY `TUTORIAL_SOURCE` resource and updates `tutorials.source_url`. It does not write `public_source_url`.
+The backend prechecks author/admin permission and editable status before writing any storage object. It then writes the canonical object through `StorageObjectClient`, upserts a READY `TUTORIAL_SOURCE` resource, and updates `tutorials.source_url`. The transaction keeps the same permission/status checks as a concurrency guard. Failed precheck requests must not create or replace `/file/private/tutorials/{tutorialId}/source/tutorial.md`. The endpoint does not write `public_source_url`.
 
 Validation MVP checks non-empty content, at least one step heading, timestamp range syntax, `end > start`, and duration bounds when video duration exists. Missing optional media can be warnings.
 
@@ -57,6 +57,8 @@ Legacy compatible upload:
 
 Both paths store the final resource owner as `VIDEO` and write `/file/private/videos/{videoId}/raw/source.{ext}`. Complete marks the video `UPLOADED`.
 
+Subtitle upload complete currently marks subtitle tracks `UPLOADED`. Uploaded VTT files are not promoted directly to `READY` in this flow yet; they become previewable after the media/subtitle pipeline writes `vtt_url` and marks the track `READY`.
+
 ## Transcode
 
 Transcode is allowed only for author/admin on editable tutorials, and only when video status is `UPLOADED` or `FAILED`. `PROCESSING` maps to `40937 RESOURCE_PROCESSING`; missing raw source maps to upload/resource readiness errors.
@@ -71,7 +73,9 @@ When `meow.media.enabled=true`, the authoring endpoint submits to the existing m
 
 ## URL Semantics
 
-Private source and raw subtitle URLs are canonical storage references. Preview should expose readable data or signed URLs; it must not rely on frontend fetching unsigned `/file/private/**` directly.
+Private source and raw subtitle URLs are canonical storage references. Detail DTOs expose canonical URLs for authoring state inspection.
+
+`preview-workspace.tracks` returns fetchable subtitle URLs. Public `vttUrl` values are returned as-is; private `/file/private/**` `vttUrl` values are signed with `expires` and `sign` query parameters. Frontend preview must not fetch unsigned private URLs directly.
 
 Public playback/poster outputs are under `/file/public/videos/{videoId}/`.
 
@@ -96,3 +100,5 @@ Useful JVM commands:
 ```
 
 Creator E2E should follow the same flow: create draft, PUT source, upload raw video with `ownerType=VIDEO`, transcode, wait READY, preview, submit, approve, then verify home/workspace.
+
+Remaining item: dedicated Creator black-box E2E scripts have not been added yet.

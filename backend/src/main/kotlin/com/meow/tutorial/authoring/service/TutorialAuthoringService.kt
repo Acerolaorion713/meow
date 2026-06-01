@@ -7,10 +7,12 @@ import com.meow.gateway.DataGateway
 import com.meow.gateway.query.AuthoringTutorialDetailSnapshot
 import com.meow.gateway.query.FindAuthoringTutorialDetailQuery
 import com.meow.gateway.query.FindAuthoringTutorialDetailResult
+import com.meow.gateway.query.FindUserByIdQuery
 import com.meow.gateway.query.FindLatestMediaPipelineByVideoQuery
 import com.meow.gateway.query.ListMyTutorialsQuery
 import com.meow.gateway.query.ResourceSnapshot
 import com.meow.gateway.query.findAuthoringTutorialDetail
+import com.meow.gateway.query.findUserById
 import com.meow.gateway.query.findLatestMediaPipelineByVideo
 import com.meow.gateway.query.listMyTutorials
 import com.meow.gateway.transaction.CompleteMediaPipelineCommand
@@ -41,6 +43,7 @@ import com.meow.gateway.transaction.withdrawTutorialReview
 import com.meow.media.client.exception.MediaClientException
 import com.meow.media.config.MediaProperties
 import com.meow.media.orchestration.MediaOrchestrationService
+import com.meow.oss.security.PrivateReadUrlSigner
 import com.meow.tutorial.authoring.dto.AuthoringPrimaryVideo
 import com.meow.tutorial.authoring.dto.AuthoringResourceRef
 import com.meow.tutorial.authoring.dto.AuthoringTrack
@@ -68,6 +71,7 @@ class TutorialAuthoringService(
     private val storageObjectClient: StorageObjectClient,
     private val mediaOrchestrationService: MediaOrchestrationService,
     private val mediaProperties: MediaProperties,
+    private val privateReadUrlSigner: PrivateReadUrlSigner,
 ) {
     fun createDraft(request: CreateTutorialDraftRequest): AuthoringTutorialDetailResponse {
         val actor = currentActor()
@@ -181,6 +185,14 @@ class TutorialAuthoringService(
     fun putSource(tutorialId: Long, content: String?): SourceResponse {
         val actor = currentActor()
         val text = validateSourceContent(content)
+        val detail = when (val result = dataGateway.query.findAuthoringTutorialDetail(FindAuthoringTutorialDetailQuery(tutorialId, actor.userId, actor.isAdmin))) {
+            is FindAuthoringTutorialDetailResult.Found -> result.detail
+            FindAuthoringTutorialDetailResult.NotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
+            FindAuthoringTutorialDetailResult.Forbidden -> throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
+        }
+        if (detail.status != "DRAFT" || detail.reviewStatus !in EDITABLE_REVIEW_STATUS) {
+            throw BusinessException(ApiErrorCodes.STATUS_INVALID, "tutorial is not editable")
+        }
         val sourceUrl = "/file/private/tutorials/$tutorialId/source/tutorial.md"
         val head = storageObjectClient.putText(sourceUrl, "text/markdown", text)
         mutationOrThrow(
@@ -263,15 +275,21 @@ class TutorialAuthoringService(
         val detail = detail(tutorialId)
         val video = detail.primaryVideo ?: throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video not found")
         if (video.status != "READY") throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video must be READY")
+        val author = dataGateway.query.findUserById(FindUserByIdQuery(detail.authorUserId))
+            ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "author not found")
         val source = detail.sourceUrl?.let {
             SourceResponse(tutorialId, it, storageObjectClient.readText(it, MAX_SOURCE_BYTES), detail.source?.contentType ?: "text/markdown", detail.source?.updatedAt)
         }
         return PreviewWorkspaceDTO(
             tutorial = detail,
-            author = mapOf("id" to detail.authorUserId),
+            author = mapOf(
+                "id" to author.userId,
+                "nickname" to author.nickname,
+                "avatar" to author.avatarUrl,
+            ),
             video = video,
             source = source,
-            tracks = detail.tracks,
+            tracks = detail.tracks.map { it.copy(vttUrl = signPrivateReadUrlIfNeeded(it.vttUrl)) },
         )
     }
 
@@ -477,6 +495,18 @@ class TutorialAuthoringService(
 
     private fun sha256(text: String): String =
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+
+    private fun signPrivateReadUrlIfNeeded(url: String?): String? {
+        if (url == null || !url.startsWith("/file/private/")) return url
+        val (bucket, key) = parseFileUrl(url)
+        val (signature, expiresAt) = privateReadUrlSigner.createSignature(bucket, key, null)
+        return "$url?expires=$expiresAt&sign=$signature"
+    }
+
+    private fun parseFileUrl(url: String): Pair<String, String> {
+        val rest = url.removePrefix("/file/")
+        return rest.substringBefore('/') to rest.substringAfter('/')
+    }
 
     private fun com.meow.gateway.transaction.TutorialDraftMutationSnapshot.toResponse() =
         SubmitReviewResponse(tutorialId, status, reviewStatus)
