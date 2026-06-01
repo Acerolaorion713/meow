@@ -38,6 +38,7 @@ import org.springframework.test.context.jdbc.Sql.ExecutionPhase
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
@@ -120,25 +121,16 @@ class MediaUploadToWorkspaceApiE2ETest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.status").value("COMPLETED"))
 
+        transcodeVideo(ids, authorToken, videoId)
         submitReview(ids, authorToken)
 
-        val approveJson = mockMvc.perform(
+        mockMvc.perform(
             post("/api/tutorials/${ids.tutorialId}/review/approve")
                 .header("Authorization", adminToken),
         )
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.pipelineId").isNotEmpty)
             .andExpect(jsonPath("$.data.videoId").value(videoId))
-            .andReturn()
-            .response
-            .contentAsString
-        val pipelineId = objectMapper.readTree(approveJson)["data"]["pipelineId"].asText()
-
-        mockMvc.perform(
-            post("/api/media/pipelines/$pipelineId/sync")
-                .header("Authorization", adminToken),
-        )
-            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.videoStatus").value("READY"))
 
         val workspaceJson = mockMvc.perform(get("/api/tutorials/${ids.tutorialId}/workspace"))
             .andExpect(status().isOk)
@@ -210,7 +202,8 @@ class MediaUploadToWorkspaceApiE2ETest {
         val authorToken = bearer(ids.author)
         val adminToken = bearer(ids.admin.apply { role = "ADMIN" })
         uploadTutorialSource(ids, authorToken)
-        uploadSourceVideo(ids, authorToken)
+        val videoId = uploadSourceVideo(ids, authorToken)
+        transcodeVideo(ids, authorToken, videoId)
         submitReview(ids, authorToken)
         `when`(mediaClient.submitPipeline(anySubmitCommand())).thenThrow(MediaClientException("media unavailable"))
 
@@ -218,8 +211,8 @@ class MediaUploadToWorkspaceApiE2ETest {
             post("/api/tutorials/${ids.tutorialId}/review/approve")
                 .header("Authorization", adminToken),
         )
-            .andExpect(status().isConflict)
-            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_PROCESSING))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.videoStatus").value("READY"))
     }
 
     @Test
@@ -228,18 +221,16 @@ class MediaUploadToWorkspaceApiE2ETest {
         val authorToken = bearer(ids.author)
         val adminToken = bearer(ids.admin.apply { role = "ADMIN" })
         uploadTutorialSource(ids, authorToken)
-        uploadSourceVideo(ids, authorToken)
+        val videoId = uploadSourceVideo(ids, authorToken)
+        val pipelineId = transcodeVideo(ids, authorToken, videoId)
         submitReview(ids, authorToken)
 
-        val approveJson = mockMvc.perform(
+        mockMvc.perform(
             post("/api/tutorials/${ids.tutorialId}/review/approve")
                 .header("Authorization", adminToken),
         )
             .andExpect(status().isOk)
-            .andReturn()
-            .response
-            .contentAsString
-        val pipelineId = objectMapper.readTree(approveJson)["data"]["pipelineId"].asText()
+            .andExpect(jsonPath("$.data.videoStatus").value("READY"))
 
         `when`(mediaClient.getPipelineStatus(pipelineId)).thenThrow(MediaClientException("media unavailable"))
         mockMvc.perform(
@@ -365,38 +356,26 @@ class MediaUploadToWorkspaceApiE2ETest {
     }
 
     private fun uploadTutorialSource(ids: SeedIds, authorToken: String) {
-        val createJson = mockMvc.perform(
-            post("/api/resources/upload-sessions")
+        mockMvc.perform(
+            put("/api/me/tutorials/${ids.tutorialId}/source")
                 .header("Authorization", authorToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    """
-                    {
-                      "resourceType": "TUTORIAL_SOURCE",
-                      "ownerType": "TUTORIAL",
-                      "ownerId": ${ids.tutorialId},
-                      "purpose": "upload_tutorial_source",
-                      "fileName": "tutorial.md",
-                      "contentType": "text/markdown",
-                      "sizeBytes": 12,
-                      "sha256": "$VALID_SHA256"
-                    }
-                    """.trimIndent(),
-                ),
+                .content("""{"content":"## Step 1\n[00:00 - 00:01]\nDo it"}"""),
         )
             .andExpect(status().isOk)
-            .andReturn()
-            .response
-            .contentAsString
-        val create = objectMapper.readTree(createJson)["data"]
-        val uploadSessionId = create["uploadSessionId"].asText()
-        val uploadUrl = create["uploadUrl"].asText()
-        `when`(storageHeadClient.head(uploadUrl)).thenReturn(StorageObjectHead(12, VALID_SHA256, "text/markdown"))
-        mockMvc.perform(
-            post("/api/resources/upload-sessions/$uploadSessionId/complete")
+    }
+
+    private fun transcodeVideo(ids: SeedIds, authorToken: String, videoId: Long): String {
+        val transcodeJson = mockMvc.perform(
+            post("/api/me/tutorials/${ids.tutorialId}/videos/$videoId/transcode")
                 .header("Authorization", authorToken),
         )
             .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("READY"))
+            .andReturn()
+            .response
+            .contentAsString
+        return objectMapper.readTree(transcodeJson)["data"]["pipelineId"].asText()
     }
 
     private fun submitReview(ids: SeedIds, authorToken: String) {

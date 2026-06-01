@@ -40,6 +40,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
@@ -171,7 +172,7 @@ class TutorialAuthoringApiTest {
 
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
             .andExpect(status().isConflict)
-            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_NOT_READY))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.UPLOAD_NOT_COMPLETED))
 
         uploadTutorialSource(author, tutorialId)
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
@@ -191,7 +192,13 @@ class TutorialAuthoringApiTest {
             .andExpect(status().isConflict)
             .andExpect(jsonPath("$.code").value(ApiErrorCodes.STATUS_INVALID))
 
-        uploadSourceVideo(author, tutorialId)
+        val readyVideoId = uploadSourceVideo(author, tutorialId)
+        contentJdbc.update(
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "/file/public/videos/$readyVideoId/hls/master.m3u8",
+            "/file/public/videos/$readyVideoId/poster/cover.jpg",
+            readyVideoId,
+        )
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.reviewStatus").value("PENDING_REVIEW"))
@@ -224,6 +231,12 @@ class TutorialAuthoringApiTest {
         val tutorialId = createDraft(author, community.id!!)
         uploadTutorialSource(author, tutorialId)
         val videoId = uploadSourceVideo(author, tutorialId)
+        contentJdbc.update(
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "/file/public/videos/$videoId/hls/master.m3u8",
+            "/file/public/videos/$videoId/poster/cover.jpg",
+            videoId,
+        )
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
             .andExpect(status().isOk)
 
@@ -238,8 +251,8 @@ class TutorialAuthoringApiTest {
         )
 
         mockMvc.perform(post("/api/tutorials/$tutorialId/review/approve").header("Authorization", bearer(admin)))
-            .andExpect(status().isConflict)
-            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_PROCESSING))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.videoStatus").value("READY"))
     }
 
     @Test
@@ -249,6 +262,12 @@ class TutorialAuthoringApiTest {
         val tutorialId = createDraft(author, community.id!!)
         uploadTutorialSource(author, tutorialId)
         val videoId = uploadSourceVideo(author, tutorialId)
+        contentJdbc.update(
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "/file/public/videos/$videoId/hls/master.m3u8",
+            "/file/public/videos/$videoId/poster/cover.jpg",
+            videoId,
+        )
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
             .andExpect(status().isOk)
 
@@ -267,9 +286,14 @@ class TutorialAuthoringApiTest {
         val lateVideo = createUploadSession(author, sourceVideoPayload(tutorialId, "replacement.mov"))
 
         uploadTutorialSource(author, tutorialId)
-        uploadSourceVideo(author, tutorialId)
+        val videoId = uploadSourceVideo(author, tutorialId)
+        contentJdbc.update(
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "/file/public/videos/$videoId/hls/master.m3u8",
+            "/file/public/videos/$videoId/poster/cover.jpg",
+            videoId,
+        )
         val sourceBefore = tutorialsMapper.findById(tutorialId)?.sourceUrl
-        val videoId = tutorialsMapper.findById(tutorialId)?.primaryVideoId!!
         val videoSourceBefore = videosMapper.findById(videoId)?.sourceUrl
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
             .andExpect(status().isOk)
@@ -294,7 +318,7 @@ class TutorialAuthoringApiTest {
     }
 
     @Test
-    fun submitReviewShouldRejectReadyPrimaryVideoToMatchApproveContract() {
+    fun submitReviewShouldRequireReadyPrimaryVideoToMatchCreatorContract() {
         val author = user("ready_author")
         val community = communityFactory.createCommunity("Authoring Ready Video", "authoring-ready-video", author.id!!)
         val tutorialId = createDraft(author, community.id!!)
@@ -303,8 +327,8 @@ class TutorialAuthoringApiTest {
         contentJdbc.update("UPDATE videos SET status = 'READY' WHERE id = ?", videoId)
 
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
-            .andExpect(status().isConflict)
-            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_NOT_READY))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.reviewStatus").value("PENDING_REVIEW"))
     }
 
     private fun createDraft(author: User, communityId: Long): Long {
@@ -322,8 +346,13 @@ class TutorialAuthoringApiTest {
     }
 
     private fun uploadTutorialSource(author: User, tutorialId: Long) {
-        val create = createUploadSession(author, tutorialSourcePayload(tutorialId, "tutorial.md"))
-        completeUpload(author, create["uploadSessionId"].asText(), create["uploadUrl"].asText(), StorageObjectHead(12, VALID_SHA256, "text/markdown"))
+        mockMvc.perform(
+            put("/api/me/tutorials/$tutorialId/source")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"## Step 1\n[00:00 - 00:01]\nDo it"}"""),
+        )
+            .andExpect(status().isOk)
     }
 
     private fun uploadSourceVideo(author: User, tutorialId: Long): Long {

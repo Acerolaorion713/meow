@@ -10,21 +10,13 @@ import com.meow.content.entity.Videos
 import com.meow.gateway.internal.mapper.content.TutorialReviewRecordsMapper
 import com.meow.gateway.internal.mapper.content.TutorialsMapper
 import com.meow.gateway.internal.mapper.content.VideosMapper
-import com.meow.media.client.exception.MediaClientException
-import com.meow.media.orchestration.MediaOrchestrationService
-import com.meow.media.orchestration.dto.MediaPipelineSubmissionResult
 import com.meow.security.LoginUser
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import org.mockito.ArgumentMatchers.anyLong
-import org.mockito.ArgumentMatchers.eq
-import org.mockito.Mockito.verify
-import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.test.context.ActiveProfiles
@@ -46,30 +38,27 @@ class TutorialReviewApproveTest {
     @Autowired private lateinit var videosMapper: VideosMapper
     @Autowired private lateinit var reviewRecordsMapper: TutorialReviewRecordsMapper
 
-    @MockBean private lateinit var mediaOrchestrationService: MediaOrchestrationService
-
     @AfterEach
     fun clearSecurity() {
         SecurityContextHolder.clearContext()
     }
 
     @Test
-    fun approveShouldWriteReviewRecordAndSubmitMedia() {
-        val ids = seedTutorialWithVideo("UPLOADED")
+    fun approveShouldWriteReviewRecordAndPublishReadyVideo() {
+        val ids = seedTutorialWithVideo("READY")
         login(ids.adminUserId, "ADMIN")
-        `when`(mediaOrchestrationService.submitForVideo(eq(ids.videoId), eq(ids.adminUserId), anyLong()))
-            .thenReturn(MediaPipelineSubmissionResult("pipeline-review", ids.videoId, "QUEUED"))
 
         val response = service.approveReview(ids.tutorialId)
 
-        assertThat(response.pipelineId).isEqualTo("pipeline-review")
+        assertThat(response.pipelineId).isEmpty()
+        assertThat(response.videoStatus).isEqualTo("READY")
         assertThat(tutorialsMapper.findById(ids.tutorialId)?.reviewStatus).isEqualTo("APPROVED")
+        assertThat(tutorialsMapper.findById(ids.tutorialId)?.status).isEqualTo("PUBLISHED")
         assertThat(reviewRecordsMapper.countByTutorialIdAndAction(ids.tutorialId, "APPROVE")).isEqualTo(1)
-        verify(mediaOrchestrationService).submitForVideo(eq(ids.videoId), eq(ids.adminUserId), anyLong())
     }
 
     @Test
-    fun approveShouldRejectNonUploadedVideo() {
+    fun approveShouldRejectNonReadyVideo() {
         val ids = seedTutorialWithVideo("CREATED")
         login(ids.adminUserId, "ADMIN")
 
@@ -79,32 +68,27 @@ class TutorialReviewApproveTest {
     }
 
     @Test
-    fun approveShouldMapMediaClientFailureToConflictCode() {
+    fun approveShouldRejectUploadedVideoWithoutTranscode() {
         val ids = seedTutorialWithVideo("UPLOADED")
         login(ids.adminUserId, "ADMIN")
-        `when`(mediaOrchestrationService.submitForVideo(eq(ids.videoId), eq(ids.adminUserId), anyLong()))
-            .thenThrow(MediaClientException("media unavailable"))
 
         val ex = assertThrows<BusinessException> { service.approveReview(ids.tutorialId) }
 
-        assertThat(ex.code).isEqualTo(ApiErrorCodes.RESOURCE_PROCESSING)
-        assertThat(tutorialsMapper.findById(ids.tutorialId)?.reviewStatus).isEqualTo("APPROVED")
-        assertThat(reviewRecordsMapper.countByTutorialIdAndAction(ids.tutorialId, "APPROVE")).isEqualTo(1)
+        assertThat(ex.code).isEqualTo(ApiErrorCodes.RESOURCE_NOT_READY)
+        assertThat(tutorialsMapper.findById(ids.tutorialId)?.reviewStatus).isEqualTo("PENDING_REVIEW")
+        assertThat(reviewRecordsMapper.countByTutorialIdAndAction(ids.tutorialId, "APPROVE")).isEqualTo(0)
     }
 
     @Test
-    fun approveShouldMapPipelineCreateConflictToConflictCode() {
-        val ids = seedTutorialWithVideo("UPLOADED")
+    fun approveShouldRejectNonPendingReview() {
+        val ids = seedTutorialWithVideo("READY")
+        tutorialsMapper.rejectReview(ids.tutorialId, ids.adminUserId, "needs changes", java.time.OffsetDateTime.now())
         login(ids.adminUserId, "ADMIN")
-        `when`(mediaOrchestrationService.submitForVideo(eq(ids.videoId), eq(ids.adminUserId), anyLong()))
-            .thenThrow(IllegalStateException("Media pipeline already exists: pipeline-review"))
 
         val ex = assertThrows<BusinessException> { service.approveReview(ids.tutorialId) }
 
-        assertThat(ex.code).isEqualTo(ApiErrorCodes.RESOURCE_PROCESSING)
-        assertThat(ex.message).contains("Media pipeline already exists")
-        assertThat(tutorialsMapper.findById(ids.tutorialId)?.reviewStatus).isEqualTo("APPROVED")
-        assertThat(reviewRecordsMapper.countByTutorialIdAndAction(ids.tutorialId, "APPROVE")).isEqualTo(1)
+        assertThat(ex.code).isEqualTo(ApiErrorCodes.STATUS_INVALID)
+        assertThat(reviewRecordsMapper.countByTutorialIdAndAction(ids.tutorialId, "APPROVE")).isEqualTo(0)
     }
 
     private fun seedTutorialWithVideo(videoStatus: String): SeedIds {

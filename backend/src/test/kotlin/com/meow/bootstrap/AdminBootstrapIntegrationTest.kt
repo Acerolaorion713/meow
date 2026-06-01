@@ -34,6 +34,7 @@ import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import java.util.UUID
@@ -132,7 +133,8 @@ class AdminBootstrapIntegrationTest {
         val tutorialId = createDraft(authorToken, community.id!!)
 
         uploadTutorialSource(authorToken, tutorialId)
-        uploadSourceVideo(authorToken, tutorialId)
+        val videoId = uploadSourceVideo(authorToken, tutorialId)
+        transcodeVideo(authorToken, tutorialId, videoId)
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(authorToken)))
             .andExpect(status().isOk)
 
@@ -142,7 +144,7 @@ class AdminBootstrapIntegrationTest {
 
         mockMvc.perform(post("/api/tutorials/$tutorialId/review/approve").header("Authorization", bearer(adminToken)))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.videoStatus").value("PROCESSING"))
+            .andExpect(jsonPath("$.data.videoStatus").value("READY"))
     }
 
     private fun login(account: String, password: String): JsonNode =
@@ -184,13 +186,25 @@ class AdminBootstrapIntegrationTest {
         )["data"]["id"].asLong()
 
     private fun uploadTutorialSource(token: String, tutorialId: Long) {
-        val create = createUploadSession(token, tutorialSourcePayload(tutorialId))
-        completeUpload(token, create["uploadSessionId"].asText(), create["uploadUrl"].asText(), StorageObjectHead(12, VALID_SHA256, "text/markdown"))
+        mockMvc.perform(
+            put("/api/me/tutorials/$tutorialId/source")
+                .header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"## Step 1\n[00:00 - 00:01]\nDo it"}"""),
+        )
+            .andExpect(status().isOk)
     }
 
-    private fun uploadSourceVideo(token: String, tutorialId: Long) {
+    private fun uploadSourceVideo(token: String, tutorialId: Long): Long {
         val create = createUploadSession(token, sourceVideoPayload(tutorialId))
         completeUpload(token, create["uploadSessionId"].asText(), create["uploadUrl"].asText(), StorageObjectHead(123, VALID_SHA256, "video/mp4"))
+        return create["ownerId"].asLong()
+    }
+
+    private fun transcodeVideo(token: String, tutorialId: Long, videoId: Long) {
+        mockMvc.perform(post("/api/me/tutorials/$tutorialId/videos/$videoId/transcode").header("Authorization", bearer(token)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("READY"))
     }
 
     private fun createUploadSession(token: String, payload: String): JsonNode =
