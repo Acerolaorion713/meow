@@ -10,6 +10,7 @@
 
 .app-topbar {
     background: rgb(var(--v-theme-surface));
+    border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
 }
 
 .app-main {
@@ -21,13 +22,42 @@
 }
 
 .btn-create {
-    border-radius: 16px;
+    border-radius: 18px;
     font-size: 0.9rem;
     font-weight: 600;
     gap: 8px;
     padding-inline: 12px;
     background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 6%, transparent);
     box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+}
+
+.topbar-search {
+    width: min(560px, 42vw);
+}
+
+.topbar-search-field .v-field {
+    min-height: 44px;
+    border-radius: 23px;
+    overflow: hidden;
+    background: rgb(var(--v-theme-surface));
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.14);
+    box-shadow: none;
+}
+
+.topbar-search-field .v-field__input {
+    min-height: 44px;
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: 0.9rem;
+}
+
+.topbar-search-field .v-field__append-inner {
+    align-items: center;
+    padding-inline-start: 4px;
+}
+
+.topbar-search-button {
+    color: rgba(var(--v-theme-on-surface), 0.66);
 }
 
 .btn-create:hover {

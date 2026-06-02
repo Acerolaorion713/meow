@@ -1,20 +1,29 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import ThemeMenu from '@/components/common/ThemeMenu.vue'
 
 const emit = defineEmits<(event: 'toggle-drawer') => void>()
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
 
 const searchQuery = ref('')
+
+watch(
+    () => route.query.q,
+    (value) => {
+        searchQuery.value = typeof value === 'string' ? value : ''
+    },
+    { immediate: true },
+)
 
 function submitSearch(): void {
     if (!searchQuery.value.trim()) {
         return
     }
-    void router.push({ path: '/', query: { q: searchQuery.value } })
+    void router.push({ path: '/search', query: { q: searchQuery.value, type: 'ALL', sort: 'RELEVANCE', page: '1' } })
 }
 
 async function handleLogout(): Promise<void> {
@@ -28,7 +37,7 @@ function goToProfile(): void {
 </script>
 
 <template>
-    <v-app-bar class="app-topbar px-2" color="surface" density="comfortable" elevation="0" flat height="72">
+    <v-app-bar class="app-topbar px-2" color="surface" density="comfortable" elevation="0" flat height="66">
         <v-app-bar-nav-icon @click="emit('toggle-drawer')" />
 
         <v-btn class="meow-heading text-primary font-weight-bold" variant="text" @click="router.push('/')">
@@ -38,15 +47,35 @@ function goToProfile(): void {
 
         <v-spacer />
 
-        <div class="d-none d-md-flex align-center" style="max-width: 560px; width: 100%">
+        <div class="topbar-search d-none d-md-flex align-center">
             <v-text-field
-v-model="searchQuery" placeholder="Search tutorials..." prepend-inner-icon="mdi-magnify"
-                rounded hide-details @keyup.enter="submitSearch" />
+                v-model="searchQuery"
+                placeholder="Search tutorials..."
+                prepend-inner-icon="mdi-magnify"
+                rounded
+                hide-details
+                variant="solo"
+                density="compact"
+                class="topbar-search-field"
+                @keyup.enter="submitSearch"
+            >
+                <template #append-inner>
+                    <v-btn
+                        icon="mdi-magnify"
+                        variant="text"
+                        size="small"
+                        density="comfortable"
+                        class="topbar-search-button"
+                        aria-label="搜索"
+                        @click.stop="submitSearch"
+                    />
+                </template>
+            </v-text-field>
         </div>
 
         <v-spacer />
 
-        <v-btn class="d-none d-md-flex btn-create mr-3" variant="text" density="comfortable" prepend-icon="mdi-plus">
+        <v-btn class="d-none d-md-flex btn-create mr-3" variant="text" density="comfortable" prepend-icon="mdi-plus" @click="router.push('/creator/new')">
             Create
         </v-btn>
 

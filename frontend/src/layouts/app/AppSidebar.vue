@@ -26,12 +26,28 @@ const mainLinks = [
         to: '/profile',
         match: 'profile',
     },
+    {
+        title: '创作中心',
+        icon: 'mdi-pencil-outline',
+        activeIcon: 'mdi-pencil',
+        to: '/creator',
+        match: 'creator',
+    },
+    {
+        title: '审核中心',
+        icon: 'mdi-clipboard-check-outline',
+        activeIcon: 'mdi-clipboard-check',
+        to: '/admin/reviews',
+        match: 'admin',
+    },
 ]
 
 const activeKey = computed(() => {
     if (route.path === '/') return 'home'
     if (route.path.startsWith('/community')) return 'community'
     if (route.path === '/profile') return 'profile'
+    if (route.path.startsWith('/creator')) return 'creator'
+    if (route.path.startsWith('/admin')) return 'admin'
     return ''
 })
 </script>

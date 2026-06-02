@@ -2,7 +2,7 @@
     display: flex;
     flex-direction: column;
     min-height: 100%;
-    padding: 12px 12px 16px;
+    padding: 10px 10px 14px;
 }
 
 .sidebar-list {
@@ -12,8 +12,8 @@
 }
 
 .sidebar-item {
-    min-height: 42px !important;
-    border-radius: 14px !important;
+    min-height: 38px !important;
+    border-radius: 13px !important;
     background-color: transparent !important;
     color: rgba(var(--v-theme-on-surface), 0.78) !important;
     transition:
@@ -38,12 +38,12 @@
 }
 
 .sidebar-list .v-list-item-title {
-    font-size: 0.9rem;
+    font-size: 0.86rem;
     font-weight: 800;
 }
 
 .sidebar-list .v-icon {
-    font-size: 21px;
+    font-size: 20px;
 }
 
 .sidebar-footer {
