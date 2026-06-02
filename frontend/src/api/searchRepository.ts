@@ -1,35 +1,11 @@
-import { adaptHomeTutorial } from '@/api/home/homeAdapter'
+import { adaptSearchResponse } from '@/api/adapters/searchAdapter'
 import { searchRepositoryApi } from '@/api/repository'
 import type { PageResponse } from '@/types/api'
-import type { HomeTutorialDTO } from '@/types/home'
-import type { SearchQuery, SearchResponseDTO, SearchViewModel, TutorialSearchDTO } from '@/types/search'
-
-function toHomeTutorialDTO(dto: TutorialSearchDTO): HomeTutorialDTO {
-    return {
-        id: dto.id,
-        title: dto.title,
-        summary: dto.summary,
-        cover: dto.coverUrl ? { resourceId: dto.id, url: dto.coverUrl } : null,
-        durationMs: dto.durationMs,
-        publishedAt: dto.publishedAt,
-        author: {
-            id: dto.author.id,
-            nickname: dto.author.nickname,
-            avatar: dto.author.avatarUrl ? { resourceId: dto.author.id, url: dto.author.avatarUrl } : null,
-        },
-        stats: dto.stats,
-        viewerState: dto.viewerState ?? null,
-    }
-}
+import type { SearchQuery, SearchResponseDTO, SearchViewModel } from '@/types/search'
 
 export async function searchRepository(query: SearchQuery): Promise<{ response: SearchResponseDTO; view: SearchViewModel }> {
     const response = await searchRepositoryApi(query)
-    const view: SearchViewModel = {
-        tutorials: response.page.items.flatMap((item) => (item.tutorial ? [adaptHomeTutorial(toHomeTutorialDTO(item.tutorial))] : [])),
-        users: response.page.items.flatMap((item) => (item.user ? [item.user] : [])),
-        communities: response.page.items.flatMap((item) => (item.community ? [item.community] : [])),
-        raw: response.page.items,
-    }
+    const view = adaptSearchResponse(response)
     return { response, view }
 }
 
