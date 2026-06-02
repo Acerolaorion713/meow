@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { UserSearchDTO } from '@/types/search'
+import { MOCK_MEDIA } from '@/api/mock/mockPaths'
 
 defineProps<{
     user: UserSearchDTO
@@ -8,7 +9,7 @@ defineProps<{
 
 <template>
     <v-card class="result-card" variant="flat">
-        <v-avatar size="58"><v-img :src="user.avatarUrl ?? '/mock/assets/images/placeholders/avatar.svg'" /></v-avatar>
+        <v-avatar size="58"><v-img :src="user.avatarUrl ?? MOCK_MEDIA.placeholders.avatar" /></v-avatar>
         <div class="result-card__body">
             <h3>{{ user.nickname }}</h3>
             <p class="meow-muted">@{{ user.username }} · {{ user.level }} · {{ user.tutorialCount }} 个教程 · {{ user.followerCount }} 粉丝</p>

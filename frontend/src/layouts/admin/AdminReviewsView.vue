@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useAdminReviews } from '@/composables/useAdminReviews'
 import type { AdminReviewListItemDTO, AdminReviewStatusFilter } from '@/types/adminReview'
+import { MOCK_MEDIA } from '@/api/mock/mockPaths'
 import '@/styles/admin-review.scss'
 
 const keywordDraft = ref('')
@@ -108,7 +109,7 @@ function formatDuration(ms: number): string {
             <v-empty-state v-if="page.items.length === 0" icon="mdi-file-search-outline" title="没有找到符合条件的审核记录" />
             <v-card v-for="item in page.items" v-else :key="item.id" class="review-course-card" variant="flat" @click="$router.push(`/admin/reviews/${item.id}`)">
                 <div class="review-cover">
-                    <v-img cover :src="item.coverUrl ?? '/mock/assets/images/placeholders/cover.svg'" />
+                    <v-img cover :src="item.coverUrl ?? MOCK_MEDIA.placeholders.cover" />
                     <div class="review-duration">
                         <v-icon icon="mdi-play-circle-outline" size="13" />
                         {{ formatDuration(item.durationMs) }}
