@@ -1,3 +1,20 @@
+/**
+ * Mock Runtime State Store
+ *
+ * Architecture:
+ *   public/mock/api/*.json     = mock base DTO data (static reference)
+ *   public/mock/media/**        = mock static media assets
+ *   src/api/mock/mockStore.ts   = mock runtime state overlay (this file)
+ *
+ * This file ONLY holds:
+ *   - Runtime mutable state: likes, follows, comments, progress, overrides, sessions
+ *   - Lightweight computed defaults derived from that state
+ *   - In-memory base data for quick mock operations (users, communities, tutorials)
+ *
+ * Static Markdown content is fetched from public/mock/media/tutorials/101/source.md
+ * via getMockTutorialSource() — no inline Markdown strings.
+ */
+
 import type { CurrentUserDTO, LoginResponse, UserProfile } from '@/types/auth'
 import type { CanvasCommentItem, CanvasCommentPage, CanvasProgressDTO, CanvasWorkspaceViewModel } from '@/types/canvas'
 import type {
@@ -43,14 +60,35 @@ import type {
 import type { ResourceDTO, UploadResourceInput, UploadSessionDTO } from '@/types/resource'
 import type { SearchQuery, SearchResponseDTO, SearchResultItemDTO } from '@/types/search'
 
+import { MOCK_MEDIA } from '@/api/mock/mockPaths'
+import { readMockText } from '@/api/mock/mockFile'
+
 const now = '2026-06-02T10:00:00+08:00'
-const coverUrl = '/mock/assets/images/covers/tutorial-101-cover.svg'
-const avatarAlice = '/mock/assets/images/avatars/avatar-alice.svg'
-const avatarBob = '/mock/assets/images/avatars/avatar-bob.svg'
-const markdownUrl = '/mock/data/tutorials/sources/101.md'
-const videoUrl = '/mock/media/videos/101/hls/master.m3u8'
-const posterUrl = '/mock/media/videos/101/poster/cover.jpg'
-const subtitleUrl = '/mock/media/videos/101/subtitles/zh.vtt'
+const coverUrl = MOCK_MEDIA.tutorial101.cover
+const avatarAlice = MOCK_MEDIA.avatars.alice
+const avatarBob = MOCK_MEDIA.avatars.bob
+const markdownUrl = MOCK_MEDIA.tutorial101.source
+const videoUrl = MOCK_MEDIA.tutorial101.hls
+const posterUrl = MOCK_MEDIA.tutorial101.poster
+const subtitleUrl = MOCK_MEDIA.tutorial101.subtitleZhCN
+
+/** Runtime overrides for tutorial source content (session-only). */
+export const creatorSourceOverrides = new Map<number, string>()
+
+export async function getMockTutorialSource(tutorialId: number): Promise<string> {
+  const override = creatorSourceOverrides.get(tutorialId)
+  if (override != null) return override
+
+  if (tutorialId === 101) {
+    return readMockText(MOCK_MEDIA.tutorial101.source)
+  }
+
+  return ''
+}
+
+export function setMockTutorialSource(tutorialId: number, content: string): void {
+  creatorSourceOverrides.set(tutorialId, content)
+}
 
 function pageOf<T>(items: T[], page = 1, size = 20): PageResponse<T> {
     const start = (page - 1) * size
@@ -117,7 +155,7 @@ export const mockCommunities: CommunitySummaryDTO[] = [
         slug: 'frontend',
         name: 'Frontend',
         description: 'Vue、React、CSS 工程化与前端项目实践',
-        coverUrl: '/mock/assets/images/placeholders/community.svg',
+        coverUrl: MOCK_MEDIA.placeholders.community,
         status: 'ACTIVE',
         followerCount: 128,
         tutorialCount: 32,
@@ -131,7 +169,7 @@ export const mockCommunities: CommunitySummaryDTO[] = [
         slug: 'ai-lab',
         name: 'AI Lab',
         description: 'AI 应用、RAG、智能体与工程落地',
-        coverUrl: '/mock/assets/images/placeholders/community.svg',
+        coverUrl: MOCK_MEDIA.placeholders.community,
         status: 'ACTIVE',
         followerCount: 92,
         tutorialCount: 18,
@@ -173,7 +211,7 @@ export const mockHomeTutorials: HomeTutorialDTO[] = [
         id: 102,
         title: 'RAG 全栈技术从基础到精通',
         summary: '从知识库到 AI 应用落地的完整教程草稿',
-        cover: { resourceId: 9002, url: '/mock/assets/images/placeholders/cover.svg' },
+        cover: { resourceId: 9002, url: MOCK_MEDIA.placeholders.cover },
         durationMs: 540000,
         publishedAt: '2026-05-28T10:00:00+08:00',
         author: { id: 1, nickname: 'Alice', avatar: { resourceId: 1, url: avatarAlice } },
@@ -547,7 +585,12 @@ export const creatorMockStore = {
         authoringTutorials.unshift(tutorial)
         return tutorial
     },
-    source: '# Vue3 交互式播放器实战\n\n---\n00:00:00.000 - 00:02:00.000\n>- 播放器初始化\n---\n## 播放器初始化\n\n创建播放器组件并绑定事件。\n\n## Step 同步\n\n监听当前播放时间并切换教程步骤。',
+    async getSource(id: string | number): Promise<string> {
+        return getMockTutorialSource(Number(id))
+    },
+    saveSource(id: string | number, content: string): void {
+        setMockTutorialSource(Number(id), content)
+    },
     validate(content: string): SourceValidationDTO {
         const stepCount = content.split('\n').filter((line) => line.startsWith('## ')).length
         const errors = stepCount === 0 ? [{ code: 'NO_STEP', message: '至少需要一个二级标题 Step。', stepIndex: null }] : []
@@ -597,9 +640,9 @@ export const adminMockStore = {
             .filter((item) => query.reviewStatus === 'ALL' || item.reviewStatus === query.reviewStatus)
         return pageOf(items, query.page, query.size)
     },
-    detail(id: string | number): AdminReviewDetailDTO {
+    detail(id: string | number): Omit<AdminReviewDetailDTO, 'sourceMarkdown'> {
         const tutorial = creatorMockStore.detail(id)
-        return { id: tutorial.id, title: tutorial.title, summary: tutorial.summary, reviewStatus: 'PENDING_REVIEW', author: { id: 2, nickname: 'Creator Bob', avatarUrl: avatarBob }, community: tutorial.community, durationMs: tutorial.primaryVideo?.durationMs ?? 0, submittedAt: tutorial.updatedAt, coverUrl: tutorial.coverUrl, video: { id: 501, playbackType: 'HLS', playbackUrl: videoUrl, posterUrl, durationMs: 720000, tracks: [{ kind: 'SUBTITLE', language: 'zh-CN', label: '中文', url: subtitleUrl }] }, sourceMarkdown: creatorMockStore.source, structureCheck, reviewRecords: this.records() }
+        return { id: tutorial.id, title: tutorial.title, summary: tutorial.summary, reviewStatus: 'PENDING_REVIEW', author: { id: 2, nickname: 'Creator Bob', avatarUrl: avatarBob }, community: tutorial.community, durationMs: tutorial.primaryVideo?.durationMs ?? 0, submittedAt: tutorial.updatedAt, coverUrl: tutorial.coverUrl, video: { id: 501, playbackType: 'HLS', playbackUrl: videoUrl, posterUrl, durationMs: 720000, tracks: [{ kind: 'SUBTITLE', language: 'zh-CN', label: '中文', url: subtitleUrl }] }, structureCheck, reviewRecords: this.records() }
     },
     structure(): AdminStructureCheckDTO {
         return structureCheck
