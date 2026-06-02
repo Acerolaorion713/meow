@@ -1,7 +1,5 @@
 import { adaptHomeTutorial } from '@/api/home/homeAdapter'
-import { API_BASE_URL } from '@/api/env'
-import { searchMockApi } from '@/api/searchMockApi'
-import { searchRealApi } from '@/api/searchRealApi'
+import { searchRepositoryApi } from '@/api/repository'
 import type { PageResponse } from '@/types/api'
 import type { HomeTutorialDTO } from '@/types/home'
 import type { SearchQuery, SearchResponseDTO, SearchViewModel, TutorialSearchDTO } from '@/types/search'
@@ -25,7 +23,7 @@ function toHomeTutorialDTO(dto: TutorialSearchDTO): HomeTutorialDTO {
 }
 
 export async function searchRepository(query: SearchQuery): Promise<{ response: SearchResponseDTO; view: SearchViewModel }> {
-    const response = API_BASE_URL ? await searchRealApi(query) : await searchMockApi(query)
+    const response = await searchRepositoryApi(query)
     const view: SearchViewModel = {
         tutorials: response.page.items.flatMap((item) => (item.tutorial ? [adaptHomeTutorial(toHomeTutorialDTO(item.tutorial))] : [])),
         users: response.page.items.flatMap((item) => (item.user ? [item.user] : [])),

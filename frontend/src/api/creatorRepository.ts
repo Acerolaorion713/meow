@@ -1,5 +1,3 @@
-import { API_BASE_URL } from '@/api/env'
-import { creatorMockApi } from '@/api/creatorMockApi'
-import { creatorRealApi } from '@/api/creatorRealApi'
+import { creatorRepositoryApi } from '@/api/repository'
 
-export const creatorRepository = API_BASE_URL ? creatorRealApi : creatorMockApi
+export const creatorRepository = creatorRepositoryApi

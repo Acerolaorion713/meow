@@ -1,29 +1,22 @@
-import {
-    followRealUser,
-    likeRealTutorial,
-    saveRealTutorial,
-    unfollowRealUser,
-    unlikeRealTutorial,
-    unsaveRealTutorial,
-} from '@/api/real/interactionRealApi'
+import { canvasRepository } from '@/api/repository'
 
 export const interactionApi = {
     likeTutorial(tutorialId: string | number) {
-        return likeRealTutorial(tutorialId)
+        return canvasRepository.likeTutorial(tutorialId)
     },
     unlikeTutorial(tutorialId: string | number) {
-        return unlikeRealTutorial(tutorialId)
+        return canvasRepository.unlikeTutorial(tutorialId)
     },
     saveTutorial(tutorialId: string | number) {
-        return saveRealTutorial(tutorialId)
+        return canvasRepository.saveTutorial(tutorialId)
     },
     unsaveTutorial(tutorialId: string | number) {
-        return unsaveRealTutorial(tutorialId)
+        return canvasRepository.unsaveTutorial(tutorialId)
     },
     followUser(userId: string | number) {
-        return followRealUser(userId)
+        return canvasRepository.followUser(userId)
     },
     unfollowUser(userId: string | number) {
-        return unfollowRealUser(userId)
+        return canvasRepository.unfollowUser(userId)
     },
 }

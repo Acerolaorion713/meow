@@ -1,12 +1,4 @@
-import {
-    createRealCommunity,
-    followRealCommunity,
-    getRealCommunityDetail,
-    getRealCommunityOverview,
-    getRealCommunityPage,
-    getRealCommunityTutorials,
-    unfollowRealCommunity,
-} from '@/api/real/communityRealApi'
+import { communityRepository } from '@/api/repository'
 import type { PageResponse } from '@/types/api'
 import type {
     CommunityDetailDTO,
@@ -20,7 +12,7 @@ import type {
 } from '@/types/community'
 
 function getOverview(): Promise<CommunityOverviewDTO> {
-    return getRealCommunityOverview()
+    return communityRepository.getOverview()
 }
 
 function getCommunityPage(params: {
@@ -28,30 +20,30 @@ function getCommunityPage(params: {
     page?: number
     size?: number
 } = {}): Promise<PageResponse<CommunitySummaryDTO>> {
-    return getRealCommunityPage(params)
+    return communityRepository.getCommunityPage(params)
 }
 
 function createCommunity(payload: CreateCommunityRequest): Promise<CreateCommunityResponseDTO> {
-    return createRealCommunity(payload)
+    return communityRepository.createCommunity(payload)
 }
 
 function getCommunityDetail(communityIdOrSlug: string | number): Promise<CommunityDetailDTO> {
-    return getRealCommunityDetail(communityIdOrSlug)
+    return communityRepository.getCommunityDetail(communityIdOrSlug)
 }
 
 function getCommunityTutorials(
     communityIdOrSlug: string | number,
     params: { page?: number; size?: number } = {},
 ): Promise<PageResponse<CommunityTutorialDTO>> {
-    return getRealCommunityTutorials(communityIdOrSlug, params)
+    return communityRepository.getCommunityTutorials(communityIdOrSlug, params)
 }
 
 function followCommunity(communityIdOrSlug: string | number): Promise<CommunityFollowStateDTO> {
-    return followRealCommunity(communityIdOrSlug)
+    return communityRepository.followCommunity(communityIdOrSlug)
 }
 
 function unfollowCommunity(communityIdOrSlug: string | number): Promise<CommunityFollowStateDTO> {
-    return unfollowRealCommunity(communityIdOrSlug)
+    return communityRepository.unfollowCommunity(communityIdOrSlug)
 }
 
 export const communityApi = {

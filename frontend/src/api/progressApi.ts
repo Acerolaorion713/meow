@@ -1,8 +1,8 @@
-import { patchRealProgress } from '@/api/real/progressRealApi'
+import { canvasRepository } from '@/api/repository'
 import type { ProgressDTO, UpdateProgressRequest } from '@/types/progress'
 
 export const progressApi = {
     updateProgress(tutorialId: string | number, payload: UpdateProgressRequest): Promise<ProgressDTO> {
-        return patchRealProgress(tutorialId, payload)
+        return canvasRepository.updateProgress(tutorialId, payload) as Promise<ProgressDTO>
     },
 }

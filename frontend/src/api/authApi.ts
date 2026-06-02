@@ -1,26 +1,20 @@
-import {
-    getCurrentUserRealApi,
-    loginRealApi,
-    logoutRealApi,
-    refreshRealApi,
-    registerRealApi,
-} from '@/api/real/authRealApi'
+import { authRepository } from '@/api/repository'
 import type { AuthTokenDTO, CurrentUserDTO, LoginPayload, LoginResponse, RegisterPayload } from '@/types/auth'
 
 export const authApi = {
     login(payload: LoginPayload): Promise<LoginResponse> {
-        return loginRealApi(payload)
+        return authRepository.login(payload)
     },
     register(payload: RegisterPayload): Promise<void> {
-        return registerRealApi(payload)
+        return authRepository.register(payload)
     },
     logout(refreshToken: string): Promise<void> {
-        return logoutRealApi(refreshToken)
+        return authRepository.logout(refreshToken)
     },
     refresh(refreshToken: string): Promise<AuthTokenDTO> {
-        return refreshRealApi(refreshToken)
+        return authRepository.refresh(refreshToken)
     },
     getMe(): Promise<CurrentUserDTO> {
-        return getCurrentUserRealApi()
+        return authRepository.getMe()
     },
 }
