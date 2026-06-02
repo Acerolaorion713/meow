@@ -1,0 +1,43 @@
+<script setup lang="ts">
+import type { SearchQuery } from '@/types/search'
+
+defineProps<{
+    query: SearchQuery
+    tabs: readonly { value: string; label: string }[]
+    sorts: readonly { value: string; label: string }[]
+}>()
+
+const emit = defineEmits<{
+    updateQuery: [patch: Partial<SearchQuery>]
+}>()
+</script>
+
+<template>
+    <section class="search-toolbar">
+        <div class="search-pills" role="tablist">
+            <v-btn
+                v-for="tab in tabs"
+                :key="tab.value"
+                :color="query.type === tab.value ? 'surface-variant' : undefined"
+                :variant="query.type === tab.value ? 'flat' : 'outlined'"
+                class="search-pill"
+                :class="{ 'search-pill--active': query.type === tab.value }"
+                @click="emit('updateQuery', { type: tab.value as SearchQuery['type'], page: 1 })"
+            >
+                {{ tab.label }}
+            </v-btn>
+        </div>
+        <v-select
+            :model-value="query.sort"
+            :items="sorts"
+            item-title="label"
+            item-value="value"
+            density="compact"
+            variant="outlined"
+            hide-details
+            class="search-sort"
+            menu-icon="mdi-filter-variant"
+            @update:model-value="emit('updateQuery', { sort: $event as SearchQuery['sort'], page: 1 })"
+        />
+    </section>
+</template>
