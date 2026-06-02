@@ -199,33 +199,46 @@ onMounted(() => {
             <div class="canvas-tutorial__header">
                 <h3>{{ currentStep.title }}</h3>
                 <div class="canvas-tutorial__actions">
-                    <v-btn
-                        v-if="currentStep.briefHtmlContent"
-                        class="canvas-tutorial__tldr"
-                        :class="{ 'canvas-tutorial__tldr--active': tldrMode }"
-                        variant="outlined"
-                        rounded="pill"
-                        size="x-small"
-                        @click="emit('update:tldrMode', !tldrMode)"
-                    >
-                        TL;DR
-                    </v-btn>
-                    <v-btn
-                        class="canvas-tutorial__action"
-                        variant="tonal"
-                        size="x-small"
-                        @click="seekCurrentStep"
-                    >
-                        跳转到本步骤视频
-                    </v-btn>
-                    <v-btn
-                        class="canvas-tutorial__action"
-                        variant="text"
-                        size="x-small"
-                        @click="emit('back-to-current-step')"
-                    >
-                        回到当前播放步骤
-                    </v-btn>
+                    <v-tooltip v-if="currentStep.briefHtmlContent" text="省流模式" location="top">
+                        <template #activator="{ props: tooltipProps }">
+                            <v-btn
+                                v-bind="tooltipProps"
+                                class="canvas-tutorial__tldr"
+                                :class="{ 'canvas-tutorial__tldr--active': tldrMode }"
+                                variant="outlined"
+                                size="small"
+                                icon="mdi-lightbulb-on-outline"
+                                aria-label="省流模式"
+                                @click="emit('update:tldrMode', !tldrMode)"
+                            />
+                        </template>
+                    </v-tooltip>
+                    <v-tooltip text="跳转到本步骤视频" location="top">
+                        <template #activator="{ props: tooltipProps }">
+                            <v-btn
+                                v-bind="tooltipProps"
+                                class="canvas-tutorial__action"
+                                variant="text"
+                                size="small"
+                                icon="mdi-play-outline"
+                                aria-label="跳转到本步骤视频"
+                                @click="seekCurrentStep"
+                            />
+                        </template>
+                    </v-tooltip>
+                    <v-tooltip text="回到当前播放步骤" location="top">
+                        <template #activator="{ props: tooltipProps }">
+                            <v-btn
+                                v-bind="tooltipProps"
+                                class="canvas-tutorial__action"
+                                variant="text"
+                                size="small"
+                                icon="mdi-refresh"
+                                aria-label="回到当前播放步骤"
+                                @click="emit('back-to-current-step')"
+                            />
+                        </template>
+                    </v-tooltip>
                 </div>
             </div>
             <v-alert
@@ -289,7 +302,7 @@ onMounted(() => {
     display: flex;
     flex-direction: column;
     height: 100%;
-    padding: 20px;
+    padding: 28px 32px 18px;
     background: rgb(var(--v-theme-surface));
 }
 
@@ -308,44 +321,61 @@ onMounted(() => {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 16px;
+    gap: 18px;
+    margin-bottom: 22px;
     flex-shrink: 0;
 }
 
 .canvas-tutorial__header h3 {
     margin: 0;
     color: rgb(var(--v-theme-on-surface));
-    font-size: 14px;
-    font-weight: 800;
-    line-height: 1.4;
+    font-size: 17px;
+    font-weight: 900;
+    line-height: 1.5;
 }
 
 .canvas-tutorial__actions {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 6px;
+    gap: 8px;
     flex-wrap: wrap;
 }
 
 .canvas-tutorial__tldr {
-    border-color: rgba(var(--v-theme-on-surface), 0.12) !important;
+    width: 36px !important;
+    height: 36px !important;
+    padding: 0 !important;
+    border-color: transparent !important;
+    border-radius: 14px !important;
+    background: rgba(var(--v-theme-on-surface), 0.045) !important;
     color: rgba(var(--v-theme-on-surface), 0.72) !important;
-    font-size: 10px;
-    font-weight: 900;
-    letter-spacing: 0.08em;
+    letter-spacing: 0;
+    text-transform: none;
 }
 
 .canvas-tutorial__tldr--active {
-    border-color: rgb(var(--v-theme-primary)) !important;
-    background: rgb(var(--v-theme-primary)) !important;
-    color: rgb(var(--v-theme-on-primary)) !important;
+    background: rgba(var(--v-theme-primary), 0.12) !important;
+    color: rgb(var(--v-theme-primary)) !important;
 }
 
 .canvas-tutorial__action {
-    font-size: 11px;
-    font-weight: 700;
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 14px !important;
+    background: rgba(var(--v-theme-on-surface), 0.045) !important;
+    color: rgba(var(--v-theme-on-surface), 0.72) !important;
+    transition:
+        background 0.18s ease,
+        color 0.18s ease,
+        transform 0.18s ease;
+}
+
+.canvas-tutorial__action:hover,
+.canvas-tutorial__tldr:hover {
+    background: rgba(var(--v-theme-primary), 0.09) !important;
+    color: rgb(var(--v-theme-primary)) !important;
+    transform: translateY(-1px);
 }
 
 .canvas-tutorial__hint {
@@ -356,9 +386,10 @@ onMounted(() => {
     min-height: 0;
     flex: 1;
     overflow-y: auto;
-    color: rgba(var(--v-theme-on-surface), 0.78);
-    font-size: 14px;
-    line-height: 1.65;
+    padding: 20px 6px 8px;
+    color: rgba(var(--v-theme-on-surface), 0.76);
+    font-size: 15px;
+    line-height: 1.85;
     scrollbar-width: none;
 }
 
@@ -368,9 +399,9 @@ onMounted(() => {
 
 .canvas-tutorial__summary {
     border: 1px solid rgba(var(--v-theme-primary), 0.28);
-    border-radius: 12px;
+    border-radius: 18px;
     background: rgba(var(--v-theme-primary), 0.08);
-    padding: 18px;
+    padding: 18px 20px;
     color: rgb(var(--v-theme-on-surface));
 }
 
@@ -388,7 +419,7 @@ onMounted(() => {
     position: relative;
     display: block;
     border: 1px solid rgba(var(--v-theme-primary), 0.28);
-    border-radius: 12px;
+    border-radius: 16px;
     background: rgba(var(--v-theme-primary), 0.08);
     color: rgb(var(--v-theme-primary)) !important;
     padding: 12px 14px 12px 18px;
@@ -430,15 +461,26 @@ onMounted(() => {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-top: 14px;
-    padding-top: 14px;
+    margin-top: 16px;
+    padding-top: 16px;
     border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);
     flex-shrink: 0;
 }
 
 .canvas-tutorial__footer :deep(.v-btn) {
-    border-color: rgba(var(--v-theme-on-surface), 0.12) !important;
+    width: 36px !important;
+    height: 36px !important;
+    border-color: rgba(var(--v-theme-on-surface), 0.09) !important;
+    border-radius: 999px !important;
+    background: rgba(var(--v-theme-surface), 0.9) !important;
     color: rgba(var(--v-theme-on-surface), 0.72) !important;
+    box-shadow: 0 4px 12px rgba(var(--v-theme-on-surface), 0.045);
+}
+
+.canvas-tutorial__footer :deep(.v-btn:hover) {
+    border-color: rgba(var(--v-theme-primary), 0.28) !important;
+    color: rgb(var(--v-theme-primary)) !important;
+    background: rgba(var(--v-theme-primary), 0.065) !important;
 }
 
 .canvas-tutorial__dots {
@@ -448,8 +490,8 @@ onMounted(() => {
 }
 
 .canvas-tutorial__dots button {
-    width: 8px;
-    height: 6px;
+    width: 10px;
+    height: 7px;
     border: 0;
     border-radius: 999px;
     background: rgba(var(--v-theme-on-surface), 0.14);
@@ -458,7 +500,7 @@ onMounted(() => {
 }
 
 .canvas-tutorial__dots .canvas-tutorial__dot--active {
-    width: 24px;
+    width: 26px;
     background: rgb(var(--v-theme-primary));
 }
 </style>
