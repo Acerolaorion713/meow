@@ -1,5 +1,6 @@
 import { mockDelay } from '@/api/mock/mockDelay'
 import { mockResourceFromSession, mockStore } from '@/api/mock/mockStore'
+import { MOCK_MEDIA } from '@/api/mock/mockPaths'
 import type { ResourceDTO, UploadResourceInput, UploadSessionDTO } from '@/types/resource'
 
 const sessions = new Map<string, UploadSessionDTO>()
@@ -12,8 +13,8 @@ function fallbackSession(uploadSessionId: string): UploadSessionDTO {
         ownerType: 'USER',
         ownerId: 1,
         purpose: 'upload_avatar',
-        url: '/mock/assets/images/placeholders/avatar.svg',
-        uploadUrl: '/mock/assets/images/placeholders/avatar.svg',
+        url: MOCK_MEDIA.placeholders.avatar,
+        uploadUrl: MOCK_MEDIA.placeholders.avatar,
         writeToken: null,
         fileName: null,
         contentType: null,

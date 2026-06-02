@@ -1,5 +1,6 @@
 import { creatorMockStore } from '@/api/mock/mockStore'
 import { mockDelay } from '@/api/mock/mockDelay'
+import { MOCK_MEDIA } from '@/api/mock/mockPaths'
 import type {
     AuthoringPreviewWorkspaceDTO,
     AuthoringTutorialDetailDTO,
@@ -22,11 +23,11 @@ export const creatorMockRepository = {
     createTutorial(payload: CreateTutorialRequest): Promise<AuthoringTutorialDetailDTO> {
         return mockDelay(creatorMockStore.create(payload))
     },
-    getSource(_id: string | number): Promise<string> {
-        return mockDelay(creatorMockStore.source)
+    getSource(id: string | number): Promise<string> {
+        return creatorMockStore.getSource(id)
     },
-    saveSource(_id: string | number, content: string): Promise<void> {
-        creatorMockStore.source = content
+    saveSource(id: string | number, content: string): Promise<void> {
+        creatorMockStore.saveSource(id, content)
         return mockDelay(undefined)
     },
     validateSource(_id: string | number, content: string): Promise<SourceValidationDTO> {
@@ -36,7 +37,7 @@ export const creatorMockRepository = {
         return mockDelay(creatorMockStore.uploadSession(payload.purpose))
     },
     completeUploadSession(id: string): Promise<UploadSessionDTO> {
-        return mockDelay({ uploadSessionId: id, uploadUrl: '/mock/media/videos/101/hls/master.m3u8', resourceId: id, status: 'COMPLETED' })
+        return mockDelay({ uploadSessionId: id, uploadUrl: MOCK_MEDIA.tutorial101.hls, resourceId: id, status: 'COMPLETED' })
     },
     startTranscode(_tutorialId: string | number, videoId: string | number): Promise<TranscodeStatusDTO> {
         return mockDelay(creatorMockStore.transcode(videoId))

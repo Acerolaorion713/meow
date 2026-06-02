@@ -1,4 +1,4 @@
-import { adminMockStore } from '@/api/mock/mockStore'
+import { adminMockStore, getMockTutorialSource } from '@/api/mock/mockStore'
 import { mockDelay } from '@/api/mock/mockDelay'
 import type {
     AdminReviewDetailDTO,
@@ -16,8 +16,10 @@ export const adminReviewMockRepository = {
     listReviews(query: AdminReviewQuery): Promise<AdminReviewPage> {
         return mockDelay(adminMockStore.list(query))
     },
-    getDetail(id: string | number): Promise<AdminReviewDetailDTO> {
-        return mockDelay(adminMockStore.detail(id))
+    async getDetail(id: string | number): Promise<AdminReviewDetailDTO> {
+        const base = adminMockStore.detail(id)
+        const sourceMarkdown = await getMockTutorialSource(Number(id))
+        return mockDelay({ ...base, sourceMarkdown })
     },
     getStructureCheck(_id: string | number): Promise<AdminStructureCheckDTO> {
         return mockDelay(adminMockStore.structure())
