@@ -9,7 +9,11 @@ export function useAdminStructureCheck(detail: Ref<AdminReviewDetailDTO | null>)
         detail.value?.structureCheck.parsedSteps.filter((step) => step.timeStartMs === null || step.timeEndMs === null) ?? [],
     )
     const displayedStructureIssues = computed(
-        () => detail.value?.structureCheck.issues.filter((issue) => !issue.message.includes('封面') && !issue.code.toUpperCase().includes('COVER')) ?? [],
+        () =>
+            detail.value?.structureCheck.issues.filter((issue) => {
+                const code = issue.code.toUpperCase()
+                return !issue.message.includes('封面') && !code.includes('COVER') && !code.includes('TIMESTAMP')
+            }) ?? [],
     )
     const hasStructureWarning = computed(() => missingTimestampSteps.value.length > 0 || displayedStructureIssues.value.some((issue) => issue.level === 'WARNING'))
 

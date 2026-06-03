@@ -23,12 +23,12 @@ const emit = defineEmits<{
             <div class="admin-reject-modal__header">
                 <h2>
                     <v-icon icon="mdi-close-circle-outline" size="26" />
-                    拒绝教程
+                    驳回教程
                 </h2>
                 <v-btn icon="mdi-close" variant="text" density="comfortable" @click="emit('update:modelValue', false)" />
             </div>
             <div class="admin-reject-form">
-                <label>拒绝原因类型</label>
+                <label>驳回原因类型</label>
                 <v-select
                     :model-value="rejectType"
                     class="rounded-select"
