@@ -66,6 +66,7 @@ onMounted(() => void load())
             :has-workspace="hasWorkspace"
             :layout="layout"
             :active-pane="activePane"
+            :comments-open="openWidgetList.includes('comments')"
             :dragging-node-id="draggingNodeId"
             :floating-panes="floatingPanes"
             :floating-bounds="floatingBounds"

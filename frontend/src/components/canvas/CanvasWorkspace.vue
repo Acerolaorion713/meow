@@ -15,6 +15,7 @@ defineProps<{
     hasWorkspace: boolean
     layout: CanvasLayoutNode | null
     activePane: CanvasWidgetKey
+    commentsOpen: boolean
     draggingNodeId: string | null
     floatingPanes: CanvasPaneState[]
     floatingBounds: { left: number; top: number; right: number; bottom: number }
@@ -60,6 +61,7 @@ const emit = defineEmits<{
             v-else-if="hasWorkspace && layout"
             :layout="layout"
             :active-pane="activePane"
+            :comments-open="commentsOpen"
             :dragging-node-id="draggingNodeId"
             :floating-panes="floatingPanes"
             :floating-bounds="floatingBounds"

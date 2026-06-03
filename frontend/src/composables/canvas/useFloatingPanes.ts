@@ -202,6 +202,7 @@ export function useFloatingPanes(input: {
         hubPosition,
         openWidgetList,
         floatingPanes,
+        openPane,
         toggleWidget,
         closePane,
         bringToFront,

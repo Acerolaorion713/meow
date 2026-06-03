@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { ref } from 'vue'
+import { useLocalShare } from '@/composables/useLocalShare'
 import type { CanvasAuthorSummary, CanvasTutorialSummary, CanvasViewerState } from '@/types/canvas'
 import { formatCount, formatDate } from '@/utils/format'
 
-defineProps<{
+const props = defineProps<{
     tutorial: CanvasTutorialSummary | null
     author: CanvasAuthorSummary | null
     viewerState: CanvasViewerState | null
+    commentsActive?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -13,22 +16,63 @@ const emit = defineEmits<{
     toggleFavorite: []
     toggleSubscribe: []
 }>()
+
+const { share, getTutorialShareUrl } = useLocalShare()
+const pressedAction = ref<'like' | 'comments' | 'share' | 'favorite' | null>(null)
+
+function pulse(action: NonNullable<typeof pressedAction.value>): void {
+    pressedAction.value = action
+    window.setTimeout(() => {
+        if (pressedAction.value === action) pressedAction.value = null
+    }, 220)
+}
+
+function openComments(): void {
+    pulse('comments')
+    window.dispatchEvent(new CustomEvent('meow:canvas-toggle-comments'))
+}
+
+async function shareTutorial(): Promise<void> {
+    if (!props.tutorial) return
+    pulse('share')
+    try {
+        await share({
+            title: props.tutorial.title,
+            text: props.tutorial.summary,
+            url: getTutorialShareUrl(props.tutorial.id),
+        })
+    } catch {
+        return
+    }
+}
+
+function toggleLike(): void {
+    pulse('like')
+    emit('toggleLike')
+}
+
+function toggleFavorite(): void {
+    pulse('favorite')
+    emit('toggleFavorite')
+}
 </script>
 
 <template>
     <div class="canvas-info">
         <template v-if="tutorial && author">
             <div class="canvas-info__author">
-                <v-avatar size="36" class="canvas-info__avatar">
-                    <v-img v-if="author.avatarUrl" :src="author.avatarUrl" :alt="author.nickname" />
-                    <span v-else>{{ author.nickname[0] }}</span>
-                </v-avatar>
+                <RouterLink class="canvas-info__avatar-link" :to="{ name: 'public-profile', params: { userId: author.id } }">
+                    <v-avatar size="36" class="canvas-info__avatar">
+                        <v-img v-if="author.avatarUrl" :src="author.avatarUrl" :alt="author.nickname" />
+                        <span v-else>{{ author.nickname[0] }}</span>
+                    </v-avatar>
+                </RouterLink>
 
                 <div class="canvas-info__channel">
-                    <div class="canvas-info__name">
+                    <RouterLink class="canvas-info__name" :to="{ name: 'public-profile', params: { userId: author.id } }">
                         <span>{{ author.nickname }}</span>
                         <v-icon icon="mdi-check-circle" size="14" color="primary" />
-                    </div>
+                    </RouterLink>
                     <p>{{ formatCount(author.subscriberCount) }} &#20301;&#35746;&#38405;&#32773;</p>
                 </div>
 
@@ -51,36 +95,61 @@ const emit = defineEmits<{
             </p>
 
             <div class="canvas-info__actions">
-                <v-btn
-                    class="canvas-info__action"
-                    :class="{ 'canvas-info__action--liked': viewerState?.liked }"
-                    variant="outlined"
-                    rounded="pill"
-                    size="small"
-                    @click="emit('toggleLike')"
-                >
-                    <v-icon :icon="viewerState?.liked ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="15" />
-                    <span>{{ formatCount(tutorial.stats.likeCount) }}</span>
-                </v-btn>
-                <v-btn
-                    class="canvas-info__action"
-                    :class="{ 'canvas-info__action--liked': viewerState?.favorited }"
-                    variant="outlined"
-                    rounded="pill"
-                    size="small"
-                    @click="emit('toggleFavorite')"
-                >
-                    <v-icon :icon="viewerState?.favorited ? 'mdi-star' : 'mdi-star-outline'" size="15" />
-                    <span>{{ formatCount(tutorial.stats.favoriteCount) }}</span>
-                </v-btn>
-                <v-btn class="canvas-info__action" variant="outlined" rounded="pill" size="small">
-                    <v-icon icon="mdi-comment-outline" size="15" />
-                    <span>{{ formatCount(tutorial.stats.commentCount) }}</span>
-                </v-btn>
-                <v-btn class="canvas-info__action" variant="outlined" rounded="pill" size="small">
-                    <v-icon icon="mdi-share-variant-outline" size="15" />
-                    <span>{{ formatCount(tutorial.stats.shareCount) }}</span>
-                </v-btn>
+                <v-tooltip :text="viewerState?.liked ? '取消点赞' : '点赞'" location="top">
+                    <template #activator="{ props: tooltipProps }">
+                        <button
+                            v-bind="tooltipProps"
+                            class="canvas-info__action"
+                            :class="{ 'canvas-info__action--active': viewerState?.liked, 'canvas-info__action--pressed': pressedAction === 'like' }"
+                            type="button"
+                            @click="toggleLike"
+                        >
+                            <v-icon :icon="viewerState?.liked ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="17" />
+                            <span>{{ formatCount(tutorial.stats.likeCount) }}</span>
+                        </button>
+                    </template>
+                </v-tooltip>
+                <v-tooltip text="评论" location="top">
+                    <template #activator="{ props: tooltipProps }">
+                        <button
+                            v-bind="tooltipProps"
+                            class="canvas-info__action"
+                            :class="{ 'canvas-info__action--active': commentsActive, 'canvas-info__action--pressed': pressedAction === 'comments' }"
+                            type="button"
+                            @click="openComments"
+                        >
+                            <v-icon icon="mdi-comment-outline" size="17" />
+                            <span>{{ formatCount(tutorial.stats.commentCount) }}</span>
+                        </button>
+                    </template>
+                </v-tooltip>
+                <v-tooltip text="分享" location="top">
+                    <template #activator="{ props: tooltipProps }">
+                        <button
+                            v-bind="tooltipProps"
+                            class="canvas-info__action"
+                            :class="{ 'canvas-info__action--pressed': pressedAction === 'share' }"
+                            type="button"
+                            @click="shareTutorial"
+                        >
+                            <v-icon icon="mdi-share-variant-outline" size="17" />
+                            <span>{{ formatCount(tutorial.stats.shareCount) }}</span>
+                        </button>
+                    </template>
+                </v-tooltip>
+                <v-tooltip :text="viewerState?.favorited ? '取消收藏' : '收藏'" location="top">
+                    <template #activator="{ props: tooltipProps }">
+                        <button
+                            v-bind="tooltipProps"
+                            class="canvas-info__action canvas-info__action--icon-only"
+                            :class="{ 'canvas-info__action--active': viewerState?.favorited, 'canvas-info__action--pressed': pressedAction === 'favorite' }"
+                            type="button"
+                            @click="toggleFavorite"
+                        >
+                            <v-icon :icon="viewerState?.favorited ? 'mdi-bookmark' : 'mdi-bookmark-outline'" size="18" />
+                        </button>
+                    </template>
+                </v-tooltip>
             </div>
 
             <p class="canvas-info__description">{{ tutorial.summary }}</p>
@@ -112,6 +181,12 @@ const emit = defineEmits<{
     margin-bottom: 16px;
 }
 
+.canvas-info__avatar-link {
+    display: inline-flex;
+    color: inherit;
+    text-decoration: none;
+}
+
 .canvas-info__avatar {
     flex: 0 0 auto;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
@@ -123,12 +198,17 @@ const emit = defineEmits<{
 }
 
 .canvas-info__name {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 4px;
     color: rgb(var(--v-theme-on-surface));
     font-size: 14px;
     font-weight: 800;
+    text-decoration: none;
+}
+
+.canvas-info__name:hover {
+    color: rgb(var(--v-theme-primary));
 }
 
 .canvas-info__name span {
@@ -149,6 +229,18 @@ const emit = defineEmits<{
     color: rgb(var(--v-theme-surface)) !important;
     font-size: 12px;
     font-weight: 800;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
+    transition: background-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
+}
+
+.canvas-info__subscribe:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px rgba(15, 23, 42, 0.16);
+}
+
+.canvas-info__subscribe:active {
+    transform: translateY(1px) scale(0.98);
+    box-shadow: 0 5px 12px rgba(15, 23, 42, 0.1);
 }
 
 .canvas-info__title {
@@ -173,21 +265,103 @@ const emit = defineEmits<{
 }
 
 .canvas-info__action {
-    border-color: rgba(var(--v-theme-on-surface), 0.12) !important;
-    background: rgba(var(--v-theme-on-surface), 0.035) !important;
-    color: rgba(var(--v-theme-on-surface), 0.78) !important;
+    position: relative;
+    display: inline-flex;
+    width: 64px;
+    min-width: 64px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(var(--v-theme-on-surface), 0.055);
+    color: rgba(var(--v-theme-on-surface), 0.78);
+    cursor: pointer;
     font-size: 12px;
+    font-variant-numeric: tabular-nums;
     font-weight: 800;
+    line-height: 1;
+    overflow: hidden;
+    padding: 0 13px;
+    box-shadow: 0 0 0 rgba(var(--v-theme-primary), 0);
+    transition: background-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
 }
 
-.canvas-info__action :deep(.v-btn__content) {
-    gap: 6px;
+.canvas-info__action::after {
+    position: absolute;
+    inset: 50%;
+    border-radius: inherit;
+    background: rgba(var(--v-theme-primary), 0.18);
+    content: '';
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -50%) scale(0.2);
 }
 
-.canvas-info__action--liked {
-    border-color: rgba(var(--v-theme-primary), 0.28) !important;
-    background: rgba(var(--v-theme-primary), 0.08) !important;
-    color: rgb(var(--v-theme-primary)) !important;
+.canvas-info__action:hover {
+    background: rgba(var(--v-theme-primary), 0.1);
+    color: rgb(var(--v-theme-primary));
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px rgba(var(--v-theme-primary), 0.1);
+}
+
+.canvas-info__action:active {
+    transform: translateY(1px) scale(0.98);
+    box-shadow: 0 4px 10px rgba(var(--v-theme-primary), 0.06);
+}
+
+.canvas-info__action:disabled {
+    opacity: 0.6;
+    transform: none;
+    box-shadow: none;
+}
+
+.canvas-info__action--pressed {
+    animation: canvas-info-action-pop 0.22s ease-out;
+}
+
+.canvas-info__action--pressed::after {
+    animation: canvas-info-action-ripple 0.22s ease-out;
+}
+
+.canvas-info__action--active {
+    background: rgba(var(--v-theme-primary), 0.12);
+    color: rgb(var(--v-theme-primary));
+}
+
+.canvas-info__action--icon-only {
+    width: 34px;
+    min-width: 34px;
+    padding: 0;
+}
+
+@keyframes canvas-info-action-pop {
+    0% {
+        transform: translateY(1px) scale(0.96);
+    }
+
+    65% {
+        transform: translateY(-1px) scale(1.03);
+    }
+
+    100% {
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes canvas-info-action-ripple {
+    0% {
+        inset: 50%;
+        opacity: 0.7;
+        transform: translate(-50%, -50%) scale(0.2);
+    }
+
+    100% {
+        inset: -2px;
+        opacity: 0;
+        transform: translate(0, 0) scale(1);
+    }
 }
 
 .canvas-info__description {

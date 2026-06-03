@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import CanvasWorkspace from '@/components/canvas/CanvasWorkspace.vue'
@@ -55,6 +55,7 @@ const {
     hubPosition,
     openWidgetList,
     floatingPanes,
+    openPane,
     toggleWidget,
     closePane,
     bringToFront,
@@ -67,6 +68,49 @@ const {
     activePane,
     paneStates,
     insertPaneToDefaultArea,
+})
+
+const commentsOpen = computed(() => paneStates.value.comments.visible)
+
+function openCommentsPane(): void {
+    openPane('comments')
+    activePane.value = 'comments'
+}
+
+function handleOpenCommentsEvent(): void {
+    openCommentsPane()
+}
+
+function toggleCommentsPane(): void {
+    if (commentsOpen.value) {
+        closePane('comments')
+        return
+    }
+    openCommentsPane()
+}
+
+function handleToggleCommentsEvent(): void {
+    toggleCommentsPane()
+}
+
+watch(
+    () => route.query.panel,
+    (panel) => {
+        if (panel === 'comments') {
+            openCommentsPane()
+        }
+    },
+    { immediate: true },
+)
+
+onMounted(() => {
+    window.addEventListener('meow:canvas-open-comments', handleOpenCommentsEvent)
+    window.addEventListener('meow:canvas-toggle-comments', handleToggleCommentsEvent)
+})
+
+onBeforeUnmount(() => {
+    window.removeEventListener('meow:canvas-open-comments', handleOpenCommentsEvent)
+    window.removeEventListener('meow:canvas-toggle-comments', handleToggleCommentsEvent)
 })
 
 useCanvasPersistence({
@@ -96,6 +140,7 @@ useCanvasPersistence({
                     :has-workspace="hasWorkspace"
                     :layout="layout"
                     :active-pane="activePane"
+                    :comments-open="commentsOpen"
                     :dragging-node-id="draggingNodeId"
                     :floating-panes="floatingPanes"
                     :floating-bounds="floatingBounds"

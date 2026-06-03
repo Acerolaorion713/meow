@@ -12,6 +12,8 @@ import type { CanvasWidgetKey } from '@/types/canvasLayout'
 defineProps<{
     pane: CanvasWidgetKey
     activePage: number
+    activePane: CanvasWidgetKey
+    commentsOpen: boolean
     tldrMode: boolean
     tutorialHint: string | null
 }>()
@@ -77,6 +79,7 @@ const tutorialStore = useTutorialPlayerStore()
         :tutorial="canvasStore.workspace?.tutorial ?? null"
         :author="canvasStore.workspace?.author ?? null"
         :viewer-state="canvasStore.workspace?.viewerState ?? null"
+        :comments-active="commentsOpen"
         @toggle-like="canvasStore.toggleLike"
         @toggle-favorite="canvasStore.toggleFavorite"
         @toggle-subscribe="canvasStore.toggleSubscribe"

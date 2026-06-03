@@ -15,6 +15,7 @@ import type {
 defineProps<{
     layout: CanvasLayoutNode
     activePane: CanvasWidgetKey
+    commentsOpen: boolean
     draggingNodeId: string | null
     floatingPanes: CanvasPaneState[]
     floatingBounds: { left: number; top: number; right: number; bottom: number }
@@ -67,6 +68,8 @@ const emit = defineEmits<{
                     <CanvasPaneRenderer
                         pane="player"
                         :active-page="activePage"
+                        :active-pane="activePane"
+                        :comments-open="commentsOpen"
                         :tldr-mode="tldrMode"
                         :tutorial-hint="tutorialHint"
                         @update:active-page="emit('updateActivePage', $event)"
@@ -80,6 +83,8 @@ const emit = defineEmits<{
                     <CanvasPaneRenderer
                         pane="tutorial"
                         :active-page="activePage"
+                        :active-pane="activePane"
+                        :comments-open="commentsOpen"
                         :tldr-mode="tldrMode"
                         :tutorial-hint="tutorialHint"
                         @update:active-page="emit('updateActivePage', $event)"
@@ -93,6 +98,8 @@ const emit = defineEmits<{
                     <CanvasPaneRenderer
                         pane="info"
                         :active-page="activePage"
+                        :active-pane="activePane"
+                        :comments-open="commentsOpen"
                         :tldr-mode="tldrMode"
                         :tutorial-hint="tutorialHint"
                         @update:active-page="emit('updateActivePage', $event)"
@@ -106,6 +113,8 @@ const emit = defineEmits<{
                     <CanvasPaneRenderer
                         pane="notes"
                         :active-page="activePage"
+                        :active-pane="activePane"
+                        :comments-open="commentsOpen"
                         :tldr-mode="tldrMode"
                         :tutorial-hint="tutorialHint"
                         @update:active-page="emit('updateActivePage', $event)"
@@ -119,6 +128,8 @@ const emit = defineEmits<{
                     <CanvasPaneRenderer
                         pane="comments"
                         :active-page="activePage"
+                        :active-pane="activePane"
+                        :comments-open="commentsOpen"
                         :tldr-mode="tldrMode"
                         :tutorial-hint="tutorialHint"
                         @update:active-page="emit('updateActivePage', $event)"
@@ -144,6 +155,8 @@ const emit = defineEmits<{
             <CanvasPaneRenderer
                 pane="player"
                 :active-page="activePage"
+                :active-pane="activePane"
+                :comments-open="commentsOpen"
                 :tldr-mode="tldrMode"
                 :tutorial-hint="tutorialHint"
                 @update:active-page="emit('updateActivePage', $event)"
@@ -157,6 +170,8 @@ const emit = defineEmits<{
             <CanvasPaneRenderer
                 pane="tutorial"
                 :active-page="activePage"
+                :active-pane="activePane"
+                :comments-open="commentsOpen"
                 :tldr-mode="tldrMode"
                 :tutorial-hint="tutorialHint"
                 @update:active-page="emit('updateActivePage', $event)"
@@ -170,6 +185,8 @@ const emit = defineEmits<{
             <CanvasPaneRenderer
                 pane="info"
                 :active-page="activePage"
+                :active-pane="activePane"
+                :comments-open="commentsOpen"
                 :tldr-mode="tldrMode"
                 :tutorial-hint="tutorialHint"
                 @update:active-page="emit('updateActivePage', $event)"
@@ -183,6 +200,8 @@ const emit = defineEmits<{
             <CanvasPaneRenderer
                 pane="notes"
                 :active-page="activePage"
+                :active-pane="activePane"
+                :comments-open="commentsOpen"
                 :tldr-mode="tldrMode"
                 :tutorial-hint="tutorialHint"
                 @update:active-page="emit('updateActivePage', $event)"
@@ -196,6 +215,8 @@ const emit = defineEmits<{
             <CanvasPaneRenderer
                 pane="comments"
                 :active-page="activePage"
+                :active-pane="activePane"
+                :comments-open="commentsOpen"
                 :tldr-mode="tldrMode"
                 :tutorial-hint="tutorialHint"
                 @update:active-page="emit('updateActivePage', $event)"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useAuthStore } from '@/stores/auth'
 import { renderToHtml } from '@/utils/compiler'
 import type { CanvasNote } from '@/types/canvas'
 
@@ -10,7 +11,7 @@ const props = defineProps<{
     error?: string | null
 }>()
 
-const emit = defineEmits<{
+defineEmits<{
     save: [content: string]
 }>()
 
@@ -18,6 +19,7 @@ const mode = ref<'edit' | 'preview'>('edit')
 const content = ref('')
 const savedContent = ref('')
 const saveState = ref<'idle' | 'dirty' | 'saved'>('idle')
+const authStore = useAuthStore()
 
 watch(
     () => props.note,
@@ -34,17 +36,17 @@ watch(content, (next) => {
 })
 
 const renderedHtml = computed(() => renderToHtml(content.value))
+const displayError = computed(() => (!authStore.isAuthenticated ? props.error : null))
 const statusText = computed(() => {
+    if (!authStore.isAuthenticated) return '\u672a\u767b\u5f55'
     if (props.loading) return '\u52a0\u8f7d\u4e2d'
-    if (props.saving) return '\u4fdd\u5b58\u4e2d'
-    if (props.error) return '\u5931\u8d25'
     if (saveState.value === 'dirty') return '\u672a\u4fdd\u5b58'
     if (saveState.value === 'saved') return '\u5df2\u4fdd\u5b58'
     return `${String(content.value.length)} \u5b57`
 })
 
 function save(): void {
-    emit('save', content.value)
+    if (!authStore.isAuthenticated) return
     savedContent.value = content.value
     saveState.value = 'saved'
 }
@@ -52,8 +54,8 @@ function save(): void {
 
 <template>
     <div class="canvas-notes">
-        <v-alert v-if="error" type="warning" variant="tonal" density="compact" class="canvas-notes__alert">
-            {{ error }}
+        <v-alert v-if="displayError" type="warning" variant="tonal" density="compact" class="canvas-notes__alert">
+            {{ displayError }}
         </v-alert>
 
         <div class="canvas-notes__toolbar">
@@ -71,10 +73,9 @@ function save(): void {
                 <span>{{ statusText }}</span>
                 <v-btn
                     class="canvas-notes__save"
-                    variant="tonal"
+                    variant="flat"
                     size="x-small"
-                    :loading="saving"
-                    :disabled="loading || saving || saveState !== 'dirty'"
+                    :disabled="!authStore.isAuthenticated || loading || saveState !== 'dirty'"
                     @click="save"
                 >
                     &#20445;&#23384;
@@ -86,6 +87,7 @@ function save(): void {
             v-if="mode === 'edit'"
             v-model="content"
             class="canvas-notes__editor"
+            :disabled="!authStore.isAuthenticated"
             placeholder="# Title&#10;&#10;Write your markdown notes here..."
         />
 
@@ -133,6 +135,16 @@ function save(): void {
     color: rgba(var(--v-theme-on-surface), 0.62);
     font-size: 12px;
     font-weight: 800;
+    transition: background-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.canvas-notes__toggle :deep(.v-btn:hover) {
+    color: rgb(var(--v-theme-primary));
+    transform: translateY(-1px);
+}
+
+.canvas-notes__toggle :deep(.v-btn:active) {
+    transform: translateY(1px) scale(0.98);
 }
 
 .canvas-notes__toggle :deep(.v-btn--active) {
@@ -160,8 +172,30 @@ function save(): void {
 }
 
 .canvas-notes__save {
+    background: rgb(var(--v-theme-primary)) !important;
+    color: #fff !important;
     font-size: 11px;
     font-weight: 800;
+    border-radius: 999px !important;
+    padding: 0 14px !important;
+    box-shadow: 0 8px 18px rgba(var(--v-theme-primary), 0.24);
+    transition: box-shadow 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
+}
+
+.canvas-notes__save:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px rgba(var(--v-theme-primary), 0.3);
+}
+
+.canvas-notes__save:active {
+    transform: translateY(1px) scale(0.98);
+    box-shadow: 0 5px 12px rgba(var(--v-theme-primary), 0.2);
+}
+
+.canvas-notes__save:disabled {
+    opacity: 0.6;
+    box-shadow: none;
+    transform: none;
 }
 
 .canvas-notes__editor {

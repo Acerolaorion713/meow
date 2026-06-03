@@ -146,12 +146,28 @@ export const useCanvasStore = defineStore('canvas', {
         async toggleSubscribe() {
             if (!this.workspace) return
             const current = this.workspace.author.subscribed ?? this.workspace.viewerState?.subscribed ?? false
-            const result = await toggleCanvasSubscribe(this.workspace.author.id, !current)
-            this.workspace.author.subscribed = result.subscribed
-            this.workspace.author.followed = result.subscribed
-            this.workspace.author.subscriberCount = result.subscriberCount
-            this.workspace.author.followerCount = result.subscriberCount
-            if (this.workspace.viewerState) this.workspace.viewerState.subscribed = result.subscribed
+            const next = !current
+            const previousCount = this.workspace.author.subscriberCount ?? this.workspace.author.followerCount ?? 0
+            this.workspace.author.subscribed = next
+            this.workspace.author.followed = next
+            this.workspace.author.subscriberCount = Math.max(0, previousCount + (next ? 1 : -1))
+            this.workspace.author.followerCount = this.workspace.author.subscriberCount
+            if (this.workspace.viewerState) this.workspace.viewerState.subscribed = next
+            try {
+                const result = await toggleCanvasSubscribe(this.workspace.author.id, next)
+                this.workspace.author.subscribed = result.subscribed
+                this.workspace.author.followed = result.subscribed
+                this.workspace.author.subscriberCount = result.subscriberCount
+                this.workspace.author.followerCount = result.subscriberCount
+                if (this.workspace.viewerState) this.workspace.viewerState.subscribed = result.subscribed
+            } catch (error) {
+                this.workspace.author.subscribed = current
+                this.workspace.author.followed = current
+                this.workspace.author.subscriberCount = previousCount
+                this.workspace.author.followerCount = previousCount
+                if (this.workspace.viewerState) this.workspace.viewerState.subscribed = current
+                throw error
+            }
         },
     },
 })
