@@ -1,6 +1,6 @@
 .app-shell {
     background:
-        radial-gradient(circle at top, rgba(var(--v-theme-primary), 0.08), transparent 55%),
+        radial-gradient(circle at top, rgba(var(--v-theme-primary), 0.06), transparent 55%),
         rgb(var(--v-theme-background));
 }
 
@@ -22,13 +22,19 @@
 }
 
 .btn-create {
-    border-radius: 18px;
+    min-height: 44px;
+    border-radius: 16px !important;
     font-size: 0.9rem;
-    font-weight: 600;
+    font-weight: 850;
     gap: 8px;
-    padding-inline: 12px;
-    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 6%, transparent);
-    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+    padding-inline: 18px;
+    color: white !important;
+    background: linear-gradient(135deg, rgba(var(--v-theme-primary), 0.78), rgb(var(--v-theme-primary))) !important;
+    box-shadow: 0 10px 20px rgba(var(--v-theme-primary), 0.18) !important;
+    transition:
+        filter 0.18s ease,
+        box-shadow 0.18s ease,
+        transform 0.18s ease;
 }
 
 .topbar-search {
@@ -37,11 +43,11 @@
 
 .topbar-search-field .v-field {
     min-height: 44px;
-    border-radius: 23px;
-    overflow: hidden;
-    background: rgb(var(--v-theme-surface));
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.14);
-    box-shadow: none;
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
+    border-radius: 999px;
+    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 92%, transparent);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.045);
+    backdrop-filter: blur(16px);
 }
 
 .topbar-search-field .v-field__input {
@@ -49,23 +55,18 @@
     padding-top: 0;
     padding-bottom: 0;
     font-size: 0.9rem;
-}
-
-.topbar-search-field .v-field__append-inner {
-    align-items: center;
-    padding-inline-start: 4px;
-}
-
-.topbar-search-button {
-    color: rgba(var(--v-theme-on-surface), 0.66);
+    font-weight: 700;
 }
 
 .btn-create:hover {
-    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 10%, transparent);
+    transform: translateY(-1px);
+    filter: saturate(1.06);
+    box-shadow: 0 12px 24px rgba(var(--v-theme-primary), 0.22) !important;
 }
 
 .btn-create:active {
-    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 12%, transparent);
+    transform: translateY(0);
+    box-shadow: 0 7px 16px rgba(var(--v-theme-primary), 0.18) !important;
 }
 
 .btn-signin {

@@ -10,6 +10,7 @@ const route = useRoute()
 const authStore = useAuthStore()
 
 const searchQuery = ref('')
+const fallbackAvatarUrl = '/assets/placeholders/avatar.svg'
 
 watch(
     () => route.query.q,
@@ -50,7 +51,7 @@ function goToProfile(): void {
         <div class="topbar-search d-none d-md-flex align-center">
             <v-text-field
                 v-model="searchQuery"
-                placeholder="Search tutorials..."
+                placeholder="搜索教程"
                 prepend-inner-icon="mdi-magnify"
                 rounded
                 hide-details
@@ -58,32 +59,24 @@ function goToProfile(): void {
                 density="compact"
                 class="topbar-search-field"
                 @keyup.enter="submitSearch"
-            >
-                <template #append-inner>
-                    <v-btn
-                        icon="mdi-magnify"
-                        variant="text"
-                        size="small"
-                        density="comfortable"
-                        class="topbar-search-button"
-                        aria-label="搜索"
-                        @click.stop="submitSearch"
-                    />
-                </template>
-            </v-text-field>
+            />
         </div>
 
         <v-spacer />
 
-        <v-btn class="d-none d-md-flex btn-create mr-3" variant="text" density="comfortable" prepend-icon="mdi-plus" @click="router.push('/creator/new')">
-            Create
+        <v-btn class="d-none d-md-flex btn-create mr-3" color="primary" variant="flat" density="comfortable" prepend-icon="mdi-plus" @click="router.push('/creator/new')">
+            创建
         </v-btn>
 
         <ThemeMenu />
 
         <v-btn
-v-if="!authStore.isAuthenticated" class="ml-2 btn-signin" variant="flat" color="primary"
-            @click="router.push('/auth')">
+            v-if="!authStore.isAuthenticated"
+            class="ml-2 btn-signin"
+            variant="flat"
+            color="primary"
+            @click="router.push('/auth')"
+        >
             Sign In
         </v-btn>
 
@@ -91,7 +84,7 @@ v-if="!authStore.isAuthenticated" class="ml-2 btn-signin" variant="flat" color="
             <template #activator="{ props }">
                 <v-btn v-bind="props" class="ml-2" variant="text" icon>
                     <v-avatar size="34">
-                        <v-img :src="authStore.user?.avatarUrl || 'https://i.pravatar.cc/150?img=32'" />
+                        <v-img :src="authStore.user?.avatarUrl || fallbackAvatarUrl" />
                     </v-avatar>
                 </v-btn>
             </template>
@@ -103,3 +96,51 @@ v-if="!authStore.isAuthenticated" class="ml-2 btn-signin" variant="flat" color="
         </v-menu>
     </v-app-bar>
 </template>
+
+<style scoped>
+.app-topbar {
+    border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06) !important;
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04) !important;
+}
+
+.btn-create,
+.btn-signin {
+    min-width: 92px !important;
+    height: 40px !important;
+    border-radius: 999px !important;
+    color: #fff !important;
+    font-weight: 850;
+    letter-spacing: 0;
+    padding-inline: 16px !important;
+    box-shadow: 0 8px 18px rgba(var(--v-theme-primary), 0.24);
+    transition:
+        background-color 0.18s ease,
+        box-shadow 0.18s ease,
+        opacity 0.18s ease,
+        transform 0.18s ease;
+}
+
+.btn-create:hover,
+.btn-signin:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px rgba(var(--v-theme-primary), 0.3);
+}
+
+.btn-create:active,
+.btn-signin:active {
+    transform: translateY(1px) scale(0.98);
+    box-shadow: 0 5px 12px rgba(var(--v-theme-primary), 0.2);
+}
+
+.btn-create:disabled,
+.btn-signin:disabled {
+    opacity: 0.6;
+    box-shadow: none;
+    transform: none;
+}
+
+.topbar-search-field :deep(.v-field) {
+    border-radius: 999px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.055);
+}
+</style>
