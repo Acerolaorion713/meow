@@ -1,6 +1,7 @@
 import { watch, type Ref } from 'vue'
 import type {
     CanvasFloatingRect,
+    CanvasHubPosition,
     CanvasLayoutNode,
     CanvasPaneState,
     CanvasWidgetKey,
@@ -11,6 +12,31 @@ export const CANVAS_LAYOUT_STORAGE_KEY = 'meow-canvas-layout'
 export const CANVAS_PANES_STORAGE_KEY = 'meow-canvas-pane-states'
 export const CANVAS_HUB_STORAGE_KEY = 'meow-canvas-hub-position'
 export const FLOATING_BASE_Z_INDEX = 1000
+const HUB_SIZE = 56
+const HUB_MIN_Y = 80
+const HUB_BOTTOM_GAP = 24
+const HUB_SIDE_GAP = 24
+
+function clamp(value: number, min: number, max: number): number {
+    return Math.min(Math.max(value, min), Math.max(min, max))
+}
+
+function clampVerticalOffset(offset: number): number {
+    const maxY = Math.max(HUB_MIN_Y, window.innerHeight - HUB_SIZE - HUB_BOTTOM_GAP)
+    return clamp(offset, HUB_MIN_Y, maxY)
+}
+
+function clampHorizontalOffset(offset: number): number {
+    const maxX = Math.max(HUB_SIDE_GAP, window.innerWidth - HUB_SIZE - HUB_SIDE_GAP)
+    return clamp(offset, HUB_SIDE_GAP, maxX)
+}
+
+function clampHubPosition(position: CanvasHubPosition): CanvasHubPosition {
+    if (position.edge === 'top' || position.edge === 'bottom') {
+        return { edge: position.edge, offset: clampHorizontalOffset(position.offset) }
+    }
+    return { edge: position.edge, offset: clampVerticalOffset(position.offset) }
+}
 
 export const initialLayout: CanvasLayoutNode = {
     type: 'split',
@@ -219,19 +245,29 @@ export function loadPaneStates(): Record<CanvasWidgetKey, CanvasPaneState> {
     return fallback
 }
 
-export function loadHubPosition(): { x: number; y: number } {
-    const fallback = { x: Math.max(24, window.innerWidth - 112), y: Math.max(24, window.innerHeight - 160) }
+export function loadHubPosition(): CanvasHubPosition {
+    const fallback: CanvasHubPosition = { edge: 'right', offset: clampVerticalOffset(window.innerHeight - 160) }
     const raw = localStorage.getItem(CANVAS_HUB_STORAGE_KEY)
     if (!raw) return fallback
     try {
         const parsed: unknown = JSON.parse(raw)
-        if (
-            parsed &&
-            typeof parsed === 'object' &&
-            typeof (parsed as { x?: unknown }).x === 'number' &&
-            typeof (parsed as { y?: unknown }).y === 'number'
-        ) {
-            return parsed as { x: number; y: number }
+        if (parsed && typeof parsed === 'object') {
+            const position = parsed as { edge?: unknown; side?: unknown; x?: unknown; y?: unknown; offset?: unknown }
+            if (
+                (position.edge === 'left' || position.edge === 'right' || position.edge === 'top' || position.edge === 'bottom') &&
+                typeof position.offset === 'number'
+            ) {
+                return clampHubPosition({ edge: position.edge, offset: position.offset })
+            }
+            if ((position.side === 'left' || position.side === 'right') && typeof position.y === 'number') {
+                return clampHubPosition({ edge: position.side, offset: position.y })
+            }
+            if (typeof position.x === 'number' && typeof position.y === 'number') {
+                return clampHubPosition({
+                    edge: position.x > window.innerWidth / 2 ? 'right' : 'left',
+                    offset: position.y,
+                })
+            }
         }
     } catch {
         return fallback
@@ -242,7 +278,7 @@ export function loadHubPosition(): { x: number; y: number } {
 export function useCanvasPersistence(input: {
     layout: Ref<CanvasLayoutNode | null>
     paneStates: Ref<Record<CanvasWidgetKey, CanvasPaneState>>
-    hubPosition: Ref<{ x: number; y: number }>
+    hubPosition: Ref<CanvasHubPosition>
 }) {
     watch(
         input.layout,

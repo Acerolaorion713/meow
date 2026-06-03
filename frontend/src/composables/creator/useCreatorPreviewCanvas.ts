@@ -86,7 +86,7 @@ export function useCreatorPreviewCanvas(workspace: Ref<CanvasWorkspaceViewModel 
         insertPaneToDefaultArea,
     })
 
-    hubPosition.value = { x: Math.max(24, Math.round(window.innerWidth / 2 - 28)), y: Math.max(180, Math.round(window.innerHeight * 0.7)) }
+    hubPosition.value = { edge: 'right', offset: Math.max(180, Math.round(window.innerHeight * 0.7)) }
     useCanvasPersistence({
         layout,
         paneStates,

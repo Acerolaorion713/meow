@@ -6,6 +6,13 @@ export type CanvasPresetKey = 'immersive' | 'follow' | 'doing' | 'reproduce'
 
 export type CanvasPaneMode = 'pinned' | 'floating'
 
+export type CanvasHubEdge = 'left' | 'right' | 'top' | 'bottom'
+
+export interface CanvasHubPosition {
+    edge: CanvasHubEdge
+    offset: number
+}
+
 export interface CanvasFloatingRect {
     x: number
     y: number

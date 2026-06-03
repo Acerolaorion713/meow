@@ -6,6 +6,7 @@ import FloatingLayer from '@/components/canvas/FloatingLayer.vue'
 import type {
     CanvasDropEdge,
     CanvasFloatingRect,
+    CanvasHubPosition,
     CanvasLayoutNode,
     CanvasPaneState,
     CanvasPresetKey,
@@ -20,7 +21,7 @@ defineProps<{
     floatingPanes: CanvasPaneState[]
     floatingBounds: { left: number; top: number; right: number; bottom: number }
     openWidgetList: CanvasWidgetKey[]
-    hubPosition: { x: number; y: number }
+    hubPosition: CanvasHubPosition
     activePage: number
     tldrMode: boolean
     tutorialHint: string | null
@@ -38,7 +39,7 @@ const emit = defineEmits<{
     pin: [key: CanvasWidgetKey]
     bringToFront: [key: CanvasWidgetKey]
     updateFloatingRect: [key: CanvasWidgetKey, rect: Partial<CanvasFloatingRect>]
-    updateHubPosition: [position: { x: number; y: number }]
+    updateHubPosition: [position: CanvasHubPosition]
     toggleWidget: [key: CanvasWidgetKey]
     preset: [key: CanvasPresetKey]
     updateActivePage: [page: number]
