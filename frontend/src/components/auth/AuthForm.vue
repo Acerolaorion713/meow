@@ -30,7 +30,7 @@ function updateFormField(field: keyof AuthFormState, value: string): void {
 <template>
     <v-card class="auth-card pa-6">
         <div class="text-h5 meow-heading mb-1">
-            {{ isLogin ? 'Welcome back' : 'Create an account' }}
+            {{ isLogin ? '欢迎回来' : '创建账号' }}
         </div>
         <div class="text-body-2 meow-muted mb-6">{{ helperText }}</div>
 
@@ -42,7 +42,7 @@ function updateFormField(field: keyof AuthFormState, value: string): void {
             <v-text-field
                 v-if="isLogin"
                 :model-value="form.account"
-                label="Username or email"
+                label="用户名或邮箱"
                 prepend-inner-icon="mdi-account"
                 variant="outlined"
                 class="mb-3"
@@ -53,7 +53,7 @@ function updateFormField(field: keyof AuthFormState, value: string): void {
             <v-text-field
                 v-if="!isLogin"
                 :model-value="form.username"
-                label="Username"
+                label="用户名"
                 prepend-inner-icon="mdi-account"
                 variant="outlined"
                 class="mb-3"
@@ -64,7 +64,7 @@ function updateFormField(field: keyof AuthFormState, value: string): void {
             <v-text-field
                 v-if="!isLogin"
                 :model-value="form.nickname"
-                label="Nickname"
+                label="昵称"
                 prepend-inner-icon="mdi-account-badge"
                 variant="outlined"
                 class="mb-3"
@@ -75,7 +75,7 @@ function updateFormField(field: keyof AuthFormState, value: string): void {
             <v-text-field
                 v-if="!isLogin"
                 :model-value="form.email"
-                label="Email"
+                label="邮箱"
                 type="email"
                 prepend-inner-icon="mdi-email-outline"
                 variant="outlined"
@@ -86,7 +86,7 @@ function updateFormField(field: keyof AuthFormState, value: string): void {
 
             <v-text-field
                 :model-value="form.password"
-                label="Password"
+                label="密码"
                 :type="showPassword ? 'text' : 'password'"
                 prepend-inner-icon="mdi-lock-outline"
                 :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
@@ -99,7 +99,7 @@ function updateFormField(field: keyof AuthFormState, value: string): void {
             <v-text-field
                 v-if="!isLogin"
                 :model-value="form.confirmPassword"
-                label="Confirm password"
+                label="确认密码"
                 :type="showConfirmPassword ? 'text' : 'password'"
                 prepend-inner-icon="mdi-lock-check-outline"
                 :append-inner-icon="showConfirmPassword ? 'mdi-eye-off' : 'mdi-eye'"
@@ -111,23 +111,23 @@ function updateFormField(field: keyof AuthFormState, value: string): void {
             />
 
             <v-btn color="primary" block class="mt-3" :loading="isSubmitting" type="submit">
-                {{ isLogin ? 'Sign in' : 'Create account' }}
+                {{ isLogin ? '登录' : '注册' }}
             </v-btn>
         </v-form>
 
         <div class="text-center mt-6">
             <span class="text-body-2 meow-muted">
-                {{ isLogin ? "Don't have an account?" : 'Already have an account?' }}
+                {{ isLogin ? '还没有账号？' : '已经有账号？' }}
             </span>
             <v-btn variant="text" class="ml-1" @click="emit('toggleMode')">
-                {{ isLogin ? 'Sign up' : 'Log in' }}
+                {{ isLogin ? '去注册' : '去登录' }}
             </v-btn>
         </div>
 
         <div class="text-center mt-6">
             <v-btn variant="plain" to="/">
                 <v-icon start icon="mdi-arrow-left" />
-                Back to Home
+                返回首页
             </v-btn>
         </div>
     </v-card>

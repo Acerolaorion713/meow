@@ -139,7 +139,7 @@ export function useHomeFeed() {
 
     async function toggleTutorialLike(tutorialId: string | number): Promise<void> {
         if (!authStore.isAuthenticated) {
-            await router.push({ path: '/auth', query: { redirect: route.fullPath } })
+            await router.push({ path: route.path, query: { ...route.query, auth: '1', redirect: route.fullPath }, hash: route.hash })
             return
         }
         const video = videos.value.find((item) => String(item.id) === String(tutorialId))
@@ -155,7 +155,7 @@ export function useHomeFeed() {
 
     async function toggleTutorialSave(tutorialId: string | number): Promise<void> {
         if (!authStore.isAuthenticated) {
-            await router.push({ path: '/auth', query: { redirect: route.fullPath } })
+            await router.push({ path: route.path, query: { ...route.query, auth: '1', redirect: route.fullPath }, hash: route.hash })
             return
         }
         const video = videos.value.find((item) => String(item.id) === String(tutorialId))
@@ -170,7 +170,7 @@ export function useHomeFeed() {
 
     async function toggleCommunityFollow(communityIdOrSlug: string | number): Promise<void> {
         if (!authStore.isAuthenticated) {
-            await router.push({ path: '/auth', query: { redirect: route.fullPath } })
+            await router.push({ path: route.path, query: { ...route.query, auth: '1', redirect: route.fullPath }, hash: route.hash })
             return
         }
 

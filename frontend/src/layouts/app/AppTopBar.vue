@@ -29,11 +29,23 @@ function submitSearch(): void {
 
 async function handleLogout(): Promise<void> {
     await authStore.logout()
-    await router.push('/auth')
+    openAuthModal()
 }
 
 function goToProfile(): void {
     void router.push('/profile')
+}
+
+function openAuthModal(): void {
+    void router.push({
+        path: route.path,
+        query: {
+            ...route.query,
+            auth: '1',
+            redirect: route.fullPath,
+        },
+        hash: route.hash,
+    })
 }
 </script>
 
@@ -65,7 +77,7 @@ function goToProfile(): void {
         <v-spacer />
 
         <v-btn class="d-none d-md-flex btn-create mr-3" color="primary" variant="flat" density="comfortable" prepend-icon="mdi-plus" @click="router.push('/creator/new')">
-            创建
+            Create
         </v-btn>
 
         <ThemeMenu />
@@ -75,7 +87,7 @@ function goToProfile(): void {
             class="ml-2 btn-signin"
             variant="flat"
             color="primary"
-            @click="router.push('/auth')"
+            @click="openAuthModal"
         >
             Sign In
         </v-btn>

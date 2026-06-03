@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { reactive } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import type { CommunitySidebarViewModel } from '@/types/community'
 
@@ -14,6 +14,7 @@ const emit = defineEmits<{
 }>()
 
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
 const snackbar = reactive({
     show: false,
@@ -32,8 +33,9 @@ function handleFollowClick(): void {
 
 function goLogin(): void {
     void router.push({
-        path: '/auth',
-        query: { redirect: `/community/${props.community.slug}` },
+        path: route.path,
+        query: { ...route.query, auth: '1', redirect: `/community/${props.community.slug}` },
+        hash: route.hash,
     })
 }
 

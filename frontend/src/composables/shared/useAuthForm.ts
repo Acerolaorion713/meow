@@ -25,7 +25,7 @@ export function useAuthForm() {
     const displayError = computed(() => formError.value ?? authStore.errorMessage)
     const isSubmitting = computed(() => authStore.isLoading)
     const helperText = computed(() =>
-        isLogin.value ? 'Sign in to access your tutorials' : 'Join our learning community today',
+        isLogin.value ? '登录后访问你的教程与学习记录' : '加入 Meow，开始创建和学习教程',
     )
 
     function toggleMode(): void {

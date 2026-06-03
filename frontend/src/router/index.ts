@@ -2,7 +2,6 @@ import { createRouter, createWebHistory } from 'vue-router'
 import AppShell from '@/layouts/app/AppShell.vue'
 import AdminReviewDetailView from '@/layouts/admin/AdminReviewDetailView.vue'
 import AdminReviewsView from '@/layouts/admin/AdminReviewsView.vue'
-import AuthView from '@/layouts/auth/AuthView.vue'
 import CanvasView from '@/layouts/canvas/CanvasView.vue'
 import CommunityDirectoryView from '@/layouts/community/CommunityDirectoryView.vue'
 import CommunityView from '@/layouts/community/CommunityView.vue'
@@ -126,7 +125,13 @@ const router = createRouter({
         {
             path: '/auth',
             name: 'auth',
-            component: AuthView,
+            redirect: (to) => ({
+                path: '/',
+                query: {
+                    auth: '1',
+                    ...(typeof to.query.redirect === 'string' ? { redirect: to.query.redirect } : {}),
+                },
+            }),
         },
         {
             path: '/:pathMatch(.*)*',
@@ -135,13 +140,16 @@ const router = createRouter({
     ],
 })
 
-router.beforeEach((to) => {
+router.beforeEach((to, from) => {
     if (to.meta.requiresAuth) {
         const authStore = useAuthStore()
         if (!authStore.isAuthenticated) {
+            const fallbackPath = from.name ? from.path : '/'
             return {
-                path: '/auth',
+                path: fallbackPath,
                 query: {
+                    ...(from.name ? from.query : {}),
+                    auth: '1',
                     redirect: to.fullPath,
                 },
             }
