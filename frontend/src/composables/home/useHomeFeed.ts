@@ -1,6 +1,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { followCommunityApi, unfollowCommunityApi } from '@/api/communityApi'
 import { getContinueLearning, getHomeCommunities, getHomeTutorials } from '@/api/home/homeRepository'
+import { interactionApi } from '@/api/interactionApi'
 import { useAuthStore } from '@/stores/auth'
 import type {
     ContinueLearningViewModel,
@@ -14,23 +16,22 @@ export type HomeVideo = HomeTutorialViewModel
 export type ContinueLearning = ContinueLearningViewModel
 export type HomeCommunity = HomeCommunityViewModel
 
-const tags = [
-    '全部',
-    '教程',
-    '编程',
-    '烘焙',
-    '设计',
-    '木工',
-    '音乐',
-    '直播',
-    '最近上传',
+const sortOptions: { label: string; value: HomeTutorialSort }[] = [
+    { label: '推荐', value: 'RECOMMENDED' },
+    { label: '热门', value: 'HOT' },
+    { label: '最新', value: 'LATEST' },
 ]
+
+function formatCompactNumber(value: number): string {
+    return Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
+}
 
 export function useHomeFeed() {
     const route = useRoute()
+    const router = useRouter()
     const authStore = useAuthStore()
     const viewMode = ref<HomeViewMode>('card')
-    const activeCategory = ref('全部')
+    const activeSort = ref<HomeTutorialSort>('RECOMMENDED')
     const expandedSummaries = ref<Record<string, boolean>>({})
     const videos = ref<HomeVideo[]>([])
     const isLoading = ref(false)
@@ -47,14 +48,8 @@ export function useHomeFeed() {
     const total = ref(0)
     const hasNext = ref(false)
     const keyword = ref(typeof route.query.q === 'string' ? route.query.q : '')
-    const sort = ref<HomeTutorialSort>('RECOMMENDED')
-
-    const filteredVideos = computed(() => {
-        if (activeCategory.value === '全部') {
-            return videos.value
-        }
-        return videos.value.filter((video) => video.category === activeCategory.value)
-    })
+    const sort = activeSort
+    const filteredVideos = computed(() => videos.value)
 
     const continueWatchingVideo = computed(() => continueLearning.value)
 
@@ -64,7 +59,7 @@ export function useHomeFeed() {
         try {
             const result = await getHomeTutorials({
                 keyword: keyword.value || undefined,
-                sort: sort.value,
+                sort: activeSort.value,
                 page: page.value,
                 size: size.value,
             })
@@ -135,6 +130,76 @@ export function useHomeFeed() {
         return Boolean(expandedSummaries.value[String(id)])
     }
 
+    async function updateActiveSort(value: HomeTutorialSort): Promise<void> {
+        if (activeSort.value === value) return
+        activeSort.value = value
+        page.value = 1
+        await loadHomeTutorials()
+    }
+
+    async function toggleTutorialLike(tutorialId: string | number): Promise<void> {
+        if (!authStore.isAuthenticated) {
+            await router.push({ path: '/auth', query: { redirect: route.fullPath } })
+            return
+        }
+        const video = videos.value.find((item) => String(item.id) === String(tutorialId))
+        if (!video) return
+
+        const result = video.liked
+            ? await interactionApi.unlikeTutorial(tutorialId)
+            : await interactionApi.likeTutorial(tutorialId)
+        video.liked = result.liked
+        video.likeCount = result.likeCount
+        video.likes = formatCompactNumber(result.likeCount)
+    }
+
+    async function toggleTutorialSave(tutorialId: string | number): Promise<void> {
+        if (!authStore.isAuthenticated) {
+            await router.push({ path: '/auth', query: { redirect: route.fullPath } })
+            return
+        }
+        const video = videos.value.find((item) => String(item.id) === String(tutorialId))
+        if (!video) return
+
+        const result = video.saved
+            ? await interactionApi.unsaveTutorial(tutorialId)
+            : await interactionApi.saveTutorial(tutorialId)
+        video.saved = result.saved
+        video.saveCount = result.saveCount
+    }
+
+    async function toggleCommunityFollow(communityIdOrSlug: string | number): Promise<void> {
+        if (!authStore.isAuthenticated) {
+            await router.push({ path: '/auth', query: { redirect: route.fullPath } })
+            return
+        }
+
+        const allCommunities = [...followedCommunities.value, ...trendingCommunities.value]
+        const community = allCommunities.find(
+            (item) => String(item.id) === String(communityIdOrSlug) || item.slug === String(communityIdOrSlug),
+        )
+        if (!community) return
+
+        const result = community.followed
+            ? await unfollowCommunityApi(community.slug || community.id)
+            : await followCommunityApi(community.slug || community.id)
+
+        for (const item of allCommunities) {
+            if (String(item.id) === String(result.communityId) || item.slug === community.slug) {
+                item.followed = result.followed
+                item.memberCount = result.followerCount
+                item.memberLabel = `${formatCompactNumber(result.followerCount)} 位关注`
+            }
+        }
+        if (!result.followed) {
+            followedCommunities.value = followedCommunities.value.filter(
+                (item) => String(item.id) !== String(result.communityId) && item.slug !== community.slug,
+            )
+        } else if (!followedCommunities.value.some((item) => String(item.id) === String(result.communityId))) {
+            followedCommunities.value = [community, ...followedCommunities.value].slice(0, 8)
+        }
+    }
+
     watch(
         () => route.query.q,
         (value) => {
@@ -148,6 +213,7 @@ export function useHomeFeed() {
         () => authStore.isAuthenticated,
         () => {
             void loadContinueLearning()
+            void loadHomeCommunities()
         },
     )
 
@@ -159,8 +225,8 @@ export function useHomeFeed() {
 
     return {
         viewMode,
-        tags,
-        activeCategory,
+        sortOptions,
+        activeSort,
         videos,
         filteredVideos,
         continueWatchingVideo,
@@ -183,6 +249,10 @@ export function useHomeFeed() {
         loadContinueLearning,
         loadHomeCommunities,
         reloadHome,
+        updateActiveSort,
+        toggleTutorialLike,
+        toggleTutorialSave,
+        toggleCommunityFollow,
         toggleSummary,
         isSummaryOpen,
     }

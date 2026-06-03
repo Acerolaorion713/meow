@@ -43,13 +43,20 @@ const sorts = [
                 @click="$router.push(`/canvas/${tutorial.id}`)"
             />
 
-            <SearchUserCard v-for="user in view.users" :key="`user-${user.id}`" :user="user" @click="$router.push(`/users/${user.id}`)" />
+            <SearchUserCard
+                v-for="user in view.users"
+                :key="`user-${user.id}`"
+                :user="user"
+                @click="$router.push(`/users/${user.id}`)"
+                @navigate="$router.push(`/users/${user.id}`)"
+            />
 
             <SearchCommunityCard
                 v-for="community in view.communities"
                 :key="`community-${community.id}`"
                 :community="community"
                 @click="$router.push(`/community/${community.slug}`)"
+                @navigate="$router.push(`/community/${community.slug}`)"
             />
         </section>
 

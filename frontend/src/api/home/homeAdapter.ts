@@ -118,6 +118,7 @@ export function adaptHomeCommunity(dto: HomeCommunityDTO): HomeCommunityViewMode
     }
     return {
         id: dto.id,
+        slug: dto.slug ?? String(dto.id),
         name: dto.name,
         avatarUrl: dto.avatar?.url ?? FALLBACK_COMMUNITY_URL,
         memberCount: dto.memberCount,
@@ -126,6 +127,7 @@ export function adaptHomeCommunity(dto: HomeCommunityDTO): HomeCommunityViewMode
         growthRate: dto.growthRate,
         growthLabel: typeof dto.growthRate === 'number' ? formatGrowthLabel(dto.growthRate) : undefined,
         hotScore: dto.hotScore,
+        followed: dto.followed ?? false,
         updatedAt: dto.updatedAt,
         initial: communityInitial(dto.name),
         tone: COMMUNITY_TONES[toneIndex % COMMUNITY_TONES.length] ?? 'primary',

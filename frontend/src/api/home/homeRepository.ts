@@ -1,6 +1,7 @@
 import { adaptContinueLearning, adaptHomeCommunities, adaptHomeTutorialPage } from '@/api/home/homeAdapter'
 import { getCommunityPageApi } from '@/api/communityApi'
 import { homeApi } from '@/api/homeApi'
+import { useAuthStore } from '@/stores/auth'
 import type {
     HomeCommunitiesViewModel,
     HomeCommunitiesDTO,
@@ -23,11 +24,16 @@ export async function getContinueLearning(): Promise<ContinueLearningViewModel |
 }
 
 export async function getHomeCommunities(): Promise<HomeCommunitiesViewModel> {
-    const page = await getCommunityPageApi({ view: 'HOT', page: 1, size: 8 })
-    const items = page.items.map(adaptBackendCommunityToHomeCommunity)
+    const authStore = useAuthStore()
+    const [hotPage, followedPage] = await Promise.all([
+        getCommunityPageApi({ view: 'HOT', page: 1, size: 8 }),
+        authStore.isAuthenticated
+            ? getCommunityPageApi({ view: 'FOLLOWED', page: 1, size: 8 })
+            : Promise.resolve({ items: [], page: 1, size: 8, total: 0, hasNext: false }),
+    ])
     const communities: HomeCommunitiesDTO = {
-        followedCommunities: items.filter((item) => item.growthRate !== undefined).slice(0, 6),
-        trendingCommunities: items.slice(0, 8),
+        followedCommunities: followedPage.items.map(adaptBackendCommunityToHomeCommunity),
+        trendingCommunities: hotPage.items.map(adaptBackendCommunityToHomeCommunity),
     }
     return adaptHomeCommunities(communities)
 }
@@ -35,6 +41,7 @@ export async function getHomeCommunities(): Promise<HomeCommunitiesViewModel> {
 function adaptBackendCommunityToHomeCommunity(dto: CommunitySummaryDTO) {
     return {
         id: dto.id,
+        slug: dto.slug,
         name: dto.name,
         avatar: dto.coverUrl
             ? {
@@ -44,8 +51,9 @@ function adaptBackendCommunityToHomeCommunity(dto: CommunitySummaryDTO) {
             : null,
         memberCount: dto.followerCount,
         description: dto.description ?? '',
-        growthRate: dto.followed ? 0.08 : undefined,
+        growthRate: undefined,
         hotScore: dto.followerCount,
+        followed: dto.followed,
         updatedAt: dto.updatedAt,
     }
 }

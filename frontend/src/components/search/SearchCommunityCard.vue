@@ -5,6 +5,10 @@ import { MOCK_MEDIA } from '@/api/mock/mockPaths'
 defineProps<{
     community: CommunitySearchDTO
 }>()
+
+const emit = defineEmits<{
+    navigate: []
+}>()
 </script>
 
 <template>
@@ -16,6 +20,6 @@ defineProps<{
             <p>{{ community.description }}</p>
         </div>
         <v-chip :color="community.followed ? 'success' : 'primary'" variant="tonal">{{ community.followed ? '已关注' : '未关注' }}</v-chip>
-        <v-btn class="result-action" variant="outlined" size="small">进入</v-btn>
+        <v-btn class="result-action" variant="outlined" size="small" @click.stop="emit('navigate')">进入</v-btn>
     </v-card>
 </template>
