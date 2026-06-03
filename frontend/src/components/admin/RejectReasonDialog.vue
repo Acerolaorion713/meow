@@ -23,12 +23,12 @@ const emit = defineEmits<{
             <div class="admin-reject-modal__header">
                 <h2>
                     <v-icon icon="mdi-close-circle-outline" size="26" />
-                    Reject Tutorial
+                    拒绝教程
                 </h2>
                 <v-btn icon="mdi-close" variant="text" density="comfortable" @click="emit('update:modelValue', false)" />
             </div>
             <div class="admin-reject-form">
-                <label>Reject Reason Type</label>
+                <label>拒绝原因类型</label>
                 <v-select
                     :model-value="rejectType"
                     class="rounded-select"
@@ -43,13 +43,13 @@ const emit = defineEmits<{
                 />
 
                 <div v-if="issueDrafts.length > 0" class="admin-rejected-steps">
-                    <strong>Marked issue Steps:</strong>
+                    <strong>已标记问题的步骤：</strong>
                     <div>
-                        <span v-for="draft in issueDrafts" :key="draft.stepIndex">Step {{ draft.stepIndex }}</span>
+                        <span v-for="draft in issueDrafts" :key="draft.stepIndex">步骤 {{ draft.stepIndex }}</span>
                     </div>
                 </div>
 
-                <label>Details</label>
+                <label>详细说明</label>
                 <v-textarea
                     :model-value="rejectReason"
                     class="rounded-input"
@@ -57,13 +57,13 @@ const emit = defineEmits<{
                     counter="2000"
                     hide-details
                     variant="outlined"
-                    placeholder="Describe why the tutorial is rejected..."
+                    placeholder="说明该教程未通过审核的原因..."
                     @update:model-value="emit('update:rejectReason', String($event))"
                 />
             </div>
             <div class="admin-modal-actions">
-                <v-btn class="admin-modal-cancel" variant="flat" @click="emit('update:modelValue', false)">Cancel</v-btn>
-                <v-btn class="admin-modal-confirm admin-modal-confirm--error" variant="flat" @click="emit('confirm')">Confirm Reject</v-btn>
+                <v-btn class="admin-modal-cancel" variant="flat" @click="emit('update:modelValue', false)">取消</v-btn>
+                <v-btn class="admin-modal-confirm admin-modal-confirm--error" variant="flat" @click="emit('confirm')">确认拒绝</v-btn>
             </div>
         </v-card>
     </v-dialog>

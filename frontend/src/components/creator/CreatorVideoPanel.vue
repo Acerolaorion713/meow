@@ -40,9 +40,9 @@ defineExpose({
                 @time-update="emit('timeUpdate', $event)"
                 @pending-seek-handled="emit('pendingSeekHandled')"
             />
-            <v-alert v-else type="warning" variant="tonal">Video is not ready yet. Please return to upload and process the primary video.</v-alert>
+            <v-alert v-else type="warning" variant="tonal">视频尚未就绪，请返回上传页处理主视频。</v-alert>
             <v-chip v-if="videoStatus !== 'READY'" class="creator-video-status" :color="videoStatus === 'FAILED' ? 'error' : 'info'" variant="flat" size="small">
-                {{ videoStatus === 'FAILED' ? 'Transcode failed' : 'Transcoding' }}
+                {{ videoStatus === 'FAILED' ? '转码失败' : '转码中' }}
             </v-chip>
         </div>
     </v-card>

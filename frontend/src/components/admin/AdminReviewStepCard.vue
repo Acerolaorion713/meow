@@ -15,7 +15,7 @@ const emit = defineEmits<{
 }>()
 
 function timeRange(start?: number | null, end?: number | null): string {
-    if (typeof start !== 'number' || typeof end !== 'number') return 'No timestamp'
+    if (typeof start !== 'number' || typeof end !== 'number') return '无时间戳'
     return `${formatMs(start)} - ${formatMs(end)}`
 }
 </script>
@@ -24,8 +24,8 @@ function timeRange(start?: number | null, end?: number | null): string {
     <v-card class="admin-current-step-card" variant="flat">
         <div class="admin-current-step-head">
             <div>
-                <span>Step {{ activePage }}</span>
-                <h2>{{ activeStep?.title ?? 'Unparsed Step' }}</h2>
+                <span>步骤 {{ activePage }}</span>
+                <h2>{{ activeStep?.title ?? '未解析步骤' }}</h2>
             </div>
             <strong :class="statusClass">{{ statusLabel }}</strong>
         </div>
@@ -40,7 +40,7 @@ function timeRange(start?: number | null, end?: number | null): string {
             :disabled="typeof activeStep?.timeStartMs !== 'number'"
             @click="emit('play')"
         >
-            Play this segment
+            播放本段
         </v-btn>
     </v-card>
 </template>

@@ -15,7 +15,7 @@ defineProps<{
 <template>
     <v-card class="admin-structure-card" variant="flat">
         <h3>
-            Structure Check
+            结构检查
             <v-icon
                 :icon="hasBlockingStructureError || missingTimestampSteps.length ? 'mdi-alert-outline' : 'mdi-check-circle-outline'"
                 :color="hasBlockingStructureError || missingTimestampSteps.length ? 'warning' : 'success'"
@@ -25,16 +25,16 @@ defineProps<{
         <div class="admin-check-list">
             <div class="admin-check-item admin-check-item--success">
                 <v-icon icon="mdi-check-circle-outline" size="18" />
-                <span>Markdown parsed successfully, <b>{{ parsedStepCount }}</b> Steps found</span>
+                <span>Markdown 解析成功，共发现 <b>{{ parsedStepCount }}</b> 个步骤</span>
             </div>
             <div :class="['admin-check-item', missingTimestampSteps.length ? 'admin-check-item--warning' : 'admin-check-item--success']">
                 <v-icon :icon="missingTimestampSteps.length ? 'mdi-alert-outline' : 'mdi-check-circle-outline'" size="18" />
-                <span v-if="missingTimestampSteps.length">Missing timestamp: {{ missingTimestampSteps.map((step) => `Step ${step.stepIndex}`).join(', ') }}</span>
-                <span v-else>All Steps have timestamps</span>
+                <span v-if="missingTimestampSteps.length">缺少时间戳：{{ missingTimestampSteps.map((step) => `步骤 ${step.stepIndex}`).join('、') }}</span>
+                <span v-else>所有步骤均已设置时间戳</span>
             </div>
             <div :class="['admin-check-item', hasSubtitle ? 'admin-check-item--success' : 'admin-check-item--info']">
                 <v-icon :icon="hasSubtitle ? 'mdi-check-circle-outline' : 'mdi-information-outline'" size="18" />
-                <span>{{ hasSubtitle ? 'Subtitle is uploaded and ready' : 'No subtitle uploaded, does not block publishing' }}</span>
+                <span>{{ hasSubtitle ? '字幕已上传并可用' : '未上传字幕，但不阻塞发布' }}</span>
             </div>
             <div
                 v-for="issue in displayedStructureIssues"
@@ -46,8 +46,8 @@ defineProps<{
             </div>
         </div>
         <div class="admin-check-summary">
-            <span>{{ unreviewedCount }} Steps unreviewed</span>
-            <span v-if="issueCount">{{ issueCount }} Steps have issues</span>
+            <span>{{ unreviewedCount }} 个步骤未审核</span>
+            <span v-if="issueCount">{{ issueCount }} 个步骤有问题</span>
         </div>
     </v-card>
 </template>

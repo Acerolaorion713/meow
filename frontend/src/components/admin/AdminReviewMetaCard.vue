@@ -10,28 +10,28 @@ defineProps<{
 <template>
     <div class="admin-detail-info-grid">
         <v-card class="admin-detail-info-card" variant="flat">
-            <h3>Basic Info</h3>
+            <h3>基础信息</h3>
             <dl>
                 <div>
-                    <dt>Creator</dt>
+                    <dt>创作者</dt>
                     <dd>{{ detail.author.nickname }}</dd>
                 </div>
                 <div>
-                    <dt>Community</dt>
+                    <dt>社区</dt>
                     <dd class="admin-linkish">{{ detail.community.name }}</dd>
                 </div>
                 <div>
-                    <dt>Duration</dt>
+                    <dt>时长</dt>
                     <dd>{{ formatMs(detail.durationMs) }}</dd>
                 </div>
                 <div>
-                    <dt>Submitted</dt>
+                    <dt>提交时间</dt>
                     <dd>{{ detail.submittedAt }}</dd>
                 </div>
             </dl>
         </v-card>
         <v-card class="admin-detail-info-card" variant="flat">
-            <h3>Summary</h3>
+            <h3>简介</h3>
             <p>{{ detail.summary }}</p>
         </v-card>
     </div>

@@ -18,19 +18,19 @@ const emit = defineEmits<{
             <div class="admin-approve-icon">
                 <v-icon icon="mdi-check-circle-outline" size="34" />
             </div>
-            <h2>Confirm approve?</h2>
-            <p>This tutorial will be published after approval.</p>
+            <h2>确认通过审核？</h2>
+            <p>通过后该教程将发布给学习者。</p>
             <div v-if="unreviewedCount > 0" class="admin-modal-warning">
                 <v-icon icon="mdi-alert-outline" size="20" />
-                <span>{{ unreviewedCount }} Steps are still unreviewed. Continue?</span>
+                <span>还有 {{ unreviewedCount }} 个步骤未审核，是否继续？</span>
             </div>
             <div v-else-if="hasStructureWarning" class="admin-modal-warning">
                 <v-icon icon="mdi-alert-outline" size="20" />
-                <span>Structure warnings exist. Continue?</span>
+                <span>当前仍存在结构警告，是否继续？</span>
             </div>
             <div class="admin-modal-actions">
-                <v-btn class="admin-modal-cancel" variant="flat" @click="emit('update:modelValue', false)">Cancel</v-btn>
-                <v-btn class="admin-modal-confirm admin-modal-confirm--success" variant="flat" @click="emit('confirm')">Confirm Approve</v-btn>
+                <v-btn class="admin-modal-cancel" variant="flat" @click="emit('update:modelValue', false)">取消</v-btn>
+                <v-btn class="admin-modal-confirm admin-modal-confirm--success" variant="flat" @click="emit('confirm')">确认通过</v-btn>
             </div>
         </v-card>
     </v-dialog>

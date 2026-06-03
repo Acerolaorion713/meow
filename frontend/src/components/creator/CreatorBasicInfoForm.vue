@@ -4,6 +4,7 @@ import type { CreatorUploadForm } from '@/types/view-models/creatorUploadViewMod
 
 const props = defineProps<{
     form: CreatorUploadForm
+    communityItems?: { title: string; value: number }[]
 }>()
 
 const emit = defineEmits<{
@@ -42,7 +43,7 @@ const communityId = computed({
         <label>所属社区 <span>*</span></label>
         <v-select
             v-model="communityId"
-            :items="[{ title: 'Frontend', value: 3 }, { title: 'AI 应用实验室', value: 4 }]"
+            :items="communityItems ?? [{ title: 'Frontend', value: 3 }, { title: 'AI 应用实验室', value: 4 }]"
             class="creator-md-field"
             hide-details
             variant="outlined"

@@ -26,7 +26,7 @@ export function useAdminStepAudit(input: {
     const headerStatus = computed(() => {
         if (issueCount.value > 0) {
             return {
-                label: `${String(issueCount.value)} Step has issues`,
+                label: `${String(issueCount.value)} 个步骤有问题`,
                 icon: 'mdi-close-circle-outline',
                 className: 'admin-review-status--issue',
             }
@@ -34,23 +34,23 @@ export function useAdminStepAudit(input: {
 
         if (reviewedCount.value === input.drafts.value.length && input.drafts.value.length > 0) {
             return {
-                label: 'Steps reviewed',
+                label: '步骤已审核',
                 icon: 'mdi-check-circle-outline',
                 className: 'admin-review-status--approved',
             }
         }
 
         return {
-            label: 'Pending review',
+            label: '待审核',
             icon: 'mdi-shield-alert-outline',
             className: 'admin-review-status--pending',
         }
     })
 
     function stepStatusLabel(status?: StepAuditDraft['status']): string {
-        if (status === 'APPROVED') return 'Approved'
-        if (status === 'ISSUE') return 'Has issue'
-        return 'Unreviewed'
+        if (status === 'APPROVED') return '已通过'
+        if (status === 'ISSUE') return '有问题'
+        return '未审核'
     }
 
     function stepStatusClass(status?: StepAuditDraft['status']): string {
@@ -75,7 +75,7 @@ export function useAdminStepAudit(input: {
     }
 
     function buildRejectReason(): string {
-        return issueDrafts.value.map((draft) => `Step ${String(draft.stepIndex)} ${draft.stepTitle}: ${draft.issueType ?? 'OTHER'} ${draft.note ?? ''}`.trim()).join('\n')
+        return issueDrafts.value.map((draft) => `步骤 ${String(draft.stepIndex)} ${draft.stepTitle}：${draft.issueType ?? '其他'} ${draft.note ?? ''}`.trim()).join('\n')
     }
 
     function markStep(stepIndex: number, status: StepAuditDraft['status'], issueType?: StepIssueType, note?: string): void {

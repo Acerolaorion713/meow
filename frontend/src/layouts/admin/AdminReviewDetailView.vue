@@ -37,14 +37,14 @@ const pendingSeekMs = ref<number | null>(null)
 const playerRef = ref<{ seekToMs: (ms: number) => void; play: () => void } | null>(null)
 
 const rejectTypes = [
-    { title: 'Video content issue', value: 'content' },
-    { title: 'Step content issue', value: 'step' },
-    { title: 'Step does not match video', value: 'match' },
-    { title: 'Markdown parse issue', value: 'markdown' },
-    { title: 'Timestamp issue', value: 'timestamp' },
-    { title: 'Subtitle issue', value: 'subtitle' },
-    { title: 'Resource link issue', value: 'resource' },
-    { title: 'Other', value: 'other' },
+    { title: '视频内容问题', value: 'content' },
+    { title: '步骤内容问题', value: 'step' },
+    { title: '步骤与视频不匹配', value: 'match' },
+    { title: 'Markdown 解析问题', value: 'markdown' },
+    { title: '时间戳问题', value: 'timestamp' },
+    { title: '字幕问题', value: 'subtitle' },
+    { title: '资源链接问题', value: 'resource' },
+    { title: '其他', value: 'other' },
 ]
 
 const approvalIsClean = computed(() => stepAudit.unreviewedCount.value === 0 && !structure.hasStructureWarning.value && stepAudit.issueCount.value === 0)
@@ -84,8 +84,8 @@ async function confirmApprove(): Promise<void> {
 }
 
 async function confirmReject(): Promise<void> {
-    const selectedType = rejectTypes.find((item) => item.value === rejectType.value)?.title ?? 'Other'
-    const reason = [`Reject reason type: ${selectedType}`, rejectReason.value.trim()].filter(Boolean).join('\n\n')
+    const selectedType = rejectTypes.find((item) => item.value === rejectType.value)?.title ?? '其他'
+    const reason = [`拒绝原因类型：${selectedType}`, rejectReason.value.trim()].filter(Boolean).join('\n\n')
     await reject(reason)
     rejectDialog.value = false
     await router.push('/admin/reviews')
@@ -101,7 +101,7 @@ onMounted(() => void load())
 <template>
     <div class="admin-review-detail-page">
         <AdminReviewHeader
-            :title="detail?.title ?? 'Tutorial Review'"
+            :title="detail?.title ?? '教程审核'"
             :status="stepAudit.headerStatus.value"
             :reviewed-count="stepAudit.reviewedCount.value"
             :draft-count="drafts.length"

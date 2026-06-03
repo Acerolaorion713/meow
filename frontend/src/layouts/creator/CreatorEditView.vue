@@ -96,7 +96,7 @@ onMounted(async () => {
                 <CreatorEditorToolbar v-model:editor-mode="editorMode" :dirty="dirty" :saving="saving" @save="saveDraft" />
 
                 <div v-if="validation" class="creator-parse-line">
-                    {{ validation.valid ? `Parse succeeded · ${validation.stepCount} Steps` : 'Parse failed' }}
+                    {{ validation.valid ? `解析成功 · 共 ${validation.stepCount} 个步骤` : '解析失败' }}
                 </div>
 
                 <div class="creator-editor-surface" :class="`creator-editor-surface--${editorMode}`">
@@ -119,9 +119,9 @@ onMounted(async () => {
         </section>
 
         <div class="creator-editor-footer">
-            <v-btn class="creator-soft-btn" variant="text" prepend-icon="mdi-chevron-left" @click="$router.push(`/creator/${tutorialId}/upload`)">Back</v-btn>
+            <v-btn class="creator-soft-btn" variant="text" prepend-icon="mdi-chevron-left" @click="$router.push(`/creator/${tutorialId}/upload`)">返回</v-btn>
             <v-btn class="creator-next-btn" color="primary" append-icon="mdi-chevron-right" :disabled="!canContinue" @click="$router.push(`/creator/${tutorialId}/preview`)">
-                Preview and submit
+                预览并提交
             </v-btn>
         </div>
     </v-container>

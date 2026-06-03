@@ -42,10 +42,10 @@ const emit = defineEmits<{
             </button>
             <v-menu :model-value="stepMenu" location="bottom" :close-on-content-click="false" @update:model-value="emit('update:stepMenu', $event)">
                 <template #activator="{ props }">
-                    <v-btn v-if="totalSteps > 5" v-bind="props" class="admin-preview-more" icon="mdi-dots-horizontal" variant="text" aria-label="All Step status" />
+                    <v-btn v-if="totalSteps > 5" v-bind="props" class="admin-preview-more" icon="mdi-dots-horizontal" variant="text" aria-label="全部步骤状态" />
                 </template>
                 <v-card class="admin-step-menu" variant="flat">
-                    <div class="admin-step-menu__head">All Step Status</div>
+                    <div class="admin-step-menu__head">全部步骤状态</div>
                     <div class="admin-step-menu__grid">
                         <button
                             v-for="(step, index) in parsedSteps"
@@ -76,10 +76,10 @@ const emit = defineEmits<{
         <div class="admin-step-audit-actions">
             <div class="admin-step-audit-row">
                 <v-btn class="admin-step-issue-btn" variant="outlined" prepend-icon="mdi-close-circle-outline" @click="emit('markIssue')">
-                    Mark issue
+                    标记问题
                 </v-btn>
                 <v-btn class="admin-step-pass-btn" variant="flat" prepend-icon="mdi-check-circle-outline" @click="emit('markApproved')">
-                    Approve Step
+                    通过步骤
                 </v-btn>
             </div>
         </div>

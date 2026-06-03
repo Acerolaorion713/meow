@@ -24,12 +24,12 @@ const emit = defineEmits<{
                 <v-icon :icon="status.icon" size="16" />
                 {{ status.label }}
             </span>
-            <span class="admin-review-count">{{ reviewedCount }} / {{ draftCount }} Step reviewed</span>
+            <span class="admin-review-count">已审核 {{ reviewedCount }} / {{ draftCount }} 步</span>
         </div>
         <div class="admin-review-top-actions">
-            <v-btn class="admin-review-reject-btn" variant="outlined" prepend-icon="mdi-close-circle-outline" @click="emit('reject')">Reject</v-btn>
+            <v-btn class="admin-review-reject-btn" variant="outlined" prepend-icon="mdi-close-circle-outline" @click="emit('reject')">拒绝</v-btn>
             <v-btn class="admin-review-approve-btn" variant="flat" prepend-icon="mdi-check" :disabled="approveDisabled" @click="emit('approve')">
-                Approve
+                通过
             </v-btn>
         </div>
     </header>
