@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import CreatorBasicInfoForm from '@/components/creator/CreatorBasicInfoForm.vue'
 import CreatorFlowFooter from '@/components/creator/CreatorFlowFooter.vue'
@@ -19,6 +19,8 @@ const form = reactive<CreatorUploadForm>({
     summary: '从知识库到 AI 应用落地的完整教程草稿。',
     communityId: Number.isFinite(initialCommunityId) ? initialCommunityId : 3,
 })
+const draftSaved = ref(false)
+const restoredVideoDraft = ref(false)
 
 const communityItems = computed(() => {
     const fallback = [
@@ -38,16 +40,67 @@ const uploadCards: CreatorUploadCardViewModel[] = [
 ]
 
 const hasRequiredInfo = computed(() => Boolean(form.title.trim() && form.summary.trim() && form.communityId))
-const hasReadyVideo = computed(() => status.value === 'COMPLETED' || transcode.value?.status === 'READY')
+const draftKey = computed(() => `meow:creator:upload-draft:${tutorialId.value}`)
+const effectiveStatus = computed(() => (restoredVideoDraft.value && status.value === 'IDLE' ? 'COMPLETED' : status.value))
+const hasReadyVideo = computed(() => effectiveStatus.value === 'COMPLETED' || transcode.value?.status === 'READY')
 const canGoNext = computed(() => hasRequiredInfo.value && hasReadyVideo.value)
 
+onMounted(() => {
+    const raw = window.localStorage.getItem(draftKey.value)
+    if (!raw) return
+
+    try {
+        const draft = JSON.parse(raw) as Partial<CreatorUploadForm> & { videoReady?: boolean }
+        Object.assign(form, {
+            title: typeof draft.title === 'string' ? draft.title : form.title,
+            summary: typeof draft.summary === 'string' ? draft.summary : form.summary,
+            communityId: typeof draft.communityId === 'number' ? draft.communityId : form.communityId,
+        })
+        restoredVideoDraft.value = draft.videoReady === true
+    } catch {
+        window.localStorage.removeItem(draftKey.value)
+    }
+})
+
 async function uploadVideo(): Promise<void> {
+    restoredVideoDraft.value = false
     await simulateUpload('PRIMARY_VIDEO', 'mock-video.mp4')
     await startTranscode(501)
 }
 
 function uploadAsset(purpose: CreatorUploadCardViewModel['purpose'], filename: string): void {
     void simulateUpload(purpose, filename)
+}
+
+function saveDraft(): void {
+    window.localStorage.setItem(
+        draftKey.value,
+        JSON.stringify({
+            title: form.title,
+            summary: form.summary,
+            communityId: form.communityId,
+            videoReady: hasReadyVideo.value,
+        }),
+    )
+    draftSaved.value = true
+    window.setTimeout(() => {
+        draftSaved.value = false
+    }, 1600)
+}
+
+function cancelVideo(): void {
+    restoredVideoDraft.value = false
+    cancel()
+    const raw = window.localStorage.getItem(draftKey.value)
+    if (!raw) return
+
+    try {
+        const draft = JSON.parse(raw) as Record<string, unknown>
+        draft.videoReady = false
+        window.localStorage.setItem(draftKey.value, JSON.stringify(draft))
+    } catch {
+        window.localStorage.removeItem(draftKey.value)
+    }
 }
 </script>
 
@@ -61,16 +114,25 @@ function uploadAsset(purpose: CreatorUploadCardViewModel['purpose'], filename: s
             <v-col cols="12" md="6">
                 <CreatorUploadPanel
                     :progress="progress"
-                    :status="status"
+                    :status="effectiveStatus"
                     :transcode="transcode"
                     :upload-cards="uploadCards"
                     @upload-video="uploadVideo"
                     @upload-asset="uploadAsset"
-                    @cancel="cancel"
+                    @cancel="cancelVideo"
                 />
             </v-col>
         </v-row>
 
-        <CreatorFlowFooter :can-go-next="canGoNext" @back="router.push('/creator')" @next="router.push(`/creator/${tutorialId}/edit`)" />
+        <v-alert v-if="draftSaved" class="creator-draft-toast" type="success" variant="tonal" density="compact">
+            草稿已保存，返回后会保留当前基础信息和视频状态。
+        </v-alert>
+
+        <CreatorFlowFooter
+            :can-go-next="canGoNext"
+            @back="router.push('/creator')"
+            @save="saveDraft"
+            @next="router.push(`/creator/${tutorialId}/edit`)"
+        />
     </v-container>
 </template>
