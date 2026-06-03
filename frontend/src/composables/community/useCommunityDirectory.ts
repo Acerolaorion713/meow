@@ -33,6 +33,13 @@ export function useCommunityDirectory() {
         { id: 'FOLLOWED' as const, title: '我关注的' },
     ]
 
+    const displayViewTabs = computed(() => [
+        { id: 'ALL' as const, title: '全部社区' },
+        { id: 'HOT' as const, title: '热门社区' },
+        { id: 'LATEST' as const, title: '最新社区' },
+        { id: 'FOLLOWED' as const, title: '我关注的' },
+    ])
+
     const pageCount = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
 
     function applyPage(page: PageResponse<CommunityCardViewModel>): void {
@@ -94,7 +101,7 @@ export function useCommunityDirectory() {
 
     return {
         activeView,
-        viewTabs,
+        viewTabs: displayViewTabs,
         overview,
         communities,
         currentPage,

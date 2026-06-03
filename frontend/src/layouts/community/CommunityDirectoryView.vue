@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import CommunityCreateDialog from '@/components/community/CommunityCreateDialog.vue'
 import CommunityDirectoryEmptyState from '@/components/community/CommunityDirectoryEmptyState.vue'
 import CommunityDirectoryGrid from '@/components/community/CommunityDirectoryGrid.vue'
@@ -37,19 +37,29 @@ const {
     goLogin,
 } = useCreateCommunity()
 
-const showEmptyState = computed(() => !isLoading.value && communities.value.length === 0)
+const searchKeyword = ref('')
+const visibleCommunities = computed(() => {
+    const keyword = searchKeyword.value.trim().toLowerCase()
+    if (!keyword) return communities.value
+    return communities.value.filter((community) => {
+        return [community.name, community.slug, community.description]
+            .some((value) => value.toLowerCase().includes(keyword))
+    })
+})
+const showEmptyState = computed(() => !isLoading.value && visibleCommunities.value.length === 0)
 </script>
 
 <template>
     <v-container fluid class="community-page community-directory-page">
         <div class="community-directory-shell">
-            <CommunityDirectoryHero :overview="overview" />
+            <CommunityDirectoryHero :overview="overview" @create="openCreateDialog" />
 
             <CommunityViewTabs
                 :model-value="activeView"
+                :search="searchKeyword"
                 :tabs="viewTabs"
                 @update:model-value="changeView"
-                @create="openCreateDialog"
+                @update:search="searchKeyword = $event"
             />
 
             <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-4">
@@ -69,7 +79,7 @@ const showEmptyState = computed(() => !isLoading.value && communities.value.leng
             />
 
             <template v-else>
-                <CommunityDirectoryGrid :communities="communities" />
+                <CommunityDirectoryGrid :communities="visibleCommunities" />
 
                 <div v-if="pageCount > 1" class="community-pagination">
                     <v-pagination

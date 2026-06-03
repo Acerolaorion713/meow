@@ -39,10 +39,11 @@ function goLogin(): void {
 
 function submitTutorial(): void {
     void router.push({
-        path: '/',
+        path: '/creator/new',
         query: {
-            submit: 'tutorial',
             communityId: String(props.community.id),
+            communitySlug: props.community.slug,
+            communityName: props.community.name,
         },
     })
 }
