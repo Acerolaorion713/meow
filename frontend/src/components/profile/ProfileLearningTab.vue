@@ -24,30 +24,45 @@ const emit = defineEmits<{
 
 <template>
     <div class="profile-list">
-        <v-card class="profile-toolbar pa-3" variant="flat">
-            <h3>历史记录</h3>
-            <div v-if="items.length" class="profile-toolbar-actions">
-                <template v-if="managing">
-                    <v-btn variant="text" size="small" @click="emit('toggleSelectAll')">
-                        {{ allSelected ? '取消全选' : '全选' }}
-                    </v-btn>
-                    <v-btn
-                        color="error"
-                        variant="text"
-                        size="small"
-                        :disabled="selectedIds.size === 0"
-                        @click="emit('batchDelete')"
-                    >
-                        删除 {{ selectedIds.size ? `(${selectedIds.size})` : '' }}
-                    </v-btn>
-                    <v-btn color="primary" variant="text" size="small" @click="emit('updateManaging', false)">完成</v-btn>
-                </template>
-                <template v-else>
-                    <v-btn variant="text" size="small" @click="emit('updateManaging', true)">批量管理</v-btn>
-                    <v-btn color="error" variant="text" size="small" @click="emit('clearAll')">清空历史</v-btn>
-                </template>
-            </div>
-        </v-card>
+        <div v-if="items.length" class="profile-floating-actions">
+            <template v-if="managing">
+                <v-btn variant="outlined" size="small" class="profile-action-pill" @click="emit('toggleSelectAll')">
+                    {{ allSelected ? '取消全选' : '全选' }}
+                </v-btn>
+                <v-btn
+                    color="error"
+                    variant="tonal"
+                    size="small"
+                    class="profile-action-pill profile-action-pill--danger"
+                    :disabled="selectedIds.size === 0"
+                    @click="emit('batchDelete')"
+                >
+                    删除 {{ selectedIds.size ? `(${selectedIds.size})` : '' }}
+                </v-btn>
+                <v-btn color="primary" variant="tonal" size="small" class="profile-action-pill" @click="emit('updateManaging', false)">完成</v-btn>
+            </template>
+            <template v-else>
+                <v-btn
+                    variant="outlined"
+                    size="small"
+                    prepend-icon="mdi-checkbox-multiple-marked-outline"
+                    class="profile-action-pill"
+                    @click="emit('updateManaging', true)"
+                >
+                    批量管理
+                </v-btn>
+                <v-btn
+                    color="error"
+                    variant="tonal"
+                    size="small"
+                    prepend-icon="mdi-trash-can-outline"
+                    class="profile-action-pill profile-action-pill--danger"
+                    @click="emit('clearAll')"
+                >
+                    清空历史
+                </v-btn>
+            </template>
+        </div>
 
         <v-alert v-if="error" type="error" variant="tonal">
             <div class="d-flex align-center justify-space-between ga-4">
@@ -87,8 +102,9 @@ const emit = defineEmits<{
                             v-if="!managing"
                             icon="mdi-trash-can-outline"
                             color="error"
-                            variant="text"
+                            variant="tonal"
                             size="small"
+                            class="learning-delete-button"
                             @click.stop="emit('deleteOne', item.tutorialId)"
                         />
                     </div>
@@ -118,10 +134,18 @@ const emit = defineEmits<{
                             variant="tonal"
                             size="small"
                             :prepend-icon="item.status === 'COMPLETED' ? 'mdi-check-circle-outline' : 'mdi-play-outline'"
+                            class="learning-status-chip"
                         >
                             {{ item.statusText }}
                         </v-chip>
-                        <v-btn v-if="!managing" color="primary" variant="text" append-icon="mdi-chevron-right">
+                        <v-btn
+                            v-if="!managing"
+                            color="primary"
+                            variant="tonal"
+                            append-icon="mdi-chevron-right"
+                            class="learning-continue-button"
+                            @click.stop="emit('openTutorial', item.tutorialId)"
+                        >
                             继续学习
                         </v-btn>
                     </div>
