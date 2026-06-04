@@ -1,11 +1,9 @@
-import { adaptCanvasCommentPage, adaptCanvasWorkspace } from '@/api/canvas/canvasAdapter'
+import { adaptCanvasCommentPage, adaptCanvasWorkspace } from './canvasAdapter'
 import { request } from '@/utils/api'
 import type {
     CanvasCommentDTO,
     CanvasCommentItem,
     CanvasCommentPage,
-    CanvasNote,
-    CanvasNoteContentType,
     CanvasProgressDTO,
     CanvasWorkspaceDTO,
     CanvasWorkspaceViewModel,
@@ -132,18 +130,4 @@ export function unfollowCanvasAuthor(
         `/api/users/${String(userId)}/follow`,
         { method: 'DELETE' },
     )
-}
-
-export function getCanvasMyNote(_tutorialId: string | number): Promise<CanvasNote | null> {
-    return request<CanvasNote | null>(`/api/tutorials/${String(_tutorialId)}/note`)
-}
-
-export function saveCanvasMyNote(
-    tutorialId: string | number,
-    input: { content: string; contentType: CanvasNoteContentType },
-): Promise<CanvasNote> {
-    return request<CanvasNote>(`/api/tutorials/${String(tutorialId)}/note`, {
-        method: 'PUT',
-        data: input,
-    })
 }

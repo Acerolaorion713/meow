@@ -1,4 +1,7 @@
-import { interactionApi } from '@/api/interactionApi'
+import { canvasRepository } from '@/api/canvas'
+import { resourceRepository } from '@/api/resource'
+import { userRepository } from './usersApi'
+import * as profileApiRepository from './profileApi'
 import {
     adaptProfileFollowingCommunitiesPage,
     adaptProfileFollowingUsersPage,
@@ -9,9 +12,7 @@ import {
     adaptProfileSubmissionsPage,
     adaptPublicUserProfile,
     adaptPublicUserTutorialsPage,
-} from '@/api/profile/profileAdapter'
-import * as profileApi from '@/api/profile/profileApi'
-import { resourceApi } from '@/api/resourceApi'
+} from './profileAdapter'
 import type {
     ChangePasswordInput,
     DeactivateAccountInput,
@@ -33,24 +34,24 @@ import type {
 } from '@/types/profile'
 
 export async function getProfileHeader(): Promise<ProfileHeaderViewModel> {
-    return adaptProfileHeader(await profileApi.getProfile())
+    return adaptProfileHeader(await profileApiRepository.getProfile())
 }
 
 export async function updateProfile(input: UpdateProfileInput): Promise<ProfileHeaderViewModel> {
-    await profileApi.updateProfile(input)
+    await profileApiRepository.updateProfile(input)
     return getProfileHeader()
 }
 
 export function changePassword(input: ChangePasswordInput): Promise<void> {
-    return profileApi.changePassword(input)
+    return profileApiRepository.changePassword(input)
 }
 
 export function deactivateAccount(input: DeactivateAccountInput): Promise<void> {
-    return profileApi.deactivateAccount(input)
+    return profileApiRepository.deactivateAccount(input)
 }
 
 export async function uploadProfileAvatar(userId: number, file: File): Promise<ProfileHeaderViewModel> {
-    await resourceApi.uploadResource(file, {
+    await resourceRepository.uploadResource(file, {
         resourceType: 'AVATAR',
         ownerType: 'USER',
         ownerId: userId,
@@ -60,46 +61,46 @@ export async function uploadProfileAvatar(userId: number, file: File): Promise<P
 }
 
 export async function clearProfileAvatar(): Promise<ProfileHeaderViewModel> {
-    await profileApi.updateProfile({ avatarUrl: null })
+    await profileApiRepository.updateProfile({ avatarUrl: null })
     return getProfileHeader()
 }
 
 export async function getProfileLearning(params: ProfileLearningQuery = {}): Promise<ProfileLearningPageViewModel> {
-    return adaptProfileLearningPage(await profileApi.getProfileLearning(params))
+    return adaptProfileLearningPage(await profileApiRepository.getProfileLearning(params))
 }
 
 export function deleteProfileLearning(tutorialId: string | number): Promise<void> {
-    return profileApi.deleteProfileLearning(tutorialId)
+    return profileApiRepository.deleteProfileLearning(tutorialId)
 }
 
 export function batchDeleteProfileLearning(tutorialIds: (string | number)[]): Promise<{ deletedCount: number }> {
-    return profileApi.batchDeleteProfileLearning(tutorialIds)
+    return profileApiRepository.batchDeleteProfileLearning(tutorialIds)
 }
 
 export function clearProfileLearning(): Promise<{ deletedCount: number }> {
-    return profileApi.clearProfileLearning()
+    return profileApiRepository.clearProfileLearning()
 }
 
 export async function getProfileSaves(params: ProfileSavesQuery = {}): Promise<ProfileSavesPageViewModel> {
-    return adaptProfileSavesPage(await profileApi.getProfileSaves(params))
+    return adaptProfileSavesPage(await profileApiRepository.getProfileSaves(params))
 }
 
 export async function unsaveProfileTutorial(tutorialId: string | number): Promise<{ saved: false; saveCount: number }> {
-    const result = await interactionApi.unsaveTutorial(tutorialId)
+    const result = await canvasRepository.unsaveTutorial(tutorialId)
     return {
-        saved: result.saved,
+        saved: false,
         saveCount: result.saveCount,
     }
 }
 
 export async function getProfileLikes(params: PageQuery = {}): Promise<ProfileLikesPageViewModel> {
-    return adaptProfileLikesPage(await profileApi.getProfileLikes(params))
+    return adaptProfileLikesPage(await profileApiRepository.getProfileLikes(params))
 }
 
 export async function unlikeProfileTutorial(tutorialId: string | number): Promise<{ liked: false; likeCount: number }> {
-    const result = await interactionApi.unlikeTutorial(tutorialId)
+    const result = await canvasRepository.unlikeTutorial(tutorialId)
     return {
-        liked: result.liked,
+        liked: false,
         likeCount: result.likeCount,
     }
 }
@@ -107,13 +108,13 @@ export async function unlikeProfileTutorial(tutorialId: string | number): Promis
 export async function getProfileFollowingUsers(
     params: { page?: number; size?: number } = {},
 ): Promise<ProfileFollowingUsersPageViewModel> {
-    return adaptProfileFollowingUsersPage(await profileApi.getProfileFollowingUsers(params))
+    return adaptProfileFollowingUsersPage(await profileApiRepository.getProfileFollowingUsers(params))
 }
 
 export async function unfollowProfileUser(userId: string | number): Promise<{ followed: false; followerCount: number }> {
-    const result = await interactionApi.unfollowUser(userId)
+    const result = await canvasRepository.unfollowUser(userId)
     return {
-        followed: result.followed,
+        followed: false,
         followerCount: result.followerCount,
     }
 }
@@ -121,28 +122,28 @@ export async function unfollowProfileUser(userId: string | number): Promise<{ fo
 export async function getProfileFollowingCommunities(
     params: { page?: number; size?: number } = {},
 ): Promise<ProfileFollowingCommunitiesPageViewModel> {
-    return adaptProfileFollowingCommunitiesPage(await profileApi.getProfileFollowingCommunities(params))
+    return adaptProfileFollowingCommunitiesPage(await profileApiRepository.getProfileFollowingCommunities(params))
 }
 
 export async function getProfileSubmissions(params: ProfileSubmissionsQuery = {}): Promise<ProfileSubmissionsPageViewModel> {
-    return adaptProfileSubmissionsPage(await profileApi.getProfileSubmissions(params))
+    return adaptProfileSubmissionsPage(await profileApiRepository.getProfileSubmissions(params))
 }
 
 export async function getPublicUser(userId: string | number): Promise<PublicProfileHeaderViewModel> {
-    return adaptPublicUserProfile(await profileApi.getPublicUser(userId))
+    return adaptPublicUserProfile(await userRepository.getPublicUser(userId))
 }
 
 export async function getPublicUserTutorials(
     userId: string | number,
     params: PublicUserTutorialsQuery = {},
 ): Promise<PublicUserTutorialsPageViewModel> {
-    return adaptPublicUserTutorialsPage(await profileApi.getPublicUserTutorials(userId, params))
+    return adaptPublicUserTutorialsPage(await userRepository.getPublicUserTutorials(userId, params))
 }
 
 export async function followPublicUser(userId: string | number): Promise<{ followed: true; followerCount: number }> {
-    return profileApi.followUser(userId)
+    return userRepository.followUser(userId)
 }
 
 export async function unfollowPublicUser(userId: string | number): Promise<{ followed: false; followerCount: number }> {
-    return profileApi.unfollowUser(userId)
+    return userRepository.unfollowUser(userId)
 }

@@ -52,12 +52,14 @@ export interface ContinueLearningDTO {
 
 export interface HomeCommunityDTO {
     id: number | string
+    slug?: string
     name: string
     avatar: HomeResourceRefDTO | null
     memberCount: number
     description?: string
     growthRate?: number
     hotScore?: number
+    followed?: boolean
     updatedAt?: string
 }
 
@@ -124,6 +126,7 @@ export interface ContinueLearningViewModel {
 
 export interface HomeCommunityViewModel {
     id: number | string
+    slug: string
     name: string
     avatarUrl: string | null
     memberCount: number
@@ -132,6 +135,7 @@ export interface HomeCommunityViewModel {
     growthRate?: number
     growthLabel?: string
     hotScore?: number
+    followed: boolean
     updatedAt?: string
     initial: string
     tone: string

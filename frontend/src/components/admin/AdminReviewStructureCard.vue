@@ -1,0 +1,53 @@
+<script setup lang="ts">
+import type { AdminParsedStepDTO, AdminStructureIssueDTO } from '@/types/adminReview'
+
+defineProps<{
+    parsedStepCount: number
+    hasBlockingStructureError: boolean
+    hasSubtitle: boolean
+    missingTimestampSteps: AdminParsedStepDTO[]
+    displayedStructureIssues: AdminStructureIssueDTO[]
+    unreviewedCount: number
+    issueCount: number
+}>()
+</script>
+
+<template>
+    <v-card class="admin-structure-card" variant="flat">
+        <h3>
+            结构检查
+            <v-icon
+                :icon="hasBlockingStructureError || missingTimestampSteps.length ? 'mdi-alert-outline' : 'mdi-check-circle-outline'"
+                :color="hasBlockingStructureError || missingTimestampSteps.length ? 'warning' : 'success'"
+                size="18"
+            />
+        </h3>
+        <div class="admin-check-list">
+            <div class="admin-check-item admin-check-item--success">
+                <v-icon icon="mdi-check-circle-outline" size="18" />
+                <span>Markdown 解析成功，共发现 <b>{{ parsedStepCount }}</b> 个步骤</span>
+            </div>
+            <div :class="['admin-check-item', missingTimestampSteps.length ? 'admin-check-item--warning' : 'admin-check-item--success']">
+                <v-icon :icon="missingTimestampSteps.length ? 'mdi-alert-outline' : 'mdi-check-circle-outline'" size="18" />
+                <span v-if="missingTimestampSteps.length">缺少时间戳：{{ missingTimestampSteps.map((step) => `步骤 ${step.stepIndex}`).join('、') }}</span>
+                <span v-else>所有步骤均已设置时间戳</span>
+            </div>
+            <div :class="['admin-check-item', hasSubtitle ? 'admin-check-item--success' : 'admin-check-item--info']">
+                <v-icon :icon="hasSubtitle ? 'mdi-check-circle-outline' : 'mdi-information-outline'" size="18" />
+                <span>{{ hasSubtitle ? '字幕已上传并可用' : '未上传字幕，但不阻塞发布' }}</span>
+            </div>
+            <div
+                v-for="issue in displayedStructureIssues"
+                :key="issue.code + issue.message"
+                :class="['admin-check-item', issue.level === 'ERROR' ? 'admin-check-item--error' : 'admin-check-item--warning']"
+            >
+                <v-icon :icon="issue.level === 'ERROR' ? 'mdi-close-circle-outline' : 'mdi-alert-outline'" size="18" />
+                <span>{{ issue.message }}</span>
+            </div>
+        </div>
+        <div class="admin-check-summary">
+            <span>{{ unreviewedCount }} 个步骤未审核</span>
+            <span v-if="issueCount">{{ issueCount }} 个步骤有问题</span>
+        </div>
+    </v-card>
+</template>

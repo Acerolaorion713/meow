@@ -10,6 +10,11 @@ const props = defineProps<{
     communitiesLoading?: boolean
 }>()
 
+const emit = defineEmits<{
+    openCommunity: [slug: string]
+    toggleCommunityFollow: [idOrSlug: string | number]
+}>()
+
 const isCommunitiesExpanded = ref(false)
 
 const referenceFollowedCommunities = computed(() =>
@@ -72,6 +77,10 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
                     v-for="community in referenceFollowedCommunities"
                     :key="community.id"
                     class="reference-community-row"
+                    role="button"
+                    tabindex="0"
+                    @click="emit('openCommunity', community.slug)"
+                    @keyup.enter="emit('openCommunity', community.slug)"
                 >
                     <div class="reference-community-avatar" :class="`is-${community.tone}`">
                         <v-img v-if="community.avatarUrl" :src="community.avatarUrl" :alt="community.name" cover />
@@ -81,6 +90,9 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
                         <div class="reference-community-name">{{ community.name }}</div>
                         <div class="reference-community-meta">{{ community.memberLabel }}</div>
                     </div>
+                </div>
+                <div v-if="!communitiesLoading && referenceFollowedCommunities.length === 0" class="reference-community-empty">
+                    &#26242;&#26080;&#20851;&#27880;&#30340;&#31038;&#21306;
                 </div>
             </div>
 
@@ -108,6 +120,10 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
                     v-for="community in trendingCommunities"
                     :key="community.id"
                     class="reference-community-row"
+                    role="button"
+                    tabindex="0"
+                    @click="emit('openCommunity', community.slug)"
+                    @keyup.enter="emit('openCommunity', community.slug)"
                 >
                     <div class="reference-community-avatar" :class="`is-${community.tone}`">
                         <v-img v-if="community.avatarUrl" :src="community.avatarUrl" :alt="community.name" cover />
@@ -117,8 +133,16 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
                         <div class="reference-community-name">{{ community.name }}</div>
                         <div class="reference-community-meta">{{ community.growthLabel }}</div>
                     </div>
-                    <v-btn color="on-surface" variant="flat" size="small" class="join-reference">
-                        &#21152;&#20837;
+                    <v-btn
+                        :color="community.followed ? 'primary' : 'primary'"
+                        :variant="community.followed ? 'flat' : 'tonal'"
+                        size="small"
+                        class="join-reference"
+                        :class="{ 'is-followed': community.followed }"
+                        @click.stop="emit('toggleCommunityFollow', community.slug || community.id)"
+                    >
+                        <span v-if="community.followed">&#24050;&#20851;&#27880;</span>
+                        <span v-else>&#20851;&#27880;</span>
                     </v-btn>
                 </div>
             </div>
@@ -151,11 +175,11 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
 .reference-widget {
     flex: 0 0 auto;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-    border-radius: 16px;
-    background: rgb(var(--v-theme-surface));
+    border-radius: 20px;
+    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 98%, transparent);
     box-shadow:
-        0 1px 2px rgba(15, 23, 42, 0.04),
-        0 8px 20px rgba(15, 23, 42, 0.04);
+        0 1px 2px rgba(15, 23, 42, 0.035),
+        0 10px 24px rgba(15, 23, 42, 0.035);
 }
 
 .widget-heading {
@@ -242,6 +266,23 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
     align-items: center;
     gap: 12px;
     min-width: 0;
+    padding: 4px;
+    border-radius: 14px;
+    cursor: pointer;
+    transition:
+        background-color 0.18s ease,
+        transform 0.18s ease;
+}
+
+.reference-community-row:hover {
+    transform: translateY(-1px);
+    background: rgba(var(--v-theme-primary), 0.04);
+}
+
+.reference-community-empty {
+    color: rgba(var(--v-theme-on-surface), 0.52);
+    font-size: 0.78rem;
+    font-weight: 700;
 }
 
 .reference-community-avatar {
@@ -313,8 +354,31 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
     min-width: 52px;
     margin-left: auto;
     border-radius: 999px;
+    color: rgb(var(--v-theme-primary)) !important;
+    background: rgba(var(--v-theme-primary), 0.08) !important;
     font-size: 0.76rem;
     font-weight: 900;
+    box-shadow: inset 0 0 0 1px rgba(var(--v-theme-primary), 0.08);
+    transition:
+        background-color 0.18s ease,
+        box-shadow 0.18s ease,
+        transform 0.18s ease;
+}
+
+.join-reference:hover {
+    transform: translateY(-1px);
+    background: rgba(var(--v-theme-primary), 0.12) !important;
+    box-shadow: 0 6px 14px rgba(var(--v-theme-primary), 0.08);
+}
+
+.join-reference:active {
+    transform: translateY(0);
+    background: rgba(var(--v-theme-primary), 0.16) !important;
+}
+
+.join-reference.is-followed {
+    color: rgb(var(--v-theme-primary)) !important;
+    background: rgba(var(--v-theme-primary), 0.12) !important;
 }
 
 .reference-footnote {

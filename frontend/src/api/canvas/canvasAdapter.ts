@@ -29,7 +29,7 @@ export function adaptCanvasWorkspace(
             coverUrl: dto.tutorial.cover?.url ?? null,
             stats: {
                 ...dto.tutorial.stats,
-                favoriteCount: dto.tutorial.stats.saveCount,
+                saveCount: dto.tutorial.stats.saveCount,
                 shareCount: 0,
             },
         },
@@ -52,7 +52,7 @@ export function adaptCanvasWorkspace(
         viewerState: dto.viewerState
             ? {
                   ...dto.viewerState,
-                  favorited: saved,
+                  saved,
                   subscribed: followed,
               }
             : null,

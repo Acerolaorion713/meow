@@ -221,9 +221,9 @@ onBeforeUnmount(endAction)
     min-height: 0;
     overflow: hidden;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
-    border-radius: 12px;
+    border-radius: 10px;
     background: rgb(var(--v-theme-surface));
-    box-shadow: 0 20px 52px rgba(15, 23, 42, 0.22);
+    box-shadow: 0 18px 44px rgba(15, 23, 42, 0.2);
     color: rgb(var(--v-theme-on-surface));
     transition: box-shadow 0.15s ease, border-color 0.15s ease;
     pointer-events: auto;
@@ -240,10 +240,10 @@ onBeforeUnmount(endAction)
     align-items: center;
     justify-content: space-between;
     height: 38px;
-    padding: 0 10px 0 16px;
+    padding: 0 12px 0 16px;
     flex: 0 0 auto;
     border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-    background: rgba(var(--v-theme-on-surface), 0.025);
+    background: rgba(var(--v-theme-on-surface), 0.018);
     cursor: move;
     user-select: none;
     touch-action: none;
@@ -280,21 +280,33 @@ onBeforeUnmount(endAction)
 .floating-pane__actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 9px;
     flex: 0 0 auto;
 }
 
 .floating-pane__action {
-    width: 26px !important;
-    height: 26px !important;
-    min-width: 26px !important;
-    border-radius: 8px !important;
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    border-radius: 999px !important;
+    background: transparent !important;
     color: rgba(var(--v-theme-on-surface), 0.56) !important;
+    transition: background-color 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
 }
 
 .floating-pane__action:hover {
-    color: rgb(var(--v-theme-on-surface)) !important;
-    background: rgba(var(--v-theme-on-surface), 0.06) !important;
+    color: rgb(var(--v-theme-primary)) !important;
+    background: transparent !important;
+    transform: translateY(-1px);
+}
+
+.floating-pane__action:active {
+    transform: translateY(1px) scale(0.98);
+}
+
+.floating-pane__action:disabled {
+    opacity: 0.6;
+    transform: none;
 }
 
 .floating-pane__bar--dark .floating-pane__action {

@@ -4,27 +4,39 @@ import HomeCompactVideoItem from '@/components/home/HomeCompactVideoItem.vue'
 import HomeFeedToolbar from '@/components/home/HomeFeedToolbar.vue'
 import HomeSidebar from '@/components/home/HomeSidebar.vue'
 import HomeVideoCard from '@/components/home/HomeVideoCard.vue'
-import { useHomeFeed } from '@/composables/home/useHomeFeed'
+import { useHomeFeed } from '@/composables/home'
 import '@/styles/home.scss'
 
 const router = useRouter()
 
 const {
     viewMode,
-    tags,
-    activeCategory,
+    sortOptions,
+    activeSort,
     filteredVideos,
     continueLearning,
     continueLearningLoading,
     followedCommunities,
     trendingCommunities,
     communitiesLoading,
+    updateActiveSort,
+    toggleTutorialLike,
+    toggleTutorialSave,
+    toggleCommunityFollow,
     toggleSummary,
     isSummaryOpen,
 } = useHomeFeed()
 
 function openVideo(id: string | number): void {
     void router.push(`/canvas/${String(id)}`)
+}
+
+function openVideoComments(id: string | number): void {
+    void router.push({ path: `/canvas/${String(id)}`, query: { panel: 'comments' } })
+}
+
+function openCommunity(slug: string): void {
+    void router.push(`/community/${slug}`)
 }
 </script>
 
@@ -33,9 +45,10 @@ function openVideo(id: string | number): void {
         <div class="home-grid">
             <section class="feed-column">
                 <HomeFeedToolbar
-                    v-model:active-category="activeCategory"
                     v-model:view-mode="viewMode"
-                    :tags="tags"
+                    :active-sort="activeSort"
+                    :sort-options="sortOptions"
+                    @update:active-sort="updateActiveSort"
                 />
 
                 <div v-if="viewMode === 'card'" class="card-list">
@@ -44,6 +57,9 @@ function openVideo(id: string | number): void {
                         :key="video.id"
                         :video="video"
                         @open-video="openVideo"
+                        @toggle-like="toggleTutorialLike"
+                        @toggle-save="toggleTutorialSave"
+                        @open-comments="openVideoComments"
                     />
                 </div>
 
@@ -54,6 +70,9 @@ function openVideo(id: string | number): void {
                         :video="video"
                         :expanded="isSummaryOpen(video.id)"
                         @open-video="openVideo"
+                        @toggle-like="toggleTutorialLike"
+                        @toggle-save="toggleTutorialSave"
+                        @open-comments="openVideoComments"
                         @toggle-summary="toggleSummary"
                     />
                 </div>
@@ -65,6 +84,8 @@ function openVideo(id: string | number): void {
                 :followed-communities="followedCommunities"
                 :trending-communities="trendingCommunities"
                 :communities-loading="communitiesLoading"
+                @open-community="openCommunity"
+                @toggle-community-follow="toggleCommunityFollow"
             />
         </div>
     </v-container>

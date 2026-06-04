@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PublicProfileHeader from '@/components/profile/PublicProfileHeader.vue'
 import PublicTutorialGrid from '@/components/profile/PublicTutorialGrid.vue'
-import { usePublicProfile } from '@/composables/profile/usePublicProfile'
+import { usePublicProfile } from '@/composables/profile'
 import '@/styles/profile.scss'
 
 const route = useRoute()

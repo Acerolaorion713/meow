@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import AppTopBar from '@/layouts/app/AppTopBar.vue'
 import AppSidebar from '@/layouts/app/AppSidebar.vue'
 
 const { mdAndDown } = useDisplay()
+const route = useRoute()
 const drawer = ref(!mdAndDown.value)
+const shouldAutoCollapseSidebar = computed(() => route.name === 'canvas' || route.name === 'creator-preview')
 
 watch(
-    () => mdAndDown.value,
-    (isMobile) => {
-        drawer.value = !isMobile
+    () => [mdAndDown.value, route.path] as const,
+    ([isMobile]) => {
+        drawer.value = !isMobile && !shouldAutoCollapseSidebar.value
     },
+    { immediate: true },
 )
 
 function toggleDrawer(): void {
@@ -27,7 +31,7 @@ function toggleDrawer(): void {
             <v-navigation-drawer
                 v-model="drawer"
                 :temporary="mdAndDown"
-                width="272"
+                width="228"
                 class="meow-surface"
             >
                 <AppSidebar />

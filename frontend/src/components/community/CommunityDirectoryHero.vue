@@ -5,6 +5,10 @@ import { formatCompactNumber } from '@/utils/format'
 defineProps<{
     overview: CommunityOverviewViewModel
 }>()
+
+defineEmits<{
+    create: []
+}>()
 </script>
 
 <template>
@@ -25,6 +29,16 @@ defineProps<{
                 </div>
             </div>
         </div>
+        <v-btn
+            class="community-create-btn"
+            prepend-icon="mdi-folder-plus-outline"
+            color="primary"
+            variant="flat"
+            rounded="pill"
+            @click="$emit('create')"
+        >
+            创建社区
+        </v-btn>
         <v-icon class="community-hero-watermark" icon="mdi-compass-outline" size="148" />
     </header>
 </template>

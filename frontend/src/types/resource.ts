@@ -14,7 +14,28 @@ export interface UploadResourceInput {
     ownerType: ResourceOwnerType
     ownerId: number
     purpose: UploadPurpose
-    metadata?: Record<string, string>
+    fileName?: string
+    contentType?: string
+    sizeBytes?: number
+    sha256?: string
+    metadata?: Record<string, unknown>
+}
+
+export interface CreateUploadSessionRequest {
+    resourceType: ResourceType
+    ownerType: ResourceOwnerType
+    ownerId: number
+    purpose: UploadPurpose
+    fileName: string
+    contentType: string
+    sizeBytes: number
+    sha256?: string
+    metadata?: Record<string, unknown>
+}
+
+export interface CompleteUploadSessionRequest {
+    sizeBytes?: number
+    sha256?: string
 }
 
 export interface UploadSessionDTO {

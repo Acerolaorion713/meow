@@ -1,13 +1,31 @@
 <script setup lang="ts">
-import type { HomeVideo } from '@/composables/home/useHomeFeed'
+import { useLocalShare } from '@/composables/common'
+import type { HomeVideo } from '@/composables/home'
 
-defineProps<{
+const props = defineProps<{
     video: HomeVideo
 }>()
 
 const emit = defineEmits<{
     openVideo: [id: string | number]
+    toggleLike: [id: string | number]
+    toggleSave: [id: string | number]
+    openComments: [id: string | number]
 }>()
+
+const { share, getTutorialShareUrl } = useLocalShare()
+
+async function shareVideo(): Promise<void> {
+    try {
+        await share({
+            title: props.video.title,
+            text: props.video.summary,
+            url: getTutorialShareUrl(props.video.id),
+        })
+    } catch {
+        return
+    }
+}
 </script>
 
 <template>
@@ -26,7 +44,6 @@ const emit = defineEmits<{
                     </div>
                 </div>
             </div>
-            <v-btn icon="mdi-dots-horizontal" variant="text" size="small" class="post-menu" @click.stop.prevent />
         </div>
         <div class="text-h6 meow-heading post-title">
             {{ video.title }}
@@ -42,20 +59,70 @@ const emit = defineEmits<{
             </div>
         </v-img>
         <div class="post-footer">
-            <div class="text-caption meow-muted">{{ video.views }}</div>
             <div class="post-actions">
-                <v-btn size="small" variant="text" class="action-btn" @click.stop.prevent>
-                    <v-icon start icon="mdi-thumb-up-outline" />
-                    {{ video.likes }}
-                </v-btn>
-                <v-btn size="small" variant="text" class="action-btn" @click.stop.prevent>
-                    <v-icon start icon="mdi-comment-outline" />
-                    {{ video.comments }}
-                </v-btn>
-                <v-btn size="small" variant="text" class="action-btn" @click.stop.prevent>
-                    <v-icon start icon="mdi-share-variant" />
-                    分享
-                </v-btn>
+                <v-tooltip :text="`点赞 ${video.likes}`" location="top">
+                    <template #activator="{ props: tooltipProps }">
+                        <v-btn
+                            v-bind="tooltipProps"
+                            icon
+                            size="small"
+                            variant="text"
+                            class="action-btn"
+                            :class="{ 'is-active': video.liked }"
+                            :aria-label="`点赞 ${video.likes}`"
+                            @click.stop.prevent="emit('toggleLike', video.id)"
+                        >
+                            <v-icon :icon="video.liked ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" />
+                        </v-btn>
+                    </template>
+                </v-tooltip>
+                <v-tooltip :text="`评论 ${video.comments}`" location="top">
+                    <template #activator="{ props: tooltipProps }">
+                        <v-btn
+                            v-bind="tooltipProps"
+                            icon
+                            size="small"
+                            variant="text"
+                            class="action-btn"
+                            :aria-label="`评论 ${video.comments}`"
+                            @click.stop.prevent="emit('openComments', video.id)"
+                        >
+                            <v-icon icon="mdi-comment-outline" />
+                        </v-btn>
+                    </template>
+                </v-tooltip>
+                <v-tooltip text="转发" location="top">
+                    <template #activator="{ props: tooltipProps }">
+                        <v-btn
+                            v-bind="tooltipProps"
+                            icon
+                            size="small"
+                            variant="text"
+                            class="action-btn"
+                            aria-label="转发"
+                            @click.stop.prevent="shareVideo"
+                        >
+                            <v-icon icon="mdi-share-outline" />
+                        </v-btn>
+                    </template>
+                </v-tooltip>
+                <v-divider vertical class="post-action-divider" />
+                <v-tooltip :text="video.saved ? '取消收藏' : '收藏'" location="top">
+                    <template #activator="{ props: tooltipProps }">
+                        <v-btn
+                            v-bind="tooltipProps"
+                            icon
+                            size="small"
+                            variant="text"
+                            class="action-btn"
+                            :class="{ 'is-active': video.saved }"
+                            :aria-label="video.saved ? '取消收藏' : '收藏'"
+                            @click.stop.prevent="emit('toggleSave', video.id)"
+                        >
+                            <v-icon :icon="video.saved ? 'mdi-bookmark' : 'mdi-bookmark-outline'" />
+                        </v-btn>
+                    </template>
+                </v-tooltip>
             </div>
         </div>
     </v-card>
@@ -63,11 +130,21 @@ const emit = defineEmits<{
 
 <style scoped>
 .feed-post {
-    padding: 16px 18px;
-    border-radius: 16px;
+    padding: 20px;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.06);
-    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 96%, transparent);
-    box-shadow: 0 10px 20px rgba(15, 23, 42, 0.03);
+    border-radius: 20px;
+    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 98%, transparent);
+    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.035);
+    transition:
+        border-color 0.18s ease,
+        box-shadow 0.18s ease,
+        transform 0.18s ease;
+}
+
+.feed-post:hover {
+    transform: translateY(-1px);
+    border-color: rgba(var(--v-theme-primary), 0.16);
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.055);
 }
 
 .post-header {
@@ -84,10 +161,6 @@ const emit = defineEmits<{
     gap: 12px;
 }
 
-.post-menu {
-    color: rgba(var(--v-theme-on-surface), 0.6);
-}
-
 .post-title {
     margin-bottom: 6px;
     transition: color 0.2s ease;
@@ -102,39 +175,56 @@ const emit = defineEmits<{
 }
 
 .post-cover {
-    border-radius: 14px;
     margin-bottom: 12px;
+    border-radius: 16px;
 }
 
 .post-footer {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: 12px;
 }
 
 .post-actions {
     display: flex;
-    gap: 8px;
     flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
 }
 
 .action-btn {
-    text-transform: none;
-    font-weight: 600;
-    border-radius: 12px;
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 999px !important;
+    color: rgba(var(--v-theme-on-surface), 0.72) !important;
     transition:
-        background-color 0.2s ease,
-        box-shadow 0.2s ease;
+        background-color 0.18s ease,
+        box-shadow 0.18s ease,
+        color 0.18s ease,
+        transform 0.18s ease;
 }
 
 .action-btn:hover {
-    background-color: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 8%, transparent);
-    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
+    transform: translateY(-1px);
+    color: rgb(var(--v-theme-primary)) !important;
+    background-color: rgba(var(--v-theme-primary), 0.08) !important;
+    box-shadow: 0 6px 14px rgba(var(--v-theme-primary), 0.08);
 }
 
 .action-btn:active {
-    background-color: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 12%, transparent);
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+    transform: translateY(0);
+    background-color: rgba(var(--v-theme-primary), 0.12) !important;
+    box-shadow: 0 3px 8px rgba(var(--v-theme-primary), 0.08);
+}
+
+.action-btn.is-active {
+    color: rgb(var(--v-theme-primary)) !important;
+    background-color: rgba(var(--v-theme-primary), 0.1) !important;
+}
+
+.post-action-divider {
+    height: 24px;
+    border-color: rgba(var(--v-theme-on-surface), 0.1);
 }
 </style>

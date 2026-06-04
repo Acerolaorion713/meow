@@ -1,3 +1,5 @@
-export const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? ''
+import { env } from '@/config/env'
 
-export const DEBUG: boolean = import.meta.env.VITE_DEBUG === 'true'
+export const API_BASE_URL: string = env.apiBaseUrl
+
+export const DEBUG: boolean = env.debug

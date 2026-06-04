@@ -36,12 +36,19 @@ function handleCoverUpload(event: Event): void {
         <div class="profile-cover-upload">
             <input ref="coverInput" type="file" accept="image/*" hidden @change="handleCoverUpload" />
             <div class="d-flex ga-2">
-                <v-btn icon="mdi-camera-outline" color="white" variant="tonal" @click="triggerCoverUpload" />
+                <v-btn
+                    icon="mdi-camera-outline"
+                    color="white"
+                    variant="tonal"
+                    class="profile-cover-button"
+                    @click="triggerCoverUpload"
+                />
                 <v-btn
                     v-if="localCoverUrl"
                     icon="mdi-restore"
                     color="white"
                     variant="tonal"
+                    class="profile-cover-button"
                     @click="emit('resetCover')"
                 />
             </div>
@@ -72,7 +79,15 @@ function handleCoverUpload(event: Event): void {
                             </div>
                             <div class="profile-username">@{{ profile.username }}</div>
                         </div>
-                        <v-btn color="on-surface" variant="flat" @click="emit('editProfile')">编辑资料</v-btn>
+                        <v-btn
+                            color="on-surface"
+                            variant="flat"
+                            prepend-icon="mdi-pencil-outline"
+                            class="profile-edit-button"
+                            @click="emit('editProfile')"
+                        >
+                            编辑资料
+                        </v-btn>
                     </div>
 
                     <div class="profile-readonly-line">

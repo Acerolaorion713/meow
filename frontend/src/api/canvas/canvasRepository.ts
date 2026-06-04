@@ -1,8 +1,7 @@
-import { getCanvasMyNote as getRemoteCanvasMyNote, saveCanvasMyNote as saveRemoteCanvasMyNote } from '@/api/canvas/canvasApi'
-import { commentsApi } from '@/api/commentsApi'
-import { interactionApi } from '@/api/interactionApi'
-import { progressApi } from '@/api/progressApi'
-import { workspaceApi } from '@/api/workspaceApi'
+import { commentsApi } from './commentsApi'
+import { interactionApi } from './interactionApi'
+import { progressApi } from './progressApi'
+import { workspaceApi } from './workspaceApi'
 import type {
     CanvasCommentItem,
     CanvasCommentPage,
@@ -82,14 +81,34 @@ export function unfollowCanvasAuthor(
 }
 
 export function getCanvasMyNote(tutorialId: string | number): Promise<CanvasNote | null> {
-    return getRemoteCanvasMyNote(tutorialId)
+    const raw = localStorage.getItem(`meow:notes:${String(tutorialId)}`)
+    if (!raw) return Promise.resolve(null)
+    return Promise.resolve({
+        id: `local-${String(tutorialId)}`,
+        tutorialId,
+        content: raw,
+        contentType: 'MARKDOWN',
+        updatedAt: new Date().toISOString(),
+    })
 }
 
 export function saveCanvasMyNote(
     tutorialId: string | number,
     input: { content: string; contentType: CanvasNoteContentType },
 ): Promise<CanvasNote> {
-    return saveRemoteCanvasMyNote(tutorialId, input)
+    const key = `meow:notes:${String(tutorialId)}`
+    if (input.content.trim()) {
+        localStorage.setItem(key, input.content)
+    } else {
+        localStorage.removeItem(key)
+    }
+    return Promise.resolve({
+        id: `local-${String(tutorialId)}`,
+        tutorialId,
+        content: input.content,
+        contentType: input.contentType,
+        updatedAt: new Date().toISOString(),
+    })
 }
 
 export async function toggleCanvasLike(
@@ -99,12 +118,12 @@ export async function toggleCanvasLike(
     return liked ? likeCanvasTutorial(tutorialId) : unlikeCanvasTutorial(tutorialId)
 }
 
-export async function toggleCanvasFavorite(
+export async function toggleCanvasSave(
     tutorialId: string | number,
-    favorited: boolean,
-): Promise<{ favorited: boolean; favoriteCount: number }> {
-    const result = favorited ? await saveCanvasTutorial(tutorialId) : await unsaveCanvasTutorial(tutorialId)
-    return { favorited: result.saved, favoriteCount: result.saveCount }
+    saved: boolean,
+): Promise<{ saved: boolean; saveCount: number }> {
+    const result = saved ? await saveCanvasTutorial(tutorialId) : await unsaveCanvasTutorial(tutorialId)
+    return { saved: result.saved, saveCount: result.saveCount }
 }
 
 export async function toggleCanvasSubscribe(
