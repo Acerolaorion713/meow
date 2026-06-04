@@ -1,16 +1,20 @@
 <script setup lang="ts">
 import type { CommunitySearchDTO } from '@/types/search'
-import { MOCK_MEDIA } from '@/api/mock/mockPaths'
+import { PLACEHOLDER_COMMUNITY } from '@/constants/placeholders'
 
 defineProps<{
     community: CommunitySearchDTO
+    loading?: boolean
 }>()
 
+const emit = defineEmits<{
+    toggleFollow: [community: CommunitySearchDTO]
+}>()
 </script>
 
 <template>
     <v-card class="result-card" variant="flat">
-        <v-avatar size="56" rounded="lg"><v-img :src="community.avatarUrl ?? MOCK_MEDIA.placeholders.community" /></v-avatar>
+        <v-avatar size="56" rounded="lg"><v-img :src="community.avatarUrl ?? PLACEHOLDER_COMMUNITY" /></v-avatar>
         <div class="result-card__body">
             <h3>{{ community.name }}</h3>
             <p class="meow-muted">{{ community.slug }} · {{ community.tutorialCount }} 个教程 · {{ community.followerCount }} 关注</p>
@@ -21,7 +25,9 @@ defineProps<{
             :class="{ 'result-action--active': community.followed }"
             variant="outlined"
             size="small"
-            @click.stop
+            :loading="loading"
+            :disabled="loading"
+            @click.stop="emit('toggleFollow', community)"
         >
             <v-icon :icon="community.followed ? 'mdi-check' : 'mdi-plus'" size="18" />
             {{ community.followed ? '已关注' : '关注' }}

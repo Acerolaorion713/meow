@@ -1,12 +1,23 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import SearchCommunityCard from '@/components/search/SearchCommunityCard.vue'
 import SearchToolbar from '@/components/search/SearchToolbar.vue'
 import SearchTutorialCard from '@/components/search/SearchTutorialCard.vue'
 import SearchUserCard from '@/components/search/SearchUserCard.vue'
+import { followCommunityApi, unfollowCommunityApi } from '@/api/communityApi'
+import { followPublicUser, unfollowPublicUser } from '@/api/profile/profileRepository'
 import { useSearchResults } from '@/composables/useSearchResults'
+import { useAuthStore } from '@/stores/auth'
+import { useRoute, useRouter } from 'vue-router'
+import type { CommunitySearchDTO, UserSearchDTO } from '@/types/search'
 import '@/styles/search.scss'
 
 const { query, page, view, loading, error, updateQuery, load } = useSearchResults()
+const authStore = useAuthStore()
+const route = useRoute()
+const router = useRouter()
+const togglingUsers = ref<Set<string>>(new Set())
+const togglingCommunities = ref<Set<string>>(new Set())
 
 const tabs = [
     { value: 'ALL', label: '全部', icon: 'mdi-view-grid-outline' },
@@ -20,6 +31,57 @@ const sorts = [
     { value: 'LATEST', label: '最新发布' },
     { value: 'HOT', label: '最热推荐' },
 ] as const
+
+function requireLogin(): boolean {
+    if (authStore.isAuthenticated) return true
+    void router.push({
+        path: route.path,
+        query: { ...route.query, auth: '1', redirect: route.fullPath },
+        hash: route.hash,
+    })
+    return false
+}
+
+function setUserToggling(id: string | number, active: boolean): void {
+    const next = new Set(togglingUsers.value)
+    if (active) next.add(String(id))
+    else next.delete(String(id))
+    togglingUsers.value = next
+}
+
+function setCommunityToggling(id: string | number, active: boolean): void {
+    const next = new Set(togglingCommunities.value)
+    if (active) next.add(String(id))
+    else next.delete(String(id))
+    togglingCommunities.value = next
+}
+
+async function toggleUserSubscribe(user: UserSearchDTO): Promise<void> {
+    if (!requireLogin()) return
+    setUserToggling(user.id, true)
+    try {
+        const result = user.followed ? await unfollowPublicUser(user.id) : await followPublicUser(user.id)
+        user.followed = result.followed
+        user.followerCount = result.followerCount
+    } finally {
+        setUserToggling(user.id, false)
+    }
+}
+
+async function toggleCommunityFollow(community: CommunitySearchDTO): Promise<void> {
+    if (!requireLogin()) return
+    const key = community.slug || String(community.id)
+    setCommunityToggling(key, true)
+    try {
+        const result = community.followed
+            ? await unfollowCommunityApi(community.slug || community.id)
+            : await followCommunityApi(community.slug || community.id)
+        community.followed = result.followed
+        community.followerCount = result.followerCount
+    } finally {
+        setCommunityToggling(key, false)
+    }
+}
 </script>
 
 <template>
@@ -47,14 +109,18 @@ const sorts = [
                 v-for="user in view.users"
                 :key="`user-${user.id}`"
                 :user="user"
+                :loading="togglingUsers.has(String(user.id))"
                 @click="$router.push(`/users/${user.id}`)"
+                @toggle-subscribe="toggleUserSubscribe"
             />
 
             <SearchCommunityCard
                 v-for="community in view.communities"
                 :key="`community-${community.id}`"
                 :community="community"
+                :loading="togglingCommunities.has(community.slug || String(community.id))"
                 @click="$router.push(`/community/${community.slug}`)"
+                @toggle-follow="toggleCommunityFollow"
             />
         </section>
 
