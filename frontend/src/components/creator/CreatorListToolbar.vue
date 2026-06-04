@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AuthoringListStatusFilter } from '@/types/creator'
 import SearchHistoryCombobox from '@/components/common/SearchHistoryCombobox.vue'
-import { useSearchHistory } from '@/composables/useSearchHistory'
+import { useSearchHistory } from '@/composables/common'
 
 const props = defineProps<{
     status: AuthoringListStatusFilter

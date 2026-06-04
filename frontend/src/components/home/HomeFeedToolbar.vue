@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { HomeTutorialSort } from '@/types/home'
-import type { HomeViewMode } from '@/composables/home/useHomeFeed'
+import type { HomeViewMode } from '@/composables/home'
 
 defineProps<{
     sortOptions: { label: string; value: HomeTutorialSort }[]

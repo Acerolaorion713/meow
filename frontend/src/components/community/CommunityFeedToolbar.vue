@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { HomeViewMode } from '@/composables/home/useHomeFeed'
+import type { HomeViewMode } from '@/composables/home'
 
 defineProps<{
     viewMode: HomeViewMode

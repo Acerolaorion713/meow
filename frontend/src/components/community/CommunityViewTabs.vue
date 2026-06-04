@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { CommunityListView } from '@/types/community'
 import SearchHistoryCombobox from '@/components/common/SearchHistoryCombobox.vue'
-import { useSearchHistory } from '@/composables/useSearchHistory'
+import { useSearchHistory } from '@/composables/common'
 
 const props = defineProps<{
     modelValue: CommunityListView

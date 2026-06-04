@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AuthForm from '@/components/auth/AuthForm.vue'
-import { useAuthForm } from '@/composables/shared/useAuthForm'
+import { useAuthForm } from '@/composables/common'
 import '@/styles/auth.scss'
 
 const route = useRoute()

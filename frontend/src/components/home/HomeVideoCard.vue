@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useLocalShare } from '@/composables/useLocalShare'
-import type { HomeVideo } from '@/composables/home/useHomeFeed'
+import { useLocalShare } from '@/composables/common'
+import type { HomeVideo } from '@/composables/home'
 
 const props = defineProps<{
     video: HomeVideo

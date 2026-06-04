@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useLocalShare } from '@/composables/useLocalShare'
+import { useLocalShare } from '@/composables/common'
 import type { CanvasAuthorSummary, CanvasTutorialSummary, CanvasViewerState } from '@/types/canvas'
 import { formatCount, formatDate } from '@/utils/format'
 

@@ -1,5 +1,5 @@
-<script setup lang="ts">
-import type { CreatorEditorStep } from '@/composables/creator/useCreatorTimestamp'
+﻿<script setup lang="ts">
+import type { CreatorEditorStep } from '@/composables/creator'
 import { formatMs } from '@/utils/time'
 
 defineProps<{
