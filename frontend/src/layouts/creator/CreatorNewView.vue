@@ -1,22 +1,50 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { getCommunityPageApi } from '@/api/communityApi'
 import { creatorRepository } from '@/api/creatorRepository'
 import '@/styles/creator.scss'
 
 const router = useRouter()
 const saving = ref(false)
-const form = reactive({ title: '', summary: '', communityId: 3 })
+const communitiesLoading = ref(false)
+const communityItems = ref<{ title: string; value: number | string }[]>([])
+const form = reactive<{ title: string; summary: string; communityId: number | string | null }>({ title: '', summary: '', communityId: null })
+
+const canSubmit = computed(() => Boolean(form.title.trim() && form.summary.trim() && form.communityId != null))
+
+async function loadCommunities(): Promise<void> {
+    communitiesLoading.value = true
+    try {
+        const page = await getCommunityPageApi({ view: 'ALL', page: 1, size: 100 })
+        communityItems.value = page.items.map((community) => ({
+            title: community.name,
+            value: community.id,
+        }))
+        form.communityId = communityItems.value[0]?.value ?? null
+    } finally {
+        communitiesLoading.value = false
+    }
+}
 
 async function submit(): Promise<void> {
+    if (form.communityId == null) return
     saving.value = true
     try {
-        const tutorial = await creatorRepository.createTutorial(form)
+        const tutorial = await creatorRepository.createTutorial({
+            title: form.title,
+            summary: form.summary,
+            communityId: form.communityId,
+        })
         await router.push(`/creator/${String(tutorial.id)}/upload`)
     } finally {
         saving.value = false
     }
 }
+
+onMounted(() => {
+    void loadCommunities()
+})
 </script>
 
 <template>
@@ -26,10 +54,10 @@ async function submit(): Promise<void> {
             <v-form @submit.prevent="submit">
                 <v-text-field v-model="form.title" label="标题" required />
                 <v-textarea v-model="form.summary" label="简介" required rows="4" />
-                <v-select v-model="form.communityId" label="社区" :items="[{ title: '前端创作营', value: 3 }, { title: 'AI 应用实验室', value: 4 }]" required />
+                <v-select v-model="form.communityId" label="社区" :items="communityItems" :loading="communitiesLoading" required />
                 <div class="d-flex justify-end ga-2">
                     <v-btn variant="text" @click="$router.push('/creator')">取消</v-btn>
-                    <v-btn color="primary" type="submit" :loading="saving" :disabled="!form.title || !form.summary">创建并上传</v-btn>
+                    <v-btn color="primary" type="submit" :loading="saving" :disabled="!canSubmit">创建并上传</v-btn>
                 </div>
             </v-form>
         </v-card>
