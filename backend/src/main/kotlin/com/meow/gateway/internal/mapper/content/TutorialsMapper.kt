@@ -38,6 +38,12 @@ data class AuthorTutorialCountRow(
     val tutorialCount: Long,
 )
 
+data class AdminReviewOverviewRow(
+    val pendingCount: Long,
+    val approvedCount: Long,
+    val rejectedCount: Long,
+)
+
 @Mapper
 interface TutorialsMapper {
     @Select("SELECT id, community_id, author_user_id, title, summary, cover_url, cover_updated_at, source_url, source_updated_at, public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at, status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at FROM tutorials WHERE id = #{id} LIMIT 1")
@@ -109,6 +115,113 @@ interface TutorialsMapper {
         @Param("status") status: String?,
         @Param("reviewStatus") reviewStatus: String?,
         @Param("keyword") keyword: String?,
+    ): Long
+
+    @Select(
+        """
+        SELECT
+          COALESCE(SUM(CASE WHEN review_status = 'PENDING_REVIEW' THEN 1 ELSE 0 END), 0) AS pendingCount,
+          COALESCE(SUM(CASE WHEN review_status = 'APPROVED' THEN 1 ELSE 0 END), 0) AS approvedCount,
+          COALESCE(SUM(CASE WHEN review_status = 'REJECTED' THEN 1 ELSE 0 END), 0) AS rejectedCount
+        FROM tutorials
+        WHERE deleted_at IS NULL
+        """
+    )
+    fun adminReviewOverview(): AdminReviewOverviewRow
+
+    @Select(
+        """
+        <script>
+        SELECT t.id, t.community_id, t.author_user_id, t.title, t.summary, t.cover_url, t.cover_updated_at, t.source_url, t.source_updated_at, t.public_source_url, t.public_source_updated_at, t.primary_video_id, t.primary_video_updated_at, t.status, t.review_status, t.reviewed_by, t.reviewed_at, t.rejected_reason, t.published_at, t.created_at, t.updated_at, t.deleted_at
+        FROM tutorials t
+        INNER JOIN videos v ON v.id = t.primary_video_id
+        INNER JOIN resources r ON r.url = t.source_url
+        WHERE t.deleted_at IS NULL
+          AND t.review_status IN ('PENDING_REVIEW', 'APPROVED', 'REJECTED')
+          AND t.status NOT IN ('ARCHIVED', 'DELETED')
+          AND v.status = 'READY'
+          AND v.deleted_at IS NULL
+          AND v.playback_url IS NOT NULL
+          AND v.playback_url &lt;&gt; ''
+          AND v.duration_ms IS NOT NULL
+          AND t.source_url IS NOT NULL
+          AND t.source_url &lt;&gt; ''
+          AND r.status = 'READY'
+          <if test="reviewStatus != null and reviewStatus != ''">
+            AND t.review_status = #{reviewStatus}
+          </if>
+          <if test="keyword != null and keyword != ''">
+            AND (
+              LOWER(t.title) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+              OR LOWER(t.summary) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+              <if test="authorUserIds != null and authorUserIds.size() > 0">
+                OR t.author_user_id IN
+                <foreach item="authorUserId" collection="authorUserIds" open="(" separator="," close=")">
+                  #{authorUserId}
+                </foreach>
+              </if>
+            )
+          </if>
+        ORDER BY
+          <choose>
+            <when test="sort == 'SUBMITTED_ASC'">(SELECT MAX(rr.created_at) FROM tutorial_review_records rr WHERE rr.tutorial_id = t.id AND rr.action = 'SUBMIT') ASC NULLS LAST, t.updated_at ASC NULLS LAST, t.id ASC</when>
+            <when test="sort == 'REVIEWED_DESC'">t.reviewed_at DESC NULLS LAST, (SELECT MAX(rr.created_at) FROM tutorial_review_records rr WHERE rr.tutorial_id = t.id AND rr.action IN ('APPROVE','REJECT')) DESC NULLS LAST, t.id DESC</when>
+            <when test="sort == 'UPDATED_DESC'">t.updated_at DESC NULLS LAST, t.id DESC</when>
+            <otherwise>(SELECT MAX(rr.created_at) FROM tutorial_review_records rr WHERE rr.tutorial_id = t.id AND rr.action = 'SUBMIT') DESC NULLS LAST, t.updated_at DESC NULLS LAST, t.id DESC</otherwise>
+          </choose>
+        LIMIT #{limit} OFFSET #{offset}
+        </script>
+        """
+    )
+    fun listAdminReviews(
+        @Param("reviewStatus") reviewStatus: String?,
+        @Param("keyword") keyword: String?,
+        @Param("authorUserIds") authorUserIds: List<Long>,
+        @Param("sort") sort: String,
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<Tutorials>
+
+    @Select(
+        """
+        <script>
+        SELECT COUNT(1)
+        FROM tutorials t
+        INNER JOIN videos v ON v.id = t.primary_video_id
+        INNER JOIN resources r ON r.url = t.source_url
+        WHERE t.deleted_at IS NULL
+          AND t.review_status IN ('PENDING_REVIEW', 'APPROVED', 'REJECTED')
+          AND t.status NOT IN ('ARCHIVED', 'DELETED')
+          AND v.status = 'READY'
+          AND v.deleted_at IS NULL
+          AND v.playback_url IS NOT NULL
+          AND v.playback_url &lt;&gt; ''
+          AND v.duration_ms IS NOT NULL
+          AND t.source_url IS NOT NULL
+          AND t.source_url &lt;&gt; ''
+          AND r.status = 'READY'
+          <if test="reviewStatus != null and reviewStatus != ''">
+            AND t.review_status = #{reviewStatus}
+          </if>
+          <if test="keyword != null and keyword != ''">
+            AND (
+              LOWER(t.title) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+              OR LOWER(t.summary) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+              <if test="authorUserIds != null and authorUserIds.size() > 0">
+                OR t.author_user_id IN
+                <foreach item="authorUserId" collection="authorUserIds" open="(" separator="," close=")">
+                  #{authorUserId}
+                </foreach>
+              </if>
+            )
+          </if>
+        </script>
+        """
+    )
+    fun countAdminReviews(
+        @Param("reviewStatus") reviewStatus: String?,
+        @Param("keyword") keyword: String?,
+        @Param("authorUserIds") authorUserIds: List<Long>,
     ): Long
 
     @Insert("INSERT INTO tutorials (community_id, author_user_id, title, summary, status, review_status) VALUES (#{communityId}, #{authorUserId}, #{title}, #{summary}, #{status}, #{reviewStatus})")

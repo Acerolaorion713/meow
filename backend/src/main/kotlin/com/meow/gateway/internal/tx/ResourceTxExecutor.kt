@@ -354,6 +354,16 @@ class ResourceTxExecutor(
         if (video.status != "READY") {
             return@inTransaction ApproveTutorialReviewResult.InvalidVideoState
         }
+        if (video.playbackUrl.isNullOrBlank()) {
+            return@inTransaction ApproveTutorialReviewResult.PlaybackNotReady
+        }
+        if (video.durationMs == null) {
+            return@inTransaction ApproveTutorialReviewResult.DurationNotReady
+        }
+        val sourceUrl = tutorial.sourceUrl
+        if (sourceUrl.isNullOrBlank() || resourcesMapper.findByUrl(sourceUrl)?.status != "READY") {
+            return@inTransaction ApproveTutorialReviewResult.SourceNotReady
+        }
         val record = TutorialReviewRecords(
             tutorialId = command.tutorialId,
             communityId = tutorial.communityId,
