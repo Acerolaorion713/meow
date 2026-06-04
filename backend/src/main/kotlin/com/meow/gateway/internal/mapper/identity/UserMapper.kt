@@ -7,6 +7,16 @@ import org.apache.ibatis.annotations.Options
 import org.apache.ibatis.annotations.Param
 import org.apache.ibatis.annotations.Select
 import org.apache.ibatis.annotations.Update
+import java.time.LocalDateTime
+
+data class SearchUserRow(
+    val id: Long,
+    val username: String,
+    val nickname: String,
+    val avatarUrl: String?,
+    val level: Int,
+    val createdAt: LocalDateTime,
+)
 
 @Mapper
 interface UserMapper {
@@ -75,4 +85,43 @@ interface UserMapper {
 
     @Update("UPDATE users SET avatar_url = #{avatarUrl}, updated_at = CURRENT_TIMESTAMP WHERE id = #{userId}")
     fun updateAvatar(@Param("userId") userId: Long, @Param("avatarUrl") avatarUrl: String): Int
+
+    @Select(
+        """
+        SELECT id, username, nickname, avatar_url AS avatarUrl, level, created_at AS createdAt
+        FROM users
+        WHERE status = 'ACTIVE'
+          AND (
+            LOWER(username) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+            OR LOWER(nickname) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+          )
+        ORDER BY created_at DESC, id DESC
+        LIMIT #{limit}
+        """
+    )
+    fun searchActiveUsers(@Param("keyword") keyword: String, @Param("limit") limit: Int): List<SearchUserRow>
+
+    @Select(
+        """
+        SELECT id, username, nickname, avatar_url AS avatarUrl, level, created_at AS createdAt
+        FROM users
+        WHERE status = 'ACTIVE'
+          AND LOWER(nickname) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+        ORDER BY created_at DESC, id DESC
+        """
+    )
+    fun searchActiveUserNicknameMatches(keyword: String): List<SearchUserRow>
+
+    @Select(
+        """
+        SELECT COUNT(1)
+        FROM users
+        WHERE status = 'ACTIVE'
+          AND (
+            LOWER(username) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+            OR LOWER(nickname) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+          )
+        """
+    )
+    fun countActiveUserMatches(keyword: String): Long
 }
