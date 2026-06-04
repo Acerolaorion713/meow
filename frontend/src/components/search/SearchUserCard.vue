@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { UserSearchDTO } from '@/types/search'
-import { PLACEHOLDER_AVATAR } from '@/constants/placeholders'
+import { PLACEHOLDER_AVATAR } from '@/config/assets'
 
 defineProps<{
     user: UserSearchDTO

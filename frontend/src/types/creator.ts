@@ -99,3 +99,34 @@ export interface CreateTutorialRequest {
 export type UploadSessionDTO = ResourceUploadSessionDTO
 
 export type AuthoringTutorialPage = PageResponse<AuthoringTutorialListItemDTO>
+
+export interface CreatorEditorStepViewModel {
+    index: number
+    title: string
+    startTimeMs: number | null
+    endTimeMs: number | null
+}
+
+export type CreatorEditorModeViewModel = 'source' | 'split' | 'preview'
+
+export type CreatorPreviewWorkspaceViewModel = import('@/types/canvas').CanvasWorkspaceViewModel
+
+export interface CreatorPreviewSubmitViewModel {
+    tutorialId: string
+    blockers: string[]
+    submitted: boolean
+}
+
+export interface CreatorUploadForm {
+    title: string
+    summary: string
+    communityId: number
+}
+
+export interface CreatorUploadCardViewModel {
+    title: string
+    purpose: UploadPurpose
+    required: boolean
+    icon: string
+    hint: string
+}

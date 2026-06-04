@@ -1,10 +1,10 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref } from 'vue'
-import { useAdminReviews } from '@/composables/useAdminReviews'
+import { useAdminReviews } from '@/composables/admin'
 import type { AdminReviewListItemDTO, AdminReviewStatusFilter } from '@/types/adminReview'
-import { PLACEHOLDER_COVER } from '@/constants/placeholders'
+import { PLACEHOLDER_COVER } from '@/config/assets'
 import SearchHistoryCombobox from '@/components/common/SearchHistoryCombobox.vue'
-import { useSearchHistory } from '@/composables/useSearchHistory'
+import { useSearchHistory } from '@/composables/common'
 import '@/styles/admin-review.scss'
 
 const keywordDraft = ref('')

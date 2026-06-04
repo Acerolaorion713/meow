@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { CreatorUploadForm } from '@/types/view-models/creatorUploadViewModel'
+import type { CreatorUploadForm } from '@/types/creator'
 
 const props = defineProps<{
     form: CreatorUploadForm

@@ -97,3 +97,15 @@ export interface AdminReviewQuery {
 }
 
 export type AdminReviewPage = PageResponse<AdminReviewListItemDTO>
+
+export type AdminReviewDetailViewModel = AdminReviewDetailDTO
+export type AdminReviewStepViewModel = AdminParsedStepDTO
+
+export interface AdminReviewStructureViewModel {
+    totalSteps: number
+    hasBlockingStructureError: boolean
+    hasSubtitle: boolean
+    missingTimestampSteps: number[]
+    displayedStructureIssues: string[]
+    hasStructureWarning: boolean
+}

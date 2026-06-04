@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CommunitySearchDTO } from '@/types/search'
-import { PLACEHOLDER_COMMUNITY } from '@/constants/placeholders'
+import { PLACEHOLDER_COMMUNITY } from '@/config/assets'
 
 defineProps<{
     community: CommunitySearchDTO

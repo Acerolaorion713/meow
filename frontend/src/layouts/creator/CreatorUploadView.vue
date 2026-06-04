@@ -1,12 +1,12 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { creatorRepository } from '@/api/creatorRepository'
+import { creatorRepository } from '@/api/creator'
 import CreatorBasicInfoForm from '@/components/creator/CreatorBasicInfoForm.vue'
 import CreatorFlowFooter from '@/components/creator/CreatorFlowFooter.vue'
 import CreatorUploadPanel from '@/components/creator/CreatorUploadPanel.vue'
-import { useCreatorUpload } from '@/composables/useCreatorUpload'
-import type { CreatorUploadCardViewModel, CreatorUploadForm } from '@/types/view-models/creatorUploadViewModel'
+import { useCreatorUpload } from '@/composables/creator'
+import type { CreatorUploadCardViewModel, CreatorUploadForm } from '@/types/creator'
 import '@/styles/creator.scss'
 
 const router = useRouter()
