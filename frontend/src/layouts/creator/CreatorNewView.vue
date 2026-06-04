@@ -1,8 +1,8 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getCommunityPageApi } from '@/api/communityApi'
-import { creatorRepository } from '@/api/creatorRepository'
+import { getCommunityPageApi } from '@/api/community'
+import { creatorRepository } from '@/api/creator'
 import '@/styles/creator.scss'
 
 const router = useRouter()

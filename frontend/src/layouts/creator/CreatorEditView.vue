@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import CreatorEditorToolbar from '@/components/creator/CreatorEditorToolbar.vue'
 import CreatorMarkdownEditor from '@/components/creator/CreatorMarkdownEditor.vue'
@@ -6,8 +6,8 @@ import CreatorMarkdownPreview from '@/components/creator/CreatorMarkdownPreview.
 import CreatorTimestampEditor from '@/components/creator/CreatorTimestampEditor.vue'
 import CreatorValidationPanel from '@/components/creator/CreatorValidationPanel.vue'
 import CreatorVideoPanel from '@/components/creator/CreatorVideoPanel.vue'
-import { useCreatorTimestamp } from '@/composables/creator/useCreatorTimestamp'
-import { useCreatorEditor } from '@/composables/useCreatorEditor'
+import { useCreatorTimestamp } from '@/composables/creator'
+import { useCreatorEditor } from '@/composables/creator'
 import '@/styles/creator.scss'
 
 type EditorMode = 'source' | 'preview' | 'split'

@@ -1,12 +1,12 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref } from 'vue'
 import SearchCommunityCard from '@/components/search/SearchCommunityCard.vue'
 import SearchToolbar from '@/components/search/SearchToolbar.vue'
 import SearchTutorialCard from '@/components/search/SearchTutorialCard.vue'
 import SearchUserCard from '@/components/search/SearchUserCard.vue'
-import { followCommunityApi, unfollowCommunityApi } from '@/api/communityApi'
-import { followPublicUser, unfollowPublicUser } from '@/api/profile/profileRepository'
-import { useSearchResults } from '@/composables/useSearchResults'
+import { followCommunityApi, unfollowCommunityApi } from '@/api/community'
+import { followPublicUser, unfollowPublicUser } from '@/api/profile'
+import { useSearchResults } from '@/composables/search'
 import { useAuthStore } from '@/stores/auth'
 import { useRoute, useRouter } from 'vue-router'
 import type { CommunitySearchDTO, UserSearchDTO } from '@/types/search'

@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import ThemeMenu from '@/components/common/ThemeMenu.vue'
 import SearchHistoryCombobox from '@/components/common/SearchHistoryCombobox.vue'
-import { useSearchHistory } from '@/composables/useSearchHistory'
+import { useSearchHistory } from '@/composables/common'
 
 const emit = defineEmits<(event: 'toggle-drawer') => void>()
 const router = useRouter()

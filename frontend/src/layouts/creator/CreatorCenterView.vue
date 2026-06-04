@@ -1,9 +1,9 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import CreatorListToolbar from '@/components/creator/CreatorListToolbar.vue'
 import CreatorTutorialTable from '@/components/creator/CreatorTutorialTable.vue'
-import { useCreatorTutorials } from '@/composables/useCreatorTutorials'
+import { useCreatorTutorials } from '@/composables/creator'
 import type { AuthoringListStatusFilter } from '@/types/creator'
 import '@/styles/creator.scss'
 

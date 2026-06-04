@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AdminReviewActionBar from '@/components/admin/AdminReviewActionBar.vue'
@@ -9,9 +9,9 @@ import AdminReviewStepList from '@/components/admin/AdminReviewStepList.vue'
 import AdminReviewStructureCard from '@/components/admin/AdminReviewStructureCard.vue'
 import AdminReviewVideoPanel from '@/components/admin/AdminReviewVideoPanel.vue'
 import RejectReasonDialog from '@/components/admin/RejectReasonDialog.vue'
-import { useAdminReviewDetail } from '@/composables/useAdminReviewDetail'
-import { useAdminStepAudit } from '@/composables/admin/useAdminStepAudit'
-import { useAdminStructureCheck } from '@/composables/admin/useAdminStructureCheck'
+import { useAdminReviewDetail } from '@/composables/admin'
+import { useAdminStepAudit } from '@/composables/admin'
+import { useAdminStructureCheck } from '@/composables/admin'
 import type { StepAuditDraft } from '@/types/adminReview'
 import '@/styles/admin-review.scss'
 
