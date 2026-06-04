@@ -1,8 +1,11 @@
 package com.meow.profile.controller
 
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.meow.common.api.ApiResponse
 import com.meow.profile.dto.ProfileDtos
 import com.meow.profile.service.ProfileService
+import jakarta.servlet.http.HttpServletRequest
 import jakarta.validation.Valid
 import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -20,14 +23,27 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/api/profile")
 class ProfileController(
     private val profileService: ProfileService,
+    private val objectMapper: ObjectMapper,
 ) {
     @GetMapping
     fun getProfile(): ApiResponse<ProfileDtos.ProfileOverviewResponse> =
         ApiResponse.success(profileService.getProfileOverview())
 
     @PatchMapping
-    fun updateProfile(@Valid @RequestBody request: ProfileDtos.UpdateProfileRequest): ApiResponse<ProfileDtos.ProfileUserResponse> =
-        ApiResponse.success(profileService.updateProfile(request))
+    fun updateProfile(
+        @RequestBody body: JsonNode,
+        servletRequest: HttpServletRequest,
+    ): ApiResponse<ProfileDtos.ProfileUserResponse> {
+        val avatarUrlPresent = body.has("avatarUrl")
+        val request = objectMapper.treeToValue(body, ProfileDtos.UpdateProfileRequest::class.java)
+        val effectiveRequest = if (avatarUrlPresent && request.avatarUrl == null) {
+            // Frontend sent {"avatarUrl": null} explicitly → clear avatar
+            request.copy(clearAvatar = true)
+        } else {
+            request
+        }
+        return ApiResponse.success(profileService.updateProfile(effectiveRequest))
+    }
 
     @PatchMapping("/password")
     fun changePassword(@Valid @RequestBody request: ProfileDtos.ChangePasswordRequest): ApiResponse<Void> {

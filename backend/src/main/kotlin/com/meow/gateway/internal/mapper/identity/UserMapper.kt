@@ -90,4 +90,27 @@ interface UserMapper {
         """
     )
     fun updateProfile(@Param("userId") userId: Long, @Param("nickname") nickname: String, @Param("avatarUrl") avatarUrl: String?): Int
+
+    @Select("SELECT id, username, nickname, avatar_url, level, created_at FROM users WHERE status = 'ACTIVE' AND (LOWER(username) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(nickname) LIKE LOWER(CONCAT('%', #{keyword}, '%'))) ORDER BY created_at DESC LIMIT #{limit}")
+    fun searchActiveUsers(@Param("keyword") keyword: String, @Param("limit") limit: Int): List<SearchUserRow>
+
+    @Select("SELECT id, username, nickname, avatar_url, level, created_at FROM users WHERE status = 'ACTIVE' AND (LOWER(nickname) LIKE LOWER(CONCAT('%', #{keyword}, '%')))")
+    fun searchActiveUserNicknameMatches(keyword: String): List<SearchUserRow>
+
+    @Select("SELECT COUNT(1) FROM users WHERE status = 'ACTIVE' AND (LOWER(username) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(nickname) LIKE LOWER(CONCAT('%', #{keyword}, '%')))")
+    fun countActiveUserMatches(keyword: String): Long
+
+    @Select("SELECT id FROM users WHERE status = 'ACTIVE' AND (LOWER(username) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(nickname) LIKE LOWER(CONCAT('%', #{keyword}, '%'))) LIMIT #{limit}")
+    fun searchByUsernameOrNickname(@Param("keyword") keyword: String, @Param("limit") limit: Int): List<UserIdRow>
 }
+
+data class SearchUserRow(
+    val id: Long,
+    val username: String,
+    val nickname: String,
+    val avatarUrl: String?,
+    val level: Int,
+    val createdAt: java.time.LocalDateTime?,
+)
+
+data class UserIdRow(val id: Long)

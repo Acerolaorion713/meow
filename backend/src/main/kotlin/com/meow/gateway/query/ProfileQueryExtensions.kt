@@ -97,12 +97,12 @@ data class ListPublicTutorialsQuery(
 // --- Extension functions ---
 
 fun DataQuery.countProfileStats(query: CountProfileStatsQuery): ProfileStatsSnapshot {
-    val savesCount = recordReader.countSavesByUserId(query.userId)
-    val likesCount = recordReader.countLikesByUserId(query.userId)
+    val savesCount = recordReader.countSavesByUserId(query.userId, null)
+    val likesCount = recordReader.countLikesByUserId(query.userId, null)
     val followingUsersCount = recordReader.countFollowedUsersByFollowerUserId(query.userId)
     val followingCommunitiesCount = communityFollowReader.countFollowedCommunities(query.userId)
-    val learningCount = recordReader.countProgressByUserId(query.userId, null)
-    val completedLearningCount = recordReader.countProgressByUserId(query.userId, "COMPLETED")
+    val learningCount = recordReader.countProgressByUserId(query.userId, null, null)
+    val completedLearningCount = recordReader.countProgressByUserId(query.userId, "COMPLETED", null)
     val submissionCount = workspaceReader.countAuthoringTutorials(query.userId, null, null, null)
     return ProfileStatsSnapshot(
         learningCount = learningCount,
@@ -115,13 +115,25 @@ fun DataQuery.countProfileStats(query: CountProfileStatsQuery): ProfileStatsSnap
     )
 }
 
+// Helper: resolve tutorial IDs from keyword, or null if no keyword
+private fun DataQuery.resolveKeywordTutorialIds(keyword: String?): List<Long>? {
+    val kw = keyword?.takeIf { it.isNotBlank() } ?: return null
+    val ids = workspaceReader.findTutorialIdsByKeyword(kw)
+    return if (ids.isEmpty()) emptyList() else ids
+}
+
 fun DataQuery.listProfileSaves(query: ListProfileSavesQuery): PageResult<Saves> {
     val normalizedPage = query.page.coerceAtLeast(1)
     val normalizedSize = query.size.coerceIn(1, 50)
     val offset = (normalizedPage - 1) * normalizedSize
     val sort = query.sort ?: "CREATED_DESC"
-    val items = recordReader.listSavesByUserId(query.userId, sort, normalizedSize, offset)
-    val total = recordReader.countSavesByUserId(query.userId)
+    val tutorialIds = resolveKeywordTutorialIds(query.keyword)
+    // If keyword matched nothing, return empty result
+    if (tutorialIds != null && tutorialIds.isEmpty()) {
+        return PageResult(normalizedPage, normalizedSize, 0, emptyList())
+    }
+    val items = recordReader.listSavesByUserId(query.userId, sort, tutorialIds, normalizedSize, offset)
+    val total = recordReader.countSavesByUserId(query.userId, tutorialIds)
     return PageResult(normalizedPage, normalizedSize, total, items)
 }
 
@@ -129,8 +141,12 @@ fun DataQuery.listProfileLikes(query: ListProfileLikesQuery): PageResult<Likes> 
     val normalizedPage = query.page.coerceAtLeast(1)
     val normalizedSize = query.size.coerceIn(1, 20)
     val offset = (normalizedPage - 1) * normalizedSize
-    val items = recordReader.listLikesByUserId(query.userId, normalizedSize, offset)
-    val total = recordReader.countLikesByUserId(query.userId)
+    val tutorialIds = resolveKeywordTutorialIds(query.keyword)
+    if (tutorialIds != null && tutorialIds.isEmpty()) {
+        return PageResult(normalizedPage, normalizedSize, 0, emptyList())
+    }
+    val items = recordReader.listLikesByUserId(query.userId, tutorialIds, normalizedSize, offset)
+    val total = recordReader.countLikesByUserId(query.userId, tutorialIds)
     return PageResult(normalizedPage, normalizedSize, total, items)
 }
 
@@ -156,16 +172,22 @@ fun DataQuery.listProfileLearning(query: ListProfileLearningQuery): PageResult<U
     val normalizedPage = query.page.coerceAtLeast(1)
     val normalizedSize = query.size.coerceIn(1, 50)
     val offset = (normalizedPage - 1) * normalizedSize
+    val tutorialIds = resolveKeywordTutorialIds(query.keyword)
+    if (tutorialIds != null && tutorialIds.isEmpty()) {
+        return PageResult(normalizedPage, normalizedSize, 0, emptyList())
+    }
     val items = recordReader.listProgressByUserId(
         query.userId,
         query.status?.takeIf { it.isNotBlank() },
         query.sort?.takeIf { it.isNotBlank() },
+        tutorialIds,
         normalizedSize,
         offset,
     )
     val total = recordReader.countProgressByUserId(
         query.userId,
         query.status?.takeIf { it.isNotBlank() },
+        tutorialIds,
     )
     return PageResult(normalizedPage, normalizedSize, total, items)
 }

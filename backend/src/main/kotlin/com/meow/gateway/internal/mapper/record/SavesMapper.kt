@@ -59,6 +59,12 @@ interface SavesMapper {
         SELECT id, user_id, tutorial_id, created_at
         FROM saves
         WHERE user_id = #{userId}
+          <if test="tutorialIds != null">
+            AND tutorial_id IN
+            <foreach item="id" collection="tutorialIds" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+          </if>
         ORDER BY
           <choose>
             <when test="sort == 'CREATED_ASC'">created_at ASC, id ASC</when>
@@ -71,10 +77,23 @@ interface SavesMapper {
     fun listByUserId(
         @Param("userId") userId: Long,
         @Param("sort") sort: String,
+        @Param("tutorialIds") tutorialIds: List<Long>?,
         @Param("limit") limit: Int,
         @Param("offset") offset: Int,
     ): List<Saves>
 
-    @Select("SELECT COUNT(1) FROM saves WHERE user_id = #{userId}")
-    fun countByUserId(userId: Long): Long
+    @Select(
+        """
+        <script>
+        SELECT COUNT(1) FROM saves WHERE user_id = #{userId}
+          <if test="tutorialIds != null">
+            AND tutorial_id IN
+            <foreach item="id" collection="tutorialIds" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+          </if>
+        </script>
+        """
+    )
+    fun countByUserId(@Param("userId") userId: Long, @Param("tutorialIds") tutorialIds: List<Long>?): Long
 }

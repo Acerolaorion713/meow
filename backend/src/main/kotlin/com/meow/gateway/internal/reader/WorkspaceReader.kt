@@ -169,4 +169,7 @@ class WorkspaceReader(
 
     fun findVideosByIds(ids: Set<Long>): Map<Long, com.meow.content.entity.Videos> =
         if (ids.isEmpty()) emptyMap() else videosMapper.findByIds(ids.toList()).associateBy { requireNotNull(it.id) }
+
+    fun findTutorialIdsByKeyword(keyword: String): List<Long> =
+        tutorialsMapper.findIdsByKeyword(keyword)
 }

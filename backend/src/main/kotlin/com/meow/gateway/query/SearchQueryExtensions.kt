@@ -227,7 +227,7 @@ private fun DataQuery.toUserSnapshots(
         UserSearchSnapshot(
             score = maxOf(scoreSecondary(row.username, query.keyword, 30), scorePrimary(row.nickname, query.keyword)),
             matchedFields = matched,
-            sortAt = row.createdAt.atOffset(java.time.ZoneOffset.UTC),
+            sortAt = row.createdAt?.atOffset(java.time.ZoneOffset.UTC) ?: java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC),
             id = row.id,
             hotScore = followerCount * 5 + publishedTutorialCount * 3,
             username = row.username,

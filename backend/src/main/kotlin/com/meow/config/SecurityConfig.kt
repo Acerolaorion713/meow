@@ -60,6 +60,9 @@ class SecurityConfig(
                 it.requestMatchers(HttpMethod.GET, "/api/tutorials/*/comments").permitAll()
                 it.requestMatchers(HttpMethod.GET, "/api/resources/*").permitAll()
                 it.requestMatchers(HttpMethod.POST, "/api/resources/*/access-url").permitAll()
+                // Profile: public user pages (anonymous access with optional viewerState)
+                it.requestMatchers(HttpMethod.GET, "/api/users/*").permitAll()
+                it.requestMatchers(HttpMethod.GET, "/api/users/*/tutorials").permitAll()
                 it.requestMatchers(
                     RequestMatcher { request ->
                         request.method == HttpMethod.GET.name() && isFrontendRouteRequest(request.requestURI)

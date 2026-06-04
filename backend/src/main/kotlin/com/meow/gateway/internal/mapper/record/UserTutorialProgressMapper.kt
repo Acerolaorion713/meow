@@ -165,6 +165,12 @@ interface UserTutorialProgressMapper {
           <if test="status != null and status != ''">
             AND status = #{status}
           </if>
+          <if test="tutorialIds != null">
+            AND tutorial_id IN
+            <foreach item="id" collection="tutorialIds" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+          </if>
         ORDER BY
           <choose>
             <when test="sort == 'FIRST_VIEWED_DESC'">first_viewed_at DESC NULLS LAST, id DESC</when>
@@ -179,6 +185,7 @@ interface UserTutorialProgressMapper {
         @Param("userId") userId: Long,
         @Param("status") status: String?,
         @Param("sort") sort: String?,
+        @Param("tutorialIds") tutorialIds: List<Long>?,
         @Param("limit") limit: Int,
         @Param("offset") offset: Int,
     ): List<UserTutorialProgress>
@@ -192,12 +199,19 @@ interface UserTutorialProgressMapper {
           <if test="status != null and status != ''">
             AND status = #{status}
           </if>
+          <if test="tutorialIds != null">
+            AND tutorial_id IN
+            <foreach item="id" collection="tutorialIds" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+          </if>
         </script>
         """
     )
     fun countByUserId(
         @Param("userId") userId: Long,
         @Param("status") status: String?,
+        @Param("tutorialIds") tutorialIds: List<Long>?,
     ): Long
 
     @Delete("DELETE FROM user_tutorial_progress WHERE user_id = #{userId} AND tutorial_id = #{tutorialId}")

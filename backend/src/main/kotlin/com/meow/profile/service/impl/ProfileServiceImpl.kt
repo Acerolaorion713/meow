@@ -18,8 +18,10 @@ import com.meow.gateway.query.ListProfileLikesQuery
 import com.meow.gateway.query.ListProfileSavesQuery
 import com.meow.gateway.query.ListProfileSubmissionsQuery
 import com.meow.gateway.query.ListPublicTutorialsQuery
+import com.meow.gateway.query.FindResourceByUrlQuery
 import com.meow.gateway.query.PageResult
 import com.meow.gateway.query.UserAccountSnapshot
+import com.meow.gateway.query.findResourceByUrl
 import com.meow.gateway.query.countProfileStats
 import com.meow.gateway.query.findLoginCredentialByUserId
 import com.meow.gateway.query.findUserById
@@ -187,7 +189,7 @@ class ProfileServiceImpl(
         val result = dataGateway.query.listProfileLearning(
             ListProfileLearningQuery(userId, status, sort, keyword, page, size),
         )
-        val items = enrichLearningItems(result.items, keyword)
+        val items = enrichLearningItems(result.items)
         return toPageResponse(result, items)
     }
 
@@ -237,7 +239,7 @@ class ProfileServiceImpl(
     ): ProfileDtos.PageResponse<ProfileDtos.ProfileSaveItem> {
         val userId = SecurityUtil.getCurrentUserId()
         val result = dataGateway.query.listProfileSaves(ListProfileSavesQuery(userId, sort, keyword, page, size))
-        val items = enrichSaveItems(result.items, keyword)
+        val items = enrichSaveItems(result.items)
         return toPageResponse(result, items)
     }
 
@@ -251,7 +253,7 @@ class ProfileServiceImpl(
     ): ProfileDtos.PageResponse<ProfileDtos.ProfileLikeItem> {
         val userId = SecurityUtil.getCurrentUserId()
         val result = dataGateway.query.listProfileLikes(ListProfileLikesQuery(userId, keyword, page, size))
-        val items = enrichLikeItems(result.items, keyword)
+        val items = enrichLikeItems(result.items)
         return toPageResponse(result, items)
     }
 
@@ -308,7 +310,10 @@ class ProfileServiceImpl(
     override fun getPublicProfile(userId: Long): ProfileDtos.PublicProfileResponse {
         val user = dataGateway.query.findUserById(FindUserByIdQuery(userId))
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "user not found")
-        checkUserActive(user)
+        // Public endpoint: non-ACTIVE users are hidden (return 40400, not 40920)
+        if (user.status != "ACTIVE") {
+            throw BusinessException(ApiErrorCodes.NOT_FOUND, "user not found")
+        }
 
         val viewerUserId = SecurityUtil.getCurrentUserIdOrNull()
         val authenticated = viewerUserId != null
@@ -362,9 +367,12 @@ class ProfileServiceImpl(
         sort: String?,
         keyword: String?,
     ): ProfileDtos.PageResponse<ProfileDtos.PublicTutorialItem> {
-        // Verify user exists
-        dataGateway.query.findUserById(FindUserByIdQuery(userId))
+        // Verify user exists and is ACTIVE (public: hide non-ACTIVE users as 40400)
+        val user = dataGateway.query.findUserById(FindUserByIdQuery(userId))
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "user not found")
+        if (user.status != "ACTIVE") {
+            throw BusinessException(ApiErrorCodes.NOT_FOUND, "user not found")
+        }
 
         val result = dataGateway.query.listPublicTutorials(
             ListPublicTutorialsQuery(userId, sort, keyword, page, size),
@@ -417,8 +425,22 @@ class ProfileServiceImpl(
     }
 
     private fun validateAvatarUrl(userId: Long, avatarUrl: String) {
+        // Prefix check
         if (!avatarUrl.startsWith("/file/public/avatars/$userId/")) {
             throw BusinessException(ApiErrorCodes.PARAM_INVALID, "avatarUrl must start with /file/public/avatars/{userId}/")
+        }
+        // Resource table validation: must be READY AVATAR owned by the current user
+        val resource = dataGateway.query.findResourceByUrl(
+            com.meow.gateway.query.FindResourceByUrlQuery(avatarUrl),
+        ) ?: throw BusinessException(ApiErrorCodes.PARAM_INVALID, "avatar resource not found")
+        if (resource.resourceType != "AVATAR") {
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "resource is not an AVATAR")
+        }
+        if (resource.ownerType != "USER" || resource.ownerId != userId) {
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "avatar does not belong to current user")
+        }
+        if (resource.status != "READY") {
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "avatar resource is not READY")
         }
     }
 
@@ -474,76 +496,52 @@ class ProfileServiceImpl(
         return Triple(tutorials, users, communities)
     }
 
-    private fun enrichLearningItems(progressList: List<UserTutorialProgress>, keyword: String?): List<ProfileDtos.ProfileLearningItem> {
+    private fun enrichLearningItems(progressList: List<UserTutorialProgress>): List<ProfileDtos.ProfileLearningItem> {
         if (progressList.isEmpty()) return emptyList()
         val tutorialIds = progressList.map { it.tutorialId }.toSet()
         val (tutorials, users, communities) = batchTutorialContext(tutorialIds)
-        val kw = keyword?.takeIf { it.isNotBlank() }?.lowercase()
-        return progressList
-            .filter { progress ->
-                if (kw == null) true else {
-                    val t = tutorials[progress.tutorialId]
-                    t != null && (t.title.lowercase().contains(kw) || (t.summary?.lowercase()?.contains(kw) == true))
-                }
-            }
-            .map { progress ->
-                val tutorial = tutorials[progress.tutorialId]
-                ProfileDtos.ProfileLearningItem(
-                    tutorialId = progress.tutorialId,
-                    tutorial = tutorial?.toTutorialBrief(users, communities) ?: fallbackTutorialBrief(progress.tutorialId),
-                    lastPositionMs = progress.lastPositionMs,
-                    progressPercent = progress.progressPercent,
-                    currentStepIndex = progress.currentStepIndex,
-                    firstViewedAt = progress.firstViewedAt?.toString(),
-                    lastViewedAt = progress.lastViewedAt?.toString(),
-                    completedAt = progress.completedAt?.toString(),
-                    status = progress.status,
-                )
-            }
+        return progressList.map { progress ->
+            val tutorial = tutorials[progress.tutorialId]
+            ProfileDtos.ProfileLearningItem(
+                tutorialId = progress.tutorialId,
+                tutorial = tutorial?.toTutorialBrief(users, communities) ?: fallbackTutorialBrief(progress.tutorialId),
+                lastPositionMs = progress.lastPositionMs,
+                progressPercent = progress.progressPercent,
+                currentStepIndex = progress.currentStepIndex,
+                firstViewedAt = progress.firstViewedAt?.toString(),
+                lastViewedAt = progress.lastViewedAt?.toString(),
+                completedAt = progress.completedAt?.toString(),
+                status = progress.status,
+            )
+        }
     }
 
-    private fun enrichSaveItems(saves: List<Saves>, keyword: String?): List<ProfileDtos.ProfileSaveItem> {
+    private fun enrichSaveItems(saves: List<Saves>): List<ProfileDtos.ProfileSaveItem> {
         if (saves.isEmpty()) return emptyList()
         val tutorialIds = saves.map { it.tutorialId }.toSet()
         val (tutorials, users, communities) = batchTutorialContext(tutorialIds)
-        val kw = keyword?.takeIf { it.isNotBlank() }?.lowercase()
-        return saves
-            .filter { save ->
-                if (kw == null) true else {
-                    val t = tutorials[save.tutorialId]
-                    t != null && (t.title.lowercase().contains(kw) || (t.summary?.lowercase()?.contains(kw) == true))
-                }
-            }
-            .map { save ->
-                val tutorial = tutorials[save.tutorialId]
-                ProfileDtos.ProfileSaveItem(
-                    tutorialId = save.tutorialId,
-                    savedAt = save.createdAt?.toString(),
-                    tutorial = tutorial?.toTutorialBrief(users, communities) ?: fallbackTutorialBrief(save.tutorialId),
-                )
-            }
+        return saves.map { save ->
+            val tutorial = tutorials[save.tutorialId]
+            ProfileDtos.ProfileSaveItem(
+                tutorialId = save.tutorialId,
+                savedAt = save.createdAt?.toString(),
+                tutorial = tutorial?.toTutorialBrief(users, communities) ?: fallbackTutorialBrief(save.tutorialId),
+            )
+        }
     }
 
-    private fun enrichLikeItems(likes: List<Likes>, keyword: String?): List<ProfileDtos.ProfileLikeItem> {
+    private fun enrichLikeItems(likes: List<Likes>): List<ProfileDtos.ProfileLikeItem> {
         if (likes.isEmpty()) return emptyList()
         val tutorialIds = likes.map { it.tutorialId }.toSet()
         val (tutorials, users, communities) = batchTutorialContext(tutorialIds)
-        val kw = keyword?.takeIf { it.isNotBlank() }?.lowercase()
-        return likes
-            .filter { like ->
-                if (kw == null) true else {
-                    val t = tutorials[like.tutorialId]
-                    t != null && (t.title.lowercase().contains(kw) || (t.summary?.lowercase()?.contains(kw) == true))
-                }
-            }
-            .map { like ->
-                val tutorial = tutorials[like.tutorialId]
-                ProfileDtos.ProfileLikeItem(
-                    tutorialId = like.tutorialId,
-                    likedAt = like.createdAt?.toString(),
-                    tutorial = tutorial?.toTutorialBrief(users, communities) ?: fallbackTutorialBrief(like.tutorialId),
-                )
-            }
+        return likes.map { like ->
+            val tutorial = tutorials[like.tutorialId]
+            ProfileDtos.ProfileLikeItem(
+                tutorialId = like.tutorialId,
+                likedAt = like.createdAt?.toString(),
+                tutorial = tutorial?.toTutorialBrief(users, communities) ?: fallbackTutorialBrief(like.tutorialId),
+            )
+        }
     }
 
     private fun enrichFollowingUserItems(follows: List<UserFollows>): List<ProfileDtos.ProfileFollowUserItem> {
