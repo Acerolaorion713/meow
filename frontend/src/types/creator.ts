@@ -1,4 +1,5 @@
 import type { PageResponse } from '@/types/api'
+import type { UploadSessionDTO as ResourceUploadSessionDTO } from '@/types/resource'
 import type { WorkspaceDTO } from '@/types/workspace'
 
 export type TutorialStatus = 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED' | 'PUBLISHED' | 'REJECTED' | 'WITHDRAWN' | 'ARCHIVED'
@@ -95,11 +96,6 @@ export interface CreateTutorialRequest {
     communityId: number | string
 }
 
-export interface UploadSessionDTO {
-    uploadSessionId: string
-    uploadUrl: string
-    resourceId: number | string
-    status: 'PENDING' | 'UPLOADING' | 'COMPLETED' | 'CANCELLED' | 'FAILED'
-}
+export type UploadSessionDTO = ResourceUploadSessionDTO
 
 export type AuthoringTutorialPage = PageResponse<AuthoringTutorialListItemDTO>

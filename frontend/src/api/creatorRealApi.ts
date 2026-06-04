@@ -7,9 +7,9 @@ import type {
     CreateTutorialRequest,
     SourceValidationDTO,
     TranscodeStatusDTO,
-    UploadPurpose,
     UploadSessionDTO,
 } from '@/types/creator'
+import type { CompleteUploadSessionRequest, CreateUploadSessionRequest } from '@/types/resource'
 
 export const creatorRealApi = {
     listTutorials(query: AuthoringTutorialQuery): Promise<AuthoringTutorialPage> {
@@ -21,6 +21,9 @@ export const creatorRealApi = {
     createTutorial(payload: CreateTutorialRequest): Promise<AuthoringTutorialDetailDTO> {
         return request<AuthoringTutorialDetailDTO>('/api/tutorials', { method: 'POST', data: payload })
     },
+    updateTutorial(id: string | number, payload: Partial<CreateTutorialRequest>): Promise<AuthoringTutorialDetailDTO> {
+        return request<AuthoringTutorialDetailDTO>(`/api/tutorials/${String(id)}`, { method: 'PATCH', data: payload })
+    },
     getSource(id: string | number): Promise<string> {
         return requestNullable<{ content: string }>(`/api/me/tutorials/${String(id)}/source`).then((data) => data?.content ?? '')
     },
@@ -30,11 +33,11 @@ export const creatorRealApi = {
     validateSource(id: string | number, content: string): Promise<SourceValidationDTO> {
         return request<SourceValidationDTO>(`/api/me/tutorials/${String(id)}/source/validate`, { method: 'POST', data: { content } })
     },
-    createUploadSession(payload: { tutorialId: string | number; purpose: UploadPurpose; filename: string }): Promise<UploadSessionDTO> {
+    createUploadSession(payload: CreateUploadSessionRequest): Promise<UploadSessionDTO> {
         return request<UploadSessionDTO>('/api/resources/upload-sessions', { method: 'POST', data: payload })
     },
-    completeUploadSession(id: string): Promise<UploadSessionDTO> {
-        return request<UploadSessionDTO>(`/api/resources/upload-sessions/${id}/complete`, { method: 'POST' })
+    completeUploadSession(id: string, payload: CompleteUploadSessionRequest = {}): Promise<UploadSessionDTO> {
+        return request<UploadSessionDTO>(`/api/resources/upload-sessions/${id}/complete`, { method: 'POST', data: payload })
     },
     startTranscode(tutorialId: string | number, videoId: string | number): Promise<TranscodeStatusDTO> {
         return request<TranscodeStatusDTO>(`/api/me/tutorials/${String(tutorialId)}/videos/${String(videoId)}/transcode`, { method: 'POST' })
