@@ -7,6 +7,8 @@ import com.meow.common.util.TestSql
 import com.meow.community.fixture.CommunityTestDataFactory
 import com.meow.content.entity.Tutorials
 import com.meow.content.entity.Videos
+import com.meow.content.entity.Resources
+import com.meow.gateway.internal.mapper.content.ResourcesMapper
 import com.meow.gateway.internal.mapper.content.TutorialReviewRecordsMapper
 import com.meow.gateway.internal.mapper.content.TutorialsMapper
 import com.meow.gateway.internal.mapper.content.VideosMapper
@@ -16,9 +18,11 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase
@@ -36,7 +40,9 @@ class TutorialReviewApproveTest {
     @Autowired private lateinit var communityTestDataFactory: CommunityTestDataFactory
     @Autowired private lateinit var tutorialsMapper: TutorialsMapper
     @Autowired private lateinit var videosMapper: VideosMapper
+    @Autowired private lateinit var resourcesMapper: ResourcesMapper
     @Autowired private lateinit var reviewRecordsMapper: TutorialReviewRecordsMapper
+    @Autowired @Qualifier("contentJdbcTemplate") private lateinit var contentJdbc: JdbcTemplate
 
     @AfterEach
     fun clearSecurity() {
@@ -80,6 +86,28 @@ class TutorialReviewApproveTest {
     }
 
     @Test
+    fun approveShouldRejectReadyVideoWithoutPlaybackUrl() {
+        val ids = seedTutorialWithVideo("READY", playbackReady = false)
+        login(ids.adminUserId, "ADMIN")
+
+        val ex = assertThrows<BusinessException> { service.approveReview(ids.tutorialId) }
+
+        assertThat(ex.code).isEqualTo(ApiErrorCodes.RESOURCE_NOT_READY)
+        assertThat(reviewRecordsMapper.countByTutorialIdAndAction(ids.tutorialId, "APPROVE")).isEqualTo(0)
+    }
+
+    @Test
+    fun approveShouldRejectMissingSource() {
+        val ids = seedTutorialWithVideo("READY", sourceReady = false)
+        login(ids.adminUserId, "ADMIN")
+
+        val ex = assertThrows<BusinessException> { service.approveReview(ids.tutorialId) }
+
+        assertThat(ex.code).isEqualTo(ApiErrorCodes.RESOURCE_NOT_READY)
+        assertThat(reviewRecordsMapper.countByTutorialIdAndAction(ids.tutorialId, "APPROVE")).isEqualTo(0)
+    }
+
+    @Test
     fun approveShouldRejectNonPendingReview() {
         val ids = seedTutorialWithVideo("READY")
         tutorialsMapper.rejectReview(ids.tutorialId, ids.adminUserId, "needs changes", java.time.OffsetDateTime.now())
@@ -91,14 +119,44 @@ class TutorialReviewApproveTest {
         assertThat(reviewRecordsMapper.countByTutorialIdAndAction(ids.tutorialId, "APPROVE")).isEqualTo(0)
     }
 
-    private fun seedTutorialWithVideo(videoStatus: String): SeedIds {
+    private fun seedTutorialWithVideo(videoStatus: String, playbackReady: Boolean = true, sourceReady: Boolean = true): SeedIds {
         val unique = System.nanoTime().toString()
         val admin = authTestDataFactory.createUserWithPassword("review_admin_$unique", "Admin", "review_admin_$unique@test.com", "123456")
         val community = communityTestDataFactory.createCommunity("Review $unique", "review-$unique", admin.id!!)
-        val tutorial = Tutorials(communityId = community.id!!, authorUserId = admin.id!!, title = "Review Tutorial", reviewStatus = "PENDING_REVIEW")
+        val sourceUrl = "/file/private/tutorials/$unique/source/tutorial.md"
+        val tutorial = Tutorials(communityId = community.id!!, authorUserId = admin.id!!, title = "Review Tutorial", sourceUrl = sourceUrl.takeIf { sourceReady }, reviewStatus = "PENDING_REVIEW")
         tutorialsMapper.insert(tutorial)
-        val video = Videos(tutorialId = tutorial.id!!, sourceUrl = "/file/private/videos/$unique/raw/source.mp4", status = videoStatus)
+        if (sourceReady) {
+            contentJdbc.update("UPDATE tutorials SET source_url = ? WHERE id = ?", sourceUrl, tutorial.id!!)
+            resourcesMapper.insert(
+                Resources(
+                    url = sourceUrl,
+                    resourceType = "TUTORIAL_SOURCE",
+                    ownerType = "TUTORIAL",
+                    ownerId = tutorial.id!!,
+                    fileName = "tutorial.md",
+                    contentType = "text/markdown",
+                    visibility = "PRIVATE",
+                    status = "READY",
+                    createdBy = admin.id!!,
+                )
+            )
+        }
+        val video = Videos(
+            tutorialId = tutorial.id!!,
+            sourceUrl = "/file/private/videos/$unique/raw/source.mp4",
+            playbackUrl = "/file/public/videos/$unique/hls/master.m3u8".takeIf { playbackReady },
+            durationMs = 1000L.takeIf { playbackReady },
+            status = videoStatus,
+        )
         videosMapper.insert(video)
+        if (playbackReady) {
+            contentJdbc.update(
+                "UPDATE videos SET playback_url = ?, duration_ms = 1000 WHERE id = ?",
+                "/file/public/videos/$unique/hls/master.m3u8",
+                video.id!!,
+            )
+        }
         tutorialsMapper.updatePrimaryVideo(tutorial.id!!, video.id!!)
         return SeedIds(admin.id!!, tutorial.id!!, video.id!!)
     }

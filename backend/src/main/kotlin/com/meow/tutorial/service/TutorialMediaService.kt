@@ -95,6 +95,7 @@ class TutorialMediaService(
         if (loginUser.authorities.none { it.authority == "ROLE_ADMIN" }) {
             throw BusinessException(ApiErrorCodes.FORBIDDEN, "admin role is required")
         }
+        validateApproveReadiness(tutorialId, loginUser.userId)
         val approved = when (val result = dataGateway.transaction.approveTutorialReview(
             ApproveTutorialReviewCommand(tutorialId, loginUser.userId, true)
         )) {
@@ -121,6 +122,25 @@ class TutorialMediaService(
             videoStatus = approved.videoStatus,
             pipelineStatus = "",
         )
+    }
+
+    private fun validateApproveReadiness(tutorialId: Long, actorUserId: Long) {
+        val detail = when (val result = dataGateway.query.findAuthoringTutorialDetail(FindAuthoringTutorialDetailQuery(tutorialId, actorUserId, true))) {
+            is FindAuthoringTutorialDetailResult.Found -> result.detail
+            FindAuthoringTutorialDetailResult.NotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
+            FindAuthoringTutorialDetailResult.Forbidden -> throw BusinessException(ApiErrorCodes.FORBIDDEN, "admin role is required")
+        }
+        if (detail.reviewStatus != "PENDING_REVIEW") {
+            throw BusinessException(ApiErrorCodes.STATUS_INVALID, "tutorial review status must be PENDING_REVIEW")
+        }
+        val video = detail.primaryVideo ?: throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video not found")
+        if (video.status == "PROCESSING") throw BusinessException(ApiErrorCodes.RESOURCE_PROCESSING, "resource processing")
+        if (video.status != "READY") throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video must be READY")
+        if (video.playbackUrl.isNullOrBlank()) throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video playbackUrl is not ready")
+        if (video.durationMs == null) throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video duration is not ready")
+        if (detail.sourceUrl.isNullOrBlank() || detail.source?.status != "READY") {
+            throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "source not ready")
+        }
     }
 
     fun getWorkspace(tutorialId: Long): TutorialWorkspaceResponse {

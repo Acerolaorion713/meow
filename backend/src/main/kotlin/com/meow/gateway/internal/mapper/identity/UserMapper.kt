@@ -74,6 +74,21 @@ interface UserMapper {
     )
     fun findByIds(@Param("userIds") userIds: List<Long>): List<User>
 
+    @Select(
+        """
+        SELECT id, username, nickname, email, avatar_url, role, status, level, created_at, updated_at
+        FROM users
+        WHERE LOWER(username) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+           OR LOWER(nickname) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
+        ORDER BY id DESC
+        LIMIT #{limit}
+        """
+    )
+    fun searchByUsernameOrNickname(
+        @Param("keyword") keyword: String,
+        @Param("limit") limit: Int,
+    ): List<User>
+
     @Insert(
         """
         INSERT INTO users (username, nickname, email, role, status, level, created_at, updated_at)
