@@ -81,6 +81,16 @@ class CommunityControllerTest {
             .andReturn()
 
         val communityId = jsonTestUtil.readTree(createResult.response.contentAsString).path("data").path("id").asLong()
+        contentJdbcTemplate.update(
+            """
+            INSERT INTO tutorials (community_id, author_user_id, title, summary, status, review_status, published_at)
+            VALUES (?, ?, ?, ?, 'PUBLISHED', 'APPROVED', NULL)
+            """.trimIndent(),
+            communityId,
+            creator.id,
+            "Published Without Timestamp",
+            "regression fixture",
+        )
 
         mockMvc.perform(get("/api/communities"))
             .andExpect(status().isOk)

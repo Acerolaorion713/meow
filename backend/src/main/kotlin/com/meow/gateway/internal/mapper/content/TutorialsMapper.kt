@@ -407,6 +407,7 @@ interface TutorialsMapper {
         FROM tutorials
         WHERE status = 'PUBLISHED'
           AND review_status = 'APPROVED'
+          AND published_at IS NOT NULL
           AND deleted_at IS NULL
           AND community_id IN
         <foreach item="communityId" collection="communityIds" open="(" separator="," close=")">
