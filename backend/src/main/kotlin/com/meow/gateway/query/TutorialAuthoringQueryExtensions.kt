@@ -63,9 +63,11 @@ data class AuthoringPrimaryVideoSnapshot(
 
 data class AuthoringTrackSnapshot(
     val id: Long?,
+    val videoId: Long,
     val language: String,
     val label: String?,
     val kind: String,
+    val isDefault: Boolean,
     val rawUrl: String?,
     val vttUrl: String?,
     val status: String,

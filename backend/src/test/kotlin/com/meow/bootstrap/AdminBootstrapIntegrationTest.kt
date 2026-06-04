@@ -177,7 +177,7 @@ class AdminBootstrapIntegrationTest {
                 post("/api/tutorials")
                     .header("Authorization", bearer(token))
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("""{"communityId":$communityId,"title":"Draft"}"""),
+                    .content("""{"communityId":$communityId,"title":"Draft","summary":"Draft summary"}"""),
             )
                 .andExpect(status().isOk)
                 .andReturn()

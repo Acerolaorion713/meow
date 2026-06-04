@@ -49,6 +49,13 @@ data class UploadSessionResponse(
     val canceledAt: OffsetDateTime? = null,
 )
 
+data class CompleteUploadSessionRequest(
+    @field:PositiveOrZero
+    val sizeBytes: Long? = null,
+    @field:Pattern(regexp = "^[A-Fa-f0-9]{64}$")
+    val sha256: String? = null,
+)
+
 data class ResourceMetadataResponse(
     val id: Long,
     val url: String,

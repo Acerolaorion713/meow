@@ -38,6 +38,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
@@ -100,7 +101,7 @@ class TutorialAuthoringApiTest {
             post("/api/tutorials")
                 .header("Authorization", bearer(author))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"communityId":999999,"title":"Draft"}"""),
+                .content("""{"communityId":999999,"title":"Draft","summary":"Hello"}"""),
         )
             .andExpect(status().isNotFound)
             .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
@@ -109,7 +110,7 @@ class TutorialAuthoringApiTest {
             post("/api/tutorials")
                 .header("Authorization", bearer(author))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"communityId":${inactive.id},"title":"Draft"}"""),
+                .content("""{"communityId":${inactive.id},"title":"Draft","summary":"Hello"}"""),
         )
             .andExpect(status().isConflict)
             .andExpect(jsonPath("$.code").value(ApiErrorCodes.STATUS_INVALID))
@@ -133,6 +134,57 @@ class TutorialAuthoringApiTest {
         val video = videosMapper.findById(data["primaryVideo"]["id"].asLong())
         assertThat(tutorial?.primaryVideoId).isEqualTo(video?.id)
         assertThat(video?.status).isEqualTo("CREATED")
+    }
+
+    @Test
+    fun createDraftShouldRequireAndTrimSummary() {
+        val author = user("summary_author")
+        val community = communityFactory.createCommunity("Authoring Summary", "authoring-summary", author.id!!)
+
+        mockMvc.perform(
+            post("/api/tutorials")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"communityId":${community.id},"title":"Draft"}"""),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PARAM_INVALID))
+
+        mockMvc.perform(
+            post("/api/tutorials")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"communityId":${community.id},"title":"Draft","summary":"   "}"""),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PARAM_INVALID))
+
+        mockMvc.perform(
+            post("/api/tutorials")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"communityId":${community.id},"title":"Draft","summary":"  hello  "}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.summary").value("hello"))
+    }
+
+    @Test
+    fun patchDraftWithBlankSummaryShouldReturnParamInvalidAndKeepOriginal() {
+        val author = user("patch_summary_author")
+        val community = communityFactory.createCommunity("Authoring Patch Summary", "authoring-patch-summary", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+
+        mockMvc.perform(
+            patch("/api/tutorials/$tutorialId")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"summary":"   "}"""),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PARAM_INVALID))
+
+        assertThat(tutorialsMapper.findById(tutorialId)?.summary).isEqualTo("Draft summary")
     }
 
     @Test
@@ -164,6 +216,11 @@ class TutorialAuthoringApiTest {
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.items[0].id").value(tutorialId))
+            .andExpect(jsonPath("$.data.items[0].community.id").value(community.id!!))
+            .andExpect(jsonPath("$.data.items[0].community.name").value(community.name))
+            .andExpect(jsonPath("$.data.items[0].community.slug").value(community.slug))
+            .andExpect(jsonPath("$.data.items[0].primaryVideo.id").exists())
+            .andExpect(jsonPath("$.data.items[0].primaryVideo.playbackType").exists())
     }
 
     @Test
@@ -197,14 +254,16 @@ class TutorialAuthoringApiTest {
 
         val readyVideoId = uploadSourceVideo(author, tutorialId)
         contentJdbc.update(
-            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 1000, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
             "/file/public/videos/$readyVideoId/hls/master.m3u8",
             "/file/public/videos/$readyVideoId/poster/cover.jpg",
             readyVideoId,
         )
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
             .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.id").value(tutorialId))
             .andExpect(jsonPath("$.data.reviewStatus").value("PENDING_REVIEW"))
+            .andExpect(jsonPath("$.data.updatedAt").exists())
         assertThat(reviewRecordsMapper.countByTutorialIdAndAction(tutorialId, "SUBMIT")).isEqualTo(1)
 
         mockMvc.perform(
@@ -223,7 +282,9 @@ class TutorialAuthoringApiTest {
                 .content("""{"reason":"needs changes"}"""),
         )
             .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.id").value(tutorialId))
             .andExpect(jsonPath("$.data.reviewStatus").value("REJECTED"))
+            .andExpect(jsonPath("$.data.rejectedReason").value("needs changes"))
     }
 
     @Test
@@ -235,7 +296,7 @@ class TutorialAuthoringApiTest {
         uploadTutorialSource(author, tutorialId)
         val videoId = uploadSourceVideo(author, tutorialId)
         contentJdbc.update(
-            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 1000, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
             "/file/public/videos/$videoId/hls/master.m3u8",
             "/file/public/videos/$videoId/poster/cover.jpg",
             videoId,
@@ -255,6 +316,9 @@ class TutorialAuthoringApiTest {
 
         mockMvc.perform(post("/api/tutorials/$tutorialId/review/approve").header("Authorization", bearer(admin)))
             .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.id").value(tutorialId))
+            .andExpect(jsonPath("$.data.reviewStatus").value("APPROVED"))
+            .andExpect(jsonPath("$.data.publishedAt").exists())
             .andExpect(jsonPath("$.data.videoStatus").value("READY"))
     }
 
@@ -266,7 +330,7 @@ class TutorialAuthoringApiTest {
         uploadTutorialSource(author, tutorialId)
         val videoId = uploadSourceVideo(author, tutorialId)
         contentJdbc.update(
-            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 1000, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
             "/file/public/videos/$videoId/hls/master.m3u8",
             "/file/public/videos/$videoId/poster/cover.jpg",
             videoId,
@@ -309,7 +373,7 @@ class TutorialAuthoringApiTest {
         putTutorialSource(author, tutorialId, originalContent)
         val videoId = uploadSourceVideo(author, tutorialId)
         contentJdbc.update(
-            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 1000, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
             "/file/public/videos/$videoId/hls/master.m3u8",
             "/file/public/videos/$videoId/poster/cover.jpg",
             videoId,
@@ -347,7 +411,10 @@ class TutorialAuthoringApiTest {
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.valid").value(false))
+            .andExpect(jsonPath("$.data.hints").exists())
             .andExpect(jsonPath("$.data.errors[0].code").value("TIMESTAMP_FORMAT_INVALID"))
+            .andExpect(jsonPath("$.data.errors[0].message").exists())
+            .andExpect(jsonPath("$.data.errors[0].stepIndex").hasJsonPath())
             .andExpect(jsonPath("$.data.errors[0].line").value(2))
             .andExpect(jsonPath("$.data.errors[0].severity").value("ERROR"))
     }
@@ -368,7 +435,131 @@ class TutorialAuthoringApiTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.valid").value(true))
             .andExpect(jsonPath("$.data.errors").isEmpty())
+            .andExpect(jsonPath("$.data.hints[0].code").value("VIDEO_NOT_READY"))
             .andExpect(jsonPath("$.data.warnings[0].code").value("VIDEO_NOT_READY"))
+    }
+
+    @Test
+    fun validateSourceShouldAcceptMetadataBlockTimestampAndKeepLegacyBracketCompatibility() {
+        val author = user("validate_meta")
+        val community = communityFactory.createCommunity("Authoring Metadata", "authoring-metadata", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        val metadataContent = objectMapper.writeValueAsString(
+            """
+            ---
+            00:00:00.000 - 00:00:01.000
+            >- Intro brief <-
+            ---
+            ## Step 1
+            Hello
+            """.trimIndent(),
+        )
+
+        mockMvc.perform(
+            post("/api/me/tutorials/$tutorialId/source/validate")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":$metadataContent}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.valid").value(true))
+            .andExpect(jsonPath("$.data.stepCount").value(1))
+            .andExpect(jsonPath("$.data.errors").isEmpty())
+
+        val legacyContent = objectMapper.writeValueAsString("## Step 1\n[00:00 - 00:01]\nHello")
+        mockMvc.perform(
+            post("/api/me/tutorials/$tutorialId/source/validate")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":$legacyContent}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.valid").value(true))
+            .andExpect(jsonPath("$.data.errors").isEmpty())
+    }
+
+    @Test
+    fun validateSourceShouldRejectMalformedMetadataTimestampAndRange() {
+        val author = user("validate_meta_bad")
+        val community = communityFactory.createCommunity("Authoring Metadata Bad", "authoring-metadata-bad", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        val malformed = objectMapper.writeValueAsString(
+            """
+            ---
+            00:xx:00 - 00:00:20
+            >- Intro brief <-
+            ---
+            ## Step 1
+            """.trimIndent(),
+        )
+
+        mockMvc.perform(
+            post("/api/me/tutorials/$tutorialId/source/validate")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":$malformed}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.valid").value(false))
+            .andExpect(jsonPath("$.data.errors[0].code").value("TIMESTAMP_FORMAT_INVALID"))
+            .andExpect(jsonPath("$.data.errors[0].line").value(2))
+            .andExpect(jsonPath("$.data.errors[0].stepIndex").value(0))
+            .andExpect(jsonPath("$.data.errors[0].stepTitle").value("Step 1"))
+
+        val badRange = objectMapper.writeValueAsString(
+            """
+            ---
+            00:00:20 - 00:00:10
+            >- bad range <-
+            ---
+            ## Step 1
+            """.trimIndent(),
+        )
+        mockMvc.perform(
+            post("/api/me/tutorials/$tutorialId/source/validate")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":$badRange}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.valid").value(false))
+            .andExpect(jsonPath("$.data.errors[0].code").value("TIMESTAMP_RANGE_INVALID"))
+    }
+
+    @Test
+    fun validateSourceShouldRejectMetadataTimestampExceedsDurationAndEmitHints() {
+        val author = user("validate_meta_duration")
+        val community = communityFactory.createCommunity("Authoring Metadata Duration", "authoring-metadata-duration", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        val videoId = uploadSourceVideo(author, tutorialId)
+        contentJdbc.update(
+            "UPDATE videos SET status = 'READY', playback_url = ?, duration_ms = 1000 WHERE id = ?",
+            "/file/public/videos/$videoId/hls/master.m3u8",
+            videoId,
+        )
+        val content = objectMapper.writeValueAsString(
+            """
+            ---
+            00:00:00.000 - 00:00:02.000
+            ---
+            ## Step 1
+            """.trimIndent(),
+        )
+
+        mockMvc.perform(
+            post("/api/me/tutorials/$tutorialId/source/validate")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":$content}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.valid").value(false))
+            .andExpect(jsonPath("$.data.errors[0].code").value("TIMESTAMP_EXCEEDS_DURATION"))
+            .andExpect(jsonPath("$.data.hints[0].code").value("STEP_BRIEF_EMPTY"))
+            .andExpect(jsonPath("$.data.hints[0].stepIndex").value(0))
+            .andExpect(jsonPath("$.data.hints[0].stepTitle").value("Step 1"))
+            .andExpect(jsonPath("$.data.hints[1].code").value("COVER_NOT_UPLOADED"))
+            .andExpect(jsonPath("$.data.hints[2].code").value("SUBTITLE_NOT_UPLOADED"))
     }
 
     @Test
@@ -381,7 +572,7 @@ class TutorialAuthoringApiTest {
         uploadTutorialSource(author, tutorialId)
         val videoId = uploadSourceVideo(author, tutorialId)
         contentJdbc.update(
-            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 1000, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
             "/file/public/videos/$videoId/hls/master.m3u8",
             "/file/public/videos/$videoId/poster/cover.jpg",
             videoId,
@@ -403,7 +594,17 @@ class TutorialAuthoringApiTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.author.id").value(author.id!!))
             .andExpect(jsonPath("$.data.author.nickname").value(author.nickname))
-            .andExpect(jsonPath("$.data.author.avatar").value(avatarUrl))
+            .andExpect(jsonPath("$.data.author.avatarUrl").value(avatarUrl))
+            .andExpect(jsonPath("$.data.tutorial.stats.viewCount").value(0))
+            .andExpect(jsonPath("$.data.video.status").value("READY"))
+            .andExpect(jsonPath("$.data.video.tracks[1].kind").value("subtitles"))
+            .andExpect(jsonPath("$.data.video.tracks[1].srclang").value("zh-CN"))
+            .andExpect(jsonPath("$.data.video.tracks[1].url").value(org.hamcrest.Matchers.containsString("?expires=")))
+            .andExpect(jsonPath("$.data.video.tracks[1].url").value(org.hamcrest.Matchers.containsString("&sign=")))
+            .andExpect(jsonPath("$.data.source.url").value(org.hamcrest.Matchers.containsString("?expires=")))
+            .andExpect(jsonPath("$.data.source.url").value(org.hamcrest.Matchers.containsString("&sign=")))
+            .andExpect(jsonPath("$.data.source.content").doesNotExist())
+            .andExpect(jsonPath("$.data.viewerState.liked").value(false))
             .andExpect(jsonPath("$.data.tracks[0].vttUrl").value("/file/public/videos/$videoId/subtitles/en.vtt"))
             .andExpect(jsonPath("$.data.tracks[1].vttUrl").value(org.hamcrest.Matchers.containsString("?expires=")))
             .andExpect(jsonPath("$.data.tracks[1].vttUrl").value(org.hamcrest.Matchers.containsString("&sign=")))
@@ -417,7 +618,7 @@ class TutorialAuthoringApiTest {
         uploadTutorialSource(author, tutorialId)
         val videoId = uploadSourceVideo(author, tutorialId)
         contentJdbc.update(
-            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 1000, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
             "/file/public/videos/$videoId/hls/master.m3u8",
             "/file/public/videos/$videoId/poster/cover.jpg",
             videoId,
@@ -430,10 +631,57 @@ class TutorialAuthoringApiTest {
 
         mockMvc.perform(get("/api/me/tutorials/$tutorialId/preview-workspace").header("Authorization", bearer(author)))
             .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.video.tracks[0].srclang").value("zh-CN"))
+            .andExpect(jsonPath("$.data.video.tracks[0].url").value(org.hamcrest.Matchers.containsString("?expires=")))
+            .andExpect(jsonPath("$.data.video.tracks[0].url").value(org.hamcrest.Matchers.containsString("&sign=")))
+            .andExpect(jsonPath("$.data.tracks[0].videoId").value(videoId))
+            .andExpect(jsonPath("$.data.tracks[0].isDefault").value(false))
             .andExpect(jsonPath("$.data.tracks[0].status").value("READY"))
-            .andExpect(jsonPath("$.data.tracks[0].rawUrl").value("/file/private/videos/$videoId/raw/subtitles/zh-CN.vtt"))
-            .andExpect(jsonPath("$.data.tracks[0].vttUrl").value(org.hamcrest.Matchers.containsString("?expires=")))
-            .andExpect(jsonPath("$.data.tracks[0].vttUrl").value(org.hamcrest.Matchers.containsString("&sign=")))
+    }
+
+    @Test
+    fun previewWorkspaceShouldRequirePlaybackUrlAndDurationWhenVideoReady() {
+        val author = user("preview_require_author")
+        val community = communityFactory.createCommunity("Authoring Preview Require", "authoring-preview-require", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        uploadTutorialSource(author, tutorialId)
+        val videoId = uploadSourceVideo(author, tutorialId)
+
+        contentJdbc.update("UPDATE videos SET status = 'READY', playback_url = NULL, duration_ms = 1000 WHERE id = ?", videoId)
+        mockMvc.perform(get("/api/me/tutorials/$tutorialId/preview-workspace").header("Authorization", bearer(author)))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_NOT_READY))
+
+        contentJdbc.update("UPDATE videos SET status = 'READY', playback_url = ?, duration_ms = NULL WHERE id = ?", "/file/public/videos/$videoId/hls/master.m3u8", videoId)
+        mockMvc.perform(get("/api/me/tutorials/$tutorialId/preview-workspace").header("Authorization", bearer(author)))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_NOT_READY))
+
+        contentJdbc.update("UPDATE videos SET status = 'READY', playback_url = ?, duration_ms = 1000 WHERE id = ?", "/file/public/videos/$videoId/hls/master.m3u8", videoId)
+        mockMvc.perform(get("/api/me/tutorials/$tutorialId/preview-workspace").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.video.playbackUrl").value("/file/public/videos/$videoId/hls/master.m3u8"))
+            .andExpect(jsonPath("$.data.video.durationMs").value(1000))
+    }
+
+    @Test
+    fun detailShouldFailWhenPrimaryVideoOrCommunityIsMissing() {
+        val author = user("detail_guard_author")
+        val community = communityFactory.createCommunity("Authoring Detail Guard", "authoring-detail-guard", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        val primaryVideoId = tutorialsMapper.findById(tutorialId)?.primaryVideoId!!
+
+        contentJdbc.update("UPDATE tutorials SET primary_video_id = NULL WHERE id = ?", tutorialId)
+        contentJdbc.update("UPDATE videos SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?", primaryVideoId)
+        mockMvc.perform(get("/api/me/tutorials/$tutorialId").header("Authorization", bearer(author)))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_NOT_READY))
+
+        val secondId = createDraft(author, community.id!!)
+        contentJdbc.update("UPDATE communities SET status = 'DELETED', deleted_at = CURRENT_TIMESTAMP WHERE id = ?", community.id!!)
+        mockMvc.perform(get("/api/me/tutorials/$secondId").header("Authorization", bearer(author)))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
     }
 
     @Test
@@ -447,7 +695,7 @@ class TutorialAuthoringApiTest {
         uploadTutorialSource(author, tutorialId)
         val videoId = uploadSourceVideo(author, tutorialId)
         contentJdbc.update(
-            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 1000, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
             "/file/public/videos/$videoId/hls/master.m3u8",
             "/file/public/videos/$videoId/poster/cover.jpg",
             videoId,
@@ -481,9 +729,19 @@ class TutorialAuthoringApiTest {
         val author = user("ready_author")
         val community = communityFactory.createCommunity("Authoring Ready Video", "authoring-ready-video", author.id!!)
         val tutorialId = createDraft(author, community.id!!)
-        uploadTutorialSource(author, tutorialId)
+        putTutorialSource(
+            author,
+            tutorialId,
+            """
+            ---
+            00:00:00.000 - 00:00:01.000
+            ---
+            ## Step 1
+            Do it
+            """.trimIndent(),
+        )
         val videoId = uploadSourceVideo(author, tutorialId)
-        contentJdbc.update("UPDATE videos SET status = 'READY' WHERE id = ?", videoId)
+        contentJdbc.update("UPDATE videos SET status = 'READY', duration_ms = 1000 WHERE id = ?", videoId)
 
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
             .andExpect(status().isOk)
@@ -495,7 +753,7 @@ class TutorialAuthoringApiTest {
             post("/api/tutorials")
                 .header("Authorization", bearer(author))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"communityId":$communityId,"title":"Draft"}"""),
+                .content("""{"communityId":$communityId,"title":"Draft","summary":"Draft summary"}"""),
         )
             .andExpect(status().isOk)
             .andReturn()
@@ -613,10 +871,10 @@ class TutorialAuthoringApiTest {
 
     private fun subtitlePayload(
         videoId: Long,
-        fileName: String = "zh.srt",
-        contentType: String = "text/plain",
+        fileName: String = "zh.vtt",
+        contentType: String = "text/vtt",
         language: String = "zh",
-        format: String = "srt",
+        format: String = "vtt",
     ): String =
         """
         {

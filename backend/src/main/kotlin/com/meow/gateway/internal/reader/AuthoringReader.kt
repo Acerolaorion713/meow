@@ -69,6 +69,7 @@ class AuthoringReader(
         val resources = if (urls.isEmpty()) emptyMap() else resourcesMapper.findByUrls(urls.toList()).associateBy { it.url }
         val videoId = primaryVideo?.id
         val community = communitiesMapper.findById(tutorial.communityId)
+            ?.takeIf { it.deletedAt == null && it.status != "DELETED" }
         return AuthoringTutorialDetailSnapshot(
             id = requireNotNull(tutorial.id),
             communityId = tutorial.communityId,
@@ -116,9 +117,11 @@ class AuthoringReader(
 
     private fun VideoTracks.toTrackSnapshot() = AuthoringTrackSnapshot(
         id = id,
+        videoId = videoId,
         language = language,
         label = label,
         kind = kind,
+        isDefault = isDefault,
         rawUrl = rawUrl,
         vttUrl = vttUrl,
         status = status,
