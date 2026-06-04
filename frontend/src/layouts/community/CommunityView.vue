@@ -57,7 +57,7 @@ async function handleToggleFollow(): Promise<void> {
                 <v-alert v-if="errorMessage" type="error" variant="tonal" class="mt-4">
                     <div class="d-flex align-center justify-space-between ga-4">
                         <span>{{ errorMessage }}</span>
-                        <v-btn color="error" variant="text" @click="loadCommunityFeed">閲嶈瘯</v-btn>
+                        <v-btn color="error" variant="text" @click="loadCommunityFeed">重新加载</v-btn>
                     </div>
                 </v-alert>
 
@@ -66,7 +66,7 @@ async function handleToggleFollow(): Promise<void> {
                 <template v-else>
                     <div v-if="communityTutorials.length === 0" class="community-empty-state">
                         <v-icon icon="mdi-book-open-page-variant-outline" size="28" />
-                        <strong>鏆傛棤鏁欑▼</strong>
+                        <strong>暂无教程</strong>
                         <span>这个社区还没有可浏览的结构化教程。</span>
                     </div>
 

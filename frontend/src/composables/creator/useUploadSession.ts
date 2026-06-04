@@ -59,7 +59,7 @@ export function useUploadSession(tutorialId: () => string | number, primaryVideo
                 metadata: {
                     language: 'zh-CN',
                     format: 'vtt',
-                    label: '涓枃',
+                    label: '中文',
                 },
             }
         }
@@ -92,7 +92,7 @@ export function useUploadSession(tutorialId: () => string | number, primaryVideo
             body: file,
         })
         if (!response.ok) {
-            throw new Error(`鏂囦欢涓婁紶澶辫触锛?{String(response.status)}`)
+            throw new Error(`文件上传失败：${String(response.status)}`)
         }
     }
 
@@ -115,7 +115,7 @@ export function useUploadSession(tutorialId: () => string | number, primaryVideo
             return completed
         } catch (caught) {
             status.value = 'FAILED'
-            error.value = caught instanceof Error ? caught.message : '涓婁紶澶辫触'
+            error.value = caught instanceof Error ? caught.message : '上传失败'
             throw caught
         }
     }

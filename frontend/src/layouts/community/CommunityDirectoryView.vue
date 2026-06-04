@@ -65,7 +65,7 @@ const showEmptyState = computed(() => !isLoading.value && visibleCommunities.val
             <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-4">
                 <div class="d-flex align-center justify-space-between ga-4">
                     <span>{{ errorMessage }}</span>
-                    <v-btn color="error" variant="text" @click="reload">閲嶈瘯</v-btn>
+                    <v-btn color="error" variant="text" @click="reload">重试</v-btn>
                 </div>
             </v-alert>
 
@@ -106,8 +106,9 @@ const showEmptyState = computed(() => !isLoading.value && visibleCommunities.val
         <v-snackbar v-model="notification.show" :color="notification.color" location="top right">
             {{ notification.message }}
             <template #actions>
-                <v-btn v-if="notification.message.includes('鐧诲綍')" variant="text" @click="goLogin">
-                    鍘荤櫥褰?                </v-btn>
+                <v-btn v-if="notification.message.includes('登录')" variant="text" @click="goLogin">
+                    去登录
+                </v-btn>
             </template>
         </v-snackbar>
     </v-container>
