@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { CommunityListView } from '@/types/community'
+import SearchHistoryCombobox from '@/components/common/SearchHistoryCombobox.vue'
+import { useSearchHistory } from '@/composables/useSearchHistory'
 
-defineProps<{
+const props = defineProps<{
     modelValue: CommunityListView
     search: string
     tabs: { id: CommunityListView; title: string }[]
@@ -14,6 +16,17 @@ const emit = defineEmits<{
 
 function updateView(value: CommunityListView): void {
     emit('update:modelValue', value)
+}
+
+const {
+    history: communitySearchHistory,
+    addHistory: addCommunitySearchHistory,
+    removeHistory: removeCommunitySearchHistory,
+    clearHistory: clearCommunitySearchHistory,
+} = useSearchHistory('meow-search-history:community-directory')
+
+function saveSearchHistory(): void {
+    addCommunitySearchHistory(props.search)
 }
 </script>
 
@@ -32,8 +45,10 @@ function updateView(value: CommunityListView): void {
             </v-btn>
         </div>
 
-        <v-text-field
+        <SearchHistoryCombobox
             :model-value="search"
+            :items="communitySearchHistory"
+            name="community-directory"
             class="community-directory-search"
             prepend-inner-icon="mdi-magnify"
             placeholder="搜索社区"
@@ -41,7 +56,12 @@ function updateView(value: CommunityListView): void {
             density="compact"
             variant="solo"
             rounded
+            clearable
             @update:model-value="emit('update:search', String($event))"
+            @submit="saveSearchHistory"
+            @blur="saveSearchHistory"
+            @clear-history="clearCommunitySearchHistory"
+            @remove-history="removeCommunitySearchHistory"
         />
     </div>
 </template>

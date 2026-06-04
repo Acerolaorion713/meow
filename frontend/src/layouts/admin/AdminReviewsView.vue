@@ -3,10 +3,18 @@ import { ref } from 'vue'
 import { useAdminReviews } from '@/composables/useAdminReviews'
 import type { AdminReviewListItemDTO, AdminReviewStatusFilter } from '@/types/adminReview'
 import { MOCK_MEDIA } from '@/api/mock/mockPaths'
+import SearchHistoryCombobox from '@/components/common/SearchHistoryCombobox.vue'
+import { useSearchHistory } from '@/composables/useSearchHistory'
 import '@/styles/admin-review.scss'
 
 const keywordDraft = ref('')
 const { overview, page, loading, error, status, updateFilters, load } = useAdminReviews()
+const {
+    history: adminSearchHistory,
+    addHistory: addAdminSearchHistory,
+    removeHistory: removeAdminSearchHistory,
+    clearHistory: clearAdminSearchHistory,
+} = useSearchHistory('meow-search-history:admin-reviews')
 const tabs: { value: AdminReviewStatusFilter; label: string }[] = [
     { value: 'ALL', label: '全部' },
     { value: 'PENDING_REVIEW', label: '未审核' },
@@ -53,6 +61,15 @@ function formatDuration(ms: number): string {
     const seconds = totalSeconds % 60
     return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
+
+function submitKeyword(): void {
+    addAdminSearchHistory(keywordDraft.value)
+    updateFilters({ keyword: keywordDraft.value, page: 1 })
+}
+
+function saveSearchHistory(): void {
+    addAdminSearchHistory(keywordDraft.value)
+}
 </script>
 
 <template>
@@ -89,8 +106,10 @@ function formatDuration(ms: number): string {
                     {{ tab.label }}
                 </v-btn>
             </div>
-            <v-text-field
+            <SearchHistoryCombobox
                 v-model="keywordDraft"
+                :items="adminSearchHistory"
+                name="admin-reviews"
                 class="admin-floating-search"
                 prepend-inner-icon="mdi-magnify"
                 placeholder="搜索教程标题、创作者..."
@@ -98,7 +117,11 @@ function formatDuration(ms: number): string {
                 density="compact"
                 variant="solo"
                 rounded
-                @keyup.enter="updateFilters({ keyword: keywordDraft, page: 1 })"
+                clearable
+                @submit="submitKeyword"
+                @blur="saveSearchHistory"
+                @clear-history="clearAdminSearchHistory"
+                @remove-history="removeAdminSearchHistory"
             />
         </section>
 

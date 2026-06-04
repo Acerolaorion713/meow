@@ -3,6 +3,8 @@ import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import ThemeMenu from '@/components/common/ThemeMenu.vue'
+import SearchHistoryCombobox from '@/components/common/SearchHistoryCombobox.vue'
+import { useSearchHistory } from '@/composables/useSearchHistory'
 
 const emit = defineEmits<(event: 'toggle-drawer') => void>()
 const router = useRouter()
@@ -11,6 +13,12 @@ const authStore = useAuthStore()
 
 const searchQuery = ref('')
 const fallbackAvatarUrl = '/assets/placeholders/avatar.svg'
+const {
+    history: topbarSearchHistory,
+    addHistory: addTopbarSearchHistory,
+    removeHistory: removeTopbarSearchHistory,
+    clearHistory: clearTopbarSearchHistory,
+} = useSearchHistory('meow-search-history:topbar')
 
 watch(
     () => route.query.q,
@@ -21,10 +29,12 @@ watch(
 )
 
 function submitSearch(): void {
-    if (!searchQuery.value.trim()) {
+    const keyword = searchQuery.value.trim()
+    if (!keyword) {
         return
     }
-    void router.push({ path: '/search', query: { q: searchQuery.value, type: 'ALL', sort: 'RELEVANCE', page: '1' } })
+    addTopbarSearchHistory(keyword)
+    void router.push({ path: '/search', query: { q: keyword, type: 'ALL', sort: 'RELEVANCE', page: '1' } })
 }
 
 async function handleLogout(): Promise<void> {
@@ -61,8 +71,10 @@ function openAuthModal(): void {
         <v-spacer />
 
         <div class="topbar-search d-none d-md-flex align-center">
-            <v-text-field
+            <SearchHistoryCombobox
                 v-model="searchQuery"
+                :items="topbarSearchHistory"
+                name="topbar"
                 placeholder="搜索教程"
                 prepend-inner-icon="mdi-magnify"
                 rounded
@@ -70,7 +82,10 @@ function openAuthModal(): void {
                 variant="solo"
                 density="compact"
                 class="topbar-search-field"
-                @keyup.enter="submitSearch"
+                clearable
+                @submit="submitSearch"
+                @clear-history="clearTopbarSearchHistory"
+                @remove-history="removeTopbarSearchHistory"
             />
         </div>
 
