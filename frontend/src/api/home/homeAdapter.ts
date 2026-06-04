@@ -18,7 +18,7 @@ import {
     formatViewLabel,
 } from '@/utils/format'
 
-const FALLBACK_COVER_URL = '/assets/placeholders/tutorial-cover.svg'
+const FALLBACK_COVER_URL = '/assets/placeholders/cover.svg'
 const FALLBACK_AVATAR_URL = '/assets/placeholders/avatar.svg'
 const FALLBACK_COMMUNITY_URL = '/assets/placeholders/community.svg'
 const COMMUNITY_TONES = ['primary', 'secondary', 'info', 'warning', 'amber']
