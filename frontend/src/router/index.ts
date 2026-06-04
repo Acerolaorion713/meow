@@ -1,18 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import AppShell from '@/layouts/app/AppShell.vue'
-import AdminReviewDetailView from '@/layouts/admin/AdminReviewDetailView.vue'
-import AdminReviewsView from '@/layouts/admin/AdminReviewsView.vue'
-import CanvasView from '@/layouts/canvas/CanvasView.vue'
-import CommunityDirectoryView from '@/layouts/community/CommunityDirectoryView.vue'
-import CommunityView from '@/layouts/community/CommunityView.vue'
-import CreatorCenterView from '@/layouts/creator/CreatorCenterView.vue'
-import CreatorEditView from '@/layouts/creator/CreatorEditView.vue'
-import CreatorPreviewView from '@/layouts/creator/CreatorPreviewView.vue'
-import CreatorUploadView from '@/layouts/creator/CreatorUploadView.vue'
-import HomeView from '@/layouts/home/HomeView.vue'
-import PublicProfileView from '@/layouts/profile/PublicProfileView.vue'
-import ProfileView from '@/layouts/profile/ProfileView.vue'
-import SearchView from '@/layouts/search/SearchView.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
@@ -25,27 +12,27 @@ const router = createRouter({
                 {
                     path: '',
                     name: 'home',
-                    component: HomeView,
+                    component: () => import('@/layouts/home/HomeView.vue'),
                 },
                 {
                     path: 'community',
                     name: 'community',
-                    component: CommunityDirectoryView,
+                    component: () => import('@/layouts/community/CommunityDirectoryView.vue'),
                 },
                 {
                     path: 'community/:id',
                     name: 'community-detail',
-                    component: CommunityView,
+                    component: () => import('@/layouts/community/CommunityView.vue'),
                 },
                 {
                     path: 'search',
                     name: 'search',
-                    component: SearchView,
+                    component: () => import('@/layouts/search/SearchView.vue'),
                 },
                 {
                     path: 'creator',
                     name: 'creator',
-                    component: CreatorCenterView,
+                    component: () => import('@/layouts/creator/CreatorCenterView.vue'),
                     meta: {
                         requiresAuth: true,
                     },
@@ -53,7 +40,7 @@ const router = createRouter({
                 {
                     path: 'creator/new',
                     name: 'creator-new',
-                    component: CreatorUploadView,
+                    component: () => import('@/layouts/creator/CreatorUploadView.vue'),
                     meta: {
                         requiresAuth: true,
                     },
@@ -65,7 +52,7 @@ const router = createRouter({
                 {
                     path: 'creator/:tutorialId/upload',
                     name: 'creator-upload',
-                    component: CreatorUploadView,
+                    component: () => import('@/layouts/creator/CreatorUploadView.vue'),
                     meta: {
                         requiresAuth: true,
                     },
@@ -73,7 +60,7 @@ const router = createRouter({
                 {
                     path: 'creator/:tutorialId/edit',
                     name: 'creator-edit',
-                    component: CreatorEditView,
+                    component: () => import('@/layouts/creator/CreatorEditView.vue'),
                     meta: {
                         requiresAuth: true,
                     },
@@ -81,7 +68,7 @@ const router = createRouter({
                 {
                     path: 'creator/:tutorialId/preview',
                     name: 'creator-preview',
-                    component: CreatorPreviewView,
+                    component: () => import('@/layouts/creator/CreatorPreviewView.vue'),
                     meta: {
                         requiresAuth: true,
                     },
@@ -89,7 +76,7 @@ const router = createRouter({
                 {
                     path: 'admin/reviews',
                     name: 'admin-reviews',
-                    component: AdminReviewsView,
+                    component: () => import('@/layouts/admin/AdminReviewsView.vue'),
                     meta: {
                         requiresAuth: true,
                         requiresAdmin: true,
@@ -98,7 +85,7 @@ const router = createRouter({
                 {
                     path: 'admin/reviews/:tutorialId',
                     name: 'admin-review-detail',
-                    component: AdminReviewDetailView,
+                    component: () => import('@/layouts/admin/AdminReviewDetailView.vue'),
                     meta: {
                         requiresAuth: true,
                         requiresAdmin: true,
@@ -107,7 +94,7 @@ const router = createRouter({
                 {
                     path: 'profile',
                     name: 'profile',
-                    component: ProfileView,
+                    component: () => import('@/layouts/profile/ProfileView.vue'),
                     meta: {
                         requiresAuth: true,
                     },
@@ -115,14 +102,14 @@ const router = createRouter({
                 {
                     path: 'users/:userId',
                     name: 'public-profile',
-                    component: PublicProfileView,
+                    component: () => import('@/layouts/profile/PublicProfileView.vue'),
                 },
             ],
         },
         {
             path: '/canvas/:id?',
             name: 'canvas',
-            component: CanvasView,
+            component: () => import('@/layouts/canvas/CanvasView.vue'),
         },
         {
             path: '/auth',
