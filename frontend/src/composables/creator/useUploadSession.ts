@@ -1,4 +1,4 @@
-﻿import { ref } from 'vue'
+import { ref } from 'vue'
 import { creatorRepository } from '@/api/creator'
 import { env } from '@/config/env'
 import type { UploadPurpose } from '@/types/creator'

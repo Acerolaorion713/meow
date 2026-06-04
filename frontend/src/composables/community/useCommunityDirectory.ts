@@ -1,4 +1,4 @@
-﻿import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { getCommunityList, getCommunityOverview } from '@/api/community'
 import { isAuthError, mapCommunityLoadError } from '@/api/community'
 import type { PageResponse } from '@/types/api'
@@ -25,13 +25,6 @@ export function useCommunityDirectory() {
     const isLoading = ref(false)
     const errorMessage = ref<string | null>(null)
     const followedViewAuthRequired = ref(false)
-
-    const viewTabs = [
-        { id: 'ALL' as const, title: '全部社区' },
-        { id: 'HOT' as const, title: '热门社区' },
-        { id: 'LATEST' as const, title: '最新社区' },
-        { id: 'FOLLOWED' as const, title: '我关注的' },
-    ]
 
     const displayViewTabs = computed(() => [
         { id: 'ALL' as const, title: '全部社区' },

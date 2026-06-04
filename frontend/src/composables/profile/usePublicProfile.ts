@@ -1,4 +1,4 @@
-﻿import { onMounted, ref, watch, type Ref } from 'vue'
+import { onMounted, ref, watch, type Ref } from 'vue'
 import {
     followPublicUser,
     getPublicUser,
