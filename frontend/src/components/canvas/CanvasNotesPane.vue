@@ -11,7 +11,7 @@ const props = defineProps<{
     error?: string | null
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
     save: [content: string]
 }>()
 
@@ -47,6 +47,7 @@ const statusText = computed(() => {
 
 function save(): void {
     if (!authStore.isAuthenticated) return
+    emit('save', content.value)
     savedContent.value = content.value
     saveState.value = 'saved'
 }
