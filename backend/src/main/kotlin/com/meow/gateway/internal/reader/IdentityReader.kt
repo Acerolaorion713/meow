@@ -62,6 +62,9 @@ class IdentityReader(
             avatarUrl = avatarUrl,
             role = role,
             status = status,
+            level = level,
+            createdAt = createdAt,
+            updatedAt = updatedAt,
         )
     }
 }

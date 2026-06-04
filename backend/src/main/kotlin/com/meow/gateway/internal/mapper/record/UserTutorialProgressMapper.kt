@@ -1,6 +1,7 @@
 package com.meow.gateway.internal.mapper.record
 
 import com.meow.record.entity.UserTutorialProgress
+import org.apache.ibatis.annotations.Delete
 import org.apache.ibatis.annotations.Insert
 import org.apache.ibatis.annotations.Mapper
 import org.apache.ibatis.annotations.Options
@@ -153,4 +154,69 @@ interface UserTutorialProgressMapper {
         """
     )
     fun updateByUserAndTutorial(entity: UserTutorialProgress): Int
+
+    @Select(
+        """
+        <script>
+        SELECT id, user_id, tutorial_id, last_position_ms, progress_percent, current_step_index,
+               first_viewed_at, last_viewed_at, completed_at, status, created_at, updated_at
+        FROM user_tutorial_progress
+        WHERE user_id = #{userId}
+          <if test="status != null and status != ''">
+            AND status = #{status}
+          </if>
+        ORDER BY
+          <choose>
+            <when test="sort == 'FIRST_VIEWED_DESC'">first_viewed_at DESC NULLS LAST, id DESC</when>
+            <when test="sort == 'PROGRESS_DESC'">progress_percent DESC, id DESC</when>
+            <otherwise>COALESCE(last_viewed_at, updated_at) DESC, id DESC</otherwise>
+          </choose>
+        LIMIT #{limit} OFFSET #{offset}
+        </script>
+        """
+    )
+    fun listByUserId(
+        @Param("userId") userId: Long,
+        @Param("status") status: String?,
+        @Param("sort") sort: String?,
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<UserTutorialProgress>
+
+    @Select(
+        """
+        <script>
+        SELECT COUNT(1)
+        FROM user_tutorial_progress
+        WHERE user_id = #{userId}
+          <if test="status != null and status != ''">
+            AND status = #{status}
+          </if>
+        </script>
+        """
+    )
+    fun countByUserId(
+        @Param("userId") userId: Long,
+        @Param("status") status: String?,
+    ): Long
+
+    @Delete("DELETE FROM user_tutorial_progress WHERE user_id = #{userId} AND tutorial_id = #{tutorialId}")
+    fun deleteByUserAndTutorial(@Param("userId") userId: Long, @Param("tutorialId") tutorialId: Long): Int
+
+    @Delete(
+        """
+        <script>
+        DELETE FROM user_tutorial_progress
+        WHERE user_id = #{userId}
+          AND tutorial_id IN
+        <foreach item="tutorialId" collection="tutorialIds" open="(" separator="," close=")">
+            #{tutorialId}
+        </foreach>
+        </script>
+        """
+    )
+    fun deleteByUserIdAndTutorialIds(@Param("userId") userId: Long, @Param("tutorialIds") tutorialIds: List<Long>): Int
+
+    @Delete("DELETE FROM user_tutorial_progress WHERE user_id = #{userId}")
+    fun deleteByUserId(userId: Long): Int
 }

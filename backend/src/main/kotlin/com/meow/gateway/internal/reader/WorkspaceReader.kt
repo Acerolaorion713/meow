@@ -154,4 +154,19 @@ class WorkspaceReader(
                 deleted = it.deletedAt != null,
             )
         }
+
+    fun countAuthoringTutorials(authorUserId: Long, status: String?, reviewStatus: String?, keyword: String?): Long =
+        tutorialsMapper.countAuthoringTutorials(authorUserId, status, reviewStatus, keyword)
+
+    fun listPublishedTutorialsByAuthor(authorUserId: Long, keyword: String?, sort: String, limit: Int, offset: Int): List<com.meow.content.entity.Tutorials> =
+        tutorialsMapper.listPublishedByAuthorUserId(authorUserId, keyword, sort, limit, offset)
+
+    fun countPublishedTutorialsByAuthor(authorUserId: Long, keyword: String?): Long =
+        tutorialsMapper.countPublishedByAuthorUserId(authorUserId, keyword)
+
+    fun findTutorialsByIds(ids: Set<Long>): Map<Long, com.meow.content.entity.Tutorials> =
+        if (ids.isEmpty()) emptyMap() else tutorialsMapper.findByIds(ids.toList()).associateBy { requireNotNull(it.id) }
+
+    fun findVideosByIds(ids: Set<Long>): Map<Long, com.meow.content.entity.Videos> =
+        if (ids.isEmpty()) emptyMap() else videosMapper.findByIds(ids.toList()).associateBy { requireNotNull(it.id) }
 }

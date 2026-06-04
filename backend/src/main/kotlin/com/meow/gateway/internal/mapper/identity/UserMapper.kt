@@ -75,4 +75,19 @@ interface UserMapper {
 
     @Update("UPDATE users SET avatar_url = #{avatarUrl}, updated_at = CURRENT_TIMESTAMP WHERE id = #{userId}")
     fun updateAvatar(@Param("userId") userId: Long, @Param("avatarUrl") avatarUrl: String): Int
+
+    @Update("UPDATE users SET nickname = #{nickname}, updated_at = CURRENT_TIMESTAMP WHERE id = #{userId}")
+    fun updateNickname(@Param("userId") userId: Long, @Param("nickname") nickname: String): Int
+
+    @Update("UPDATE users SET status = #{status}, updated_at = CURRENT_TIMESTAMP WHERE id = #{userId}")
+    fun updateStatus(@Param("userId") userId: Long, @Param("status") status: String): Int
+
+    @Update(
+        """
+        UPDATE users
+        SET nickname = #{nickname}, avatar_url = #{avatarUrl}, updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{userId}
+        """
+    )
+    fun updateProfile(@Param("userId") userId: Long, @Param("nickname") nickname: String, @Param("avatarUrl") avatarUrl: String?): Int
 }

@@ -83,4 +83,20 @@ interface VideosMapper {
         @Param("sourceUrl") sourceUrl: String,
         @Param("now") now: OffsetDateTime,
     ): Int
+
+    @Select(
+        """
+        <script>
+        SELECT id, tutorial_id, title, role, sort_order, source_url, source_uploaded_at, playback_url, poster_url,
+               playback_type, duration_ms, width, height, media_submitted_at, media_completed_at,
+               status, created_at, updated_at, deleted_at
+        FROM videos
+        WHERE id IN
+        <foreach item="id" collection="ids" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        </script>
+        """
+    )
+    fun findByIds(@Param("ids") ids: List<Long>): List<Videos>
 }

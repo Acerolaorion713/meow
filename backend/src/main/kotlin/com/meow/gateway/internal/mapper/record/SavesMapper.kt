@@ -52,4 +52,29 @@ interface SavesMapper {
         """
     )
     fun findSavedTutorialIds(@Param("userId") userId: Long, @Param("tutorialIds") tutorialIds: List<Long>): List<Long>
+
+    @Select(
+        """
+        <script>
+        SELECT id, user_id, tutorial_id, created_at
+        FROM saves
+        WHERE user_id = #{userId}
+        ORDER BY
+          <choose>
+            <when test="sort == 'CREATED_ASC'">created_at ASC, id ASC</when>
+            <otherwise>created_at DESC, id DESC</otherwise>
+          </choose>
+        LIMIT #{limit} OFFSET #{offset}
+        </script>
+        """
+    )
+    fun listByUserId(
+        @Param("userId") userId: Long,
+        @Param("sort") sort: String,
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<Saves>
+
+    @Select("SELECT COUNT(1) FROM saves WHERE user_id = #{userId}")
+    fun countByUserId(userId: Long): Long
 }

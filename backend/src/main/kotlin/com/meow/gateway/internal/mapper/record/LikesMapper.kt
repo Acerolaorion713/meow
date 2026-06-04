@@ -52,6 +52,16 @@ interface LikesMapper {
         """
     )
     fun findLikedTutorialIds(@Param("userId") userId: Long, @Param("tutorialIds") tutorialIds: List<Long>): List<Long>
+
+    @Select("SELECT id, user_id, tutorial_id, created_at FROM likes WHERE user_id = #{userId} ORDER BY created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}")
+    fun listByUserId(
+        @Param("userId") userId: Long,
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<Likes>
+
+    @Select("SELECT COUNT(1) FROM likes WHERE user_id = #{userId}")
+    fun countByUserId(userId: Long): Long
 }
 
 data class RecordTutorialCountRow(

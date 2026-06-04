@@ -23,6 +23,9 @@ class CommunityFollowReader(
     fun listFollowedCommunityIds(userId: Long, offset: Int, limit: Int): List<Long> =
         communityFollowsMapper.listFollowedCommunityIds(userId, limit, offset)
 
+    fun listFollowedCommunities(userId: Long, offset: Int, limit: Int): List<com.meow.record.entity.CommunityFollows> =
+        communityFollowsMapper.listByUserId(userId, limit, offset)
+
     fun countFollowedCommunities(userId: Long): Long = communityFollowsMapper.countFollowedCommunities(userId)
 
     fun countAllFollowsForActiveCommunityIds(communityIds: List<Long>): Long =

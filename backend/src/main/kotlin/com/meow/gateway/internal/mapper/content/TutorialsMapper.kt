@@ -27,6 +27,22 @@ interface TutorialsMapper {
     @Select(
         """
         <script>
+        SELECT id, community_id, author_user_id, title, summary, cover_url, cover_updated_at, source_url, source_updated_at,
+               public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at,
+               status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at
+        FROM tutorials
+        WHERE id IN
+        <foreach item="id" collection="ids" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        </script>
+        """
+    )
+    fun findByIds(@Param("ids") ids: List<Long>): List<Tutorials>
+
+    @Select(
+        """
+        <script>
         SELECT id, community_id, author_user_id, title, summary, cover_url, cover_updated_at, source_url, source_updated_at, public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at, status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at
         FROM tutorials
         WHERE deleted_at IS NULL
@@ -335,4 +351,55 @@ interface TutorialsMapper {
         """
     )
     fun countPublishedApprovedByCommunityId(communityId: Long): Long
+
+    @Select(
+        """
+        <script>
+        SELECT id, community_id, author_user_id, title, summary, cover_url, cover_updated_at, source_url, source_updated_at,
+               public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at,
+               status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at
+        FROM tutorials
+        WHERE author_user_id = #{authorUserId}
+          AND status = 'PUBLISHED'
+          AND review_status = 'APPROVED'
+          AND deleted_at IS NULL
+          <if test="keyword != null and keyword != ''">
+            AND (LOWER(title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
+          </if>
+        ORDER BY
+          <choose>
+            <when test="sort == 'UPDATED_DESC'">updated_at DESC, id DESC</when>
+            <otherwise>published_at DESC NULLS LAST, id DESC</otherwise>
+          </choose>
+        LIMIT #{limit} OFFSET #{offset}
+        </script>
+        """
+    )
+    fun listPublishedByAuthorUserId(
+        @Param("authorUserId") authorUserId: Long,
+        @Param("keyword") keyword: String?,
+        @Param("sort") sort: String,
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<Tutorials>
+
+    @Select(
+        """
+        <script>
+        SELECT COUNT(1)
+        FROM tutorials
+        WHERE author_user_id = #{authorUserId}
+          AND status = 'PUBLISHED'
+          AND review_status = 'APPROVED'
+          AND deleted_at IS NULL
+          <if test="keyword != null and keyword != ''">
+            AND (LOWER(title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
+          </if>
+        </script>
+        """
+    )
+    fun countPublishedByAuthorUserId(
+        @Param("authorUserId") authorUserId: Long,
+        @Param("keyword") keyword: String?,
+    ): Long
 }
