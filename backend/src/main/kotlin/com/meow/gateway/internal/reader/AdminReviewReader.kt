@@ -88,6 +88,7 @@ class AdminReviewReader(
                 reviewedAt = tutorial.reviewedAt,
                 rejectedReason = tutorial.rejectedReason,
                 publishedAt = tutorial.publishedAt,
+                createdAt = tutorial.createdAt,
                 updatedAt = tutorial.updatedAt,
                 submittedAt = submittedAt[tutorialId] ?: tutorial.updatedAt,
                 latestReviewRecordAt = reviewedAt[tutorialId],
@@ -110,7 +111,7 @@ class AdminReviewReader(
     )
 
     private fun VideoTracks.toSnapshot() = AdminReviewTrackSnapshot(
-        id = id,
+        id = requireNotNull(id),
         language = language,
         label = label,
         kind = kind,
@@ -124,7 +125,7 @@ class AdminReviewReader(
         action = action,
         reason = reason,
         actorUserId = actorUserId,
-        createdAt = createdAt,
+        createdAt = requireNotNull(createdAt),
     )
 
     private fun Resources.toSnapshot() = ResourceSnapshot(

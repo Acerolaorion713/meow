@@ -99,8 +99,12 @@ class AdminReviewApiTest {
         mockMvc.perform(get("/api/admin/reviews/${pending.tutorialId}").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.tutorial.id").value(pending.tutorialId))
+            .andExpect(jsonPath("$.data.tutorial.createdAt").isNotEmpty)
+            .andExpect(jsonPath("$.data.tutorial.updatedAt").isNotEmpty)
             .andExpect(jsonPath("$.data.source.url").value(org.hamcrest.Matchers.containsString("?expires=")))
             .andExpect(jsonPath("$.data.video.playbackUrl").value("/file/public/videos/${pending.videoId}/hls/master.m3u8"))
+            .andExpect(jsonPath("$.data.video.tracks[0].id").value(org.hamcrest.Matchers.greaterThan(0)))
+            .andExpect(jsonPath("$.data.video.tracks[0].label").value("Chinese"))
             .andExpect(jsonPath("$.data.video.tracks[0].url").value(org.hamcrest.Matchers.containsString("?expires=")))
             .andExpect(jsonPath("$.data.structureCheck.markdown.status").value("SUCCESS"))
             .andExpect(jsonPath("$.data.structureCheck.steps.total").value(2))
@@ -114,6 +118,7 @@ class AdminReviewApiTest {
         mockMvc.perform(get("/api/admin/reviews/${pending.tutorialId}/records").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data[0].actor.username").value(admin.username))
+            .andExpect(jsonPath("$.data[0].createdAt").isNotEmpty)
     }
 
     @Test
@@ -140,6 +145,19 @@ class AdminReviewApiTest {
             .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_PROCESSING))
     }
 
+    @Test
+    fun adminReviewStructureCheckShouldReportOverlapWithoutTimestampOverlapStatus() {
+        val admin = user("admin", UserRole.ADMIN)
+        val creator = user("creator", UserRole.CREATOR)
+        val tutorial = seedReviewTutorial(admin, creator, "PENDING_REVIEW", "Overlap", markdown = OVERLAP_MARKDOWN)
+
+        mockMvc.perform(get("/api/admin/reviews/${tutorial.tutorialId}/structure-check").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.steps.overlapped").value(1))
+            .andExpect(jsonPath("$.data.issues[?(@.code=='STEP_TIMESTAMP_OVERLAP')]").exists())
+            .andExpect(jsonPath("$.data.parsedSteps[1].timestamp.status").value("PARSED"))
+    }
+
     private fun seedReviewTutorial(
         admin: User,
         creator: User,
@@ -148,6 +166,7 @@ class AdminReviewApiTest {
         videoStatus: String = "READY",
         playbackReady: Boolean = true,
         readyForList: Boolean = true,
+        markdown: String = MARKDOWN,
     ): SeededReview {
         val unique = "${title.lowercase().replace(" ", "-")}-${System.nanoTime()}"
         val community = communityFactory.createCommunity("Review $unique", "review-$unique", admin.id!!)
@@ -177,7 +196,7 @@ class AdminReviewApiTest {
                 createdBy = creator.id!!,
             )
         )
-        storageObjectClient.putText(sourceUrl, "text/markdown", MARKDOWN)
+        storageObjectClient.putText(sourceUrl, "text/markdown", markdown)
         val video = Videos(tutorialId = tutorialId, sourceUrl = "/file/private/videos/$unique/raw.mp4", status = videoStatus)
         videosMapper.insert(video)
         val videoId = video.id!!
@@ -233,6 +252,20 @@ class AdminReviewApiTest {
             ## Step 2
             ![img](/a.png)
             [link](/b)
+        """.trimIndent()
+        val OVERLAP_MARKDOWN = """
+            ---
+            00:00:00.000 - 00:00:10.000
+            >- Intro brief <-
+            ---
+            ## Step 1
+            First.
+            ---
+            00:00:05.000 - 00:00:12.000
+            >- Overlap brief <-
+            ---
+            ## Step 2
+            Second.
         """.trimIndent()
     }
 }

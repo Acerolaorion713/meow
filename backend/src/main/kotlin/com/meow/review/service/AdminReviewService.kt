@@ -136,7 +136,7 @@ class AdminReviewService(
             reviewedAt = reviewedAt?.toString() ?: latestReviewRecordAt?.toString(),
             rejectedReason = rejectedReason,
             publishedAt = publishedAt?.toString(),
-            updatedAt = updatedAt?.toString(),
+            updatedAt = requireNotNull(updatedAt).toString(),
             creator = author.toDto(),
             community = toCommunityDto(),
             primaryVideo = AdminReviewVideoSummaryDTO(video.id, video.playbackType, video.durationMs),
@@ -156,7 +156,8 @@ class AdminReviewService(
         reviewedAt = reviewedAt?.toString() ?: latestReviewRecordAt?.toString(),
         rejectedReason = rejectedReason,
         publishedAt = publishedAt?.toString(),
-        updatedAt = updatedAt?.toString(),
+        createdAt = requireNotNull(createdAt).toString(),
+        updatedAt = requireNotNull(updatedAt).toString(),
     )
 
     private fun AdminReviewTutorialSnapshot.toCommunityDto() = AdminReviewCommunityDTO(communityId, communityName, communitySlug)
@@ -172,7 +173,7 @@ class AdminReviewService(
         tracks = tracks.filter { it.kind == "SUBTITLE" && it.status == "READY" && !it.vttUrl.isNullOrBlank() }.map {
             AdminVideoTrackDTO(
                 id = it.id,
-                label = it.label,
+                label = it.label ?: it.language,
                 srclang = it.language,
                 url = signPrivateReadUrlIfNeeded(requireNotNull(it.vttUrl)),
                 default = it.isDefault,
@@ -194,7 +195,7 @@ class AdminReviewService(
                 action = record.action,
                 reason = record.reason,
                 actor = (users[record.actorUserId] ?: missingUser(record.actorUserId)).toDto(),
-                createdAt = record.createdAt?.toString(),
+                createdAt = record.createdAt.toString(),
             )
         }
 
@@ -252,7 +253,7 @@ class AdminReviewService(
             withTimestamp = steps.count { it.timestamp.status == "PARSED" },
             withoutTimestamp = steps.count { it.timestamp.status == "MISSING" },
             invalidTimestamp = steps.count { it.timestamp.status == "INVALID" },
-            overlapped = steps.count { it.timestamp.status == "OVERLAP" },
+            overlapped = steps.count { step -> step.issues.any { it.code == "STEP_TIMESTAMP_OVERLAP" } },
             outOfRange = steps.count { it.timestamp.status == "OUT_OF_RANGE" },
             gaps = steps.count { step -> step.issues.any { it.code == "STEP_TIMESTAMP_GAP" } },
         )
@@ -303,7 +304,7 @@ class AdminReviewService(
                 previousEnd != null && parsed.first < previousEnd!! -> {
                     stepIssues += issue("WARNING", "STEP_TIMESTAMP_OVERLAP", "timestamp overlaps previous step", stepIndex, heading.title)
                     previousEnd = parsed.second
-                    AdminStepTimestampDTO(rawTimestamp, parsed.first, parsed.second, "OVERLAP")
+                    AdminStepTimestampDTO(rawTimestamp, parsed.first, parsed.second, "PARSED")
                 }
                 previousEnd != null && parsed.first - previousEnd!! > GAP_THRESHOLD_MS -> {
                     stepIssues += issue("WARNING", "STEP_TIMESTAMP_GAP", "timestamp gap is large", stepIndex, heading.title)

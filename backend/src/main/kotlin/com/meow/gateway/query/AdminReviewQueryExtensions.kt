@@ -35,6 +35,7 @@ data class AdminReviewTutorialSnapshot(
     val reviewedAt: OffsetDateTime?,
     val rejectedReason: String?,
     val publishedAt: OffsetDateTime?,
+    val createdAt: OffsetDateTime?,
     val updatedAt: OffsetDateTime?,
     val submittedAt: OffsetDateTime?,
     val latestReviewRecordAt: OffsetDateTime?,
@@ -55,7 +56,7 @@ data class AdminReviewVideoSnapshot(
 )
 
 data class AdminReviewTrackSnapshot(
-    val id: Long?,
+    val id: Long,
     val language: String,
     val label: String?,
     val kind: String,
@@ -69,7 +70,7 @@ data class AdminReviewRecordSnapshot(
     val action: String,
     val reason: String?,
     val actorUserId: Long,
-    val createdAt: OffsetDateTime?,
+    val createdAt: OffsetDateTime,
 )
 
 fun DataQuery.getAdminReviewOverview(): AdminReviewOverviewSnapshot =

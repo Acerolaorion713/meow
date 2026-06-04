@@ -104,6 +104,9 @@ class TutorialMediaService(
             ApproveTutorialReviewResult.Forbidden -> throw BusinessException(ApiErrorCodes.FORBIDDEN, "admin role is required")
             ApproveTutorialReviewResult.PrimaryVideoNotFound -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video not found")
             ApproveTutorialReviewResult.InvalidVideoState -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video must be READY")
+            ApproveTutorialReviewResult.PlaybackNotReady -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video playbackUrl is not ready")
+            ApproveTutorialReviewResult.DurationNotReady -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video duration is not ready")
+            ApproveTutorialReviewResult.SourceNotReady -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "source not ready")
             ApproveTutorialReviewResult.InvalidReviewState -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "tutorial review status must be PENDING_REVIEW")
         }
         val detail = when (val result = dataGateway.query.findAuthoringTutorialDetail(FindAuthoringTutorialDetailQuery(tutorialId, loginUser.userId, true))) {

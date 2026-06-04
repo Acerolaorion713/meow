@@ -19,7 +19,7 @@ data class AdminReviewListItemDTO(
     val reviewedAt: String?,
     val rejectedReason: String?,
     val publishedAt: String?,
-    val updatedAt: String?,
+    val updatedAt: String,
     val creator: AdminReviewUserDTO,
     val community: AdminReviewCommunityDTO,
     val primaryVideo: AdminReviewVideoSummaryDTO,
@@ -48,7 +48,8 @@ data class AdminReviewTutorialDTO(
     val reviewedAt: String?,
     val rejectedReason: String?,
     val publishedAt: String?,
-    val updatedAt: String?,
+    val createdAt: String,
+    val updatedAt: String,
 )
 
 data class AdminReviewUserDTO(
@@ -82,9 +83,9 @@ data class AdminReviewVideoDTO(
 )
 
 data class AdminVideoTrackDTO(
-    val id: Long?,
+    val id: Long,
     val kind: String = "subtitles",
-    val label: String?,
+    val label: String,
     val srclang: String,
     val url: String,
     val format: String = "VTT",
@@ -163,7 +164,7 @@ data class AdminReviewRecordDTO(
     val action: String,
     val reason: String?,
     val actor: AdminReviewUserDTO,
-    val createdAt: String?,
+    val createdAt: String,
 )
 
 typealias AdminReviewPageDTO = PageResponse<AdminReviewListItemDTO>

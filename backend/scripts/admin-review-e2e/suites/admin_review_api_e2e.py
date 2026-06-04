@@ -74,6 +74,8 @@ class AdminReviewApiE2eRunner:
 
         detail = self._ok("GET", f"/api/admin/reviews/{approved_tutorial['tutorialId']}", token=admin["token"])["data"]
         self._assert(detail["tutorial"]["id"] == approved_tutorial["tutorialId"], "detail should return tutorial id")
+        self._assert(bool(detail["tutorial"].get("createdAt")), "detail tutorial should include createdAt")
+        self._assert(bool(detail["tutorial"].get("updatedAt")), "detail tutorial should include updatedAt")
         self._assert("content" not in detail["source"], "detail source should not expose markdown body")
         self._assert("?expires=" in detail["source"]["url"] and "&sign=" in detail["source"]["url"], "private source URL should be signed")
         self._assert(detail["video"]["playbackUrl"].startswith("/file/public/"), "public playback URL should be raw")
