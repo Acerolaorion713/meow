@@ -10,6 +10,7 @@ import com.meow.community.fixture.CommunityTestDataFactory
 import com.meow.security.jwt.JwtTokenProvider
 import org.junit.jupiter.api.Test
 import org.hamcrest.Matchers.greaterThanOrEqualTo
+import org.hamcrest.Matchers.hasItem
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
@@ -92,10 +93,10 @@ class CommunityControllerTest {
             "regression fixture",
         )
 
-        mockMvc.perform(get("/api/communities"))
+        mockMvc.perform(get("/api/communities").param("size", "100"))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.total").value(greaterThanOrEqualTo(1)))
-            .andExpect(jsonPath("$.data.hasNext").value(false))
+            .andExpect(jsonPath("$.data.items[*].id").value(hasItem(communityId.toInt())))
 
         mockMvc.perform(get("/api/communities/$communityId"))
             .andExpect(status().isOk)
