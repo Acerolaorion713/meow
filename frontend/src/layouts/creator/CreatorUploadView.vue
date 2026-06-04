@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { creatorRepository } from '@/api/creatorRepository'
 import CreatorBasicInfoForm from '@/components/creator/CreatorBasicInfoForm.vue'
 import CreatorFlowFooter from '@/components/creator/CreatorFlowFooter.vue'
 import CreatorUploadPanel from '@/components/creator/CreatorUploadPanel.vue'
@@ -10,7 +11,7 @@ import '@/styles/creator.scss'
 
 const router = useRouter()
 const route = useRoute()
-const { tutorialId, progress, status, transcode, simulateUpload, startTranscode, cancel } = useCreatorUpload()
+const { tutorialId, primaryVideoId, progress, status, uploadError, transcode, loadDetail, uploadFile, startTranscode, cancel } = useCreatorUpload()
 const initialCommunityId = Number.parseInt(String(route.query.communityId ?? '3'), 10)
 const initialCommunityName = String(route.query.communityName ?? 'Frontend')
 
@@ -21,6 +22,10 @@ const form = reactive<CreatorUploadForm>({
 })
 const draftSaved = ref(false)
 const restoredVideoDraft = ref(false)
+const videoInputRef = ref<HTMLInputElement | null>(null)
+const assetInputRef = ref<HTMLInputElement | null>(null)
+const pendingAssetPurpose = ref<CreatorUploadCardViewModel['purpose'] | null>(null)
+const uploadedVideoFileName = ref<string | null>(null)
 
 const communityItems = computed(() => {
     const fallback = [
@@ -46,6 +51,7 @@ const hasReadyVideo = computed(() => effectiveStatus.value === 'COMPLETED' || tr
 const canGoNext = computed(() => hasRequiredInfo.value && hasReadyVideo.value)
 
 onMounted(() => {
+    void loadDetail()
     const raw = window.localStorage.getItem(draftKey.value)
     if (!raw) return
 
@@ -62,17 +68,43 @@ onMounted(() => {
     }
 })
 
-async function uploadVideo(): Promise<void> {
+function uploadVideo(): void {
     restoredVideoDraft.value = false
-    await simulateUpload('PRIMARY_VIDEO', 'mock-video.mp4')
-    await startTranscode(501)
+    videoInputRef.value?.click()
 }
 
-function uploadAsset(purpose: CreatorUploadCardViewModel['purpose'], filename: string): void {
-    void simulateUpload(purpose, filename)
+function uploadAsset(purpose: CreatorUploadCardViewModel['purpose']): void {
+    pendingAssetPurpose.value = purpose
+    assetInputRef.value?.click()
 }
 
-function saveDraft(): void {
+async function handleVideoSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    restoredVideoDraft.value = false
+    await uploadFile('PRIMARY_VIDEO', file)
+    uploadedVideoFileName.value = file.name
+    await startTranscode(primaryVideoId.value)
+}
+
+async function handleAssetSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement
+    const file = input.files?.[0]
+    const purpose = pendingAssetPurpose.value
+    input.value = ''
+    pendingAssetPurpose.value = null
+    if (!file || !purpose) return
+    await uploadFile(purpose, file)
+}
+
+async function saveDraft(): Promise<void> {
+    await creatorRepository.updateTutorial(tutorialId.value, {
+        title: form.title,
+        summary: form.summary,
+        communityId: form.communityId,
+    })
     window.localStorage.setItem(
         draftKey.value,
         JSON.stringify({
@@ -112,9 +144,13 @@ function cancelVideo(): void {
             </v-col>
 
             <v-col cols="12" md="6">
+                <input ref="videoInputRef" class="d-none" type="file" accept="video/mp4,video/quicktime,video/webm" @change="handleVideoSelected" />
+                <input ref="assetInputRef" class="d-none" type="file" accept=".md,.vtt,image/png,image/jpeg" @change="handleAssetSelected" />
                 <CreatorUploadPanel
                     :progress="progress"
                     :status="effectiveStatus"
+                    :upload-error="uploadError"
+                    :video-file-name="uploadedVideoFileName"
                     :transcode="transcode"
                     :upload-cards="uploadCards"
                     @upload-video="uploadVideo"

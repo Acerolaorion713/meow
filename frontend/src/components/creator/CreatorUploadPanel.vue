@@ -4,13 +4,15 @@ import type { TranscodeStatusDTO, UploadPurpose } from '@/types/creator'
 defineProps<{
     progress: number
     status: 'IDLE' | 'UPLOADING' | 'COMPLETED' | 'CANCELLED' | 'FAILED'
+    uploadError?: string | null
+    videoFileName?: string | null
     transcode: TranscodeStatusDTO | null
     uploadCards: { title: string; purpose: UploadPurpose; required: boolean; icon: string; hint: string }[]
 }>()
 
 defineEmits<{
     uploadVideo: []
-    uploadAsset: [purpose: UploadPurpose, filename: string]
+    uploadAsset: [purpose: UploadPurpose]
     cancel: []
 }>()
 </script>
@@ -21,7 +23,7 @@ defineEmits<{
         <label>视频文件 <span>*</span></label>
         <button class="creator-video-drop" type="button" @click="$emit('uploadVideo')">
             <v-icon icon="mdi-video-outline" size="34" />
-            <strong>{{ status === 'COMPLETED' ? '视频已上传（mock-video.mp4）' : '点击或拖拽上传视频' }}</strong>
+            <strong>{{ status === 'COMPLETED' ? `视频已上传（${videoFileName ?? '已完成'}）` : '点击或拖拽上传视频' }}</strong>
             <small>支持 mp4 / mov / webm，上传后会转码</small>
             <v-progress-linear v-if="status === 'UPLOADING'" :model-value="progress" height="6" rounded />
         </button>
@@ -42,7 +44,7 @@ defineEmits<{
                 :key="item.purpose"
                 class="creator-mini-upload"
                 type="button"
-                @click="$emit('uploadAsset', item.purpose, `${item.purpose}.mock`)"
+                @click="$emit('uploadAsset', item.purpose)"
             >
                 <v-icon :icon="item.icon" size="26" />
                 <strong>{{ item.title }}</strong>
@@ -53,6 +55,9 @@ defineEmits<{
 
         <v-alert v-if="transcode" class="mt-4" :type="transcode.status === 'READY' ? 'success' : 'info'" variant="tonal" density="compact">
             {{ transcode.pipeline?.message }} · {{ transcode.pipeline?.progress }}%
+        </v-alert>
+        <v-alert v-if="uploadError" class="mt-4" type="error" variant="tonal" density="compact">
+            {{ uploadError }}
         </v-alert>
         <v-btn v-if="status === 'UPLOADING'" class="mt-2" variant="text" color="error" @click="$emit('cancel')">取消上传</v-btn>
     </v-card>
