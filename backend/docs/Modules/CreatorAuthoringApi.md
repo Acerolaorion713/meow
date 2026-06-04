@@ -27,15 +27,21 @@ Creator authoring uses authoring-stage transcode:
 
 ## DTOs
 
-List returns `AuthoringTutorialListItemDTO` with `community`, `primaryVideo`, `hasSource`, and `hasSubtitle`.
+Create requires `communityId > 0`, non-blank `title`, and non-blank `summary`. `summary` is trimmed before saving and returns `40002 PARAM_INVALID` when missing, blank, or too long. Patch keeps the existing summary when omitted; when `summary` is present it must be non-blank and is trimmed before saving.
 
-Detail returns `AuthoringTutorialDetailDTO` with `coverUrl`, `sourceUrl`, `publicSourceUrl`, `publishedAt`, `community`, full `primaryVideo`, and `tracks`.
+List returns `AuthoringTutorialListItemDTO` with `community`, `primaryVideo`, `hasSource`, and `hasSubtitle`. Normal authoring items always include `community` and `primaryVideo`; dirty rows missing those dependencies are skipped from the list response.
 
-Source returns `tutorialId`, `sourceUrl`, `content`, `contentType`, and `updatedAt`.
+Detail returns `AuthoringTutorialDetailDTO` with `coverUrl`, `sourceUrl`, `publicSourceUrl`, `publishedAt`, `community`, full `primaryVideo`, and `tracks`. If the authoring row is missing its primary video, detail returns `40936 RESOURCE_NOT_READY`; if its community is missing or deleted, detail returns `40400 NOT_FOUND`.
 
-Transcode status returns `tutorialId`, `videoId`, `status`, `pipelineStatus`, `pipelineId`, playback/poster fields, dimensions, media timestamps, and `errorMessage`.
+Source GET returns `tutorialId`, `sourceUrl`, `content`, `contentType`, `sha256`, and `updatedAt`. A draft with no source returns `content=""`, `sourceUrl=null`, and `sha256=null`; it does not return 404. If `sourceUrl` exists but the storage object cannot be read, the endpoint returns `40936 RESOURCE_NOT_READY`.
 
-Preview returns tutorial detail, author profile (`id`, `nickname`, `avatar`), READY video, source content, fetchable tracks, empty stats, and empty viewer state.
+Source PUT returns `tutorialId`, `sourceUrl`, `contentType`, `sha256`, and `updatedAt`. It currently also returns `content` as a compatibility echo.
+
+Source validation returns `valid`, `stepCount`, `errors`, and `hints`. Issue items return `code`, `message`, `stepIndex`, and `stepTitle`. Compatibility fields `warnings`, `line`, `severity`, and `durationCoverageMs` may be present; new clients should use `hints` instead of `warnings`. Current hints are `VIDEO_NOT_READY`, `COVER_NOT_UPLOADED`, `SUBTITLE_NOT_UPLOADED`, and `STEP_BRIEF_EMPTY`.
+
+Transcode status returns `tutorialId`, `videoId`, `videoStatus`, playback/poster fields, dimensions, and nested `pipeline`. `pipeline` is `null` when no known pipeline exists; otherwise it contains `pipelineId`, `status`, `errorMessage`, `submittedAt`, and `completedAt`. Compatibility fields `status`, `pipelineStatus`, `pipelineId`, `mediaSubmittedAt`, `mediaCompletedAt`, and `errorMessage` may be present.
+
+Preview returns the documented preview shape: `tutorial` with `stats`, `author` with `avatarUrl`, READY `video` with nested `tracks`, signed `source.url` without source content, and fixed `viewerState`. A READY video still returns `40936 RESOURCE_NOT_READY` when `playbackUrl` is blank or `durationMs` is missing. Compatibility top-level `tracks` may be present for older callers; new clients should use `video.tracks`.
 
 ## Source Rules
 
@@ -43,7 +49,21 @@ Preview returns tutorial detail, author profile (`id`, `nickname`, `avatar`), RE
 
 The backend prechecks author/admin permission and editable status before writing any storage object. It then writes the canonical object through `StorageObjectClient`, upserts a READY `TUTORIAL_SOURCE` resource, and updates `tutorials.source_url`. The transaction keeps the same permission/status checks as a concurrency guard. Failed precheck requests must not create or replace `/file/private/tutorials/{tutorialId}/source/tutorial.md`. The endpoint does not write `public_source_url`.
 
-Validation MVP checks non-empty content, at least one step heading, timestamp range syntax, `end > start`, and duration bounds when video duration exists. Lines that start with timestamp-like brackets but do not match `[mm:ss - mm:ss]` or `[hh:mm:ss - hh:mm:ss]` return `TIMESTAMP_FORMAT_INVALID`. Markdown links such as `[OpenAI](https://openai.com)` are ignored by timestamp validation. Missing optional media can be warnings; `source/validate` warns when the primary video is not READY, while `submit-review` enforces READY as an error.
+Validation supports the current metadata block format:
+
+```markdown
+---
+00:00:00.000 - 00:00:23.670
+>- Step brief <-
+---
+## Step title
+```
+
+`##` headings define steps. The preceding `---` metadata block is parsed for a timestamp and optional brief. Supported timestamp forms are `HH:mm:ss.SSS - HH:mm:ss.SSS`, `HH:mm:ss - HH:mm:ss`, and `mm:ss - mm:ss`. Invalid metadata timestamps return `TIMESTAMP_FORMAT_INVALID`; `end <= start` returns `TIMESTAMP_RANGE_INVALID`; timestamps beyond known video duration return `TIMESTAMP_EXCEEDS_DURATION`. Missing or blank metadata brief returns the non-blocking `STEP_BRIEF_EMPTY` hint.
+
+The legacy bracket timestamp format `[00:00 - 00:01]` remains supported for compatibility. Lines that start with timestamp-like brackets but do not match `[mm:ss - mm:ss]` or `[hh:mm:ss - hh:mm:ss]` return `TIMESTAMP_FORMAT_INVALID`. Markdown links such as `[OpenAI](https://openai.com)` are ignored by timestamp validation.
+
+`source/validate` reports non-READY primary video, missing cover, missing READY VTT subtitle, and empty step brief as hints. Hints do not block submit-review unless validation also returns errors. `submit-review` still enforces READY primary video as an error; cover/subtitle/brief hints do not block submission.
 
 ## Upload Compatibility
 
@@ -57,10 +77,25 @@ Legacy compatible upload:
 
 Both paths store the final resource owner as `VIDEO` and write `/file/private/videos/{videoId}/raw/source.{ext}`. Complete marks the video `UPLOADED`.
 
-Subtitle upload complete behavior depends on the submitted format:
+Upload session complete accepts an optional JSON body:
 
-- Non-VTT subtitle uploads, such as SRT, mark subtitle tracks `UPLOADED` and set `raw_url/raw_uploaded_at`.
-- VTT uploads (`format=vtt`, `.vtt`, or `text/vtt`) mark subtitle tracks `READY`, set `raw_url/raw_uploaded_at`, and use the same private URL as `vtt_url/vtt_updated_at`.
+```json
+{
+  "sizeBytes": 123,
+  "sha256": "..."
+}
+```
+
+The backend still verifies the object through storage HEAD and treats HEAD as authoritative. If request body values are present and do not match HEAD, complete returns `40002 PARAM_INVALID`.
+
+Subtitle uploads only support VTT in the current Creator contract:
+
+- `metadata.format` must be absent or `vtt`.
+- File extension must be `.vtt`.
+- `contentType` must be `text/vtt` or `text/x-vtt` when provided.
+- SRT and other formats return `40002 PARAM_INVALID`.
+
+VTT uploads mark subtitle tracks `READY`, set `raw_url/raw_uploaded_at`, and use the same private URL as `vtt_url/vtt_updated_at`.
 
 READY VTT uploads are immediately previewable. Private VTT URLs are signed in `preview-workspace`.
 
@@ -72,7 +107,7 @@ When `meow.media.enabled=true`, the authoring endpoint submits to the existing m
 
 ## Review State
 
-`submit-review` requires READY primary video and READY source resource. It no longer accepts merely uploaded raw video.
+`submit-review` requires READY primary video and READY source resource. It no longer accepts merely uploaded raw video. Validation hints such as missing cover, missing subtitle, and empty step brief do not block submission.
 
 `approve` requires admin, `reviewStatus=PENDING_REVIEW`, and READY primary video. It writes `APPROVED`, `PUBLISHED`, `published_at`, review metadata, and an APPROVE review record. It no longer submits or repeats media transcode.
 
@@ -80,17 +115,19 @@ When `meow.media.enabled=true`, the authoring endpoint submits to the existing m
 
 Private source and raw subtitle URLs are canonical storage references. Detail DTOs expose canonical URLs for authoring state inspection.
 
-`preview-workspace.tracks` returns fetchable subtitle URLs. Public `vttUrl` values are returned as-is; private `/file/private/**` `vttUrl` values are signed with `expires` and `sign` query parameters. Frontend preview must not fetch unsigned private URLs directly.
+`preview-workspace.video.tracks` returns fetchable subtitle URLs as `{ kind: "subtitles", label, srclang, url, format: "VTT", default }`. Public VTT URLs are returned as-is; private `/file/private/**` VTT URLs are signed with `expires` and `sign` query parameters. Frontend preview must not fetch unsigned private URLs directly.
+
+`preview-workspace.source.url` is also a fetchable URL. Private source URLs are signed, and preview source never returns Markdown `content`.
 
 Public playback/poster outputs are under `/file/public/videos/{videoId}/`.
 
 ## Errors
 
-- `40002 PARAM_INVALID`: invalid sort, source content, timestamp, or params.
+- `40002 PARAM_INVALID`: invalid sort, source content, timestamp, params, SRT subtitle upload, wrong subtitle content type, or mismatched complete body.
 - `40300 FORBIDDEN`: non-author/non-admin access or non-admin review.
 - `40400 NOT_FOUND`: missing/inaccessible tutorial, video, track, community, or source.
 - `40920 STATUS_INVALID`: illegal tutorial or review transition.
-- `40936 RESOURCE_NOT_READY`: source/video/subtitle not ready, preview/submit/approve without READY video.
+- `40936 RESOURCE_NOT_READY`: source/video/subtitle not ready, preview/submit/approve without READY video, or preview with READY video missing `playbackUrl`/`durationMs`.
 - `40937 RESOURCE_PROCESSING`: active media pipeline or media submit failure.
 - `40938 UPLOAD_NOT_COMPLETED`: raw source upload not complete.
 
@@ -113,7 +150,7 @@ python3 backend/scripts/creator-e2e/run_e2e.py \
   --pg-host localhost \
   --pg-port 5432 \
   --pg-user postgres \
-  --pg-password funare \
+  --pg-password "$PGPASSWORD" \
   --start-db \
   --start-backend
 ```
@@ -122,6 +159,6 @@ The runner writes `backend/target/creator-e2e-reports/creator-api-e2e-report.jso
 
 Local verification on 2026-06-01:
 
-- `python3 backend/scripts/creator-e2e/run_e2e.py --pg-host localhost --pg-port 5432 --pg-user postgres --pg-password funare --start-db --start-backend --verbose`: passed, 27 steps, 0 failed.
-- `python3 backend/scripts/p0-e2e/run_e2e.py --pg-host localhost --pg-port 5432 --pg-user postgres --pg-password funare --start-db --start-backend`: passed.
-- `python3 backend/scripts/community-e2e/run_e2e.py --pg-host localhost --pg-port 5432 --pg-user postgres --pg-password funare --start-db --start-backend`: passed.
+- `python3 backend/scripts/creator-e2e/run_e2e.py --pg-host localhost --pg-port 5432 --pg-user postgres --pg-password "$PGPASSWORD" --start-db --start-backend --verbose`: passed, 31 steps, 0 failed.
+- `python3 backend/scripts/p0-e2e/run_e2e.py --pg-host localhost --pg-port 5432 --pg-user postgres --pg-password "$PGPASSWORD" --start-db --start-backend`: passed.
+- `python3 backend/scripts/community-e2e/run_e2e.py --pg-host localhost --pg-port 5432 --pg-user postgres --pg-password "$PGPASSWORD" --start-db --start-backend`: passed.

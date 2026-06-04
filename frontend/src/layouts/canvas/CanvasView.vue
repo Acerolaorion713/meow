@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import CanvasWorkspace from '@/components/canvas/CanvasWorkspace.vue'
-import { useCanvasLayout } from '@/composables/canvas/useCanvasLayout'
-import { loadPaneStates, useCanvasPersistence } from '@/composables/canvas/useCanvasPersistence'
-import { useCanvasWorkspace } from '@/composables/canvas/useCanvasWorkspace'
-import { useFloatingPanes } from '@/composables/canvas/useFloatingPanes'
-import { useTutorialPlaybackSync } from '@/composables/canvas/useTutorialPlaybackSync'
+import { useCanvasLayout } from '@/composables/canvas'
+import { loadPaneStates, useCanvasPersistence } from '@/composables/canvas'
+import { useCanvasWorkspace } from '@/composables/canvas'
+import { useFloatingPanes } from '@/composables/canvas'
+import { useTutorialPlaybackSync } from '@/composables/canvas'
 import AppSidebar from '@/layouts/app/AppSidebar.vue'
 import AppTopBar from '@/layouts/app/AppTopBar.vue'
 import type { CanvasPaneState, CanvasWidgetKey } from '@/types/canvasLayout'
@@ -55,6 +55,7 @@ const {
     hubPosition,
     openWidgetList,
     floatingPanes,
+    openPane,
     toggleWidget,
     closePane,
     bringToFront,
@@ -67,6 +68,49 @@ const {
     activePane,
     paneStates,
     insertPaneToDefaultArea,
+})
+
+const commentsOpen = computed(() => paneStates.value.comments.visible)
+
+function openCommentsPane(): void {
+    openPane('comments')
+    activePane.value = 'comments'
+}
+
+function handleOpenCommentsEvent(): void {
+    openCommentsPane()
+}
+
+function toggleCommentsPane(): void {
+    if (commentsOpen.value) {
+        closePane('comments')
+        return
+    }
+    openCommentsPane()
+}
+
+function handleToggleCommentsEvent(): void {
+    toggleCommentsPane()
+}
+
+watch(
+    () => route.query.panel,
+    (panel) => {
+        if (panel === 'comments') {
+            openCommentsPane()
+        }
+    },
+    { immediate: true },
+)
+
+onMounted(() => {
+    window.addEventListener('meow:canvas-open-comments', handleOpenCommentsEvent)
+    window.addEventListener('meow:canvas-toggle-comments', handleToggleCommentsEvent)
+})
+
+onBeforeUnmount(() => {
+    window.removeEventListener('meow:canvas-open-comments', handleOpenCommentsEvent)
+    window.removeEventListener('meow:canvas-toggle-comments', handleToggleCommentsEvent)
 })
 
 useCanvasPersistence({
@@ -96,6 +140,7 @@ useCanvasPersistence({
                     :has-workspace="hasWorkspace"
                     :layout="layout"
                     :active-pane="activePane"
+                    :comments-open="commentsOpen"
                     :dragging-node-id="draggingNodeId"
                     :floating-panes="floatingPanes"
                     :floating-bounds="floatingBounds"

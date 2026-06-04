@@ -45,6 +45,7 @@ import com.meow.media.config.MediaProperties
 import com.meow.media.orchestration.MediaOrchestrationService
 import com.meow.oss.security.PrivateReadUrlSigner
 import com.meow.tutorial.authoring.dto.AuthoringPrimaryVideo
+import com.meow.tutorial.authoring.dto.AuthoringPipelineDTO
 import com.meow.tutorial.authoring.dto.AuthoringResourceRef
 import com.meow.tutorial.authoring.dto.AuthoringTrack
 import com.meow.tutorial.authoring.dto.AuthoringCommunityDTO
@@ -53,6 +54,13 @@ import com.meow.tutorial.authoring.dto.AuthoringTutorialListItemDTO
 import com.meow.tutorial.authoring.dto.AuthoringTutorialListResponse
 import com.meow.tutorial.authoring.dto.AuthoringVideoSummaryDTO
 import com.meow.tutorial.authoring.dto.CreateTutorialDraftRequest
+import com.meow.tutorial.authoring.dto.PreviewAuthorDTO
+import com.meow.tutorial.authoring.dto.PreviewSourceDTO
+import com.meow.tutorial.authoring.dto.PreviewTutorialDTO
+import com.meow.tutorial.authoring.dto.PreviewTutorialStatsDTO
+import com.meow.tutorial.authoring.dto.PreviewTrackDTO
+import com.meow.tutorial.authoring.dto.PreviewVideoDTO
+import com.meow.tutorial.authoring.dto.PreviewViewerStateDTO
 import com.meow.tutorial.authoring.dto.PreviewWorkspaceDTO
 import com.meow.tutorial.authoring.dto.RejectTutorialReviewRequest
 import com.meow.tutorial.authoring.dto.SourceResponse
@@ -77,7 +85,7 @@ class TutorialAuthoringService(
         val actor = currentActor()
         val communityId = request.communityId ?: throw invalid("communityId is required")
         val title = validateTitle(request.title)
-        val summary = validateSummary(request.summary)
+        val summary = validateRequiredSummary(request.summary)
         val result = dataGateway.transaction.createTutorialDraft(
             CreateTutorialDraftCommand(actor.userId, actor.isAdmin, communityId, title, summary)
         )
@@ -89,7 +97,7 @@ class TutorialAuthoringService(
         val actor = currentActor()
         request.communityId?.let { if (it <= 0) throw invalid("communityId is invalid") }
         val title = request.title?.let { validateTitle(it) }
-        val summary = if (request.summary != null) validateSummary(request.summary) else null
+        val summary = request.summary?.let { validateOptionalSummary(it) }
         val result = dataGateway.transaction.updateTutorialDraft(
             UpdateTutorialDraftCommand(
                 tutorialId = tutorialId,
@@ -131,7 +139,7 @@ class TutorialAuthoringService(
             )
         )
         return AuthoringTutorialListResponse(
-            items = result.items.map { it.toListItem() },
+            items = result.items.mapNotNull { it.toListItemOrNull() },
             page = result.page,
             size = result.size,
             total = result.total,
@@ -142,7 +150,7 @@ class TutorialAuthoringService(
     fun detail(tutorialId: Long): AuthoringTutorialDetailResponse {
         val actor = currentActor()
         return when (val result = dataGateway.query.findAuthoringTutorialDetail(FindAuthoringTutorialDetailQuery(tutorialId, actor.userId, actor.isAdmin))) {
-            is FindAuthoringTutorialDetailResult.Found -> result.detail.toResponse()
+            is FindAuthoringTutorialDetailResult.Found -> result.detail.toResponseStrict()
             FindAuthoringTutorialDetailResult.NotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
             FindAuthoringTutorialDetailResult.Forbidden -> throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
         }
@@ -151,33 +159,45 @@ class TutorialAuthoringService(
     fun submitReview(tutorialId: Long): SubmitReviewResponse {
         val actor = currentActor()
         validateSourceForSubmit(tutorialId)
-        return mutationOrThrow(dataGateway.transaction.submitTutorialReview(SubmitTutorialReviewCommand(tutorialId, actor.userId, actor.isAdmin))).toResponse()
+        mutationOrThrow(dataGateway.transaction.submitTutorialReview(SubmitTutorialReviewCommand(tutorialId, actor.userId, actor.isAdmin)))
+        return detail(tutorialId).toReviewStateResponse()
     }
 
     fun withdrawReview(tutorialId: Long): SubmitReviewResponse {
         val actor = currentActor()
-        return mutationOrThrow(dataGateway.transaction.withdrawTutorialReview(WithdrawTutorialReviewCommand(tutorialId, actor.userId, actor.isAdmin))).toResponse()
+        mutationOrThrow(dataGateway.transaction.withdrawTutorialReview(WithdrawTutorialReviewCommand(tutorialId, actor.userId, actor.isAdmin)))
+        return detail(tutorialId).toReviewStateResponse()
     }
 
     fun rejectReview(tutorialId: Long, request: RejectTutorialReviewRequest): SubmitReviewResponse {
         val actor = currentActor()
         val reason = validateReason(request.reason)
-        return mutationOrThrow(dataGateway.transaction.rejectTutorialReview(RejectTutorialReviewCommand(tutorialId, actor.userId, actor.isAdmin, reason))).toResponse()
+        mutationOrThrow(dataGateway.transaction.rejectTutorialReview(RejectTutorialReviewCommand(tutorialId, actor.userId, actor.isAdmin, reason)))
+        return detail(tutorialId).toReviewStateResponse()
     }
 
-    fun deleteDraft(tutorialId: Long): SubmitReviewResponse {
+    fun deleteDraft(tutorialId: Long) {
         val actor = currentActor()
-        return mutationOrThrow(dataGateway.transaction.deleteTutorialDraft(DeleteTutorialDraftCommand(tutorialId, actor.userId, actor.isAdmin))).toResponse()
+        mutationOrThrow(dataGateway.transaction.deleteTutorialDraft(DeleteTutorialDraftCommand(tutorialId, actor.userId, actor.isAdmin)))
     }
 
     fun getSource(tutorialId: Long): SourceResponse {
         val detail = detail(tutorialId)
-        val sourceUrl = detail.sourceUrl ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "source not found")
+        val sourceUrl = detail.sourceUrl
+            ?: return SourceResponse(
+                tutorialId = tutorialId,
+                sourceUrl = null,
+                content = "",
+                contentType = "text/markdown",
+                sha256 = null,
+                updatedAt = detail.updatedAt,
+            )
         return SourceResponse(
             tutorialId = tutorialId,
             sourceUrl = sourceUrl,
-            content = storageObjectClient.readText(sourceUrl, MAX_SOURCE_BYTES),
+            content = readSourceTextOrNotReady(sourceUrl),
             contentType = detail.source?.contentType ?: "text/markdown",
+            sha256 = detail.source?.sha256,
             updatedAt = detail.source?.updatedAt ?: detail.updatedAt,
         )
     }
@@ -214,7 +234,7 @@ class TutorialAuthoringService(
     fun validateSource(tutorialId: Long, content: String?): SourceValidationResultDTO {
         val detail = detail(tutorialId)
         val text = content ?: detail.sourceUrl?.let { storageObjectClient.readText(it, MAX_SOURCE_BYTES) }.orEmpty()
-        return validateMarkdown(text, detail.primaryVideo?.durationMs, detail.primaryVideo?.status, enforceReadyVideo = false)
+        return validateMarkdown(text, detail.validationContext(enforceReadyVideo = false))
     }
 
     fun transcode(tutorialId: Long, videoId: Long): TranscodeStatusDTO {
@@ -253,9 +273,20 @@ class TutorialAuthoringService(
         val detail = detail(tutorialId)
         val video = requireVideo(detail, videoId)
         val pipeline = latestKnownPipeline(videoId)
+        val pipelineDto = pipeline?.let {
+            AuthoringPipelineDTO(
+                pipelineId = it.pipelineId,
+                status = it.status,
+                errorMessage = it.errorMessage,
+                submittedAt = video.mediaSubmittedAt,
+                completedAt = video.mediaCompletedAt,
+            )
+        }
         return TranscodeStatusDTO(
             tutorialId = tutorialId,
             videoId = videoId,
+            videoStatus = video.status,
+            pipeline = pipelineDto,
             status = video.status,
             pipelineStatus = pipeline?.status,
             pipelineId = pipeline?.pipelineId,
@@ -275,21 +306,55 @@ class TutorialAuthoringService(
         val detail = detail(tutorialId)
         val video = detail.primaryVideo ?: throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video not found")
         if (video.status != "READY") throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video must be READY")
+        val playbackUrl = video.playbackUrl?.takeIf { it.isNotBlank() }
+            ?: throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video playbackUrl is not ready")
+        val durationMs = video.durationMs
+            ?: throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video duration is not ready")
         val author = dataGateway.query.findUserById(FindUserByIdQuery(detail.authorUserId))
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "author not found")
-        val source = detail.sourceUrl?.let {
-            SourceResponse(tutorialId, it, storageObjectClient.readText(it, MAX_SOURCE_BYTES), detail.source?.contentType ?: "text/markdown", detail.source?.updatedAt)
-        }
+        val sourceUrl = detail.sourceUrl ?: throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "source not found")
+        val signedSourceUrl = signPrivateReadUrlIfNeeded(sourceUrl) ?: sourceUrl
+        val signedTracks = detail.tracks.map { it.copy(vttUrl = signPrivateReadUrlIfNeeded(it.vttUrl)) }
         return PreviewWorkspaceDTO(
-            tutorial = detail,
-            author = mapOf(
-                "id" to author.userId,
-                "nickname" to author.nickname,
-                "avatar" to author.avatarUrl,
+            tutorial = PreviewTutorialDTO(
+                id = detail.id,
+                title = detail.title,
+                summary = detail.summary,
+                coverUrl = detail.coverUrl,
+                status = detail.status,
+                reviewStatus = detail.reviewStatus,
+                stats = PreviewTutorialStatsDTO(),
             ),
-            video = video,
-            source = source,
-            tracks = detail.tracks.map { it.copy(vttUrl = signPrivateReadUrlIfNeeded(it.vttUrl)) },
+            author = PreviewAuthorDTO(
+                id = author.userId,
+                nickname = author.nickname,
+                avatarUrl = author.avatarUrl,
+            ),
+            video = PreviewVideoDTO(
+                id = video.id,
+                playbackType = video.playbackType,
+                playbackUrl = playbackUrl,
+                posterUrl = video.posterUrl,
+                durationMs = durationMs,
+                status = video.status,
+                tracks = signedTracks
+                    .filter { it.kind == "SUBTITLE" && !it.vttUrl.isNullOrBlank() }
+                    .map {
+                        PreviewTrackDTO(
+                            label = it.label,
+                            srclang = it.language,
+                            url = it.vttUrl,
+                            default = it.isDefault,
+                        )
+                    },
+            ),
+            source = PreviewSourceDTO(
+                url = signedSourceUrl,
+                contentType = detail.source?.contentType ?: "text/markdown",
+                updatedAt = detail.source?.updatedAt ?: detail.updatedAt,
+            ),
+            viewerState = PreviewViewerStateDTO(),
+            tracks = signedTracks,
         )
     }
 
@@ -310,9 +375,15 @@ class TutorialAuthoringService(
         return title
     }
 
-    private fun validateSummary(value: String?): String? {
-        val summary = value?.trim()
-        if (summary != null && summary.length > MAX_SUMMARY_LENGTH) throw invalid("summary is invalid")
+    private fun validateRequiredSummary(value: String?): String {
+        val summary = value?.trim() ?: throw invalid("summary is required")
+        if (summary.isBlank() || summary.length > MAX_SUMMARY_LENGTH) throw invalid("summary is invalid")
+        return summary
+    }
+
+    private fun validateOptionalSummary(value: String): String {
+        val summary = value.trim()
+        if (summary.isBlank() || summary.length > MAX_SUMMARY_LENGTH) throw invalid("summary is invalid")
         return summary
     }
 
@@ -329,6 +400,12 @@ class TutorialAuthoringService(
         return Actor(loginUser.userId, loginUser.authorities.any { it.authority == "ROLE_ADMIN" })
     }
 
+    private fun AuthoringTutorialDetailSnapshot.toResponseStrict(): AuthoringTutorialDetailResponse {
+        if (primaryVideo == null) throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video not found")
+        if (communityName == null || communitySlug == null) throw BusinessException(ApiErrorCodes.NOT_FOUND, "community not found")
+        return toResponse()
+    }
+
     private fun AuthoringTutorialDetailSnapshot.toResponse() = AuthoringTutorialDetailResponse(
         id = id,
         communityId = communityId,
@@ -341,7 +418,21 @@ class TutorialAuthoringService(
         cover = cover?.toRef(),
         source = source?.toRef(),
         primaryVideo = primaryVideo?.toDto(),
-        tracks = tracks.map { AuthoringTrack(it.id, it.language, it.label, it.kind, it.rawUrl, it.vttUrl, it.status, it.createdAt?.toString(), it.updatedAt?.toString()) },
+        tracks = tracks.map {
+            AuthoringTrack(
+                id = it.id,
+                videoId = it.videoId,
+                language = it.language,
+                label = it.label,
+                kind = it.kind,
+                isDefault = it.isDefault,
+                rawUrl = it.rawUrl,
+                vttUrl = it.vttUrl,
+                status = it.status,
+                createdAt = it.createdAt?.toString(),
+                updatedAt = it.updatedAt?.toString(),
+            )
+        },
         createdAt = createdAt?.toString(),
         updatedAt = updatedAt?.toString(),
         coverUrl = coverUrl,
@@ -351,7 +442,11 @@ class TutorialAuthoringService(
         community = if (communityName != null && communitySlug != null) AuthoringCommunityDTO(communityId, communityName, communitySlug) else null,
     )
 
-    private fun AuthoringTutorialDetailSnapshot.toListItem() = AuthoringTutorialListItemDTO(
+    private fun AuthoringTutorialDetailSnapshot.toListItemOrNull(): AuthoringTutorialListItemDTO? {
+        val video = primaryVideo ?: return null
+        val name = communityName ?: return null
+        val slug = communitySlug ?: return null
+        return AuthoringTutorialListItemDTO(
         id = id,
         title = title,
         summary = summary,
@@ -362,11 +457,12 @@ class TutorialAuthoringService(
         publishedAt = publishedAt?.toString(),
         createdAt = createdAt?.toString(),
         updatedAt = updatedAt?.toString(),
-        community = if (communityName != null && communitySlug != null) AuthoringCommunityDTO(communityId, communityName, communitySlug) else null,
-        primaryVideo = primaryVideo?.let { AuthoringVideoSummaryDTO(it.id, it.status, it.playbackType, it.durationMs) },
+        community = AuthoringCommunityDTO(communityId, name, slug),
+        primaryVideo = AuthoringVideoSummaryDTO(video.id, video.status, video.playbackType, video.durationMs),
         hasSource = !sourceUrl.isNullOrBlank(),
         hasSubtitle = tracks.any { it.kind == "SUBTITLE" && !it.vttUrl.isNullOrBlank() },
-    )
+        )
+    }
 
     private fun com.meow.gateway.query.AuthoringPrimaryVideoSnapshot.toDto() = AuthoringPrimaryVideo(
         id = id,
@@ -409,7 +505,7 @@ class TutorialAuthoringService(
         val detail = detail(tutorialId)
         val sourceUrl = detail.sourceUrl ?: throw BusinessException(ApiErrorCodes.UPLOAD_NOT_COMPLETED, "source upload not completed")
         val text = storageObjectClient.readText(sourceUrl, MAX_SOURCE_BYTES)
-        val result = validateMarkdown(text, detail.primaryVideo?.durationMs, detail.primaryVideo?.status, enforceReadyVideo = true)
+        val result = validateMarkdown(text, detail.validationContext(enforceReadyVideo = true))
         if (result.errors.isNotEmpty()) {
             val videoNotReady = result.errors.any { it.code == "VIDEO_NOT_READY" }
             val code = if (videoNotReady) ApiErrorCodes.RESOURCE_NOT_READY else ApiErrorCodes.PARAM_INVALID
@@ -417,14 +513,28 @@ class TutorialAuthoringService(
         }
     }
 
-    private fun validateMarkdown(text: String, durationMs: Long?, videoStatus: String?, enforceReadyVideo: Boolean): SourceValidationResultDTO {
+    private fun AuthoringTutorialDetailResponse.validationContext(enforceReadyVideo: Boolean) =
+        ValidationContext(
+            durationMs = primaryVideo?.durationMs,
+            videoStatus = primaryVideo?.status,
+            enforceReadyVideo = enforceReadyVideo,
+            coverUploaded = !coverUrl.isNullOrBlank(),
+            hasReadyVttSubtitle = tracks.any { it.kind == "SUBTITLE" && it.status == "READY" && !it.vttUrl.isNullOrBlank() },
+        )
+
+    private fun validateMarkdown(text: String, context: ValidationContext): SourceValidationResultDTO {
         val errors = mutableListOf<ValidationIssueDTO>()
-        val warnings = mutableListOf<ValidationIssueDTO>()
+        val hints = mutableListOf<ValidationIssueDTO>()
         if (text.isBlank()) errors += ValidationIssueDTO("SOURCE_EMPTY", "content must not be empty", severity = "ERROR")
         val lines = text.lines()
-        val stepCount = lines.count { it.trimStart().startsWith("##") }
+        val headings = collectStepHeadings(lines)
+        val stepCount = headings.size
         if (stepCount == 0) errors += ValidationIssueDTO("STEP_REQUIRED", "at least one step heading is required", severity = "ERROR")
         var coverage: Long? = null
+        val metadata = parseMetadataBlocks(lines, headings, context.durationMs)
+        errors += metadata.errors
+        hints += metadata.hints
+        coverage = addCoverage(coverage, metadata.coverageMs)
         val timestamp = Regex("""\[(\d{1,2}):(\d{2})(?::(\d{2}))?\s*-\s*(\d{1,2}):(\d{2})(?::(\d{2}))?]""")
         lines.forEachIndexed { index, line ->
             if (isMalformedTimestampLine(line, timestamp)) {
@@ -436,19 +546,117 @@ class TutorialAuthoringService(
                 if (end <= start) {
                     errors += ValidationIssueDTO("TIMESTAMP_RANGE_INVALID", "timestamp end must be greater than start", index + 1, "ERROR")
                 }
-                durationMs?.let {
+                context.durationMs?.let {
                     if (start > it || end > it) errors += ValidationIssueDTO("TIMESTAMP_EXCEEDS_DURATION", "timestamp exceeds video duration", index + 1, "ERROR")
                 }
-                coverage = (coverage ?: 0L) + (end - start).coerceAtLeast(0)
+                coverage = addCoverage(coverage, (end - start).coerceAtLeast(0))
             }
         }
-        if (enforceReadyVideo && videoStatus != "READY") {
+        if (context.enforceReadyVideo && context.videoStatus != "READY") {
             errors += ValidationIssueDTO("VIDEO_NOT_READY", "primary video must be READY", severity = "ERROR")
-        } else if (!enforceReadyVideo && videoStatus != "READY") {
-            warnings += ValidationIssueDTO("VIDEO_NOT_READY", "video is not ready", severity = "WARNING")
+        } else if (!context.enforceReadyVideo && context.videoStatus != "READY") {
+            hints += ValidationIssueDTO("VIDEO_NOT_READY", "video is not ready", severity = "WARNING")
         }
-        return SourceValidationResultDTO(errors.isEmpty(), errors, warnings, stepCount, coverage)
+        if (!context.coverUploaded) hints += ValidationIssueDTO("COVER_NOT_UPLOADED", "cover is not uploaded", severity = "WARNING")
+        if (!context.hasReadyVttSubtitle) hints += ValidationIssueDTO("SUBTITLE_NOT_UPLOADED", "subtitle VTT is not uploaded", severity = "WARNING")
+        return SourceValidationResultDTO(errors.isEmpty(), errors, hints, hints, stepCount, coverage)
     }
+
+    private fun collectStepHeadings(lines: List<String>): List<StepHeading> =
+        lines.mapIndexedNotNull { index, line ->
+            val trimmed = line.trimStart()
+            if (trimmed.startsWith("##")) StepHeading(index = index, title = trimmed.removePrefix("##").trim().takeIf { it.isNotBlank() }) else null
+        }.mapIndexed { stepIndex, heading -> heading.copy(stepIndex = stepIndex) }
+
+    private fun parseMetadataBlocks(lines: List<String>, headings: List<StepHeading>, durationMs: Long?): ParsedMetadataValidation {
+        val errors = mutableListOf<ValidationIssueDTO>()
+        val hints = mutableListOf<ValidationIssueDTO>()
+        var coverage: Long? = null
+        var index = 0
+        while (index < lines.size) {
+            if (lines[index].trim() != "---") {
+                index++
+                continue
+            }
+            val end = ((index + 1) until lines.size).firstOrNull { lines[it].trim() == "---" }
+            if (end == null) {
+                index++
+                continue
+            }
+            val step = findNextStepAfter(headings, end)
+            var hasBrief = false
+            for (lineIndex in (index + 1) until end) {
+                val line = lines[lineIndex].trim()
+                if (line.startsWith(">-") && line.endsWith("<-")) {
+                    val brief = line.removePrefix(">-").removeSuffix("<-").trim()
+                    if (brief.isNotBlank()) hasBrief = true
+                    continue
+                }
+                if (!isMetadataTimestampCandidate(line)) continue
+                val parsed = parseFlexibleTimestamp(line)
+                if (parsed == null) {
+                    errors += ValidationIssueDTO("TIMESTAMP_FORMAT_INVALID", "timestamp format is invalid", lineIndex + 1, "ERROR", step?.stepIndex, step?.title)
+                    continue
+                }
+                val (start, finish) = parsed
+                if (finish <= start) {
+                    errors += ValidationIssueDTO("TIMESTAMP_RANGE_INVALID", "timestamp end must be greater than start", lineIndex + 1, "ERROR", step?.stepIndex, step?.title)
+                }
+                durationMs?.let {
+                    if (start > it || finish > it) {
+                        errors += ValidationIssueDTO("TIMESTAMP_EXCEEDS_DURATION", "timestamp exceeds video duration", lineIndex + 1, "ERROR", step?.stepIndex, step?.title)
+                    }
+                }
+                coverage = addCoverage(coverage, (finish - start).coerceAtLeast(0))
+            }
+            if (!hasBrief) {
+                hints += ValidationIssueDTO("STEP_BRIEF_EMPTY", "step brief is empty", end + 1, "WARNING", step?.stepIndex, step?.title)
+            }
+            index = end + 1
+        }
+        return ParsedMetadataValidation(errors, hints, coverage)
+    }
+
+    private fun findNextStepAfter(headings: List<StepHeading>, blockEndIndex: Int): StepHeading? =
+        headings.firstOrNull { it.index > blockEndIndex }
+
+    private fun isMetadataTimestampCandidate(line: String): Boolean {
+        if (line.isBlank() || line.startsWith(">-")) return false
+        return "-" in line && ":" in line && line.any { it.isDigit() }
+    }
+
+    private fun parseFlexibleTimestamp(line: String): Pair<Long, Long>? {
+        val match = METADATA_TIMESTAMP.matchEntire(line.trim()) ?: return null
+        val start = parseFlexibleTimestampPart(match.groupValues[1]) ?: return null
+        val end = parseFlexibleTimestampPart(match.groupValues[2]) ?: return null
+        return start to end
+    }
+
+    private fun parseFlexibleTimestampPart(value: String): Long? {
+        val parts = value.trim().split(":")
+        if (parts.size !in 2..3) return null
+        val secondsPart = parts.last()
+        val secondsPieces = secondsPart.split(".")
+        if (secondsPieces.size > 2) return null
+        val seconds = secondsPieces[0].toLongOrNull() ?: return null
+        val millis = secondsPieces.getOrNull(1)?.let {
+            if (it.length !in 1..3 || it.any { char -> !char.isDigit() }) return null
+            it.padEnd(3, '0').toLong()
+        } ?: 0L
+        if (seconds !in 0..59 || millis !in 0..999) return null
+        return if (parts.size == 2) {
+            val minutes = parts[0].toLongOrNull() ?: return null
+            (minutes * 60 + seconds) * 1000 + millis
+        } else {
+            val hours = parts[0].toLongOrNull() ?: return null
+            val minutes = parts[1].toLongOrNull() ?: return null
+            if (minutes !in 0..59) return null
+            (hours * 3600 + minutes * 60 + seconds) * 1000 + millis
+        }
+    }
+
+    private fun addCoverage(current: Long?, value: Long?): Long? =
+        value?.let { (current ?: 0L) + it } ?: current
 
     private fun isMalformedTimestampLine(line: String, timestamp: Regex): Boolean {
         val trimmed = line.trimStart()
@@ -521,10 +729,38 @@ class TutorialAuthoringService(
         return rest.substringBefore('/') to rest.substringAfter('/')
     }
 
-    private fun com.meow.gateway.transaction.TutorialDraftMutationSnapshot.toResponse() =
-        SubmitReviewResponse(tutorialId, status, reviewStatus)
+    private fun readSourceTextOrNotReady(sourceUrl: String): String =
+        try {
+            storageObjectClient.readText(sourceUrl, MAX_SOURCE_BYTES)
+        } catch (ex: BusinessException) {
+            throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, ex.message ?: "source object is not ready")
+        }
+
+    private fun AuthoringTutorialDetailResponse.toReviewStateResponse() =
+        SubmitReviewResponse(
+            id = id,
+            tutorialId = id,
+            status = status,
+            reviewStatus = reviewStatus,
+            rejectedReason = rejectedReason,
+            updatedAt = updatedAt,
+            publishedAt = publishedAt,
+        )
 
     private data class Actor(val userId: Long, val isAdmin: Boolean)
+    private data class ValidationContext(
+        val durationMs: Long?,
+        val videoStatus: String?,
+        val enforceReadyVideo: Boolean,
+        val coverUploaded: Boolean,
+        val hasReadyVttSubtitle: Boolean,
+    )
+    private data class StepHeading(val index: Int, val title: String?, val stepIndex: Int = 0)
+    private data class ParsedMetadataValidation(
+        val errors: List<ValidationIssueDTO>,
+        val hints: List<ValidationIssueDTO>,
+        val coverageMs: Long?,
+    )
 
     private companion object {
         const val MAX_TITLE_LENGTH = 255
@@ -535,5 +771,6 @@ class TutorialAuthoringService(
         const val MAX_SOURCE_BYTES = 1024 * 1024L
         val EDITABLE_REVIEW_STATUS = setOf("DRAFT", "REJECTED", "WITHDRAWN")
         val SORTS = setOf("UPDATED_DESC", "CREATED_DESC", "PUBLISHED_DESC")
+        val METADATA_TIMESTAMP = Regex("""\s*(\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?)\s*-\s*(\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?)\s*""")
     }
 }

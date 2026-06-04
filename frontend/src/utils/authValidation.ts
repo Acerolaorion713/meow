@@ -9,16 +9,16 @@ export interface AuthFormState {
 
 export function validateLogin(form: Pick<AuthFormState, 'account' | 'password'>): string | null {
     if (!form.account.trim()) {
-        return 'Please enter your username or email.'
+        return '请输入用户名或邮箱。'
     }
     if (!form.password.trim()) {
-        return 'Please enter your password.'
+        return '请输入密码。'
     }
     if (form.account.trim().length > 100) {
-        return 'Account must be at most 100 characters.'
+        return '账号长度不能超过 100 个字符。'
     }
     if (form.password.trim().length < 6 || form.password.trim().length > 20) {
-        return 'Password must be 6-20 characters.'
+        return '密码长度需为 6-20 个字符。'
     }
     return null
 }
@@ -32,37 +32,37 @@ export function validateRegister(
     const password = form.password.trim()
 
     if (!username) {
-        return 'Username is required.'
+        return '请输入用户名。'
     }
     if (username.length < 4 || username.length > 50) {
-        return 'Username must be 4-50 characters.'
+        return '用户名长度需为 4-50 个字符。'
     }
     if (!nickname) {
-        return 'Nickname is required.'
+        return '请输入昵称。'
     }
     if (nickname.length < 2 || nickname.length > 50) {
-        return 'Nickname must be 2-50 characters.'
+        return '昵称长度需为 2-50 个字符。'
     }
     if (username.toLowerCase() === nickname.toLowerCase()) {
-        return 'Username and nickname must be different.'
+        return '用户名和昵称不能相同。'
     }
     if (!email) {
-        return 'Email is required.'
+        return '请输入邮箱。'
     }
     if (!email.includes('@')) {
-        return 'Please enter a valid email address.'
+        return '请输入有效的邮箱地址。'
     }
     if (email.length > 100) {
-        return 'Email must be at most 100 characters.'
+        return '邮箱长度不能超过 100 个字符。'
     }
     if (!password) {
-        return 'Password is required.'
+        return '请输入密码。'
     }
     if (password.length < 6 || password.length > 20) {
-        return 'Password must be 6-20 characters.'
+        return '密码长度需为 6-20 个字符。'
     }
     if (form.password !== form.confirmPassword) {
-        return 'Passwords do not match.'
+        return '两次输入的密码不一致。'
     }
     return null
 }

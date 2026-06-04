@@ -129,6 +129,9 @@ sealed interface ApproveTutorialReviewResult {
     data object Forbidden : ApproveTutorialReviewResult
     data object PrimaryVideoNotFound : ApproveTutorialReviewResult
     data object InvalidVideoState : ApproveTutorialReviewResult
+    data object PlaybackNotReady : ApproveTutorialReviewResult
+    data object DurationNotReady : ApproveTutorialReviewResult
+    data object SourceNotReady : ApproveTutorialReviewResult
     data object InvalidReviewState : ApproveTutorialReviewResult
 }
 

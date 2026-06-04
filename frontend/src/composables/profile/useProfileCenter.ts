@@ -4,7 +4,7 @@ import {
     getProfileFollowingUsers,
     getProfileHeader,
     getProfileLikes,
-} from '@/api/profile/profileRepository'
+} from '@/api/profile'
 import type {
     ProfileDetailDialogType,
     ProfileFollowingCommunityViewModel,

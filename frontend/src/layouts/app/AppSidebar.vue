@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
+const authStore = useAuthStore()
 
 const mainLinks = [
     {
@@ -26,12 +28,40 @@ const mainLinks = [
         to: '/profile',
         match: 'profile',
     },
+    {
+        title: '创作中心',
+        icon: 'mdi-pencil-outline',
+        activeIcon: 'mdi-pencil',
+        to: '/creator',
+        match: 'creator',
+    },
+    {
+        title: '审核中心',
+        icon: 'mdi-clipboard-check-outline',
+        activeIcon: 'mdi-clipboard-check',
+        to: '/admin/reviews',
+        match: 'admin',
+    },
 ]
+
+const visibleLinks = computed(() =>
+    mainLinks.filter((item) => {
+        if (item.match === 'admin') {
+            return authStore.user?.role === 'ADMIN'
+        }
+        if (item.match === 'creator') {
+            return authStore.isAuthenticated
+        }
+        return true
+    }),
+)
 
 const activeKey = computed(() => {
     if (route.path === '/') return 'home'
     if (route.path.startsWith('/community')) return 'community'
     if (route.path === '/profile') return 'profile'
+    if (route.path.startsWith('/creator')) return 'creator'
+    if (route.path.startsWith('/admin')) return 'admin'
     return ''
 })
 </script>
@@ -40,7 +70,7 @@ const activeKey = computed(() => {
     <div class="app-sidebar">
         <v-list nav density="comfortable" class="bg-transparent sidebar-list">
             <v-list-item
-                v-for="item in mainLinks"
+                v-for="item in visibleLinks"
                 :key="item.title"
                 :title="item.title"
                 :prepend-icon="activeKey === item.match ? item.activeIcon : item.icon"

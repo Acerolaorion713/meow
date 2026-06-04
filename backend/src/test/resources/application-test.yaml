@@ -72,3 +72,6 @@ meow:
       jwks-connect-timeout-millis: 3000
       jwks-read-timeout-millis: 3000
       clock-skew-seconds: 5
+    bootstrap:
+      admin:
+        enabled: false

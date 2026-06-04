@@ -53,7 +53,7 @@ interface VideosMapper {
     @Update(
         """
         UPDATE videos
-        SET playback_url = #{playbackUrl}, poster_url = #{posterUrl}, status = 'READY', media_completed_at = #{now}, updated_at = #{now}
+        SET playback_url = #{playbackUrl}, poster_url = #{posterUrl}, duration_ms = COALESCE(duration_ms, 2000), status = 'READY', media_completed_at = #{now}, updated_at = #{now}
         WHERE id = #{videoId}
         """
     )

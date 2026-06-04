@@ -1,0 +1,49 @@
+import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { adminReviewRepository } from '@/api/admin'
+import type { AdminReviewDetailDTO, StepAuditDraft, StepIssueType } from '@/types/adminReview'
+
+export function useAdminReviewDetail() {
+    const route = useRoute()
+    const tutorialId = computed(() => String(route.params.tutorialId ?? '101'))
+    const detail = ref<AdminReviewDetailDTO | null>(null)
+    const drafts = ref<StepAuditDraft[]>([])
+    const loading = ref(false)
+    const error = ref<string | null>(null)
+
+    async function load(): Promise<void> {
+        loading.value = true
+        error.value = null
+        try {
+            detail.value = await adminReviewRepository.getDetail(tutorialId.value)
+            drafts.value = detail.value.structureCheck.parsedSteps.map((step) => ({ stepIndex: step.stepIndex, stepTitle: step.title, status: 'UNREVIEWED' }))
+        } catch (caught) {
+            error.value = caught instanceof Error ? caught.message : '审核详情加载失败'
+        } finally {
+            loading.value = false
+        }
+    }
+
+    function markStep(stepIndex: number, status: StepAuditDraft['status'], issueType?: StepIssueType, note?: string): void {
+        const draft = drafts.value.find((item) => item.stepIndex === stepIndex)
+        if (draft) Object.assign(draft, { status, issueType, note })
+    }
+
+    function buildRejectReason(): string {
+        const issueLines = drafts.value
+            .filter((item) => item.status === 'ISSUE')
+            .map((item) => `Step ${String(item.stepIndex)} ${item.stepTitle}: ${item.issueType ?? 'OTHER'} ${item.note ?? ''}`.trim())
+        const structureLines = detail.value?.structureCheck.issues.map((issue) => `${issue.level}: ${issue.message}`) ?? []
+        return [...structureLines, ...issueLines].join('\n').slice(0, 2000)
+    }
+
+    async function approve(): Promise<void> {
+        await adminReviewRepository.approve(tutorialId.value)
+    }
+
+    async function reject(reason: string): Promise<void> {
+        await adminReviewRepository.reject(tutorialId.value, reason.trim())
+    }
+
+    return { tutorialId, detail, drafts, loading, error, load, markStep, buildRejectReason, approve, reject }
+}

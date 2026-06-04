@@ -1,0 +1,174 @@
+﻿<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { creatorRepository } from '@/api/creator'
+import CreatorBasicInfoForm from '@/components/creator/CreatorBasicInfoForm.vue'
+import CreatorFlowFooter from '@/components/creator/CreatorFlowFooter.vue'
+import CreatorUploadPanel from '@/components/creator/CreatorUploadPanel.vue'
+import { useCreatorUpload } from '@/composables/creator'
+import type { CreatorUploadCardViewModel, CreatorUploadForm } from '@/types/creator'
+import '@/styles/creator.scss'
+
+const router = useRouter()
+const route = useRoute()
+const { tutorialId, primaryVideoId, progress, status, uploadError, transcode, loadDetail, uploadFile, startTranscode, cancel } = useCreatorUpload()
+const initialCommunityId = Number.parseInt(String(route.query.communityId ?? '3'), 10)
+const initialCommunityName = String(route.query.communityName ?? 'Frontend')
+
+const form = reactive<CreatorUploadForm>({
+    title: 'RAG 全栈技术从基础到精进',
+    summary: '从知识库到 AI 应用落地的完整教程草稿。',
+    communityId: Number.isFinite(initialCommunityId) ? initialCommunityId : 3,
+})
+const draftSaved = ref(false)
+const restoredVideoDraft = ref(false)
+const videoInputRef = ref<HTMLInputElement | null>(null)
+const assetInputRef = ref<HTMLInputElement | null>(null)
+const pendingAssetPurpose = ref<CreatorUploadCardViewModel['purpose'] | null>(null)
+const uploadedVideoFileName = ref<string | null>(null)
+
+const communityItems = computed(() => {
+    const fallback = [
+        { title: 'Frontend', value: 3 },
+        { title: 'AI 应用实验室', value: 4 },
+    ]
+    if (!Number.isFinite(initialCommunityId) || fallback.some((item) => item.value === initialCommunityId)) {
+        return fallback
+    }
+    return [{ title: initialCommunityName, value: initialCommunityId }, ...fallback]
+})
+
+const uploadCards: CreatorUploadCardViewModel[] = [
+    { title: 'Markdown 教程', purpose: 'SOURCE_MARKDOWN', required: false, icon: 'mdi-file-document-outline', hint: '上传 .md' },
+    { title: '封面图', purpose: 'COVER', required: false, icon: 'mdi-image-outline', hint: '已上传' },
+    { title: 'VTT 字幕', purpose: 'SUBTITLE', required: false, icon: 'mdi-subtitles-outline', hint: '上传 .vtt' },
+]
+
+const hasRequiredInfo = computed(() => Boolean(form.title.trim() && form.summary.trim() && form.communityId))
+const draftKey = computed(() => `meow:creator:upload-draft:${tutorialId.value}`)
+const effectiveStatus = computed(() => (restoredVideoDraft.value && status.value === 'IDLE' ? 'COMPLETED' : status.value))
+const hasReadyVideo = computed(() => effectiveStatus.value === 'COMPLETED' || transcode.value?.status === 'READY')
+const canGoNext = computed(() => hasRequiredInfo.value && hasReadyVideo.value)
+
+onMounted(() => {
+    void loadDetail()
+    const raw = window.localStorage.getItem(draftKey.value)
+    if (!raw) return
+
+    try {
+        const draft = JSON.parse(raw) as Partial<CreatorUploadForm> & { videoReady?: boolean }
+        Object.assign(form, {
+            title: typeof draft.title === 'string' ? draft.title : form.title,
+            summary: typeof draft.summary === 'string' ? draft.summary : form.summary,
+            communityId: typeof draft.communityId === 'number' ? draft.communityId : form.communityId,
+        })
+        restoredVideoDraft.value = draft.videoReady === true
+    } catch {
+        window.localStorage.removeItem(draftKey.value)
+    }
+})
+
+function uploadVideo(): void {
+    restoredVideoDraft.value = false
+    videoInputRef.value?.click()
+}
+
+function uploadAsset(purpose: CreatorUploadCardViewModel['purpose']): void {
+    pendingAssetPurpose.value = purpose
+    assetInputRef.value?.click()
+}
+
+async function handleVideoSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    restoredVideoDraft.value = false
+    await uploadFile('PRIMARY_VIDEO', file)
+    uploadedVideoFileName.value = file.name
+    await startTranscode(primaryVideoId.value)
+}
+
+async function handleAssetSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement
+    const file = input.files?.[0]
+    const purpose = pendingAssetPurpose.value
+    input.value = ''
+    pendingAssetPurpose.value = null
+    if (!file || !purpose) return
+    await uploadFile(purpose, file)
+}
+
+async function saveDraft(): Promise<void> {
+    await creatorRepository.updateTutorial(tutorialId.value, {
+        title: form.title,
+        summary: form.summary,
+        communityId: form.communityId,
+    })
+    window.localStorage.setItem(
+        draftKey.value,
+        JSON.stringify({
+            title: form.title,
+            summary: form.summary,
+            communityId: form.communityId,
+            videoReady: hasReadyVideo.value,
+        }),
+    )
+    draftSaved.value = true
+    window.setTimeout(() => {
+        draftSaved.value = false
+    }, 1600)
+}
+
+function cancelVideo(): void {
+    restoredVideoDraft.value = false
+    cancel()
+    const raw = window.localStorage.getItem(draftKey.value)
+    if (!raw) return
+
+    try {
+        const draft = JSON.parse(raw) as Record<string, unknown>
+        draft.videoReady = false
+        window.localStorage.setItem(draftKey.value, JSON.stringify(draft))
+    } catch {
+        window.localStorage.removeItem(draftKey.value)
+    }
+}
+</script>
+
+<template>
+    <v-container class="creator-page creator-page--flow" fluid>
+        <v-row class="creator-step-grid">
+            <v-col cols="12" md="6">
+                <CreatorBasicInfoForm :form="form" :community-items="communityItems" @update:form="Object.assign(form, $event)" />
+            </v-col>
+
+            <v-col cols="12" md="6">
+                <input ref="videoInputRef" class="d-none" type="file" accept="video/mp4,video/quicktime,video/webm" @change="handleVideoSelected" />
+                <input ref="assetInputRef" class="d-none" type="file" accept=".md,.vtt,image/png,image/jpeg" @change="handleAssetSelected" />
+                <CreatorUploadPanel
+                    :progress="progress"
+                    :status="effectiveStatus"
+                    :upload-error="uploadError"
+                    :video-file-name="uploadedVideoFileName"
+                    :transcode="transcode"
+                    :upload-cards="uploadCards"
+                    @upload-video="uploadVideo"
+                    @upload-asset="uploadAsset"
+                    @cancel="cancelVideo"
+                />
+            </v-col>
+        </v-row>
+
+        <v-alert v-if="draftSaved" class="creator-draft-toast" type="success" variant="tonal" density="compact">
+            草稿已保存，返回后会保留当前基础信息和视频状态。
+        </v-alert>
+
+        <CreatorFlowFooter
+            :can-go-next="canGoNext"
+            @back="router.push('/creator')"
+            @save="saveDraft"
+            @next="router.push(`/creator/${tutorialId}/edit`)"
+        />
+    </v-container>
+</template>

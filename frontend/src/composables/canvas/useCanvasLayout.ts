@@ -1,5 +1,5 @@
 import { computed, ref, type Ref } from 'vue'
-import { cloneLayout, initialLayout, loadStoredLayout } from '@/composables/canvas/useCanvasPersistence'
+import { cloneLayout, initialLayout, loadStoredLayout } from '@/composables/canvas'
 import type {
     CanvasDropEdge,
     CanvasLayoutNode,

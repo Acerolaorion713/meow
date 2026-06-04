@@ -115,6 +115,8 @@ class TutorialAuthoringController(
         ApiResponse.success(service.rejectReview(tutorialId, request))
 
     @DeleteMapping("/tutorials/{tutorialId}")
-    fun deleteDraft(@PathVariable tutorialId: Long): ApiResponse<SubmitReviewResponse> =
-        ApiResponse.success(service.deleteDraft(tutorialId))
+    fun deleteDraft(@PathVariable tutorialId: Long): ApiResponse<Void> {
+        service.deleteDraft(tutorialId)
+        return ApiResponse(0, "success", null)
+    }
 }

@@ -1,0 +1,35 @@
+<script setup lang="ts">
+import type { UserSearchDTO } from '@/types/search'
+import { PLACEHOLDER_AVATAR } from '@/config/assets'
+
+defineProps<{
+    user: UserSearchDTO
+    loading?: boolean
+}>()
+
+const emit = defineEmits<{
+    toggleSubscribe: [user: UserSearchDTO]
+}>()
+</script>
+
+<template>
+    <v-card class="result-card" variant="flat">
+        <v-avatar size="58"><v-img :src="user.avatarUrl ?? PLACEHOLDER_AVATAR" /></v-avatar>
+        <div class="result-card__body">
+            <h3>{{ user.nickname }}</h3>
+            <p class="meow-muted">@{{ user.username }} · {{ user.level }} · {{ user.tutorialCount }} 个教程 · {{ user.followerCount }} 粉丝</p>
+        </div>
+        <v-btn
+            class="result-action result-action--subscribe"
+            :class="{ 'result-action--active': user.followed }"
+            variant="outlined"
+            size="small"
+            :loading="loading"
+            :disabled="loading"
+            @click.stop="emit('toggleSubscribe', user)"
+        >
+            <v-icon :icon="user.followed ? 'mdi-check' : 'mdi-plus'" size="18" />
+            {{ user.followed ? '已订阅' : '订阅' }}
+        </v-btn>
+    </v-card>
+</template>

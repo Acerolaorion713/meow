@@ -4,6 +4,7 @@ import com.meow.auth.fixture.AuthTestDataFactory
 import com.meow.common.util.TestSql
 import com.meow.community.fixture.CommunityTestDataFactory
 import com.meow.content.entity.Tutorials
+import com.meow.content.entity.Videos
 import com.meow.credential.dto.IssueResourceCredentialRequest
 import com.meow.credential.dto.SignedCredentialResponse
 import com.meow.credential.service.CredentialService
@@ -108,8 +109,11 @@ class MediaUploadToWorkspaceE2ETest {
         val unique = System.nanoTime().toString()
         val user = authTestDataFactory.createUserWithPassword("media_e2e_$unique", "Media E2E", "media_e2e_$unique@test.com", "123456")
         val community = communityTestDataFactory.createCommunity("Media E2E $unique", "media-e2e-$unique", user.id!!)
-        val tutorial = Tutorials(communityId = community.id!!, authorUserId = user.id!!, title = "Media E2E Tutorial")
+        val tutorial = Tutorials(communityId = community.id!!, authorUserId = user.id!!, title = "Media E2E Tutorial", summary = "Media E2E summary")
         tutorialsMapper.insert(tutorial)
+        val video = Videos(tutorialId = tutorial.id!!, role = "PRIMARY", sortOrder = 0, playbackType = "HLS", status = "CREATED")
+        videosMapper.insert(video)
+        tutorialsMapper.updatePrimaryVideo(tutorial.id!!, video.id!!)
         return SeedIds(user.id!!, tutorial.id!!)
     }
 

@@ -46,6 +46,7 @@ const emit = defineEmits<{
                             color="error"
                             variant="tonal"
                             size="small"
+                            class="favorite-unsave-icon"
                             title="取消收藏"
                             @click.stop="emit('unsave', save.tutorialId)"
                         />
@@ -62,10 +63,24 @@ const emit = defineEmits<{
                         <span>收藏于 {{ save.savedAtText }}</span>
                     </div>
                     <div class="favorite-actions">
-                        <v-btn color="on-surface" variant="flat" @click.stop="emit('openTutorial', save.tutorialId)">
+                        <v-btn
+                            color="primary"
+                            variant="tonal"
+                            append-icon="mdi-chevron-right"
+                            class="favorite-learn-button"
+                            @click.stop="emit('openTutorial', save.tutorialId)"
+                        >
                             继续学习
                         </v-btn>
-                        <v-btn color="error" variant="text" @click.stop="emit('unsave', save.tutorialId)">取消收藏</v-btn>
+                        <v-btn
+                            color="error"
+                            variant="outlined"
+                            prepend-icon="mdi-heart-broken-outline"
+                            class="favorite-unsave-button"
+                            @click.stop="emit('unsave', save.tutorialId)"
+                        >
+                            取消收藏
+                        </v-btn>
                     </div>
                 </div>
             </v-card>

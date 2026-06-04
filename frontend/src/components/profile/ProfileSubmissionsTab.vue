@@ -33,16 +33,25 @@ function goPreview(id: number): void {
 
 <template>
     <div class="submission-stack">
-        <v-card class="submission-action-card pa-5" variant="flat">
-            <div>
-                <h3>创作中心</h3>
-                <p>管理你创建的教程、审核状态和主视频处理状态。</p>
-            </div>
-            <div class="submission-top-actions">
-                <v-btn variant="tonal" color="on-surface" @click="goCreator">进入创作中心</v-btn>
-                <v-btn color="primary" prepend-icon="mdi-plus" @click="goCreate">创建新教程</v-btn>
-            </div>
-        </v-card>
+        <div class="submission-top-actions">
+            <v-btn
+                variant="outlined"
+                color="on-surface"
+                prepend-icon="mdi-login-variant"
+                class="submission-toolbar-button"
+                @click="goCreator"
+            >
+                进入创作中心
+            </v-btn>
+            <v-btn
+                color="primary"
+                prepend-icon="mdi-plus"
+                class="submission-toolbar-button submission-toolbar-button--primary"
+                @click="goCreate"
+            >
+                创建新教程
+            </v-btn>
+        </div>
 
         <v-alert v-if="error" type="error" variant="tonal">
             <div class="d-flex align-center justify-space-between ga-4">
@@ -69,7 +78,7 @@ function goPreview(id: number): void {
                 <div class="submission-body">
                     <div class="submission-title-row">
                         <h3>{{ submission.title }}</h3>
-                        <v-chip size="small" :color="submission.statusColor" variant="tonal">
+                        <v-chip size="small" :color="submission.statusColor" variant="tonal" class="submission-status-chip">
                             {{ submission.statusText }}
                         </v-chip>
                     </div>
@@ -95,8 +104,16 @@ function goPreview(id: number): void {
                     </div>
                 </div>
                 <div class="submission-actions">
-                    <v-btn color="on-surface" variant="flat" @click="goEdit(submission.id)">继续编辑</v-btn>
-                    <v-btn variant="tonal" color="primary" @click="goPreview(submission.id)">查看预览</v-btn>
+                    <v-btn color="on-surface" variant="text" class="submission-edit-button" @click="goEdit(submission.id)">继续编辑</v-btn>
+                    <v-btn
+                        variant="tonal"
+                        color="primary"
+                        prepend-icon="mdi-eye-outline"
+                        class="submission-preview-button"
+                        @click="goPreview(submission.id)"
+                    >
+                        查看预览
+                    </v-btn>
                 </div>
             </v-card>
         </template>

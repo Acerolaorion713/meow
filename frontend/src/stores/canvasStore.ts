@@ -1,4 +1,4 @@
-import { defineStore } from 'pinia'
+﻿import { defineStore } from 'pinia'
 import {
     createCanvasComment,
     getCanvasComments,
@@ -6,10 +6,10 @@ import {
     getCanvasWorkspace,
     reportCanvasProgress,
     saveCanvasMyNote,
-    toggleCanvasFavorite,
     toggleCanvasLike,
+    toggleCanvasSave,
     toggleCanvasSubscribe,
-} from '@/api/canvas/canvasRepository'
+} from '@/api/canvas'
 import type { CanvasCommentPage, CanvasNote, CanvasWorkspaceData } from '@/types/canvas'
 
 export const useCanvasStore = defineStore('canvas', {
@@ -134,24 +134,38 @@ export const useCanvasStore = defineStore('canvas', {
             this.workspace.viewerState.liked = result.liked
             this.workspace.tutorial.stats.likeCount = result.likeCount
         },
-        async toggleFavorite() {
+        async toggleSave() {
             if (!this.workspace?.viewerState) return
-            const nextFavorited = !this.workspace.viewerState.favorited
-            const result = await toggleCanvasFavorite(this.tutorialId, nextFavorited)
-            this.workspace.viewerState.favorited = result.favorited
-            this.workspace.viewerState.saved = result.favorited
-            this.workspace.tutorial.stats.favoriteCount = result.favoriteCount
-            this.workspace.tutorial.stats.saveCount = result.favoriteCount
+            const nextSaved = !this.workspace.viewerState.saved
+            const result = await toggleCanvasSave(this.tutorialId, nextSaved)
+            this.workspace.viewerState.saved = result.saved
+            this.workspace.tutorial.stats.saveCount = result.saveCount
         },
         async toggleSubscribe() {
             if (!this.workspace) return
             const current = this.workspace.author.subscribed ?? this.workspace.viewerState?.subscribed ?? false
-            const result = await toggleCanvasSubscribe(this.workspace.author.id, !current)
-            this.workspace.author.subscribed = result.subscribed
-            this.workspace.author.followed = result.subscribed
-            this.workspace.author.subscriberCount = result.subscriberCount
-            this.workspace.author.followerCount = result.subscriberCount
-            if (this.workspace.viewerState) this.workspace.viewerState.subscribed = result.subscribed
+            const next = !current
+            const previousCount = this.workspace.author.subscriberCount ?? this.workspace.author.followerCount ?? 0
+            this.workspace.author.subscribed = next
+            this.workspace.author.followed = next
+            this.workspace.author.subscriberCount = Math.max(0, previousCount + (next ? 1 : -1))
+            this.workspace.author.followerCount = this.workspace.author.subscriberCount
+            if (this.workspace.viewerState) this.workspace.viewerState.subscribed = next
+            try {
+                const result = await toggleCanvasSubscribe(this.workspace.author.id, next)
+                this.workspace.author.subscribed = result.subscribed
+                this.workspace.author.followed = result.subscribed
+                this.workspace.author.subscriberCount = result.subscriberCount
+                this.workspace.author.followerCount = result.subscriberCount
+                if (this.workspace.viewerState) this.workspace.viewerState.subscribed = result.subscribed
+            } catch (error) {
+                this.workspace.author.subscribed = current
+                this.workspace.author.followed = current
+                this.workspace.author.subscriberCount = previousCount
+                this.workspace.author.followerCount = previousCount
+                if (this.workspace.viewerState) this.workspace.viewerState.subscribed = current
+                throw error
+            }
         },
     },
 })

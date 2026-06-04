@@ -1,0 +1,44 @@
+import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { creatorRepository } from '@/api/creator'
+import type { AuthoringTutorialDetailDTO, SourceValidationDTO } from '@/types/creator'
+
+export function useCreatorEditor() {
+    const route = useRoute()
+    const tutorialId = computed(() => String(route.params.tutorialId ?? '101'))
+    const detail = ref<AuthoringTutorialDetailDTO | null>(null)
+    const source = ref('')
+    const validation = ref<SourceValidationDTO | null>(null)
+    const loading = ref(false)
+    const saving = ref(false)
+    const error = ref<string | null>(null)
+
+    async function load(): Promise<void> {
+        loading.value = true
+        error.value = null
+        try {
+            const [detailData, sourceData] = await Promise.all([creatorRepository.getTutorial(tutorialId.value), creatorRepository.getSource(tutorialId.value)])
+            detail.value = detailData
+            source.value = sourceData
+        } catch (caught) {
+            error.value = caught instanceof Error ? caught.message : '编辑数据加载失败'
+        } finally {
+            loading.value = false
+        }
+    }
+
+    async function save(): Promise<void> {
+        saving.value = true
+        try {
+            await creatorRepository.saveSource(tutorialId.value, source.value)
+        } finally {
+            saving.value = false
+        }
+    }
+
+    async function validate(): Promise<void> {
+        validation.value = await creatorRepository.validateSource(tutorialId.value, source.value)
+    }
+
+    return { tutorialId, detail, source, validation, loading, saving, error, load, save, validate }
+}

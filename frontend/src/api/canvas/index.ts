@@ -1,0 +1,8 @@
+export * from './canvasAdapter'
+export * from './canvasRepository'
+export * from './commentsApi'
+export * from './interactionApi'
+export * from './progressApi'
+export * from './workspaceAdapter'
+export * from './workspaceApi'
+export { canvasRepository } from './canvasRepositoryApi'

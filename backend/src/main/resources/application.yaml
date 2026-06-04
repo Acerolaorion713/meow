@@ -106,3 +106,10 @@ meow:
       jwks-connect-timeout-millis: ${MEOW_OSS_INTERNAL_TOKEN_JWKS_CONNECT_TIMEOUT_MILLIS:3000}
       jwks-read-timeout-millis: ${MEOW_OSS_INTERNAL_TOKEN_JWKS_READ_TIMEOUT_MILLIS:3000}
       clock-skew-seconds: ${MEOW_OSS_INTERNAL_TOKEN_CLOCK_SKEW_SECONDS:5}
+  bootstrap:
+    admin:
+      enabled: ${MEOW_BOOTSTRAP_ADMIN_ENABLED:true}
+      username: ${MEOW_BOOTSTRAP_ADMIN_USERNAME:Admin01}
+      email: ${MEOW_BOOTSTRAP_ADMIN_EMAIL:Admin01@admin.com}
+      nickname: ${MEOW_BOOTSTRAP_ADMIN_NICKNAME:admin01}
+      password: ${MEOW_BOOTSTRAP_ADMIN_PASSWORD:AdminPassword123}

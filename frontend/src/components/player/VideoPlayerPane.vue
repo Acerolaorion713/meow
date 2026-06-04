@@ -1,7 +1,7 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import PlyrPlayer, { type PlayerStepMarker } from '@/components/player/PlyrPlayer.vue'
-import { useLocalPlaybackProgress } from '@/composables/canvas/useLocalPlaybackProgress'
+import { useLocalPlaybackProgress } from '@/composables/canvas'
 import { useCanvasStore } from '@/stores/canvasStore'
 import { usePlayerStore } from '@/stores/player'
 import { useTutorialPlayerStore } from '@/stores/tutorialPlayer'

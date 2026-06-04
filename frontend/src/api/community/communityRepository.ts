@@ -3,7 +3,7 @@ import {
     adaptCommunityPage,
     adaptCommunitySidebar,
     adaptCommunityTutorialPage,
-} from '@/api/community/communityAdapter'
+} from '@/api/community'
 import {
     createCommunityApi,
     followCommunityApi,
@@ -12,7 +12,7 @@ import {
     getCommunityPageApi,
     getCommunityTutorialsApi,
     unfollowCommunityApi,
-} from '@/api/communityApi'
+} from '@/api/community'
 import type { PageResponse } from '@/types/api'
 import type {
     CommunityCardViewModel,
@@ -30,7 +30,7 @@ import type { HomeTutorialViewModel } from '@/types/home'
  * - It is not a category system and not a post/forum system.
  * - Supported views: ALL / HOT / LATEST / FOLLOWED.
  * - Unsupported: categories, tags, rules, online members, posts.
- * - Community module is real API only; no mock/hybrid fallback.
+ * - Community module uses the real API boundary.
  */
 export async function getCommunityOverview(): Promise<CommunityOverviewViewModel> {
     const overview = await getCommunityOverviewApi()

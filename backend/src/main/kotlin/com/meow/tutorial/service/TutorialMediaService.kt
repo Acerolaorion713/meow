@@ -8,6 +8,8 @@ import com.meow.gateway.query.CountTutorialEngagementQuery
 import com.meow.gateway.query.CountUserFollowersQuery
 import com.meow.gateway.query.FindResourceByUrlQuery
 import com.meow.gateway.query.FindResourcesByUrlsQuery
+import com.meow.gateway.query.FindAuthoringTutorialDetailQuery
+import com.meow.gateway.query.FindAuthoringTutorialDetailResult
 import com.meow.gateway.query.FindMediaWorkspaceQuery
 import com.meow.gateway.query.FindPlayableHomeTutorialsByIdsQuery
 import com.meow.gateway.query.FindTutorialAccessQuery
@@ -28,6 +30,7 @@ import com.meow.gateway.query.countTutorialEngagement
 import com.meow.gateway.query.countUserFollowers
 import com.meow.gateway.query.findResourceByUrl
 import com.meow.gateway.query.findResourcesByUrls
+import com.meow.gateway.query.findAuthoringTutorialDetail
 import com.meow.gateway.query.findPlayableHomeTutorialsByIds
 import com.meow.gateway.query.findTutorialAccess
 import com.meow.gateway.query.findTutorialProgress
@@ -92,6 +95,7 @@ class TutorialMediaService(
         if (loginUser.authorities.none { it.authority == "ROLE_ADMIN" }) {
             throw BusinessException(ApiErrorCodes.FORBIDDEN, "admin role is required")
         }
+        validateApproveReadiness(tutorialId, loginUser.userId)
         val approved = when (val result = dataGateway.transaction.approveTutorialReview(
             ApproveTutorialReviewCommand(tutorialId, loginUser.userId, true)
         )) {
@@ -100,15 +104,46 @@ class TutorialMediaService(
             ApproveTutorialReviewResult.Forbidden -> throw BusinessException(ApiErrorCodes.FORBIDDEN, "admin role is required")
             ApproveTutorialReviewResult.PrimaryVideoNotFound -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video not found")
             ApproveTutorialReviewResult.InvalidVideoState -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video must be READY")
+            ApproveTutorialReviewResult.PlaybackNotReady -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video playbackUrl is not ready")
+            ApproveTutorialReviewResult.DurationNotReady -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video duration is not ready")
+            ApproveTutorialReviewResult.SourceNotReady -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "source not ready")
             ApproveTutorialReviewResult.InvalidReviewState -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "tutorial review status must be PENDING_REVIEW")
         }
+        val detail = when (val result = dataGateway.query.findAuthoringTutorialDetail(FindAuthoringTutorialDetailQuery(tutorialId, loginUser.userId, true))) {
+            is FindAuthoringTutorialDetailResult.Found -> result.detail
+            FindAuthoringTutorialDetailResult.NotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
+            FindAuthoringTutorialDetailResult.Forbidden -> throw BusinessException(ApiErrorCodes.FORBIDDEN, "admin role is required")
+        }
         return ReviewApproveResponse(
+            id = tutorialId,
             tutorialId = tutorialId,
+            status = detail.status,
+            reviewStatus = detail.reviewStatus,
+            publishedAt = detail.publishedAt?.toString(),
             videoId = approved.videoId,
             pipelineId = "",
             videoStatus = approved.videoStatus,
             pipelineStatus = "",
         )
+    }
+
+    private fun validateApproveReadiness(tutorialId: Long, actorUserId: Long) {
+        val detail = when (val result = dataGateway.query.findAuthoringTutorialDetail(FindAuthoringTutorialDetailQuery(tutorialId, actorUserId, true))) {
+            is FindAuthoringTutorialDetailResult.Found -> result.detail
+            FindAuthoringTutorialDetailResult.NotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
+            FindAuthoringTutorialDetailResult.Forbidden -> throw BusinessException(ApiErrorCodes.FORBIDDEN, "admin role is required")
+        }
+        if (detail.reviewStatus != "PENDING_REVIEW") {
+            throw BusinessException(ApiErrorCodes.STATUS_INVALID, "tutorial review status must be PENDING_REVIEW")
+        }
+        val video = detail.primaryVideo ?: throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video not found")
+        if (video.status == "PROCESSING") throw BusinessException(ApiErrorCodes.RESOURCE_PROCESSING, "resource processing")
+        if (video.status != "READY") throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video must be READY")
+        if (video.playbackUrl.isNullOrBlank()) throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video playbackUrl is not ready")
+        if (video.durationMs == null) throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video duration is not ready")
+        if (detail.sourceUrl.isNullOrBlank() || detail.source?.status != "READY") {
+            throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "source not ready")
+        }
     }
 
     fun getWorkspace(tutorialId: Long): TutorialWorkspaceResponse {

@@ -1,7 +1,11 @@
 package com.meow.tutorial.dto
 
 data class ReviewApproveResponse(
+    val id: Long,
     val tutorialId: Long,
+    val status: String,
+    val reviewStatus: String,
+    val publishedAt: String?,
     val videoId: Long,
     val pipelineId: String,
     val videoStatus: String,

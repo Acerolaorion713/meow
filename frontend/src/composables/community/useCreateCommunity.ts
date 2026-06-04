@@ -1,7 +1,7 @@
-import { computed, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { createCommunity } from '@/api/community/communityRepository'
-import { mapCreateCommunityFieldErrors } from '@/api/community/communityErrors'
+﻿import { computed, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { createCommunity } from '@/api/community'
+import { mapCreateCommunityFieldErrors } from '@/api/community'
 import { useAuthStore } from '@/stores/auth'
 import type { CreateCommunityRequest } from '@/types/community'
 
@@ -9,6 +9,7 @@ const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 export function useCreateCommunity() {
     const router = useRouter()
+    const route = useRoute()
     const authStore = useAuthStore()
     const createDialogOpen = ref(false)
     const isCreating = ref(false)
@@ -133,8 +134,9 @@ export function useCreateCommunity() {
 
     function goLogin(): void {
         void router.push({
-            path: '/auth',
-            query: { redirect: '/community' },
+            path: route.path,
+            query: { ...route.query, auth: '1', redirect: '/community' },
+            hash: route.hash,
         })
     }
 

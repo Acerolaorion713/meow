@@ -1,0 +1,135 @@
+﻿<script setup lang="ts">
+import { ref } from 'vue'
+import SearchCommunityCard from '@/components/search/SearchCommunityCard.vue'
+import SearchToolbar from '@/components/search/SearchToolbar.vue'
+import SearchTutorialCard from '@/components/search/SearchTutorialCard.vue'
+import SearchUserCard from '@/components/search/SearchUserCard.vue'
+import { followCommunityApi, unfollowCommunityApi } from '@/api/community'
+import { followPublicUser, unfollowPublicUser } from '@/api/profile'
+import { useSearchResults } from '@/composables/search'
+import { useAuthStore } from '@/stores/auth'
+import { useRoute, useRouter } from 'vue-router'
+import type { CommunitySearchDTO, UserSearchDTO } from '@/types/search'
+import '@/styles/search.scss'
+
+const { query, page, view, loading, error, updateQuery, load } = useSearchResults()
+const authStore = useAuthStore()
+const route = useRoute()
+const router = useRouter()
+const togglingUsers = ref<Set<string>>(new Set())
+const togglingCommunities = ref<Set<string>>(new Set())
+
+const tabs = [
+    { value: 'ALL', label: '全部', icon: 'mdi-view-grid-outline' },
+    { value: 'TUTORIAL', label: '教程', icon: 'mdi-book-open-variant' },
+    { value: 'USER', label: '作者', icon: 'mdi-account-outline' },
+    { value: 'COMMUNITY', label: '社区', icon: 'mdi-account-group-outline' },
+] as const
+
+const sorts = [
+    { value: 'RELEVANCE', label: '相关度优先' },
+    { value: 'LATEST', label: '最新发布' },
+    { value: 'HOT', label: '最热推荐' },
+] as const
+
+function requireLogin(): boolean {
+    if (authStore.isAuthenticated) return true
+    void router.push({
+        path: route.path,
+        query: { ...route.query, auth: '1', redirect: route.fullPath },
+        hash: route.hash,
+    })
+    return false
+}
+
+function setUserToggling(id: string | number, active: boolean): void {
+    const next = new Set(togglingUsers.value)
+    if (active) next.add(String(id))
+    else next.delete(String(id))
+    togglingUsers.value = next
+}
+
+function setCommunityToggling(id: string | number, active: boolean): void {
+    const next = new Set(togglingCommunities.value)
+    if (active) next.add(String(id))
+    else next.delete(String(id))
+    togglingCommunities.value = next
+}
+
+async function toggleUserSubscribe(user: UserSearchDTO): Promise<void> {
+    if (!requireLogin()) return
+    setUserToggling(user.id, true)
+    try {
+        const result = user.followed ? await unfollowPublicUser(user.id) : await followPublicUser(user.id)
+        user.followed = result.followed
+        user.followerCount = result.followerCount
+    } finally {
+        setUserToggling(user.id, false)
+    }
+}
+
+async function toggleCommunityFollow(community: CommunitySearchDTO): Promise<void> {
+    if (!requireLogin()) return
+    const key = community.slug || String(community.id)
+    setCommunityToggling(key, true)
+    try {
+        const result = community.followed
+            ? await unfollowCommunityApi(community.slug || community.id)
+            : await followCommunityApi(community.slug || community.id)
+        community.followed = result.followed
+        community.followerCount = result.followerCount
+    } finally {
+        setCommunityToggling(key, false)
+    }
+}
+</script>
+
+<template>
+    <v-container class="search-page" fluid>
+        <h1 class="search-title">搜索 "{{ query.q || '全部内容' }}" 的结果</h1>
+
+        <SearchToolbar :query="query" :tabs="tabs" :sorts="sorts" @update-query="updateQuery" />
+
+        <v-alert v-if="error" type="error" variant="tonal" class="mb-4" :text="error">
+            <template #append><v-btn variant="text" @click="load">重试</v-btn></template>
+        </v-alert>
+        <v-skeleton-loader v-if="loading" type="article, article, article" />
+
+        <section v-else class="search-results">
+            <v-empty-state v-if="page.total === 0" icon="mdi-magnify-close" title="没有找到结果" text="换一个关键词或切换类型试试。" />
+
+            <SearchTutorialCard
+                v-for="tutorial in view.tutorials"
+                :key="`tutorial-${tutorial.id}`"
+                :tutorial="tutorial"
+                @click="$router.push(`/canvas/${tutorial.id}`)"
+            />
+
+            <SearchUserCard
+                v-for="user in view.users"
+                :key="`user-${user.id}`"
+                :user="user"
+                :loading="togglingUsers.has(String(user.id))"
+                @click="$router.push(`/users/${user.id}`)"
+                @toggle-subscribe="toggleUserSubscribe"
+            />
+
+            <SearchCommunityCard
+                v-for="community in view.communities"
+                :key="`community-${community.id}`"
+                :community="community"
+                :loading="togglingCommunities.has(community.slug || String(community.id))"
+                @click="$router.push(`/community/${community.slug}`)"
+                @toggle-follow="toggleCommunityFollow"
+            />
+        </section>
+
+        <v-pagination
+            v-if="page.total > query.size"
+            :model-value="query.page"
+            :length="Math.ceil(page.total / query.size)"
+            class="mt-4"
+            @update:model-value="updateQuery({ page: $event })"
+        />
+    </v-container>
+</template>

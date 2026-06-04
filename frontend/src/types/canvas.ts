@@ -104,7 +104,7 @@ export interface CanvasTutorialSummary {
 }
 
 export interface CanvasTutorialStats extends CanvasTutorialStatsDTO {
-    favoriteCount: number
+    saveCount: number
     shareCount: number
 }
 
@@ -141,7 +141,7 @@ export interface CanvasSubtitleTrack {
 }
 
 export interface CanvasViewerState extends CanvasViewerStateDTO {
-    favorited: boolean
+    saved: boolean
     subscribed: boolean
 }
 

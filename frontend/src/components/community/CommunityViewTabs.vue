@@ -1,50 +1,67 @@
 <script setup lang="ts">
 import type { CommunityListView } from '@/types/community'
+import SearchHistoryCombobox from '@/components/common/SearchHistoryCombobox.vue'
+import { useSearchHistory } from '@/composables/common'
 
-defineProps<{
+const props = defineProps<{
     modelValue: CommunityListView
+    search: string
     tabs: { id: CommunityListView; title: string }[]
 }>()
 
 const emit = defineEmits<{
     'update:modelValue': [value: CommunityListView]
-    create: []
+    'update:search': [value: string]
 }>()
 
-function updateView(value: unknown): void {
-    emit('update:modelValue', value as CommunityListView)
+function updateView(value: CommunityListView): void {
+    emit('update:modelValue', value)
+}
+
+const {
+    history: communitySearchHistory,
+    addHistory: addCommunitySearchHistory,
+    removeHistory: removeCommunitySearchHistory,
+    clearHistory: clearCommunitySearchHistory,
+} = useSearchHistory('meow-search-history:community-directory')
+
+function saveSearchHistory(): void {
+    addCommunitySearchHistory(props.search)
 }
 </script>
 
 <template>
     <div class="community-directory-toolbar">
-        <v-chip-group
-            :model-value="modelValue"
-            class="community-view-tabs"
-            mandatory
-            @update:model-value="updateView"
-        >
-            <v-chip
+        <div class="community-view-tabs">
+            <v-btn
                 v-for="tab in tabs"
                 :key="tab.id"
-                :value="tab.id"
-                :variant="modelValue === tab.id ? 'flat' : 'outlined'"
-                :color="modelValue === tab.id ? 'on-surface' : 'primary'"
                 class="community-tab-chip"
                 :class="{ 'is-active': modelValue === tab.id }"
+                :variant="modelValue === tab.id ? 'flat' : 'text'"
+                @click="updateView(tab.id)"
             >
                 {{ tab.title }}
-            </v-chip>
-        </v-chip-group>
+            </v-btn>
+        </div>
 
-        <v-btn
-            class="community-create-btn"
-            prepend-icon="mdi-folder-plus-outline"
-            variant="outlined"
-            rounded="pill"
-            @click="emit('create')"
-        >
-            创建社区
-        </v-btn>
+        <SearchHistoryCombobox
+            :model-value="search"
+            :items="communitySearchHistory"
+            name="community-directory"
+            class="community-directory-search"
+            prepend-inner-icon="mdi-magnify"
+            placeholder="搜索社区"
+            hide-details
+            density="compact"
+            variant="solo"
+            rounded
+            clearable
+            @update:model-value="emit('update:search', String($event))"
+            @submit="saveSearchHistory"
+            @blur="saveSearchHistory"
+            @clear-history="clearCommunitySearchHistory"
+            @remove-history="removeCommunitySearchHistory"
+        />
     </div>
 </template>

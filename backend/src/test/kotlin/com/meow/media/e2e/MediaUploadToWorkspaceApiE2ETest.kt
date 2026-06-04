@@ -7,10 +7,12 @@ import com.meow.common.support.TestTokenHelper
 import com.meow.common.util.TestSql
 import com.meow.community.fixture.CommunityTestDataFactory
 import com.meow.content.entity.Tutorials
+import com.meow.content.entity.Videos
 import com.meow.credential.dto.IssueResourceCredentialRequest
 import com.meow.credential.dto.SignedCredentialResponse
 import com.meow.credential.service.CredentialService
 import com.meow.gateway.internal.mapper.content.TutorialsMapper
+import com.meow.gateway.internal.mapper.content.VideosMapper
 import com.meow.media.client.MediaClient
 import com.meow.media.client.dto.MediaObjectRef
 import com.meow.media.client.dto.MediaOutputRef
@@ -57,6 +59,7 @@ class MediaUploadToWorkspaceApiE2ETest {
     @Autowired private lateinit var authTestDataFactory: AuthTestDataFactory
     @Autowired private lateinit var communityTestDataFactory: CommunityTestDataFactory
     @Autowired private lateinit var tutorialsMapper: TutorialsMapper
+    @Autowired private lateinit var videosMapper: VideosMapper
 
     @MockBean private lateinit var storageHeadClient: StorageHeadClient
     @MockBean private lateinit var credentialService: CredentialService
@@ -310,8 +313,11 @@ class MediaUploadToWorkspaceApiE2ETest {
         val admin = authTestDataFactory.createUserWithPassword("api_admin_$unique", "Admin", "api_admin_$unique@test.com", "123456")
         val other = authTestDataFactory.createUserWithPassword("api_other_$unique", "Other", "api_other_$unique@test.com", "123456")
         val community = communityTestDataFactory.createCommunity("Media API $unique", "media-api-$unique", author.id!!)
-        val tutorial = Tutorials(communityId = community.id!!, authorUserId = author.id!!, title = "Media API Tutorial")
+        val tutorial = Tutorials(communityId = community.id!!, authorUserId = author.id!!, title = "Media API Tutorial", summary = "Media API summary")
         tutorialsMapper.insert(tutorial)
+        val video = Videos(tutorialId = tutorial.id!!, role = "PRIMARY", sortOrder = 0, playbackType = "HLS", status = "CREATED")
+        videosMapper.insert(video)
+        tutorialsMapper.updatePrimaryVideo(tutorial.id!!, video.id!!)
         return SeedIds(author, admin, other, tutorial.id!!)
     }
 
