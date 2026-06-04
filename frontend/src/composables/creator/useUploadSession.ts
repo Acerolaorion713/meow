@@ -1,5 +1,5 @@
-import { ref } from 'vue'
-import { creatorRepository } from '@/api/creatorRepository'
+﻿import { ref } from 'vue'
+import { creatorRepository } from '@/api/creator'
 import { env } from '@/config/env'
 import type { UploadPurpose } from '@/types/creator'
 import type { CreateUploadSessionRequest, UploadSessionDTO } from '@/types/resource'
@@ -59,7 +59,7 @@ export function useUploadSession(tutorialId: () => string | number, primaryVideo
                 metadata: {
                     language: 'zh-CN',
                     format: 'vtt',
-                    label: '中文',
+                    label: '涓枃',
                 },
             }
         }
@@ -92,7 +92,7 @@ export function useUploadSession(tutorialId: () => string | number, primaryVideo
             body: file,
         })
         if (!response.ok) {
-            throw new Error(`文件上传失败：${String(response.status)}`)
+            throw new Error(`鏂囦欢涓婁紶澶辫触锛?{String(response.status)}`)
         }
     }
 
@@ -115,7 +115,7 @@ export function useUploadSession(tutorialId: () => string | number, primaryVideo
             return completed
         } catch (caught) {
             status.value = 'FAILED'
-            error.value = caught instanceof Error ? caught.message : '上传失败'
+            error.value = caught instanceof Error ? caught.message : '涓婁紶澶辫触'
             throw caught
         }
     }

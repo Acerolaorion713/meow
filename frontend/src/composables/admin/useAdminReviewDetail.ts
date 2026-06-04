@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { adminReviewRepository } from '@/api/adminReviewRepository'
+import { adminReviewRepository } from '@/api/admin'
 import type { AdminReviewDetailDTO, StepAuditDraft, StepIssueType } from '@/types/adminReview'
 
 export function useAdminReviewDetail() {

@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { creatorRepository } from '@/api/creatorRepository'
+import { creatorRepository } from '@/api/creator'
 import type { TranscodeStatusDTO } from '@/types/creator'
 
 export function useTranscodeStatus(tutorialId: () => string | number) {

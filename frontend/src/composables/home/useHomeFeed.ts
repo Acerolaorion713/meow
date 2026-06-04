@@ -1,8 +1,8 @@
-import { computed, onMounted, ref, watch } from 'vue'
+﻿import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { followCommunityApi, unfollowCommunityApi } from '@/api/communityApi'
-import { getContinueLearning, getHomeCommunities, getHomeTutorials } from '@/api/home/homeRepository'
-import { interactionApi } from '@/api/interactionApi'
+import { followCommunityApi, unfollowCommunityApi } from '@/api/community'
+import { getContinueLearning, getHomeCommunities, getHomeTutorials } from '@/api/home'
+import { interactionApi } from '@/api/canvas'
 import { useAuthStore } from '@/stores/auth'
 import type {
     ContinueLearningViewModel,

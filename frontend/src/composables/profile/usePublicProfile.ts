@@ -1,10 +1,10 @@
-import { onMounted, ref, watch, type Ref } from 'vue'
+﻿import { onMounted, ref, watch, type Ref } from 'vue'
 import {
     followPublicUser,
     getPublicUser,
     getPublicUserTutorials,
     unfollowPublicUser,
-} from '@/api/profile/profileRepository'
+} from '@/api/profile'
 import type { PublicProfileHeaderViewModel, PublicTutorialItemViewModel, PublicTutorialSort } from '@/types/profile'
 
 export function usePublicProfile(userId: Ref<string | number>) {

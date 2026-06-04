@@ -1,4 +1,4 @@
-import { onMounted, ref } from 'vue'
+﻿import { onMounted, ref } from 'vue'
 import {
     changePassword as changePasswordRequest,
     clearProfileAvatar,
@@ -8,7 +8,7 @@ import {
     unsaveProfileTutorial,
     updateProfile,
     uploadProfileAvatar,
-} from '@/api/profile/profileRepository'
+} from '@/api/profile'
 import type {
     ProfileHeaderViewModel,
     ProfileSaveItemViewModel,

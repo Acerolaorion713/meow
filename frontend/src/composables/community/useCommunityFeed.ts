@@ -1,13 +1,13 @@
-import { computed, onMounted, ref, watch } from 'vue'
+﻿import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
     followCommunity,
     getCommunityDetail,
     getCommunityTutorials,
     unfollowCommunity,
-} from '@/api/community/communityRepository'
-import { mapCommunityLoadError } from '@/api/community/communityErrors'
-import type { HomeViewMode } from '@/composables/home/useHomeFeed'
+} from '@/api/community'
+import { mapCommunityLoadError } from '@/api/community'
+import type { HomeViewMode } from '@/composables/home'
 import type { CommunitySidebarViewModel } from '@/types/community'
 import type { HomeTutorialViewModel } from '@/types/home'
 import { formatCompactNumber } from '@/utils/format'

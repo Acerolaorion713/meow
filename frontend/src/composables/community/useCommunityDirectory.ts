@@ -1,6 +1,6 @@
-import { computed, onMounted, ref, watch } from 'vue'
-import { getCommunityList, getCommunityOverview } from '@/api/community/communityRepository'
-import { isAuthError, mapCommunityLoadError } from '@/api/community/communityErrors'
+﻿import { computed, onMounted, ref, watch } from 'vue'
+import { getCommunityList, getCommunityOverview } from '@/api/community'
+import { isAuthError, mapCommunityLoadError } from '@/api/community'
 import type { PageResponse } from '@/types/api'
 import type {
     CommunityCardViewModel,

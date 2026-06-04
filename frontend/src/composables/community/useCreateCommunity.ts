@@ -1,7 +1,7 @@
-import { computed, reactive, ref, watch } from 'vue'
+﻿import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { createCommunity } from '@/api/community/communityRepository'
-import { mapCreateCommunityFieldErrors } from '@/api/community/communityErrors'
+import { createCommunity } from '@/api/community'
+import { mapCreateCommunityFieldErrors } from '@/api/community'
 import { useAuthStore } from '@/stores/auth'
 import type { CreateCommunityRequest } from '@/types/community'
 

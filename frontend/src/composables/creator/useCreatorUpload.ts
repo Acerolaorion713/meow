@@ -1,8 +1,8 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { creatorRepository } from '@/api/creatorRepository'
-import { useTranscodeStatus } from '@/composables/creator/useTranscodeStatus'
-import { useUploadSession } from '@/composables/creator/useUploadSession'
+import { creatorRepository } from '@/api/creator'
+import { useTranscodeStatus } from '@/composables/creator'
+import { useUploadSession } from '@/composables/creator'
 import type { AuthoringTutorialDetailDTO } from '@/types/creator'
 import type { UploadPurpose } from '@/types/creator'
 

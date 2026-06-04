@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { adaptWorkspace } from '@/api/adapters/workspaceAdapter'
-import { creatorRepository } from '@/api/creatorRepository'
+import { adaptWorkspace } from '@/api/canvas'
+import { creatorRepository } from '@/api/creator'
 import type { CanvasWorkspaceViewModel } from '@/types/canvas'
 
 export function useCreatorPreview() {

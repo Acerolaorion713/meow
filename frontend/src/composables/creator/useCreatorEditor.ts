@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { creatorRepository } from '@/api/creatorRepository'
+import { creatorRepository } from '@/api/creator'
 import type { AuthoringTutorialDetailDTO, SourceValidationDTO } from '@/types/creator'
 
 export function useCreatorEditor() {

@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { searchRepository } from '@/api/searchRepository'
+import { searchRepository } from '@/api/search'
 import type { SearchQuery, SearchSort, SearchType, SearchViewModel } from '@/types/search'
 import type { PageResponse } from '@/types/api'
 

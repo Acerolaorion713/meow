@@ -4,7 +4,7 @@ import {
     clearProfileLearning,
     deleteProfileLearning,
     getProfileLearning,
-} from '@/api/profile/profileRepository'
+} from '@/api/profile'
 import type { LearningStatus, ProfileLearningItemViewModel, ProfileLearningSort } from '@/types/profile'
 
 export function useProfileLearning() {

@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { creatorRepository } from '@/api/creatorRepository'
+import { creatorRepository } from '@/api/creator'
 import type { AuthoringListStatusFilter, AuthoringTutorialListItemDTO } from '@/types/creator'
 import type { PageResponse } from '@/types/api'
 
