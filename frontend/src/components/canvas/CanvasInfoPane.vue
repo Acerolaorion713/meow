@@ -13,12 +13,12 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     toggleLike: []
-    toggleFavorite: []
+    toggleSave: []
     toggleSubscribe: []
 }>()
 
 const { share, getTutorialShareUrl } = useLocalShare()
-const pressedAction = ref<'like' | 'comments' | 'share' | 'favorite' | null>(null)
+const pressedAction = ref<'like' | 'comments' | 'share' | 'save' | null>(null)
 
 function pulse(action: NonNullable<typeof pressedAction.value>): void {
     pressedAction.value = action
@@ -51,9 +51,9 @@ function toggleLike(): void {
     emit('toggleLike')
 }
 
-function toggleFavorite(): void {
-    pulse('favorite')
-    emit('toggleFavorite')
+function toggleSave(): void {
+    pulse('save')
+    emit('toggleSave')
 }
 </script>
 
@@ -137,16 +137,16 @@ function toggleFavorite(): void {
                         </button>
                     </template>
                 </v-tooltip>
-                <v-tooltip :text="viewerState?.favorited ? '取消收藏' : '收藏'" location="top">
+                <v-tooltip :text="viewerState?.saved ? '取消收藏' : '收藏'" location="top">
                     <template #activator="{ props: tooltipProps }">
                         <button
                             v-bind="tooltipProps"
                             class="canvas-info__action canvas-info__action--icon-only"
-                            :class="{ 'canvas-info__action--active': viewerState?.favorited, 'canvas-info__action--pressed': pressedAction === 'favorite' }"
+                            :class="{ 'canvas-info__action--active': viewerState?.saved, 'canvas-info__action--pressed': pressedAction === 'save' }"
                             type="button"
-                            @click="toggleFavorite"
+                            @click="toggleSave"
                         >
-                            <v-icon :icon="viewerState?.favorited ? 'mdi-bookmark' : 'mdi-bookmark-outline'" size="18" />
+                            <v-icon :icon="viewerState?.saved ? 'mdi-bookmark' : 'mdi-bookmark-outline'" size="18" />
                         </button>
                     </template>
                 </v-tooltip>

@@ -20,7 +20,6 @@ function withPreviewCounts(value: CanvasWorkspaceData): CanvasWorkspaceData {
                 likeCount: 0,
                 commentCount: 0,
                 saveCount: 0,
-                favoriteCount: 0,
             },
         },
         viewerState: value.viewerState
@@ -28,7 +27,6 @@ function withPreviewCounts(value: CanvasWorkspaceData): CanvasWorkspaceData {
                   ...value.viewerState,
                   liked: false,
                   saved: false,
-                  favorited: false,
                   lastPositionMs: 0,
                   progressPercent: 0,
                   currentStepIndex: null,

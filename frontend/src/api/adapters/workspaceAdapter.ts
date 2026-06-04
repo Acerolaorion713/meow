@@ -84,7 +84,7 @@ export function adaptWorkspace(dto: WorkspaceDTO, sourceText: string): CanvasWor
             publishedAt: dto.tutorial.publishedAt ?? undefined,
             stats: {
                 ...stats,
-                favoriteCount: stats.saveCount,
+                saveCount: stats.saveCount,
                 shareCount: 0,
             },
         },
@@ -134,7 +134,6 @@ export function adaptWorkspace(dto: WorkspaceDTO, sourceText: string): CanvasWor
             lastPositionMs: dto.viewerState?.lastPositionMs ?? 0,
             progressPercent: dto.viewerState?.progressPercent ?? 0,
             currentStepIndex: dto.viewerState?.currentStepIndex ?? null,
-            favorited: saved,
             subscribed: followed,
         },
         progress: {

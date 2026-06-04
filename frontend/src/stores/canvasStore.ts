@@ -6,8 +6,8 @@ import {
     getCanvasWorkspace,
     reportCanvasProgress,
     saveCanvasMyNote,
-    toggleCanvasFavorite,
     toggleCanvasLike,
+    toggleCanvasSave,
     toggleCanvasSubscribe,
 } from '@/api/canvas/canvasRepository'
 import type { CanvasCommentPage, CanvasNote, CanvasWorkspaceData } from '@/types/canvas'
@@ -134,14 +134,12 @@ export const useCanvasStore = defineStore('canvas', {
             this.workspace.viewerState.liked = result.liked
             this.workspace.tutorial.stats.likeCount = result.likeCount
         },
-        async toggleFavorite() {
+        async toggleSave() {
             if (!this.workspace?.viewerState) return
-            const nextFavorited = !this.workspace.viewerState.favorited
-            const result = await toggleCanvasFavorite(this.tutorialId, nextFavorited)
-            this.workspace.viewerState.favorited = result.favorited
-            this.workspace.viewerState.saved = result.favorited
-            this.workspace.tutorial.stats.favoriteCount = result.favoriteCount
-            this.workspace.tutorial.stats.saveCount = result.favoriteCount
+            const nextSaved = !this.workspace.viewerState.saved
+            const result = await toggleCanvasSave(this.tutorialId, nextSaved)
+            this.workspace.viewerState.saved = result.saved
+            this.workspace.tutorial.stats.saveCount = result.saveCount
         },
         async toggleSubscribe() {
             if (!this.workspace) return

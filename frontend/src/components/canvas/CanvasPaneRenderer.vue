@@ -81,7 +81,7 @@ const tutorialStore = useTutorialPlayerStore()
         :viewer-state="canvasStore.workspace?.viewerState ?? null"
         :comments-active="commentsOpen"
         @toggle-like="canvasStore.toggleLike"
-        @toggle-favorite="canvasStore.toggleFavorite"
+        @toggle-save="canvasStore.toggleSave"
         @toggle-subscribe="canvasStore.toggleSubscribe"
     />
 
