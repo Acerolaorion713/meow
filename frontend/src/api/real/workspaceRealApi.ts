@@ -5,7 +5,7 @@ import type { WorkspaceDTO } from '@/types/workspace'
 
 export async function getRealWorkspace(tutorialId: string | number): Promise<CanvasWorkspaceViewModel> {
     const dto = await request<WorkspaceDTO>(`/api/tutorials/${String(tutorialId)}/workspace`, {
-        skipAuth: true,
+        optionalAuth: true,
     })
     const source = await loadWorkspaceSource(dto.source)
     return adaptWorkspace(dto, source.text)

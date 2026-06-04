@@ -14,7 +14,7 @@ function withDefaults(query: HomeTutorialQuery = {}) {
 export async function getRealTutorials(query: HomeTutorialQuery = {}): Promise<PageResponse<HomeTutorialDTO>> {
     return requestNullable<PageResponse<HomeTutorialDTO>>('/api/tutorials', {
         params: withDefaults(query),
-        skipAuth: true,
+        optionalAuth: true,
     }).then((data) => data ?? { items: [], page: query.page ?? 1, size: query.size ?? 20, total: 0, hasNext: false })
 }
 
