@@ -92,6 +92,7 @@ const router = createRouter({
                     component: AdminReviewsView,
                     meta: {
                         requiresAuth: true,
+                        requiresAdmin: true,
                     },
                 },
                 {
@@ -100,6 +101,7 @@ const router = createRouter({
                     component: AdminReviewDetailView,
                     meta: {
                         requiresAuth: true,
+                        requiresAdmin: true,
                     },
                 },
                 {

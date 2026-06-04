@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 
 const route = useRoute()
+const authStore = useAuthStore()
 
 const mainLinks = [
     {
@@ -42,6 +44,18 @@ const mainLinks = [
     },
 ]
 
+const visibleLinks = computed(() =>
+    mainLinks.filter((item) => {
+        if (item.match === 'admin') {
+            return authStore.user?.role === 'ADMIN'
+        }
+        if (item.match === 'creator') {
+            return authStore.isAuthenticated
+        }
+        return true
+    }),
+)
+
 const activeKey = computed(() => {
     if (route.path === '/') return 'home'
     if (route.path.startsWith('/community')) return 'community'
@@ -56,7 +70,7 @@ const activeKey = computed(() => {
     <div class="app-sidebar">
         <v-list nav density="comfortable" class="bg-transparent sidebar-list">
             <v-list-item
-                v-for="item in mainLinks"
+                v-for="item in visibleLinks"
                 :key="item.title"
                 :title="item.title"
                 :prepend-icon="activeKey === item.match ? item.activeIcon : item.icon"
