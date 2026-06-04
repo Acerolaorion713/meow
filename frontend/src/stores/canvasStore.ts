@@ -1,4 +1,4 @@
-import { defineStore } from 'pinia'
+﻿import { defineStore } from 'pinia'
 import {
     createCanvasComment,
     getCanvasComments,
@@ -9,7 +9,7 @@ import {
     toggleCanvasLike,
     toggleCanvasSave,
     toggleCanvasSubscribe,
-} from '@/api/canvas/canvasRepository'
+} from '@/api/canvas'
 import type { CanvasCommentPage, CanvasNote, CanvasWorkspaceData } from '@/types/canvas'
 
 export const useCanvasStore = defineStore('canvas', {
