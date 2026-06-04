@@ -83,12 +83,12 @@ function toggleCommentLike(comment: CanvasCommentItem): void {
 }
 
 function visibleReplies(comment: CanvasCommentItem): CanvasCommentItem[] {
-    if (expandedThreads.value[commentKey(comment)]) return comment.replies ?? []
-    return (comment.replies ?? []).slice(0, 2)
+    if (expandedThreads.value[commentKey(comment)]) return comment.replies
+    return comment.replies.slice(0, 2)
 }
 
 function hiddenReplyCount(comment: CanvasCommentItem): number {
-    return Math.max(0, (comment.replies?.length ?? 0) - 2)
+    return Math.max(0, comment.replies.length - 2)
 }
 
 function toggleReplies(comment: CanvasCommentItem): void {
@@ -102,7 +102,8 @@ function isReplyingInThread(comment: CanvasCommentItem): boolean {
 }
 
 function replyPlaceholder(): string {
-    return `\u56de\u590d ${replyingTo.value?.author.nickname ?? ''}`.trim()
+    const target = replyingTo.value
+    return `\u56de\u590d ${target ? target.author.nickname : ''}`.trim()
 }
 </script>
 

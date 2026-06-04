@@ -125,56 +125,60 @@ const items = computed<HubItem[]>(() => {
 const hubStyle = computed<Record<string, string>>(() => {
     if (dragging.value && dragPoint.value) {
         return {
-            left: `${dragPoint.value.x}px`,
+            left: px(dragPoint.value.x),
             right: 'auto',
-            top: `${dragPoint.value.y}px`,
+            top: px(dragPoint.value.y),
             bottom: 'auto',
         }
     }
 
     if (edge.value === 'left') {
-        return { left: '0px', right: 'auto', top: `${normalizedOffset.value}px`, bottom: 'auto' }
+        return { left: '0px', right: 'auto', top: px(normalizedOffset.value), bottom: 'auto' }
     }
     if (edge.value === 'right') {
-        return { left: 'auto', right: '0px', top: `${normalizedOffset.value}px`, bottom: 'auto' }
+        return { left: 'auto', right: '0px', top: px(normalizedOffset.value), bottom: 'auto' }
     }
     if (edge.value === 'top') {
-        return { left: `${normalizedOffset.value}px`, right: 'auto', top: '0px', bottom: 'auto' }
+        return { left: px(normalizedOffset.value), right: 'auto', top: '0px', bottom: 'auto' }
     }
-    return { left: `${normalizedOffset.value}px`, right: 'auto', top: 'auto', bottom: '0px' }
+    return { left: px(normalizedOffset.value), right: 'auto', top: 'auto', bottom: '0px' }
 })
 
 const menuStyle = computed<Record<string, string>>(() => {
     const width = menuWidth()
     const height = menuHeight()
     const style: Record<string, string> = {
-        width: `${Math.min(width, window.innerWidth - VIEWPORT_GAP * 2)}px`,
-        maxWidth: `calc(100vw - ${VIEWPORT_GAP * 2}px)`,
-        maxHeight: `calc(100vh - ${VIEWPORT_GAP * 2}px)`,
+        width: px(Math.min(width, window.innerWidth - VIEWPORT_GAP * 2)),
+        maxWidth: `calc(100vw - ${String(VIEWPORT_GAP * 2)}px)`,
+        maxHeight: `calc(100vh - ${String(VIEWPORT_GAP * 2)}px)`,
     }
 
     if (edge.value === 'left' || edge.value === 'right') {
-        style.top = `${clampMenuTop(normalizedOffset.value - height / 2 + HUB_SIZE / 2, height)}px`
+        style.top = px(clampMenuTop(normalizedOffset.value - height / 2 + HUB_SIZE / 2, height))
         if (edge.value === 'left') {
-            style.left = `${HUB_SIZE + MENU_GAP}px`
+            style.left = px(HUB_SIZE + MENU_GAP)
             style.right = 'auto'
         } else {
             style.left = 'auto'
-            style.right = `${HUB_SIZE + MENU_GAP}px`
+            style.right = px(HUB_SIZE + MENU_GAP)
         }
         return style
     }
 
-    style.left = `${clampMenuLeft(normalizedOffset.value - width / 2 + HUB_SIZE / 2, width)}px`
+    style.left = px(clampMenuLeft(normalizedOffset.value - width / 2 + HUB_SIZE / 2, width))
     if (edge.value === 'top') {
-        style.top = `${HUB_SIZE + MENU_GAP}px`
+        style.top = px(HUB_SIZE + MENU_GAP)
         style.bottom = 'auto'
     } else {
         style.top = 'auto'
-        style.bottom = `${HUB_SIZE + MENU_GAP}px`
+        style.bottom = px(HUB_SIZE + MENU_GAP)
     }
     return style
 })
+
+function px(value: number): string {
+    return `${String(value)}px`
+}
 
 function clamp(value: number, min: number, max: number): number {
     return Math.min(Math.max(value, min), Math.max(min, max))
@@ -222,13 +226,9 @@ function inwardChevron(nextEdge: CanvasHubEdge): string {
 }
 
 function normalizePosition(position: CanvasHubPosition): CanvasHubPosition {
-    const nextEdge =
-        position.edge === 'left' || position.edge === 'right' || position.edge === 'top' || position.edge === 'bottom'
-            ? position.edge
-            : 'right'
     return {
-        edge: nextEdge,
-        offset: clampOffset(nextEdge, position.offset),
+        edge: position.edge,
+        offset: clampOffset(position.edge, position.offset),
     }
 }
 
@@ -348,7 +348,7 @@ watch(
     () => props.position,
     (position) => {
         const normalized = normalizePosition(position)
-        if (pendingPosition.value && pendingPosition.value.edge === normalized.edge && pendingPosition.value.offset === normalized.offset) {
+        if (pendingPosition.value?.edge === normalized.edge && pendingPosition.value.offset === normalized.offset) {
             pendingPosition.value = null
         }
     },

@@ -19,20 +19,28 @@ const emit = defineEmits<{
 const attrs = useAttrs()
 const fieldName = computed(() => `meow-${props.name}-search-${Date.now().toString(36)}`)
 
+function stringFromUnknown(value: unknown): string {
+    return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+        ? String(value)
+        : ''
+}
+
 function updateValue(value: unknown): void {
-    emit('update:modelValue', String(value ?? ''))
+    emit('update:modelValue', stringFromUnknown(value))
 }
 
 function itemText(item: unknown): string {
     if (item && typeof item === 'object') {
         const candidate = item as { title?: unknown; value?: unknown; raw?: unknown }
-        return String(candidate.title ?? candidate.value ?? candidate.raw ?? '')
+        return stringFromUnknown(candidate.title) || stringFromUnknown(candidate.value) || stringFromUnknown(candidate.raw)
     }
-    return String(item ?? '')
+    return stringFromUnknown(item)
 }
 
 function listItemProps(itemProps: unknown): Record<string, unknown> {
-    const { title: _title, value: _value, ...rest } = (itemProps ?? {}) as Record<string, unknown>
+    const rest = { ...((itemProps ?? {}) as Record<string, unknown>) }
+    delete rest.title
+    delete rest.value
     return rest
 }
 </script>

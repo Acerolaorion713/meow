@@ -3,7 +3,10 @@ import { ref } from 'vue'
 const MAX_HISTORY_ITEMS = 10
 
 function normalizeKeyword(value: unknown): string {
-    return String(value ?? '').trim()
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+        return String(value).trim()
+    }
+    return ''
 }
 
 function loadItems(storageKey: string): string[] {
