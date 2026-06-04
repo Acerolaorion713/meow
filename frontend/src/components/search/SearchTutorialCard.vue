@@ -14,7 +14,6 @@ defineProps<{
         <div class="search-tutorial-card__body">
             <div class="search-card-head">
                 <h2>{{ tutorial.title }}</h2>
-                <v-chip size="x-small" color="primary" variant="tonal">标题匹配</v-chip>
             </div>
             <p>{{ tutorial.summary }}</p>
             <div class="search-card-meta">

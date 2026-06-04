@@ -6,9 +6,6 @@ defineProps<{
     user: UserSearchDTO
 }>()
 
-const emit = defineEmits<{
-    navigate: []
-}>()
 </script>
 
 <template>
@@ -18,7 +15,15 @@ const emit = defineEmits<{
             <h3>{{ user.nickname }}</h3>
             <p class="meow-muted">@{{ user.username }} · {{ user.level }} · {{ user.tutorialCount }} 个教程 · {{ user.followerCount }} 粉丝</p>
         </div>
-        <v-chip :color="user.followed ? 'success' : 'primary'" variant="tonal">{{ user.followed ? '已关注' : '未关注' }}</v-chip>
-        <v-btn class="result-action" variant="outlined" size="small" @click.stop="emit('navigate')">主页</v-btn>
+        <v-btn
+            class="result-action result-action--subscribe"
+            :class="{ 'result-action--active': user.followed }"
+            variant="outlined"
+            size="small"
+            @click.stop
+        >
+            <v-icon :icon="user.followed ? 'mdi-check' : 'mdi-plus'" size="18" />
+            {{ user.followed ? '已订阅' : '订阅' }}
+        </v-btn>
     </v-card>
 </template>

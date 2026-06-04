@@ -6,9 +6,6 @@ defineProps<{
     community: CommunitySearchDTO
 }>()
 
-const emit = defineEmits<{
-    navigate: []
-}>()
 </script>
 
 <template>
@@ -19,7 +16,15 @@ const emit = defineEmits<{
             <p class="meow-muted">{{ community.slug }} · {{ community.tutorialCount }} 个教程 · {{ community.followerCount }} 关注</p>
             <p>{{ community.description }}</p>
         </div>
-        <v-chip :color="community.followed ? 'success' : 'primary'" variant="tonal">{{ community.followed ? '已关注' : '未关注' }}</v-chip>
-        <v-btn class="result-action" variant="outlined" size="small" @click.stop="emit('navigate')">进入</v-btn>
+        <v-btn
+            class="result-action result-action--follow"
+            :class="{ 'result-action--active': community.followed }"
+            variant="outlined"
+            size="small"
+            @click.stop
+        >
+            <v-icon :icon="community.followed ? 'mdi-check' : 'mdi-plus'" size="18" />
+            {{ community.followed ? '已关注' : '关注' }}
+        </v-btn>
     </v-card>
 </template>

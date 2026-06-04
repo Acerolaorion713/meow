@@ -3,7 +3,7 @@ import type { SearchQuery } from '@/types/search'
 
 defineProps<{
     query: SearchQuery
-    tabs: readonly { value: string; label: string }[]
+    tabs: readonly { value: string; label: string; icon?: string }[]
     sorts: readonly { value: string; label: string }[]
 }>()
 
@@ -24,6 +24,7 @@ const emit = defineEmits<{
                 :class="{ 'search-pill--active': query.type === tab.value }"
                 @click="emit('updateQuery', { type: tab.value as SearchQuery['type'], page: 1 })"
             >
+                <v-icon v-if="tab.icon" :icon="tab.icon" size="22" />
                 {{ tab.label }}
             </v-btn>
         </div>

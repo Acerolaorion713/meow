@@ -9,10 +9,10 @@ import '@/styles/search.scss'
 const { query, page, view, loading, error, updateQuery, load } = useSearchResults()
 
 const tabs = [
-    { value: 'ALL', label: '全部' },
-    { value: 'TUTORIAL', label: '教程' },
-    { value: 'USER', label: '作者' },
-    { value: 'COMMUNITY', label: '社区' },
+    { value: 'ALL', label: '全部', icon: 'mdi-view-grid-outline' },
+    { value: 'TUTORIAL', label: '教程', icon: 'mdi-book-open-variant' },
+    { value: 'USER', label: '作者', icon: 'mdi-account-outline' },
+    { value: 'COMMUNITY', label: '社区', icon: 'mdi-account-group-outline' },
 ] as const
 
 const sorts = [
@@ -48,7 +48,6 @@ const sorts = [
                 :key="`user-${user.id}`"
                 :user="user"
                 @click="$router.push(`/users/${user.id}`)"
-                @navigate="$router.push(`/users/${user.id}`)"
             />
 
             <SearchCommunityCard
@@ -56,7 +55,6 @@ const sorts = [
                 :key="`community-${community.id}`"
                 :community="community"
                 @click="$router.push(`/community/${community.slug}`)"
-                @navigate="$router.push(`/community/${community.slug}`)"
             />
         </section>
 
