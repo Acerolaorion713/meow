@@ -3,7 +3,7 @@ import {
     adaptCommunityPage,
     adaptCommunitySidebar,
     adaptCommunityTutorialPage,
-} from '@/api/community/communityAdapter'
+} from '@/api/community'
 import {
     createCommunityApi,
     followCommunityApi,
@@ -12,7 +12,7 @@ import {
     getCommunityPageApi,
     getCommunityTutorialsApi,
     unfollowCommunityApi,
-} from '@/api/communityApi'
+} from '@/api/community'
 import type { PageResponse } from '@/types/api'
 import type {
     CommunityCardViewModel,

@@ -1,6 +1,6 @@
-import { adaptContinueLearning, adaptHomeCommunities, adaptHomeTutorialPage } from '@/api/home/homeAdapter'
-import { getCommunityPageApi } from '@/api/communityApi'
-import { homeApi } from '@/api/homeApi'
+import { adaptContinueLearning, adaptHomeCommunities, adaptHomeTutorialPage } from '@/api/home'
+import { getCommunityPageApi } from '@/api/community'
+import { homeApi } from '@/api/home'
 import { useAuthStore } from '@/stores/auth'
 import type {
     HomeCommunitiesViewModel,

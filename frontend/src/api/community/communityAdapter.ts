@@ -1,4 +1,4 @@
-import { adaptHomeTutorialPage } from '@/api/home/homeAdapter'
+﻿import { adaptHomeTutorialPage } from '@/api/home'
 import { formatCompactNumber } from '@/utils/format'
 import type { PageResponse } from '@/types/api'
 import type {

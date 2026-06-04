@@ -1,0 +1,1 @@
+export { adminReviewRepository } from './adminReviewApi'

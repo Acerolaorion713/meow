@@ -1,7 +1,7 @@
-import { commentsApi } from '@/api/commentsApi'
-import { interactionApi } from '@/api/interactionApi'
-import { progressApi } from '@/api/progressApi'
-import { workspaceApi } from '@/api/workspaceApi'
+import { commentsApi } from './commentsApi'
+import { interactionApi } from './interactionApi'
+import { progressApi } from './progressApi'
+import { workspaceApi } from './workspaceApi'
 import type {
     CanvasCommentItem,
     CanvasCommentPage,

@@ -1,4 +1,7 @@
-import { canvasRepository, profileRepository as profileApiRepository, resourceRepository, userRepository } from '@/api/repository'
+import { canvasRepository } from '@/api/canvas'
+import { resourceRepository } from '@/api/resource'
+import { userRepository } from './usersApi'
+import * as profileApiRepository from './profileApi'
 import {
     adaptProfileFollowingCommunitiesPage,
     adaptProfileFollowingUsersPage,
@@ -9,7 +12,7 @@ import {
     adaptProfileSubmissionsPage,
     adaptPublicUserProfile,
     adaptPublicUserTutorialsPage,
-} from '@/api/profile/profileAdapter'
+} from './profileAdapter'
 import type {
     ChangePasswordInput,
     DeactivateAccountInput,

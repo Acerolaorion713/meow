@@ -1,4 +1,4 @@
-import { adaptCanvasCommentPage, adaptCanvasWorkspace } from '@/api/canvas/canvasAdapter'
+import { adaptCanvasCommentPage, adaptCanvasWorkspace } from './canvasAdapter'
 import { request } from '@/utils/api'
 import type {
     CanvasCommentDTO,
