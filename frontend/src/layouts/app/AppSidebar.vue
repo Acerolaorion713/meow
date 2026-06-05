@@ -72,7 +72,13 @@ const activeKey = computed(() => {
 
 <template>
     <div class="app-sidebar">
-        <v-list nav density="comfortable" class="bg-transparent sidebar-list">
+        <v-list
+            nav
+            density="comfortable"
+            class="bg-transparent sidebar-list"
+            base-color="on-surface-variant"
+            color="primary"
+        >
             <v-list-item
                 v-for="item in visibleLinks"
                 :key="item.title"
@@ -80,6 +86,7 @@ const activeKey = computed(() => {
                 :prepend-icon="activeKey === item.match ? item.activeIcon : item.icon"
                 :to="item.to"
                 :active="activeKey === item.match"
+                rounded="xl"
                 class="sidebar-item"
                 :class="{ 'is-rail': rail }"
             />
