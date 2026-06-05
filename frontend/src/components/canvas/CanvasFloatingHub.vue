@@ -558,20 +558,18 @@ onBeforeUnmount(() => {
     min-height: 44px;
     padding: 0 !important;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 96%, transparent) !important;
+    background: rgb(var(--v-theme-surface-container-high)) !important;
     color: rgba(var(--v-theme-on-surface), 0.72) !important;
     font-size: 0.82rem;
-    font-weight: 820;
+    font-weight: 600;
     letter-spacing: 0;
     text-transform: none;
-    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
-    backdrop-filter: blur(14px);
+    box-shadow: none;
+    backdrop-filter: none;
     transition:
         background-color 0.16s ease,
         border-color 0.16s ease,
-        box-shadow 0.16s ease,
-        color 0.16s ease,
-        transform 0.16s ease;
+        color 0.16s ease;
 }
 
 .canvas-floating-hub__item--icon-only {
@@ -591,19 +589,13 @@ onBeforeUnmount(() => {
 
 .canvas-floating-hub__item:hover {
     border-color: rgba(var(--v-theme-primary), 0.2);
-    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 10%, rgb(var(--v-theme-surface))) !important;
+    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 10%, rgb(var(--v-theme-surface-container-high))) !important;
     color: rgb(var(--v-theme-primary)) !important;
-    box-shadow: 0 14px 32px rgba(var(--v-theme-primary), 0.18);
-}
-
-.canvas-floating-hub__item:active {
-    transform: scale(0.96);
 }
 
 .canvas-floating-hub__item--active {
     border-color: rgba(var(--v-theme-primary), 0.24);
-    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 14%, rgb(var(--v-theme-surface))) !important;
+    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 14%, rgb(var(--v-theme-surface-container-high))) !important;
     color: rgb(var(--v-theme-primary)) !important;
-    box-shadow: 0 14px 34px rgba(var(--v-theme-primary), 0.2);
 }
 </style>
