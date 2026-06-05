@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import AppTopBar from '@/layouts/app/AppTopBar.vue'
 import AppSidebar from '@/layouts/app/AppSidebar.vue'
 
 const SIDEBAR_RAIL_KEY = 'meow-sidebar-rail'
 const { mdAndDown } = useDisplay()
+const route = useRoute()
 const drawer = ref(false)
 const isRail = ref(false)
 
@@ -57,7 +59,7 @@ function toggleDrawer(): void {
             </v-navigation-drawer>
 
             <v-main class="app-main">
-                <router-view />
+                <router-view :key="route.fullPath" />
             </v-main>
         </v-layout>
     </v-app>

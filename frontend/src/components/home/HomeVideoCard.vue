@@ -33,7 +33,7 @@ async function shareVideo(): Promise<void> {
         <div class="post-header">
             <div class="post-author">
                 <v-avatar size="32">
-                    <v-img :src="video.channelAvatar" />
+                    <v-img :src="video.channelAvatar" eager />
                 </v-avatar>
                 <div>
                     <div class="text-body-2 font-weight-semibold">
@@ -51,7 +51,7 @@ async function shareVideo(): Promise<void> {
         <div class="text-body-2 meow-muted post-summary">
             {{ video.summary }}
         </div>
-        <v-img v-if="video.thumbnail" :src="video.thumbnail" height="260" class="post-cover" cover>
+        <v-img v-if="video.thumbnail" :src="video.thumbnail" height="260" class="post-cover" cover eager>
             <div class="d-flex justify-end pa-3">
                 <v-chip size="x-small" color="surface-container-high" variant="flat">
                     {{ video.duration }}

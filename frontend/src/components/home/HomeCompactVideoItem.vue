@@ -33,7 +33,7 @@ async function shareVideo(): Promise<void> {
 <template>
     <v-card class="compact-item" variant="flat" link @click="emit('openVideo', video.id)">
         <div class="compact-media">
-            <v-img :src="video.thumbnail" height="96" width="160" cover class="compact-cover rounded-lg">
+            <v-img :src="video.thumbnail" height="96" width="160" cover eager class="compact-cover rounded-lg">
                 <div class="d-flex justify-end pa-2">
                     <v-chip size="x-small" color="surface-container-high" variant="flat">{{ video.duration }}</v-chip>
                 </div>

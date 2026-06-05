@@ -14,6 +14,7 @@ defineProps<{
                 :src="community.iconUrl"
                 :alt="community.name"
                 cover
+                eager
                 width="40"
                 height="40"
             />

@@ -1,6 +1,6 @@
 ﻿<script setup lang="ts">
 import { reactive } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import CommunityFeedToolbar from '@/components/community/CommunityFeedToolbar.vue'
 import CommunitySidebar from '@/components/community/CommunitySidebar.vue'
 import CommunityTutorialList from '@/components/community/CommunityTutorialList.vue'
@@ -10,6 +10,7 @@ import '@/styles/home.scss'
 import '@/styles/community.scss'
 
 const router = useRouter()
+const route = useRoute()
 const snackbar = reactive({
     show: false,
     message: '',
@@ -50,6 +51,7 @@ async function handleToggleFollow(): Promise<void> {
         fluid
         class="home-page community-page"
         :class="{ 'is-compact': viewMode === 'compact' }"
+        :key="`community-${route.params.id ?? ''}-${viewMode}`"
     >
         <div class="home-grid community-detail-grid">
             <section class="feed-column community-feed-column">
@@ -62,7 +64,13 @@ async function handleToggleFollow(): Promise<void> {
                     </div>
                 </v-alert>
 
-                <v-skeleton-loader v-else-if="isLoading && !hasLoadedOnce" class="mt-4" type="card, card, card" />
+                <v-progress-linear
+                    v-else-if="isLoading && !hasLoadedOnce"
+                    indeterminate
+                    color="primary"
+                    bg-color="surface-container"
+                    class="community-feed-loading mt-4"
+                />
 
                 <template v-else>
                     <v-progress-linear

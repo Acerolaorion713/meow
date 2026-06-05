@@ -61,6 +61,7 @@ function submitTutorial(): void {
                         :src="community.iconUrl"
                         :alt="community.name"
                         cover
+                        eager
                         width="54"
                         height="54"
                     />
