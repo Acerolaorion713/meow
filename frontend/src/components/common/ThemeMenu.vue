@@ -16,10 +16,10 @@ watch(
 )
 
 const accentColors: Record<string, string> = {
-    blue: '#2f6df6',
-    teal: '#0ea5a4',
-    amber: '#f59e0b',
-    rose: '#f43f5e',
+    blue: '#3559c7',
+    teal: '#006a6b',
+    amber: '#7a5800',
+    rose: '#904a5a',
 }
 </script>
 

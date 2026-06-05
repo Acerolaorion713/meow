@@ -12,7 +12,7 @@ const STORAGE_KEY = 'meow-theme'
 function loadThemeState(): ThemeState {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) {
-        return { mode: 'light', accent: 'blue' }
+        return { mode: 'light', accent: 'teal' }
     }
 
     try {
@@ -28,10 +28,10 @@ function loadThemeState(): ThemeState {
             return parsed as ThemeState
         }
     } catch {
-        return { mode: 'light', accent: 'blue' }
+        return { mode: 'light', accent: 'teal' }
     }
 
-    return { mode: 'light', accent: 'blue' }
+    return { mode: 'light', accent: 'teal' }
 }
 
 export const useThemeStore = defineStore('theme', () => {

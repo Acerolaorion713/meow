@@ -1,0 +1,17 @@
+:root {
+    --meow-shape-xs: 4px;
+    --meow-shape-sm: 8px;
+    --meow-shape-md: 12px;
+    --meow-shape-lg: 16px;
+    --meow-shape-xl: 28px;
+
+    --meow-state-hover-opacity: 0.08;
+    --meow-state-focus-opacity: 0.12;
+    --meow-state-pressed-opacity: 0.12;
+    --meow-state-dragged-opacity: 0.16;
+
+    --meow-elevation-0: none;
+    --meow-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.08), 0 1px 3px 1px rgba(0, 0, 0, 0.04);
+    --meow-elevation-2: 0 1px 2px rgba(0, 0, 0, 0.1), 0 2px 6px 2px rgba(0, 0, 0, 0.06);
+    --meow-elevation-3: 0 1px 3px rgba(0, 0, 0, 0.12), 0 4px 8px 3px rgba(0, 0, 0, 0.08);
+}
