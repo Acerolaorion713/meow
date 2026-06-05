@@ -17,6 +17,31 @@
     margin-inline: 2px;
 }
 
+.v-navigation-drawer--rail .app-sidebar {
+    padding-inline: 6px;
+}
+
+.v-navigation-drawer--rail .sidebar-item {
+    grid-template-areas: 'prepend';
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    margin-inline: 2px;
+}
+
+.v-navigation-drawer--rail .sidebar-list :deep(.v-list-item__prepend) {
+    grid-area: prepend;
+    margin-inline-end: 0;
+}
+
+.v-navigation-drawer--rail .sidebar-list :deep(.v-list-item__spacer) {
+    display: none;
+}
+
+.v-navigation-drawer--rail .sidebar-list :deep(.v-list-item__prepend > .v-icon) {
+    margin-inline: 0;
+    margin-inline-end: 0;
+}
+
 .sidebar-list .v-list-item-title {
     font-size: 0.86rem;
     font-weight: 500;
