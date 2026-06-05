@@ -16,10 +16,10 @@ watch(
 )
 
 const accentColors: Record<string, string> = {
-    blue: '#3559c7',
-    teal: '#006a6b',
-    amber: '#7a5800',
-    rose: '#904a5a',
+    blue: '#0b57d0',
+    teal: '#006a60',
+    amber: '#8a4f00',
+    rose: '#b3261e',
 }
 
 const modeToggleIcon = computed(() => (themeStore.mode === 'light' ? 'mdi-weather-night' : 'mdi-white-balance-sunny'))
@@ -94,7 +94,7 @@ const modeToggleIcon = computed(() => (themeStore.mode === 'light' ? 'mdi-weathe
     border: 1px solid rgba(var(--v-theme-outline-variant), 1);
     border-radius: 20px !important;
     background: rgb(var(--v-theme-surface-container-high));
-    box-shadow: var(--meow-elevation-2);
+    box-shadow: none;
 }
 
 .theme-menu-header {
@@ -129,18 +129,13 @@ const modeToggleIcon = computed(() => (themeStore.mode === 'light' ? 'mdi-weathe
     min-width: 42px !important;
     border-radius: 14px !important;
     border: 1px solid rgba(var(--v-theme-outline-variant), 1) !important;
-    background:
-        linear-gradient(
-            180deg,
-            color-mix(in srgb, var(--swatch-color) 22%, white) 0 48%,
-            color-mix(in srgb, var(--swatch-color) 10%, rgb(var(--v-theme-surface-container-low))) 48% 100%
-        ) !important;
+    background: color-mix(in srgb, var(--swatch-color) 18%, rgb(var(--v-theme-surface-container-low))) !important;
     box-shadow: none;
-    transition: border-color 0.18s ease, transform 0.18s ease;
+    transition: border-color 0.18s ease, background-color 0.18s ease;
 }
 
 .theme-color-swatch:hover {
-    transform: translateY(-1px);
+    background: color-mix(in srgb, var(--swatch-color) 24%, rgb(var(--v-theme-surface-container))) !important;
 }
 
 .theme-color-swatch.is-active {

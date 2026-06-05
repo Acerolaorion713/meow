@@ -57,9 +57,8 @@ const emit = defineEmits<{
     padding: 4px;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
     border-radius: 16px !important;
-    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 92%, transparent);
-    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.045);
-    backdrop-filter: blur(16px);
+    background: rgb(var(--v-theme-surface-container-low));
+    box-shadow: none;
     pointer-events: auto;
 }
 
@@ -68,19 +67,17 @@ const emit = defineEmits<{
     padding-inline: 10px;
     border-radius: 12px !important;
     color: rgba(var(--v-theme-on-surface), 0.7);
-    font-weight: 800;
+    font-weight: 600;
     text-transform: none;
 }
 
 .community-view-toggle :deep(.v-btn:hover) {
-    transform: translateY(-1px);
     background: rgba(var(--v-theme-on-surface), 0.06);
     color: rgb(var(--v-theme-on-surface));
 }
 
 .community-view-toggle :deep(.v-btn--active) {
-    background: rgb(var(--v-theme-on-surface));
-    color: rgb(var(--v-theme-surface));
-    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12);
+    background: rgb(var(--v-theme-secondary-container));
+    color: rgb(var(--v-theme-on-secondary-container));
 }
 </style>
