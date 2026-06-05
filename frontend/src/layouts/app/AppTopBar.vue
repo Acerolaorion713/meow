@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useDisplay } from 'vuetify'
 import { useAuthStore } from '@/stores/auth'
 import ThemeMenu from '@/components/common/ThemeMenu.vue'
 import SearchHistoryCombobox from '@/components/common/SearchHistoryCombobox.vue'
 import { useSearchHistory } from '@/composables/common'
 
 const emit = defineEmits<(event: 'toggle-drawer') => void>()
+const { mdAndDown } = useDisplay()
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
@@ -61,7 +63,7 @@ function openAuthModal(): void {
 
 <template>
     <v-app-bar class="app-topbar px-2" color="surface" density="comfortable" elevation="0" flat height="66">
-        <v-app-bar-nav-icon @click="emit('toggle-drawer')" />
+        <v-app-bar-nav-icon v-if="mdAndDown" @click="emit('toggle-drawer')" />
 
         <v-btn class="meow-heading text-primary font-weight-bold" variant="text" @click="router.push('/')">
             <v-icon start icon="mdi-video" />

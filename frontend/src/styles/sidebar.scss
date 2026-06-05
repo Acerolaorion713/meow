@@ -8,12 +8,12 @@
 .sidebar-list {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
 }
 
 .sidebar-item {
     min-height: 48px !important;
-    margin-inline: 4px;
+    margin-inline: 6px;
 }
 
 .sidebar-list .v-list-item-title {
@@ -23,19 +23,6 @@
 
 .sidebar-list .v-icon {
     font-size: 20px;
-}
-
-.sidebar-item.is-rail {
-    width: 56px;
-    min-width: 56px;
-    margin-inline: auto;
-    min-height: 56px !important;
-    padding-inline: 0 !important;
-    justify-content: center;
-}
-
-.sidebar-item.is-rail :deep(.v-list-item__prepend) {
-    margin-inline-end: 0 !important;
 }
 
 .sidebar-footer {

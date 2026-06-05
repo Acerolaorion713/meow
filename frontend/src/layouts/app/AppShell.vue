@@ -1,52 +1,24 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { ref, watch } from 'vue'
 import { useDisplay } from 'vuetify'
 import AppTopBar from '@/layouts/app/AppTopBar.vue'
 import AppSidebar from '@/layouts/app/AppSidebar.vue'
 
-const SIDEBAR_RAIL_KEY = 'meow-sidebar-rail'
 const { mdAndDown } = useDisplay()
-const route = useRoute()
-const drawer = ref(!mdAndDown.value)
-const isRail = ref(false)
-const shouldAutoCollapseSidebar = computed(() => route.name === 'canvas' || route.name === 'creator-preview')
-
-if (typeof window !== 'undefined') {
-    isRail.value = window.localStorage.getItem(SIDEBAR_RAIL_KEY) === '1'
-}
+const drawer = ref(false)
 
 watch(
-    () => [mdAndDown.value, route.path] as const,
-    ([isMobile]) => {
+    () => mdAndDown.value,
+    (isMobile) => {
         if (isMobile) {
             drawer.value = false
-            return
         }
-
-        drawer.value = !shouldAutoCollapseSidebar.value
     },
     { immediate: true },
 )
 
-watch(isRail, (value) => {
-    if (typeof window !== 'undefined') {
-        window.localStorage.setItem(SIDEBAR_RAIL_KEY, value ? '1' : '0')
-    }
-})
-
 function toggleDrawer(): void {
-    if (mdAndDown.value) {
-        drawer.value = !drawer.value
-        return
-    }
-
-    if (shouldAutoCollapseSidebar.value) {
-        drawer.value = !drawer.value
-        return
-    }
-
-    isRail.value = !isRail.value
+    if (mdAndDown.value) drawer.value = !drawer.value
 }
 </script>
 
@@ -58,12 +30,14 @@ function toggleDrawer(): void {
             <v-navigation-drawer
                 v-model="drawer"
                 :temporary="mdAndDown"
-                :rail="!mdAndDown && isRail"
+                :permanent="!mdAndDown"
+                :rail="!mdAndDown"
+                :expand-on-hover="!mdAndDown"
                 width="228"
                 rail-width="84"
                 class="meow-surface"
             >
-                <AppSidebar :rail="!mdAndDown && isRail" />
+                <AppSidebar />
             </v-navigation-drawer>
 
             <v-main class="app-main">
