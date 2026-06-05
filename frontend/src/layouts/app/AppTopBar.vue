@@ -63,7 +63,7 @@ function openAuthModal(): void {
 
 <template>
     <v-app-bar class="app-topbar px-2" color="surface" density="comfortable" elevation="0" flat height="66">
-        <v-app-bar-nav-icon v-if="mdAndDown" @click="emit('toggle-drawer')" />
+        <v-app-bar-nav-icon @click="emit('toggle-drawer')" />
 
         <v-btn class="meow-heading text-primary font-weight-bold" variant="text" @click="router.push('/')">
             <v-icon start icon="mdi-video" />
