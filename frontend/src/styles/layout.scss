@@ -1,7 +1,5 @@
 .app-shell {
-    background:
-        radial-gradient(circle at top, rgba(var(--v-theme-primary), 0.06), transparent 55%),
-        rgb(var(--v-theme-background));
+    background: rgb(var(--v-theme-background));
 }
 
 .app-layout {
@@ -10,7 +8,7 @@
 
 .app-topbar {
     background: rgb(var(--v-theme-surface));
-    border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
+    border-bottom: 1px solid rgba(var(--v-theme-outline-variant), 1);
 }
 
 .app-main {
@@ -22,19 +20,17 @@
 }
 
 .btn-create {
-    min-height: 44px;
-    border-radius: 16px !important;
+    min-height: 40px;
+    border-radius: 20px !important;
     font-size: 0.9rem;
-    font-weight: 850;
+    font-weight: 500;
     gap: 8px;
-    padding-inline: 18px;
-    color: white !important;
-    background: linear-gradient(135deg, rgba(var(--v-theme-primary), 0.78), rgb(var(--v-theme-primary))) !important;
-    box-shadow: 0 10px 20px rgba(var(--v-theme-primary), 0.18) !important;
+    padding-inline: 20px;
+    color: rgb(var(--v-theme-on-primary)) !important;
+    background: rgb(var(--v-theme-primary)) !important;
     transition:
-        filter 0.18s ease,
-        box-shadow 0.18s ease,
-        transform 0.18s ease;
+        background-color 0.18s ease,
+        color 0.18s ease;
 }
 
 .topbar-search {
@@ -43,11 +39,10 @@
 
 .topbar-search-field .v-field {
     min-height: 44px;
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
-    border-radius: 999px;
-    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 92%, transparent);
-    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.045);
-    backdrop-filter: blur(16px);
+    border: 0;
+    border-radius: 28px;
+    background: rgb(var(--v-theme-surface-container-high));
+    box-shadow: var(--meow-elevation-0);
 }
 
 .topbar-search-field .v-field__input {
@@ -55,23 +50,20 @@
     padding-top: 0;
     padding-bottom: 0;
     font-size: 0.9rem;
-    font-weight: 700;
+    font-weight: 400;
 }
 
 .btn-create:hover {
-    transform: translateY(-1px);
-    filter: saturate(1.06);
-    box-shadow: 0 12px 24px rgba(var(--v-theme-primary), 0.22) !important;
+    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 92%, rgb(var(--v-theme-surface))) !important;
 }
 
 .btn-create:active {
-    transform: translateY(0);
-    box-shadow: 0 7px 16px rgba(var(--v-theme-primary), 0.18) !important;
+    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 88%, rgb(var(--v-theme-surface))) !important;
 }
 
 .btn-signin {
-    border-radius: 12px;
+    border-radius: 20px;
     font-size: 0.9rem;
-    font-weight: 600;
-    padding-inline: 14px;
+    font-weight: 500;
+    padding-inline: 18px;
 }

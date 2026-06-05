@@ -2,7 +2,7 @@
     display: flex;
     flex-direction: column;
     min-height: 100%;
-    padding: 10px 10px 14px;
+    padding: 12px 8px 16px;
 }
 
 .sidebar-list {
@@ -13,37 +13,33 @@
 
 .sidebar-item {
     min-height: 48px !important;
-    border-radius: 18px !important;
+    border-radius: 28px !important;
     background-color: transparent !important;
-    color: rgba(var(--v-theme-on-surface), 0.78) !important;
+    color: rgb(var(--v-theme-on-surface-variant)) !important;
     transition:
         background-color 0.18s ease,
-        box-shadow 0.18s ease,
-        color 0.18s ease,
-        transform 0.18s ease;
+        color 0.18s ease;
 
     &:hover {
-        transform: translateY(-1px);
-        background-color: rgba(var(--v-theme-primary), 0.055) !important;
-        color: rgb(var(--v-theme-primary)) !important;
+        background-color: rgba(var(--v-theme-on-surface), var(--meow-state-hover-opacity)) !important;
+        color: rgb(var(--v-theme-on-surface)) !important;
     }
 
     &.v-list-item--active {
-        background: linear-gradient(135deg, rgba(var(--v-theme-primary), 0.12), rgba(var(--v-theme-primary), 0.045)) !important;
-        color: rgb(var(--v-theme-primary)) !important;
-        box-shadow: 0 8px 18px rgba(var(--v-theme-primary), 0.08);
+        background: rgb(var(--v-theme-secondary-container)) !important;
+        color: rgb(var(--v-theme-on-secondary-container)) !important;
 
         .v-list-item__prepend > .v-icon,
         .v-list-item-title {
-            color: rgb(var(--v-theme-primary)) !important;
-            font-weight: 800;
+            color: rgb(var(--v-theme-on-secondary-container)) !important;
+            font-weight: 500;
         }
     }
 }
 
 .sidebar-list .v-list-item-title {
     font-size: 0.86rem;
-    font-weight: 800;
+    font-weight: 500;
 }
 
 .sidebar-list .v-icon {
@@ -53,9 +49,9 @@
 .sidebar-footer {
     margin-top: auto;
     padding: 18px 8px 0;
-    color: rgba(var(--v-theme-on-surface), 0.54);
+    color: rgb(var(--v-theme-on-surface-variant));
     font-size: 0.75rem;
-    font-weight: 600;
+    font-weight: 400;
     line-height: 1.35;
 }
 
@@ -66,5 +62,5 @@
 
 .sidebar-copyright {
     margin-top: 16px;
-    color: rgba(var(--v-theme-on-surface), 0.36);
+    color: rgba(var(--v-theme-on-surface-variant), 0.72);
 }
