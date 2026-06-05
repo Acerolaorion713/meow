@@ -10,45 +10,22 @@
     height: clamp(190px, 23vw, 250px);
     margin: 18px auto 0;
     overflow: hidden;
-    border-radius: 20px;
-    background:
-        radial-gradient(circle at 18% 86%, rgba(255, 255, 255, 0.24) 0 18%, transparent 19%),
-        radial-gradient(circle at 86% -18%, rgba(255, 255, 255, 0.18) 0 28%, transparent 29%),
-        linear-gradient(
-            135deg,
-            rgba(var(--v-theme-primary), 0.94),
-            color-mix(in srgb, rgb(var(--v-theme-primary)) 78%, rgb(var(--v-theme-secondary)))
-        ),
-        rgb(var(--v-theme-surface-variant));
-    box-shadow: 0 14px 34px rgba(var(--v-theme-primary), 0.18);
+    border: 1px solid rgba(var(--v-theme-outline-variant), 1);
+    border-radius: 28px;
+    background: rgb(var(--v-theme-surface-container));
+    box-shadow: none;
 }
 
 .profile-cover::before,
 .profile-cover::after {
-    position: absolute;
-    content: '';
-    pointer-events: none;
-}
-
-.profile-cover::before {
-    inset: -42% 54% 18% -10%;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.16);
-    transform: rotate(-13deg);
-}
-
-.profile-cover::after {
-    inset: -34% -8% 26% 68%;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.14);
-    transform: rotate(-18deg);
+    display: none;
 }
 
 .profile-cover-img {
     width: 100%;
     height: 100%;
-    opacity: 0.72;
-    mix-blend-mode: multiply;
+    opacity: 0.24;
+    mix-blend-mode: normal;
 }
 
 .profile-cover-action {
@@ -68,23 +45,15 @@
 }
 
 .profile-cover-button {
-    border-radius: 14px !important;
-    background: rgba(255, 255, 255, 0.2) !important;
+    border-radius: 20px !important;
+    background: rgb(var(--v-theme-surface-container-high)) !important;
     box-shadow: none !important;
-    backdrop-filter: blur(10px);
     transition:
-        box-shadow 0.18s ease,
-        transform 0.18s ease,
         background-color 0.18s ease;
 }
 
 .profile-cover-button:hover {
-    background: rgba(255, 255, 255, 0.28) !important;
-    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.1) !important;
-}
-
-.profile-cover-button:active {
-    transform: scale(0.98);
+    background: rgb(var(--v-theme-surface-container-highest)) !important;
 }
 
 .profile-cover-hint {
@@ -94,7 +63,7 @@
     background: rgba(15, 23, 42, 0.68);
     color: #fff;
     font-size: 0.72rem;
-    font-weight: 650;
+    font-weight: 400;
     line-height: 1.45;
     opacity: 0;
     transform: translateY(-2px);
@@ -124,11 +93,10 @@
     max-width: 940px;
     margin: -62px auto 0;
     padding: 22px 26px !important;
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
+    border: 1px solid rgba(var(--v-theme-outline-variant), 1);
     border-radius: 24px !important;
-    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 96%, transparent);
-    box-shadow: 0 18px 42px rgba(15, 23, 42, 0.08);
-    backdrop-filter: blur(12px);
+    background: rgb(var(--v-theme-surface-container-low));
+    box-shadow: none;
 }
 
 .profile-summary {
@@ -145,10 +113,8 @@
 .profile-avatar {
     width: 120px !important;
     height: 120px !important;
-    border: 6px solid rgb(var(--v-theme-surface));
-    box-shadow:
-        0 14px 28px rgba(15, 23, 42, 0.18),
-        0 0 0 1px rgba(var(--v-theme-primary), 0.12);
+    border: 4px solid rgb(var(--v-theme-surface-container-low));
+    box-shadow: none;
 }
 
 .profile-avatar-action {
@@ -172,25 +138,18 @@
 .profile-edit-button {
     min-height: 38px;
     padding: 0 18px !important;
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.06);
-    border-radius: 999px !important;
-    background: rgb(var(--v-theme-surface)) !important;
-    box-shadow: 0 7px 16px rgba(15, 23, 42, 0.07) !important;
+    border: 1px solid rgba(var(--v-theme-outline), 1);
+    border-radius: 20px !important;
+    background: rgb(var(--v-theme-surface-container-low)) !important;
     color: rgb(var(--v-theme-on-surface)) !important;
-    font-weight: 850;
+    font-weight: 500;
     transition:
-        box-shadow 0.18s ease,
-        transform 0.18s ease,
-        background-color 0.18s ease;
+        background-color 0.18s ease,
+        color 0.18s ease;
 }
 
 .profile-edit-button:hover {
-    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 6%, rgb(var(--v-theme-surface))) !important;
-    box-shadow: 0 9px 18px rgba(15, 23, 42, 0.1) !important;
-}
-
-.profile-edit-button:active {
-    transform: scale(0.98);
+    background: rgb(var(--v-theme-surface-container)) !important;
 }
 
 .profile-name {
@@ -209,9 +168,9 @@
 
 .profile-username {
     margin-top: 6px;
-    color: rgba(var(--v-theme-on-surface), 0.56);
+    color: rgb(var(--v-theme-on-surface-variant));
     font-size: 0.86rem;
-    font-weight: 700;
+    font-weight: 400;
 }
 
 .profile-readonly-line {
@@ -219,9 +178,9 @@
     flex-wrap: wrap;
     gap: 10px 18px;
     margin: 12px 0 18px;
-    color: rgba(var(--v-theme-on-surface), 0.52);
+    color: rgb(var(--v-theme-on-surface-variant));
     font-size: 0.8rem;
-    font-weight: 700;
+    font-weight: 400;
 }
 
 .profile-readonly-line span + span::before {
@@ -237,7 +196,7 @@
 .profile-bio {
     max-width: 720px;
     margin: 20px 0 24px;
-    color: rgba(var(--v-theme-on-surface), 0.66);
+    color: rgb(var(--v-theme-on-surface-variant));
     font-size: 0.98rem;
     line-height: 1.7;
 }
@@ -268,27 +227,19 @@
 button.profile-stat {
     cursor: pointer;
     border-radius: 14px;
-    transition:
-        color 0.18s ease,
-        opacity 0.18s ease,
-        transform 0.18s ease;
+    transition: color 0.18s ease, opacity 0.18s ease;
 }
 
 button.profile-stat:hover {
     color: rgb(var(--v-theme-primary));
     opacity: 0.86;
-}
-
-.profile-stat strong {
-    color: rgb(var(--v-theme-on-surface));
-    font-size: 1.32rem;
-    line-height: 1;
+    transform: none;
 }
 
 .profile-stat span {
-    color: rgba(var(--v-theme-on-surface), 0.52);
+    color: rgb(var(--v-theme-on-surface-variant));
     font-size: 0.68rem;
-    font-weight: 800;
+    font-weight: 500;
     letter-spacing: 0.04em;
     text-transform: uppercase;
 }
@@ -301,15 +252,15 @@ button.profile-stat:hover {
 .profile-tabs {
     max-width: 940px;
     margin: 30px auto 0;
-    border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+    border-bottom: 1px solid rgba(var(--v-theme-outline-variant), 1);
 }
 
 .profile-tab {
     min-height: 48px;
     border-radius: 12px 12px 0 0;
-    color: rgba(var(--v-theme-on-surface), 0.9);
+    color: rgb(var(--v-theme-on-surface-variant));
     text-transform: none;
-    font-weight: 800;
+    font-weight: 500;
     font-size: 0.9rem;
     transition:
         background-color 0.18s ease,
@@ -317,8 +268,8 @@ button.profile-stat:hover {
 }
 
 .profile-tab:hover {
-    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 7%, transparent);
-    color: rgb(var(--v-theme-primary));
+    background: rgba(var(--v-theme-on-surface), var(--meow-state-hover-opacity));
+    color: rgb(var(--v-theme-on-surface));
 }
 
 .profile-tab.v-tab--selected {
@@ -344,9 +295,9 @@ button.profile-stat:hover {
 
 .profile-dialog-card {
     overflow: hidden;
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
+    border: 1px solid rgba(var(--v-theme-outline-variant), 1);
     border-radius: 24px !important;
-    background: rgb(var(--v-theme-surface));
+    background: rgb(var(--v-theme-surface-container-low));
 }
 
 .profile-dialog-header {
@@ -354,14 +305,14 @@ button.profile-stat:hover {
     align-items: center;
     justify-content: space-between;
     padding: 16px 18px;
-    border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
-    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 3%, transparent);
+    border-bottom: 1px solid rgba(var(--v-theme-outline-variant), 1);
+    background: rgb(var(--v-theme-surface-container));
 }
 
 .profile-dialog-header h3 {
     margin: 0;
     font-size: 1rem;
-    font-weight: 850;
+    font-weight: 500;
 }
 
 .profile-dialog-list {
