@@ -247,7 +247,8 @@
     min-height: 560px;
     padding: 30px;
     border-radius: 24px !important;
-    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.045);
+    background: rgb(var(--v-theme-surface-container-low));
+    box-shadow: none;
 }
 
 .creator-flow-card .v-field {
@@ -278,20 +279,20 @@
 .creator-flow-card .v-field__input {
     padding-inline: 20px;
     font-size: 0.95rem;
-    font-weight: 650;
+    font-weight: 500;
 }
 
 .creator-flow-card h2 {
     margin-bottom: 22px;
     font-size: 1.26rem;
-    font-weight: 850;
+    font-weight: 600;
 }
 
 .creator-flow-card label {
     display: block;
     margin: 18px 0 9px;
     font-size: 0.88rem;
-    font-weight: 850;
+    font-weight: 600;
 }
 
 .creator-flow-card label span {
@@ -315,7 +316,6 @@
 .creator-mini-upload:hover {
     border-color: rgba(var(--v-theme-primary), 0.42);
     background: rgba(var(--v-theme-primary), 0.04);
-    box-shadow: 0 8px 18px rgba(var(--v-theme-primary), 0.06);
 }
 
 .creator-video-drop {
@@ -329,14 +329,14 @@
 
 .creator-video-drop strong {
     font-size: 0.98rem;
-    font-weight: 850;
+    font-weight: 600;
 }
 
 .creator-video-drop small,
 .creator-mini-upload small {
     color: rgba(var(--v-theme-on-surface), 0.52);
     font-size: 0.84rem;
-    font-weight: 650;
+    font-weight: 500;
 }
 
 .creator-upload-mini-grid {
@@ -358,12 +358,12 @@
 
 .creator-mini-upload strong {
     font-size: 0.94rem;
-    font-weight: 850;
+    font-weight: 600;
 }
 
 .creator-mini-upload span {
     color: rgba(var(--v-theme-on-surface), 0.52);
-    font-weight: 700;
+    font-weight: 500;
 }
 
 .creator-flow-footer {
@@ -374,8 +374,8 @@
     padding: 28px 30px;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.055);
     border-radius: 24px;
-    background: rgb(var(--v-theme-surface));
-    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.045);
+    background: rgb(var(--v-theme-surface-container-low));
+    box-shadow: none;
 }
 
 .creator-flow-footer-actions {
@@ -390,55 +390,52 @@
     min-height: 44px;
     padding: 0 20px !important;
     border-color: rgba(var(--v-theme-on-surface), 0.1) !important;
-    border-radius: 999px !important;
-    background: rgb(var(--v-theme-surface)) !important;
-    box-shadow: 0 5px 12px rgba(15, 23, 42, 0.035) !important;
-    font-weight: 820;
+    border-radius: 18px !important;
+    background: rgb(var(--v-theme-surface-container-low)) !important;
+    box-shadow: none !important;
+    font-weight: 600;
     transition:
         border-color 0.18s ease,
         background-color 0.18s ease,
-        box-shadow 0.18s ease,
-        transform 0.12s ease;
+        opacity 0.18s ease;
 }
 
 .creator-flow-back-btn:hover,
 .creator-flow-save-btn:hover {
-    border-color: rgba(var(--v-theme-primary), 0.18) !important;
-    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 5%, rgb(var(--v-theme-surface))) !important;
-    box-shadow: 0 7px 14px rgba(15, 23, 42, 0.055) !important;
+    border-color: rgba(var(--v-theme-outline), 1) !important;
+    background: rgb(var(--v-theme-surface-container)) !important;
 }
 
 .creator-video-cancel-btn {
     margin-top: 12px;
     border-color: rgba(var(--v-theme-error), 0.18) !important;
-    background: color-mix(in srgb, rgb(var(--v-theme-error)) 4%, rgb(var(--v-theme-surface))) !important;
+    background: color-mix(in srgb, rgb(var(--v-theme-error)) 4%, rgb(var(--v-theme-surface-container-low))) !important;
 }
 
 .creator-video-cancel-btn:hover {
     border-color: rgba(var(--v-theme-error), 0.28) !important;
-    background: color-mix(in srgb, rgb(var(--v-theme-error)) 7%, rgb(var(--v-theme-surface))) !important;
+    background: color-mix(in srgb, rgb(var(--v-theme-error)) 7%, rgb(var(--v-theme-surface-container))) !important;
 }
 
 .creator-flow-back-btn:active,
 .creator-flow-save-btn:active,
 .creator-video-cancel-btn:active {
-    transform: scale(0.98);
+    background: rgb(var(--v-theme-surface-container-high)) !important;
 }
 
 .creator-next-btn {
     min-width: 220px;
     min-height: 46px;
     background: rgb(var(--v-theme-primary)) !important;
-    box-shadow: 0 8px 18px rgba(var(--v-theme-primary), 0.22) !important;
+    box-shadow: none !important;
 }
 
 .creator-next-btn:hover {
     background: color-mix(in srgb, rgb(var(--v-theme-primary)) 94%, rgb(var(--v-theme-surface))) !important;
-    box-shadow: 0 9px 20px rgba(var(--v-theme-primary), 0.24) !important;
 }
 
 .creator-next-btn:active {
-    transform: scale(0.98);
+    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 88%, rgb(var(--v-theme-surface))) !important;
 }
 
 .creator-draft-toast {
@@ -459,7 +456,7 @@
 .creator-save-state {
     color: rgb(var(--v-theme-warning));
     font-size: 0.8rem;
-    font-weight: 800;
+    font-weight: 600;
 }
 
 .creator-save-state--clean {
@@ -484,7 +481,8 @@
 
 .creator-player-card {
     padding: 10px;
-    box-shadow: 0 14px 32px rgba(var(--v-theme-on-surface), 0.08);
+    background: rgb(var(--v-theme-surface-container-low));
+    box-shadow: none;
 }
 
 .creator-player-shell {
@@ -522,22 +520,19 @@
     padding: 14px 16px;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.055);
     border-radius: 20px;
-    background:
-        linear-gradient(135deg, rgba(var(--v-theme-primary), 0.09), rgba(var(--v-theme-primary), 0.025)),
-        rgb(var(--v-theme-surface));
-    box-shadow: inset 0 1px 0 rgba(var(--v-theme-surface), 0.82);
+    background: rgb(var(--v-theme-primary-container));
 }
 
 .creator-time-readout span,
 .creator-step-time small {
     color: rgba(var(--v-theme-on-surface), 0.56);
     font-size: 0.76rem;
-    font-weight: 750;
+    font-weight: 600;
 }
 
 .creator-time-readout strong {
     font-family: 'Cascadia Mono', Consolas, monospace;
-    color: rgb(var(--v-theme-primary));
+    color: rgb(var(--v-theme-on-primary-container));
     font-size: 1.36rem;
     line-height: 1.2;
 }
@@ -575,9 +570,9 @@
     border-color: rgba(var(--v-theme-on-surface), 0.08) !important;
     border-radius: 16px !important;
     color: rgb(var(--v-theme-on-surface)) !important;
-    font-weight: 800;
+    font-weight: 600;
     text-transform: none;
-    box-shadow: 0 4px 10px rgba(var(--v-theme-on-surface), 0.025);
+    box-shadow: none;
 }
 
 .creator-time-actions .v-btn {
@@ -601,7 +596,6 @@
 .creator-soft-btn:hover {
     border-color: rgba(var(--v-theme-primary), 0.26) !important;
     background: rgba(var(--v-theme-primary), 0.045) !important;
-    box-shadow: 0 8px 18px rgba(var(--v-theme-on-surface), 0.06);
 }
 
 .creator-editor-right {
@@ -643,7 +637,7 @@
     border-radius: 0 !important;
     color: rgba(var(--v-theme-on-surface), 0.68) !important;
     background: transparent !important;
-    font-weight: 850;
+    font-weight: 600;
     text-transform: none;
 }
 
@@ -686,7 +680,7 @@
     padding: 6px 18px 0;
     color: rgba(var(--v-theme-on-surface), 0.56);
     font-size: 0.78rem;
-    font-weight: 750;
+    font-weight: 600;
 }
 
 .creator-editor-surface {
@@ -694,9 +688,7 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
-    background:
-        radial-gradient(circle at 18% 0%, rgba(var(--v-theme-primary), 0.035), transparent 28%),
-        rgb(var(--v-theme-surface));
+    background: rgb(var(--v-theme-surface));
 }
 
 .creator-editor-surface--split {
@@ -740,8 +732,8 @@
 .creator-editor-footer .creator-next-btn {
     min-width: 176px;
     min-height: 48px;
-    background: linear-gradient(135deg, rgb(var(--v-theme-primary)), rgba(var(--v-theme-primary), 0.86)) !important;
-    box-shadow: 0 12px 24px rgba(var(--v-theme-primary), 0.24);
+    background: rgb(var(--v-theme-primary)) !important;
+    box-shadow: none !important;
 }
 
 .creator-preview-canvas-page {
@@ -776,9 +768,8 @@
     padding: 10px;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
     border-radius: 24px;
-    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 88%, transparent);
-    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.12);
-    backdrop-filter: blur(16px);
+    background: rgb(var(--v-theme-surface-container-low));
+    box-shadow: none;
 }
 
 .creator-submit-dialog {
@@ -788,15 +779,16 @@
     padding: 30px 26px;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
     border-radius: 26px !important;
+    background: rgb(var(--v-theme-surface-container-low));
     text-align: center;
-    box-shadow: 0 20px 50px rgba(var(--v-theme-on-surface), 0.18);
+    box-shadow: none;
 }
 
 .creator-submit-dialog h3 {
     margin: 0;
     color: rgb(var(--v-theme-on-surface));
     font-size: 1.2rem;
-    font-weight: 900;
+    font-weight: 600;
 }
 
 .creator-submit-dialog p {
