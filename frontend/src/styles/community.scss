@@ -352,13 +352,13 @@
 
 .community-visual-person {
     position: absolute;
-    background: linear-gradient(135deg, rgba(var(--v-theme-primary), 0.5), rgb(var(--v-theme-primary)));
-    box-shadow: 0 10px 24px rgba(var(--v-theme-primary), 0.18);
+    background: rgb(var(--v-theme-primary-container));
+    color: rgb(var(--v-theme-on-primary-container));
 }
 
 .community-visual-person::before {
     position: absolute;
-    border-radius: 999px;
+    border-radius: 50%;
     background: inherit;
     content: '';
 }
@@ -532,7 +532,7 @@
     overflow: hidden;
     border-radius: 999px;
     font-size: 0.95rem;
-    font-weight: 900;
+    font-weight: 600;
 }
 
 .community-avatar.size-lg {

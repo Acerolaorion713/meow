@@ -240,8 +240,8 @@ button.profile-stat:hover {
     color: rgb(var(--v-theme-on-surface-variant));
     font-size: 0.68rem;
     font-weight: 500;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
 }
 
 .profile-stat.is-primary strong,
@@ -350,34 +350,33 @@ button.profile-stat:hover {
     min-height: 36px;
     padding: 0 14px !important;
     border-color: rgba(var(--v-theme-on-surface), 0.09) !important;
-    border-radius: 999px !important;
-    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 96%, rgb(var(--v-theme-primary))) !important;
-    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.045) !important;
-    font-weight: 820;
+    border-radius: 18px !important;
+    background: rgb(var(--v-theme-surface-container-low)) !important;
+    box-shadow: none !important;
+    font-weight: 600;
     font-size: 0.84rem;
     transition:
-        box-shadow 0.18s ease,
-        transform 0.18s ease,
+        border-color 0.18s ease,
         background-color 0.18s ease,
         opacity 0.18s ease;
 }
 
 .profile-action-pill--danger {
     border-color: rgba(var(--v-theme-error), 0.12) !important;
-    background: color-mix(in srgb, rgb(var(--v-theme-error)) 8%, rgb(var(--v-theme-surface))) !important;
+    background: color-mix(in srgb, rgb(var(--v-theme-error)) 8%, rgb(var(--v-theme-surface-container-low))) !important;
 }
 
 .profile-action-pill:not(.v-btn--disabled):hover {
-    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 7%, rgb(var(--v-theme-surface))) !important;
-    box-shadow: 0 8px 16px rgba(15, 23, 42, 0.075) !important;
+    border-color: rgba(var(--v-theme-outline), 1) !important;
+    background: rgb(var(--v-theme-surface-container)) !important;
 }
 
 .profile-action-pill--danger:not(.v-btn--disabled):hover {
-    background: color-mix(in srgb, rgb(var(--v-theme-error)) 11%, rgb(var(--v-theme-surface))) !important;
+    background: color-mix(in srgb, rgb(var(--v-theme-error)) 10%, rgb(var(--v-theme-surface-container))) !important;
 }
 
 .profile-action-pill:not(.v-btn--disabled):active {
-    transform: scale(0.98);
+    background: rgb(var(--v-theme-surface-container-high)) !important;
 }
 
 .profile-action-pill.v-btn--disabled {
@@ -387,7 +386,7 @@ button.profile-stat:hover {
 .profile-toolbar h3 {
     margin: 0 0 0 8px;
     font-size: 0.95rem;
-    font-weight: 850;
+    font-weight: 600;
 }
 
 .profile-toolbar-actions {
@@ -405,11 +404,11 @@ button.profile-stat:hover {
     padding: 16px !important;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.055);
     border-radius: 22px !important;
-    background: rgb(var(--v-theme-surface));
-    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.045);
+    background: rgb(var(--v-theme-surface-container-low));
+    box-shadow: none;
     transition:
-        box-shadow 0.2s ease,
-        transform 0.2s ease;
+        background-color 0.2s ease,
+        border-color 0.2s ease;
     cursor: pointer;
 }
 
@@ -417,12 +416,12 @@ button.profile-stat:hover {
 .note-card:hover,
 .favorite-card:hover,
 .public-tutorial-card:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 18px 38px rgba(15, 23, 42, 0.09);
+    border-color: rgba(var(--v-theme-outline), 1);
+    background: rgb(var(--v-theme-surface-container));
 }
 
 .learning-card:active {
-    transform: scale(0.998);
+    background: rgb(var(--v-theme-surface-container-high));
 }
 
 .learning-card.is-selected {
@@ -453,10 +452,10 @@ button.profile-stat:hover {
     bottom: 10px;
     padding: 3px 7px;
     border-radius: 8px;
-    background: rgba(15, 23, 42, 0.82);
-    color: #fff;
+    background: rgb(var(--v-theme-surface-container-high));
+    color: rgb(var(--v-theme-on-surface));
     font-size: 0.68rem;
-    font-weight: 850;
+    font-weight: 600;
 }
 
 .learning-body {
