@@ -4,8 +4,14 @@ import { useDisplay } from 'vuetify'
 import AppTopBar from '@/layouts/app/AppTopBar.vue'
 import AppSidebar from '@/layouts/app/AppSidebar.vue'
 
+const SIDEBAR_RAIL_KEY = 'meow-sidebar-rail'
 const { mdAndDown } = useDisplay()
 const drawer = ref(false)
+const isRail = ref(false)
+
+if (typeof window !== 'undefined') {
+    isRail.value = window.localStorage.getItem(SIDEBAR_RAIL_KEY) === '1'
+}
 
 watch(
     () => mdAndDown.value,
@@ -17,8 +23,19 @@ watch(
     { immediate: true },
 )
 
+watch(isRail, (value) => {
+    if (typeof window !== 'undefined') {
+        window.localStorage.setItem(SIDEBAR_RAIL_KEY, value ? '1' : '0')
+    }
+})
+
 function toggleDrawer(): void {
-    if (mdAndDown.value) drawer.value = !drawer.value
+    if (mdAndDown.value) {
+        drawer.value = !drawer.value
+        return
+    }
+
+    isRail.value = !isRail.value
 }
 </script>
 
@@ -31,10 +48,9 @@ function toggleDrawer(): void {
                 :model-value="mdAndDown ? drawer : true"
                 :temporary="mdAndDown"
                 :permanent="!mdAndDown"
-                :rail="!mdAndDown"
-                :expand-on-hover="!mdAndDown"
+                :rail="!mdAndDown && isRail"
                 width="228"
-                rail-width="84"
+                rail-width="72"
                 class="meow-surface"
                 @update:model-value="drawer = $event"
             >

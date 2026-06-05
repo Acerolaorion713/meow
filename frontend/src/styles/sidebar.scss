@@ -2,18 +2,19 @@
     display: flex;
     flex-direction: column;
     min-height: 100%;
-    padding: 12px 8px 16px;
+    padding: 8px 4px 12px;
 }
 
 .sidebar-list {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 0;
+    padding: 0 !important;
 }
 
 .sidebar-item {
     min-height: 48px !important;
-    margin-inline: 6px;
+    margin-inline: 2px;
 }
 
 .sidebar-list .v-list-item-title {
@@ -23,6 +24,10 @@
 
 .sidebar-list .v-icon {
     font-size: 20px;
+}
+
+.sidebar-list :deep(.v-list-item__prepend > .v-icon) {
+    margin-inline-end: 16px;
 }
 
 .sidebar-footer {
