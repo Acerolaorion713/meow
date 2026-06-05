@@ -898,7 +898,7 @@
 .admin-step-pass-btn {
     height: 42px !important;
     border-radius: 14px !important;
-    font-weight: 950;
+    font-weight: 600;
     letter-spacing: 0;
     text-transform: none;
 }
@@ -912,7 +912,7 @@
 .admin-step-pass-btn {
     color: white !important;
     background: rgb(var(--v-theme-success)) !important;
-    box-shadow: 0 8px 18px rgba(var(--v-theme-success), 0.18);
+    box-shadow: none;
 }
 
 .admin-step-audit-actions .v-field {
@@ -928,8 +928,8 @@
     padding: 28px 30px 30px;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.06);
     border-radius: 30px !important;
-    background: rgb(var(--v-theme-surface));
-    box-shadow: 0 26px 70px rgba(0, 0, 0, 0.2);
+    background: rgb(var(--v-theme-surface-container-high));
+    box-shadow: none;
 }
 
 .admin-approve-modal {
@@ -942,7 +942,7 @@
     height: 64px;
     place-items: center;
     margin: 0 auto 18px;
-    border-radius: 999px;
+    border-radius: 20px;
     color: rgb(var(--v-theme-success));
     background: rgba(var(--v-theme-success), 0.14);
 }
@@ -952,7 +952,7 @@
     margin: 0;
     color: rgb(var(--v-theme-on-surface));
     font-size: 1.32rem;
-    font-weight: 950;
+    font-weight: 600;
     letter-spacing: 0;
 }
 
@@ -961,7 +961,7 @@
     margin: 10px auto 18px;
     color: rgba(var(--v-theme-on-surface), 0.62);
     font-size: 0.94rem;
-    font-weight: 650;
+    font-weight: 500;
     line-height: 1.7;
 }
 
@@ -975,7 +975,7 @@
     border-radius: 16px;
     color: rgb(var(--v-theme-warning));
     font-size: 0.86rem;
-    font-weight: 760;
+    font-weight: 500;
     line-height: 1.55;
     text-align: left;
     background: rgba(var(--v-theme-warning), 0.09);
@@ -1019,7 +1019,7 @@
 .admin-reject-form label {
     color: rgba(var(--v-theme-on-surface), 0.74);
     font-size: 0.9rem;
-    font-weight: 900;
+    font-weight: 600;
 }
 
 .admin-reject-form .v-field {
@@ -1044,7 +1044,7 @@
 
 .v-overlay .v-list {
     border-radius: 18px !important;
-    box-shadow: 0 16px 36px rgba(var(--v-theme-on-surface), 0.14) !important;
+    box-shadow: none !important;
 }
 
 .admin-rejected-steps {
@@ -1060,7 +1060,7 @@
 
 .admin-rejected-steps strong {
     font-size: 0.86rem;
-    font-weight: 950;
+    font-weight: 600;
 }
 
 .admin-rejected-steps div {
@@ -1078,7 +1078,7 @@
     border-radius: 9px;
     color: rgb(var(--v-theme-error));
     font-size: 0.78rem;
-    font-weight: 950;
+    font-weight: 600;
     background: rgb(var(--v-theme-surface));
 }
 
@@ -1092,9 +1092,9 @@
 .admin-modal-cancel,
 .admin-modal-confirm {
     height: 50px !important;
-    border-radius: 999px !important;
+    border-radius: 18px !important;
     font-size: 0.96rem;
-    font-weight: 950;
+    font-weight: 600;
     letter-spacing: 0;
     text-transform: none;
 }
@@ -1114,7 +1114,7 @@
 
 .admin-modal-confirm--success {
     background: rgb(var(--v-theme-success)) !important;
-    box-shadow: 0 9px 20px rgba(var(--v-theme-success), 0.22);
+    box-shadow: none;
 }
 
 .admin-modal-confirm--error {

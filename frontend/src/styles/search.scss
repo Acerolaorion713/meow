@@ -131,10 +131,10 @@
     bottom: 8px;
     padding: 3px 8px;
     border-radius: 12px;
-    background: rgba(0, 0, 0, 0.74);
-    color: white;
+    background: rgb(var(--v-theme-surface-container-high));
+    color: rgb(var(--v-theme-on-surface));
     font-size: 0.72rem;
-    font-weight: 800;
+    font-weight: 600;
 }
 
 .search-tutorial-card__body {

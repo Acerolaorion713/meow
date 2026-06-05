@@ -276,7 +276,7 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
     border-radius: 999px;
     background: rgb(var(--v-theme-surface-container-high));
     font-size: 0.82rem;
-    font-weight: 900;
+    font-weight: 600;
 }
 
 .reference-community-avatar.is-primary,
@@ -333,7 +333,7 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
 .join-reference {
     min-width: 52px;
     margin-left: auto;
-    border-radius: 20px;
+    border-radius: 16px;
     color: rgb(var(--v-theme-on-secondary-container)) !important;
     background: rgb(var(--v-theme-secondary-container)) !important;
     font-size: 0.76rem;
