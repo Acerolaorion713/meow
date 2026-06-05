@@ -50,7 +50,6 @@ function toggleDrawer(): void {
                 :permanent="!mdAndDown"
                 :rail="!mdAndDown && isRail"
                 width="228"
-                rail-width="72"
                 class="meow-surface"
                 @update:model-value="drawer = $event"
             >

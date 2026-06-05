@@ -2,57 +2,24 @@
     display: flex;
     flex-direction: column;
     min-height: 100%;
-    padding: 8px 4px 12px;
+    padding: 8px 0 12px;
 }
 
 .sidebar-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-    padding: 0 !important;
+    padding: 0 8px !important;
 }
 
 .sidebar-item {
     min-height: 48px !important;
-    margin-inline: 2px;
-}
-
-.v-navigation-drawer--rail .app-sidebar {
-    padding-inline: 6px;
-}
-
-.v-navigation-drawer--rail .sidebar-item {
-    grid-template-areas: 'prepend';
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    margin-inline: 2px;
+    margin-inline: 0;
 }
 
 .v-navigation-drawer--rail .sidebar-list :deep(.v-list-item__prepend) {
-    grid-area: prepend;
     margin-inline-end: 0;
 }
 
-.v-navigation-drawer--rail .sidebar-list :deep(.v-list-item__spacer) {
+.v-navigation-drawer--rail .sidebar-list :deep(.v-list-item__prepend > .v-icon ~ .v-list-item__spacer) {
     display: none;
-}
-
-.v-navigation-drawer--rail .sidebar-list :deep(.v-list-item__prepend > .v-icon) {
-    margin-inline: 0;
-    margin-inline-end: 0;
-}
-
-.sidebar-list .v-list-item-title {
-    font-size: 0.86rem;
-    font-weight: 500;
-}
-
-.sidebar-list .v-icon {
-    font-size: 20px;
-}
-
-.sidebar-list :deep(.v-list-item__prepend > .v-icon) {
-    margin-inline-end: 16px;
 }
 
 .sidebar-footer {

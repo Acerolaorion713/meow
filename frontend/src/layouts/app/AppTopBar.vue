@@ -122,7 +122,9 @@ function openAuthModal(): void {
             </v-list>
         </v-menu>
 
-        <ThemeMenu class="ml-4" />
+        <div class="ml-4">
+            <ThemeMenu />
+        </div>
     </v-app-bar>
 </template>
 

@@ -71,7 +71,7 @@ const activeKey = computed(() => {
         <v-list
             nav
             density="compact"
-            class="bg-transparent sidebar-list"
+            class="sidebar-list"
             base-color="on-surface-variant"
             color="primary"
         >
@@ -82,7 +82,7 @@ const activeKey = computed(() => {
                 :prepend-icon="activeKey === item.match ? item.activeIcon : item.icon"
                 :to="item.to"
                 :active="activeKey === item.match"
-                rounded="lg"
+                rounded="sm"
                 :value="item.match"
                 class="sidebar-item"
             />
