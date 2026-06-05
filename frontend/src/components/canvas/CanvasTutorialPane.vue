@@ -330,7 +330,7 @@ onMounted(() => {
     margin: 0;
     color: rgb(var(--v-theme-on-surface));
     font-size: 17px;
-    font-weight: 900;
+    font-weight: 600;
     line-height: 1.5;
 }
 
@@ -367,15 +367,13 @@ onMounted(() => {
     color: rgba(var(--v-theme-on-surface), 0.72) !important;
     transition:
         background 0.18s ease,
-        color 0.18s ease,
-        transform 0.18s ease;
+        color 0.18s ease;
 }
 
 .canvas-tutorial__action:hover,
 .canvas-tutorial__tldr:hover {
     background: rgba(var(--v-theme-primary), 0.09) !important;
     color: rgb(var(--v-theme-primary)) !important;
-    transform: translateY(-1px);
 }
 
 .canvas-tutorial__hint {
@@ -409,10 +407,10 @@ onMounted(() => {
     display: block;
     margin-bottom: 8px;
     color: rgb(var(--v-theme-primary));
-    font-size: 10px;
-    font-weight: 900;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: none;
 }
 
 .canvas-tutorial__body :deep([data-para].canvas-tutorial__para--active) {
@@ -471,10 +469,10 @@ onMounted(() => {
     width: 36px !important;
     height: 36px !important;
     border-color: rgba(var(--v-theme-on-surface), 0.09) !important;
-    border-radius: 999px !important;
-    background: rgba(var(--v-theme-surface), 0.9) !important;
+    border-radius: 14px !important;
+    background: rgb(var(--v-theme-surface-container-low)) !important;
     color: rgba(var(--v-theme-on-surface), 0.72) !important;
-    box-shadow: 0 4px 12px rgba(var(--v-theme-on-surface), 0.045);
+    box-shadow: none;
 }
 
 .canvas-tutorial__footer :deep(.v-btn:hover) {

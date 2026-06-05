@@ -283,43 +283,38 @@ function replyPlaceholder(): string {
 .canvas-comments__header span {
     color: rgb(var(--v-theme-on-surface));
     font-size: 14px;
-    font-weight: 800;
+    font-weight: 600;
 }
 
 .canvas-comments__sort {
     display: inline-flex;
     gap: 2px;
     padding: 3px;
-    border-radius: 999px;
-    background: rgba(var(--v-theme-on-surface), 0.055);
+    border-radius: 14px;
+    background: rgb(var(--v-theme-surface-container));
 }
 
 .canvas-comments__sort button {
     border: 0;
-    border-radius: 999px;
+    border-radius: 12px;
     background: transparent;
     color: rgba(var(--v-theme-on-surface), 0.62);
     cursor: pointer;
     font-size: 11px;
-    font-weight: 800;
+    font-weight: 600;
     line-height: 1;
     padding: 8px 13px;
-    transition: background-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, transform 0.18s ease;
+    transition: background-color 0.18s ease, color 0.18s ease;
 }
 
 .canvas-comments__sort button:hover {
-    transform: translateY(-1px);
     color: rgb(var(--v-theme-primary));
-}
-
-.canvas-comments__sort button:active {
-    transform: translateY(1px) scale(0.98);
+    background: rgba(var(--v-theme-primary), 0.08);
 }
 
 .canvas-comments__sort button.is-active {
-    background: rgb(var(--v-theme-primary));
-    color: #fff;
-    box-shadow: 0 6px 14px rgba(var(--v-theme-primary), 0.24);
+    background: rgb(var(--v-theme-primary-container));
+    color: rgb(var(--v-theme-on-primary-container));
 }
 
 .canvas-comments__list {
@@ -384,7 +379,7 @@ function replyPlaceholder(): string {
     background: rgba(var(--v-theme-primary), 0.08);
     color: rgb(var(--v-theme-primary));
     font-size: 12px;
-    font-weight: 800;
+    font-weight: 600;
     overflow: hidden;
     text-decoration: none;
 }
@@ -404,7 +399,7 @@ function replyPlaceholder(): string {
     margin: 0;
     color: rgb(var(--v-theme-on-surface));
     font-size: 12px;
-    font-weight: 800;
+    font-weight: 600;
 }
 
 .canvas-comments__user a {
@@ -437,7 +432,7 @@ function replyPlaceholder(): string {
     margin-top: 6px;
     color: rgba(var(--v-theme-on-surface), 0.48);
     font-size: 11px;
-    font-weight: 700;
+    font-weight: 500;
 }
 
 .canvas-comments__actions button {
@@ -450,7 +445,7 @@ function replyPlaceholder(): string {
     color: rgba(var(--v-theme-on-surface), 0.52);
     cursor: pointer;
     font: inherit;
-    transition: color 0.16s ease, opacity 0.16s ease, transform 0.16s ease;
+    transition: color 0.16s ease, opacity 0.16s ease, background-color 0.16s ease;
 }
 
 .canvas-comments__like {
@@ -465,11 +460,7 @@ function replyPlaceholder(): string {
 }
 
 .canvas-comments__actions button:hover {
-    transform: translateY(-1px);
-}
-
-.canvas-comments__actions button:active {
-    transform: translateY(1px) scale(0.98);
+    background: rgba(var(--v-theme-primary), 0.05);
 }
 
 .canvas-comments__more {
@@ -487,25 +478,20 @@ function replyPlaceholder(): string {
     align-items: center;
     gap: 4px;
     border: 1px solid rgba(var(--v-theme-primary), 0.28);
-    border-radius: 999px;
-    background: rgb(var(--v-theme-surface));
+    border-radius: 16px;
+    background: rgb(var(--v-theme-surface-container-low));
     color: rgb(var(--v-theme-primary));
     cursor: pointer;
     font-size: 12px;
-    font-weight: 800;
+    font-weight: 600;
     margin-left: 14px;
     padding: 7px 13px;
-    transition: background-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 
 .canvas-comments__expand:hover {
-    background: rgba(var(--v-theme-primary), 0.06);
-    box-shadow: 0 8px 18px rgba(var(--v-theme-primary), 0.08);
-    transform: translateY(-1px);
-}
-
-.canvas-comments__expand:active {
-    transform: translateY(1px) scale(0.98);
+    background: rgba(var(--v-theme-primary), 0.08);
+    border-color: rgba(var(--v-theme-primary), 0.36);
 }
 
 .canvas-comments__input-row,
@@ -542,7 +528,7 @@ function replyPlaceholder(): string {
     flex: 1;
     gap: 4px;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
-    border-radius: 999px;
+    border-radius: 18px;
     background: rgba(var(--v-theme-on-surface), 0.035);
     padding: 0 12px;
     transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
@@ -562,21 +548,16 @@ function replyPlaceholder(): string {
     justify-content: center;
     flex: 0 0 auto;
     border: 0;
-    border-radius: 999px;
+    border-radius: 14px;
     background: transparent;
     color: rgba(var(--v-theme-on-surface), 0.58);
     cursor: pointer;
-    transition: background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+    transition: background-color 0.16s ease, color 0.16s ease;
 }
 
 .canvas-comments__input-tool:hover {
     background: rgba(var(--v-theme-primary), 0.08);
     color: rgb(var(--v-theme-primary));
-    transform: translateY(-1px);
-}
-
-.canvas-comments__input-tool:active {
-    transform: translateY(1px) scale(0.98);
 }
 
 .canvas-comments__input {
@@ -598,7 +579,7 @@ function replyPlaceholder(): string {
 .canvas-comments__reply-row > .canvas-comments__input {
     height: 34px;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
-    border-radius: 999px;
+    border-radius: 18px;
     background: rgba(var(--v-theme-on-surface), 0.035);
     padding: 0 12px;
     transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
@@ -613,28 +594,20 @@ function replyPlaceholder(): string {
 .canvas-comments__send {
     background: rgb(var(--v-theme-primary)) !important;
     color: #fff !important;
-    font-weight: 800;
-    border-radius: 999px !important;
+    font-weight: 600;
+    border-radius: 18px !important;
     min-width: 76px !important;
     height: 34px !important;
-    box-shadow: 0 8px 18px rgba(var(--v-theme-primary), 0.24);
-    transition: box-shadow 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
+    box-shadow: none;
+    transition: background-color 0.18s ease, opacity 0.18s ease;
 }
 
 .canvas-comments__send:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 10px 22px rgba(var(--v-theme-primary), 0.3);
-}
-
-.canvas-comments__send:active {
-    transform: translateY(1px) scale(0.98);
-    box-shadow: 0 5px 12px rgba(var(--v-theme-primary), 0.2);
+    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 92%, white) !important;
 }
 
 .canvas-comments__send:disabled {
     opacity: 0.6;
-    box-shadow: none;
-    transform: none;
 }
 
 .canvas-comments__state {
@@ -644,6 +617,6 @@ function replyPlaceholder(): string {
     justify-content: center;
     color: rgba(var(--v-theme-on-surface), 0.52);
     font-size: 13px;
-    font-weight: 700;
+    font-weight: 500;
 }
 </style>
