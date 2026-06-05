@@ -19,6 +19,18 @@ interface AccentPreset {
     tertiaryContainer: string
     onTertiaryContainer: string
     accent: string
+    lightBackground: string
+    lightSurface: string
+    lightSurfaceLow: string
+    lightSurfaceContainer: string
+    lightSurfaceHigh: string
+    lightSurfaceHighest: string
+    darkBackground: string
+    darkSurface: string
+    darkSurfaceLow: string
+    darkSurfaceContainer: string
+    darkSurfaceHigh: string
+    darkSurfaceHighest: string
 }
 
 const accentPresets: Record<ThemeAccent, AccentPreset> = {
@@ -36,6 +48,18 @@ const accentPresets: Record<ThemeAccent, AccentPreset> = {
         tertiaryContainer: '#fad8fb',
         onTertiaryContainer: '#29132d',
         accent: '#4f6ee8',
+        lightBackground: '#f8f9ff',
+        lightSurface: '#f8f9ff',
+        lightSurfaceLow: '#f2f4fc',
+        lightSurfaceContainer: '#eceef7',
+        lightSurfaceHigh: '#e7e9f1',
+        lightSurfaceHighest: '#e1e3ec',
+        darkBackground: '#11131c',
+        darkSurface: '#11131c',
+        darkSurfaceLow: '#181b24',
+        darkSurfaceContainer: '#1d202a',
+        darkSurfaceHigh: '#282b35',
+        darkSurfaceHighest: '#32353f',
     },
     teal: {
         primary: '#006a6b',
@@ -51,6 +75,18 @@ const accentPresets: Record<ThemeAccent, AccentPreset> = {
         tertiaryContainer: '#d3e4ff',
         onTertiaryContainer: '#041c35',
         accent: '#008788',
+        lightBackground: '#f4fdfb',
+        lightSurface: '#f4fdfb',
+        lightSurfaceLow: '#edf7f5',
+        lightSurfaceContainer: '#e7f2ef',
+        lightSurfaceHigh: '#e0ece9',
+        lightSurfaceHighest: '#d8e5e2',
+        darkBackground: '#0f1515',
+        darkSurface: '#0f1515',
+        darkSurfaceLow: '#171e1e',
+        darkSurfaceContainer: '#1c2524',
+        darkSurfaceHigh: '#27302f',
+        darkSurfaceHighest: '#313a39',
     },
     amber: {
         primary: '#7a5800',
@@ -66,6 +102,18 @@ const accentPresets: Record<ThemeAccent, AccentPreset> = {
         tertiaryContainer: '#d5ebba',
         onTertiaryContainer: '#101f02',
         accent: '#946c00',
+        lightBackground: '#fffaf4',
+        lightSurface: '#fffaf4',
+        lightSurfaceLow: '#f9f3ec',
+        lightSurfaceContainer: '#f2ece4',
+        lightSurfaceHigh: '#ece6de',
+        lightSurfaceHighest: '#e5dfd7',
+        darkBackground: '#17130f',
+        darkSurface: '#17130f',
+        darkSurfaceLow: '#1f1a15',
+        darkSurfaceContainer: '#26211b',
+        darkSurfaceHigh: '#302c25',
+        darkSurfaceHighest: '#3b362f',
     },
     rose: {
         primary: '#904a5a',
@@ -81,6 +129,18 @@ const accentPresets: Record<ThemeAccent, AccentPreset> = {
         tertiaryContainer: '#ffddb9',
         onTertiaryContainer: '#2d1600',
         accent: '#a95f70',
+        lightBackground: '#fff8f8',
+        lightSurface: '#fff8f8',
+        lightSurfaceLow: '#faf1f2',
+        lightSurfaceContainer: '#f3eaeb',
+        lightSurfaceHigh: '#ede4e5',
+        lightSurfaceHighest: '#e7ddde',
+        darkBackground: '#171214',
+        darkSurface: '#171214',
+        darkSurfaceLow: '#1f191c',
+        darkSurfaceContainer: '#271f23',
+        darkSurfaceHigh: '#31292d',
+        darkSurfaceHighest: '#3b3337',
     },
 }
 
@@ -143,6 +203,24 @@ const darkBase = {
 function buildTheme(mode: ThemeMode, accent: ThemeAccent): ThemeDefinition {
     const palette = accentPresets[accent]
     const base = mode === 'dark' ? darkBase : lightBase
+    const baseColors =
+        mode === 'dark'
+            ? {
+                  background: palette.darkBackground,
+                  surface: palette.darkSurface,
+                  surfaceContainerLow: palette.darkSurfaceLow,
+                  surfaceContainer: palette.darkSurfaceContainer,
+                  surfaceContainerHigh: palette.darkSurfaceHigh,
+                  surfaceContainerHighest: palette.darkSurfaceHighest,
+              }
+            : {
+                  background: palette.lightBackground,
+                  surface: palette.lightSurface,
+                  surfaceContainerLow: palette.lightSurfaceLow,
+                  surfaceContainer: palette.lightSurfaceContainer,
+                  surfaceContainerHigh: palette.lightSurfaceHigh,
+                  surfaceContainerHighest: palette.lightSurfaceHighest,
+              }
 
     return {
         dark: mode === 'dark',
@@ -167,15 +245,15 @@ function buildTheme(mode: ThemeMode, accent: ThemeAccent): ThemeDefinition {
             'on-error': base.onError,
             'error-container': base.errorContainer,
             'on-error-container': base.onErrorContainer,
-            background: base.background,
-            surface: base.surface,
+            background: baseColors.background,
+            surface: baseColors.surface,
             'surface-bright': base.surfaceBright,
             'surface-dim': base.surfaceDim,
             'surface-container-lowest': base.surfaceContainerLowest,
-            'surface-container-low': base.surfaceContainerLow,
-            'surface-container': base.surfaceContainer,
-            'surface-container-high': base.surfaceContainerHigh,
-            'surface-container-highest': base.surfaceContainerHighest,
+            'surface-container-low': baseColors.surfaceContainerLow,
+            'surface-container': baseColors.surfaceContainer,
+            'surface-container-high': baseColors.surfaceContainerHigh,
+            'surface-container-highest': baseColors.surfaceContainerHighest,
             'surface-variant': base.surfaceVariant,
             'on-surface': base.onSurface,
             'on-surface-variant': base.onSurfaceVariant,
