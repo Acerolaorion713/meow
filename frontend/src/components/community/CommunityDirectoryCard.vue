@@ -8,7 +8,7 @@ defineProps<{
 
 <template>
     <router-link :to="community.href" class="community-directory-card">
-        <div class="community-avatar" :class="`is-${community.tone}`">
+        <div class="community-avatar community-directory-avatar" :class="`is-${community.tone}`">
             <v-img
                 v-if="community.iconUrl"
                 :src="community.iconUrl"
@@ -30,3 +30,9 @@ defineProps<{
         </div>
     </router-link>
 </template>
+
+<style scoped>
+.community-directory-avatar {
+    background: rgb(var(--v-theme-surface-container-high));
+}
+</style>

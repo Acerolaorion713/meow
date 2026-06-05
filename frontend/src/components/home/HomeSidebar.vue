@@ -43,7 +43,7 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
             </div>
 
             <div class="continue-thumb">
-                <v-img :src="continueLearning.thumbnailUrl" height="166" cover>
+                <v-img :src="continueLearning.thumbnailUrl" height="166" cover class="continue-thumb-image">
                     <div class="continue-overlay">
                         <v-icon icon="mdi-play-circle" size="46" color="white" />
                     </div>
@@ -203,13 +203,17 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
     background: rgb(var(--v-theme-surface-variant));
 }
 
+.continue-thumb-image {
+    background: rgb(var(--v-theme-surface-container-high));
+}
+
 .continue-overlay {
     display: flex;
     align-items: center;
     justify-content: center;
     width: 100%;
     height: 100%;
-    background: rgba(15, 23, 42, 0.34);
+    background: rgba(var(--v-theme-scrim), 0.14);
 }
 
 .continue-title {
@@ -270,6 +274,7 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
     height: 38px;
     overflow: hidden;
     border-radius: 999px;
+    background: rgb(var(--v-theme-surface-container-high));
     font-size: 0.82rem;
     font-weight: 900;
 }

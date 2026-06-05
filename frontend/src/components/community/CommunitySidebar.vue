@@ -55,7 +55,7 @@ function submitTutorial(): void {
     <aside class="community-side-column">
         <v-card class="community-widget community-about-card pa-5" variant="flat">
             <div class="community-about-heading">
-                <div class="community-avatar size-lg" :class="`is-${community.tone}`">
+                <div class="community-avatar community-sidebar-avatar size-lg" :class="`is-${community.tone}`">
                     <v-img
                         v-if="community.iconUrl"
                         :src="community.iconUrl"
@@ -138,3 +138,9 @@ function submitTutorial(): void {
         </v-snackbar>
     </aside>
 </template>
+
+<style scoped>
+.community-sidebar-avatar {
+    background: rgb(var(--v-theme-surface-container-high));
+}
+</style>
