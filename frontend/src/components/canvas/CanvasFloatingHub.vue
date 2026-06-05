@@ -497,24 +497,22 @@ onBeforeUnmount(() => {
     border-radius: 50% !important;
     background: rgb(var(--v-theme-primary)) !important;
     color: rgb(var(--v-theme-on-primary)) !important;
-    box-shadow: 0 12px 30px rgba(var(--v-theme-primary), 0.22);
+    box-shadow: none;
     cursor: grab;
     overflow: hidden;
     transition:
-        filter 0.18s ease,
-        box-shadow 0.18s ease,
-        transform 0.14s ease;
+        background-color 0.18s ease,
+        border-color 0.18s ease,
+        color 0.18s ease;
 }
 
 .canvas-floating-hub__main:hover {
-    filter: brightness(1.03);
-    box-shadow: 0 14px 34px rgba(var(--v-theme-primary), 0.28);
+    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 92%, white) !important;
 }
 
 .canvas-floating-hub__main:active,
 .canvas-floating-hub.is-dragging .canvas-floating-hub__main {
     cursor: grabbing;
-    transform: scale(0.98);
 }
 
 .canvas-floating-hub__main--open {
