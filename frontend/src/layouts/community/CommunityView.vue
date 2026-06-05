@@ -22,6 +22,7 @@ const {
     currentPage,
     pageCount,
     isLoading,
+    hasLoadedOnce,
     isFollowLoading,
     errorMessage,
     loadCommunityFeed,
@@ -61,9 +62,17 @@ async function handleToggleFollow(): Promise<void> {
                     </div>
                 </v-alert>
 
-                <v-skeleton-loader v-else-if="isLoading" class="mt-4" type="card, card, card" />
+                <v-skeleton-loader v-else-if="isLoading && !hasLoadedOnce" class="mt-4" type="card, card, card" />
 
                 <template v-else>
+                    <v-progress-linear
+                        v-if="isLoading"
+                        indeterminate
+                        color="primary"
+                        bg-color="surface-container"
+                        class="community-feed-loading mt-4"
+                    />
+
                     <div v-if="communityTutorials.length === 0" class="community-empty-state">
                         <v-icon icon="mdi-book-open-page-variant-outline" size="28" />
                         <strong>暂无教程</strong>
@@ -103,3 +112,10 @@ async function handleToggleFollow(): Promise<void> {
         </v-snackbar>
     </v-container>
 </template>
+
+<style scoped>
+.community-feed-loading {
+    border-radius: 999px;
+    overflow: hidden;
+}
+</style>
