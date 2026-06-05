@@ -1,25 +1,43 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import AppTopBar from '@/layouts/app/AppTopBar.vue'
 import AppSidebar from '@/layouts/app/AppSidebar.vue'
 
+const SIDEBAR_RAIL_KEY = 'meow-sidebar-rail'
 const { mdAndDown } = useDisplay()
 const route = useRoute()
-const drawer = ref(!mdAndDown.value)
-const shouldAutoCollapseSidebar = computed(() => route.name === 'canvas' || route.name === 'creator-preview')
+const drawer = ref(false)
+const isRail = ref(false)
+
+if (typeof window !== 'undefined') {
+    isRail.value = window.localStorage.getItem(SIDEBAR_RAIL_KEY) === '1'
+}
 
 watch(
-    () => [mdAndDown.value, route.path] as const,
-    ([isMobile]) => {
-        drawer.value = !isMobile && !shouldAutoCollapseSidebar.value
+    () => mdAndDown.value,
+    (isMobile) => {
+        if (isMobile) {
+            drawer.value = false
+        }
     },
     { immediate: true },
 )
 
+watch(isRail, (value) => {
+    if (typeof window !== 'undefined') {
+        window.localStorage.setItem(SIDEBAR_RAIL_KEY, value ? '1' : '0')
+    }
+})
+
 function toggleDrawer(): void {
-    drawer.value = !drawer.value
+    if (mdAndDown.value) {
+        drawer.value = !drawer.value
+        return
+    }
+
+    isRail.value = !isRail.value
 }
 </script>
 
@@ -29,16 +47,19 @@ function toggleDrawer(): void {
             <AppTopBar @toggle-drawer="toggleDrawer" />
 
             <v-navigation-drawer
-                v-model="drawer"
+                :model-value="mdAndDown ? drawer : true"
                 :temporary="mdAndDown"
+                :permanent="!mdAndDown"
+                :rail="!mdAndDown && isRail"
                 width="228"
                 class="meow-surface"
+                @update:model-value="drawer = $event"
             >
                 <AppSidebar />
             </v-navigation-drawer>
 
             <v-main class="app-main">
-                <router-view />
+                <router-view :key="route.fullPath" />
             </v-main>
         </v-layout>
     </v-app>

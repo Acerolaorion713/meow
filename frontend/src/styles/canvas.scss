@@ -34,7 +34,7 @@
     justify-content: center;
     color: rgba(var(--v-theme-on-surface), 0.48);
     font-size: 14px;
-    font-weight: 800;
+    font-weight: 600;
 }
 
 .canvas-empty::before {
@@ -43,10 +43,9 @@
     z-index: -1;
     width: 360px;
     height: 88px;
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-    border-radius: 999px;
-    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 72%, transparent);
-    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    border: 1px solid rgba(var(--v-theme-outline-variant), 1);
+    border-radius: 28px;
+    background: color-mix(in srgb, rgb(var(--v-theme-surface-container-high)) 92%, transparent);
 }
 
 .canvas-error {
@@ -58,7 +57,7 @@
     gap: 8px;
     color: rgba(var(--v-theme-on-surface), 0.72);
     font-size: 14px;
-    font-weight: 800;
+    font-weight: 600;
 }
 
 .canvas-tutorial-alert {

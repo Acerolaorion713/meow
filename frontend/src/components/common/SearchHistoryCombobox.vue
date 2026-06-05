@@ -114,9 +114,8 @@ function listItemProps(itemProps: unknown): Record<string, unknown> {
     overflow: hidden;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
     border-radius: 22px !important;
-    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 97%, transparent);
-    box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16);
-    backdrop-filter: blur(18px);
+    background: rgb(var(--v-theme-surface-container-high));
+    box-shadow: none;
 }
 
 .search-history-menu .v-list {
@@ -137,13 +136,13 @@ function listItemProps(itemProps: unknown): Record<string, unknown> {
     gap: 12px;
     align-items: center;
     font-size: 1.02rem;
-    font-weight: 760;
+    font-weight: 600;
 }
 
 .search-history-clear {
     color: rgb(var(--v-theme-primary)) !important;
     font-size: 0.95rem;
-    font-weight: 820;
+    font-weight: 600;
     letter-spacing: 0;
 }
 
@@ -153,7 +152,7 @@ function listItemProps(itemProps: unknown): Record<string, unknown> {
     padding-inline: 8px 10px !important;
     color: rgba(var(--v-theme-on-surface), 0.82);
     font-size: 1rem;
-    font-weight: 720;
+    font-weight: 500;
     transition:
         background-color 0.16s ease,
         color 0.16s ease;
@@ -183,17 +182,12 @@ function listItemProps(itemProps: unknown): Record<string, unknown> {
     color: rgba(var(--v-theme-on-surface), 0.58) !important;
     transition:
         background-color 0.16s ease,
-        color 0.16s ease,
-        transform 0.14s ease;
+        color 0.16s ease;
 }
 
 .search-history-remove:hover {
     background: rgba(var(--v-theme-on-surface), 0.1) !important;
     color: rgb(var(--v-theme-on-surface)) !important;
-}
-
-.search-history-remove:active {
-    transform: scale(0.94);
 }
 
 .search-history-footer {
@@ -204,7 +198,7 @@ function listItemProps(itemProps: unknown): Record<string, unknown> {
     border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);
     color: rgba(var(--v-theme-on-surface), 0.58);
     font-size: 0.98rem;
-    font-weight: 720;
+    font-weight: 500;
 }
 
 .search-history-footer kbd {

@@ -58,12 +58,9 @@ const emit = defineEmits<{
 
 .feed-sort-pills,
 .feed-view-toggle {
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 94%, transparent);
-    box-shadow:
-        0 1px 2px rgba(15, 23, 42, 0.035),
-        0 8px 18px rgba(15, 23, 42, 0.035);
-    backdrop-filter: blur(16px);
+    border: 1px solid rgba(var(--v-theme-outline-variant), 1);
+    background: rgb(var(--v-theme-surface-container-low));
+    box-shadow: none;
     pointer-events: auto;
 }
 
@@ -73,55 +70,53 @@ const emit = defineEmits<{
     overflow-x: auto;
     max-width: min(100%, 420px);
     padding: 6px;
-    border-radius: 999px;
+    border-radius: 24px;
 }
 
 .feed-sort-pill {
     min-width: 64px;
     height: 36px !important;
-    border-radius: 999px !important;
-    color: rgba(var(--v-theme-on-surface), 0.72) !important;
+    border-radius: 18px !important;
+    color: rgb(var(--v-theme-on-surface-variant)) !important;
     font-size: 0.84rem;
-    font-weight: 800;
+    font-weight: 500;
     text-transform: none;
     transition:
         background 0.18s ease,
-        color 0.18s ease,
-        transform 0.18s ease;
+        color 0.18s ease;
 }
 
 .feed-sort-pill:hover,
 .feed-view-toggle :deep(.v-btn:hover) {
-    transform: translateY(-1px);
-    background: rgba(var(--v-theme-on-surface), 0.06) !important;
+    background: rgba(var(--v-theme-on-surface), var(--meow-state-hover-opacity)) !important;
     color: rgb(var(--v-theme-on-surface)) !important;
 }
 
 .feed-sort-pill--active {
-    background: rgb(var(--v-theme-on-surface)) !important;
-    color: rgb(var(--v-theme-surface)) !important;
-    box-shadow: 0 8px 16px rgba(15, 23, 42, 0.14) !important;
+    background: rgb(var(--v-theme-secondary-container)) !important;
+    color: rgb(var(--v-theme-on-secondary-container)) !important;
+    box-shadow: none !important;
 }
 
 .feed-view-toggle {
     overflow: hidden;
     padding: 4px;
-    border-radius: 16px !important;
+    border-radius: 20px !important;
 }
 
 .feed-view-toggle :deep(.v-btn) {
-    border-radius: 12px !important;
+    border-radius: 16px !important;
     text-transform: none;
-    font-weight: 800;
-    color: rgba(var(--v-theme-on-surface), 0.66);
+    font-weight: 500;
+    color: rgb(var(--v-theme-on-surface-variant));
     padding-inline: 10px;
     min-height: 32px;
 }
 
 .feed-view-toggle :deep(.v-btn--active) {
-    background: rgb(var(--v-theme-on-surface));
-    color: rgb(var(--v-theme-surface));
-    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12);
+    background: rgb(var(--v-theme-secondary-container));
+    color: rgb(var(--v-theme-on-secondary-container));
+    box-shadow: none;
 }
 
 @media (max-width: 900px) {

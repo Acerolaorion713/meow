@@ -25,6 +25,7 @@ export function useCommunityFeed() {
     const total = ref(0)
     const hasNext = ref(false)
     const isLoading = ref(false)
+    const hasLoadedOnce = ref(false)
     const isFollowLoading = ref(false)
     const errorMessage = ref<string | null>(null)
 
@@ -55,6 +56,7 @@ export function useCommunityFeed() {
             pageSize.value = tutorialsResult.size
             total.value = tutorialsResult.total
             hasNext.value = tutorialsResult.hasNext
+            hasLoadedOnce.value = true
         } catch (error) {
             currentCommunity.value = null
             communityTutorials.value = []
@@ -126,6 +128,7 @@ export function useCommunityFeed() {
         total,
         hasNext,
         isLoading,
+        hasLoadedOnce,
         isFollowLoading,
         errorMessage,
         loadCommunityFeed,

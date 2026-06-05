@@ -365,22 +365,22 @@ onBeforeUnmount(onResizePointerUp)
     min-height: 0;
     overflow: hidden;
     color: rgb(var(--v-theme-on-surface));
-    background: rgb(var(--v-theme-surface));
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.11);
-    border-radius: 10px;
-    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
-    transition: border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    background: rgb(var(--v-theme-surface-container-low));
+    border: 1px solid rgba(var(--v-theme-outline-variant), 1);
+    border-radius: 18px;
+    box-shadow: none;
+    transition: border-color 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
 }
 
 .canvas-pane--active {
     border-color: rgba(var(--v-theme-primary), 0.24);
-    box-shadow: 0 10px 26px rgba(var(--v-theme-primary), 0.12);
+    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 4%, rgb(var(--v-theme-surface-container-low)));
 }
 
 .canvas-pane--dark {
-    color: #fff;
-    background: #050505;
-    border-color: rgba(255, 255, 255, 0.08);
+    color: rgb(var(--v-theme-inverse-on-surface));
+    background: rgb(var(--v-theme-inverse-surface));
+    border-color: rgba(var(--v-theme-inverse-on-surface), 0.14);
 }
 
 .canvas-pane--dragging {
@@ -394,8 +394,8 @@ onBeforeUnmount(onResizePointerUp)
     height: 38px;
     padding: 0 12px 0 16px;
     flex-shrink: 0;
-    border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-    background: rgba(var(--v-theme-on-surface), 0.018);
+    border-bottom: 1px solid rgba(var(--v-theme-outline-variant), 1);
+    background: rgba(var(--v-theme-on-surface), 0.02);
     cursor: grab;
     user-select: none;
 }
@@ -405,8 +405,8 @@ onBeforeUnmount(onResizePointerUp)
 }
 
 .canvas-pane__bar--dark {
-    border-bottom-color: rgba(255, 255, 255, 0.08);
-    background: #030712;
+    border-bottom-color: rgba(var(--v-theme-inverse-on-surface), 0.12);
+    background: rgba(var(--v-theme-inverse-on-surface), 0.04);
 }
 
 .canvas-pane__title {
@@ -414,16 +414,16 @@ onBeforeUnmount(onResizePointerUp)
     align-items: center;
     gap: 8px;
     min-width: 0;
-    color: rgba(var(--v-theme-on-surface), 0.58);
+    color: rgba(var(--v-theme-on-surface), 0.68);
     font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: none;
     pointer-events: none;
 }
 
 .canvas-pane__bar--dark .canvas-pane__title {
-    color: #9ca3af;
+    color: rgba(var(--v-theme-inverse-on-surface), 0.72);
 }
 
 .canvas-pane__title span {
@@ -443,20 +443,15 @@ onBeforeUnmount(onResizePointerUp)
     width: 28px !important;
     height: 28px !important;
     min-width: 28px !important;
-    border-radius: 999px !important;
+    border-radius: 14px !important;
     background: transparent !important;
     color: rgba(var(--v-theme-on-surface), 0.56) !important;
-    transition: background-color 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
+    transition: background-color 0.18s ease, color 0.18s ease, opacity 0.18s ease;
 }
 
 .canvas-pane__action:hover {
     color: rgb(var(--v-theme-primary)) !important;
-    background: transparent !important;
-    transform: translateY(-1px);
-}
-
-.canvas-pane__action:active {
-    transform: translateY(1px) scale(0.98);
+    background: rgba(var(--v-theme-primary), 0.08) !important;
 }
 
 .canvas-pane__action:disabled {

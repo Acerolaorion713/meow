@@ -17,7 +17,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-    <div v-if="viewMode === 'card'" class="card-list">
+    <div v-if="viewMode === 'card'" :key="'card'" class="card-list">
         <HomeVideoCard
             v-for="video in tutorials"
             :key="video.id"
@@ -26,7 +26,7 @@ const emit = defineEmits<{
         />
     </div>
 
-    <div v-else class="compact-list">
+    <div v-else :key="'compact'" class="compact-list">
         <HomeCompactVideoItem
             v-for="video in tutorials"
             :key="video.id"

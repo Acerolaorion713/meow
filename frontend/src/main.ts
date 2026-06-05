@@ -1,4 +1,5 @@
 import './styles/app.scss'
+import './styles/tokens.scss'
 import './styles/layout.scss'
 import './styles/sidebar.scss'
 import './styles/markdown-theme.scss'

@@ -69,7 +69,13 @@ const showEmptyState = computed(() => !isLoading.value && visibleCommunities.val
                 </div>
             </v-alert>
 
-            <v-skeleton-loader v-if="isLoading" type="card, card, card" />
+            <v-progress-linear
+                v-if="isLoading"
+                indeterminate
+                color="primary"
+                bg-color="surface-container"
+                class="community-directory-loading"
+            />
 
             <CommunityDirectoryEmptyState
                 v-else-if="showEmptyState"
@@ -113,3 +119,10 @@ const showEmptyState = computed(() => !isLoading.value && visibleCommunities.val
         </v-snackbar>
     </v-container>
 </template>
+
+<style scoped>
+.community-directory-loading {
+    border-radius: 999px;
+    overflow: hidden;
+}
+</style>

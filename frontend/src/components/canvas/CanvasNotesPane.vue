@@ -135,23 +135,19 @@ function save(): void {
     border-radius: 8px !important;
     color: rgba(var(--v-theme-on-surface), 0.62);
     font-size: 12px;
-    font-weight: 800;
-    transition: background-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, transform 0.18s ease;
+    font-weight: 600;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
 
 .canvas-notes__toggle :deep(.v-btn:hover) {
     color: rgb(var(--v-theme-primary));
-    transform: translateY(-1px);
-}
-
-.canvas-notes__toggle :deep(.v-btn:active) {
-    transform: translateY(1px) scale(0.98);
+    background: rgba(var(--v-theme-primary), 0.08) !important;
 }
 
 .canvas-notes__toggle :deep(.v-btn--active) {
-    background: rgb(var(--v-theme-surface)) !important;
+    background: rgb(var(--v-theme-surface-container-high)) !important;
     color: rgb(var(--v-theme-on-surface)) !important;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    box-shadow: none;
 }
 
 .canvas-notes__toggle :deep(.v-btn__content) {
@@ -166,37 +162,29 @@ function save(): void {
 
 .canvas-notes__status span {
     color: rgba(var(--v-theme-on-surface), 0.48);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    text-transform: none;
 }
 
 .canvas-notes__save {
     background: rgb(var(--v-theme-primary)) !important;
     color: #fff !important;
     font-size: 11px;
-    font-weight: 800;
-    border-radius: 999px !important;
+    font-weight: 600;
+    border-radius: 18px !important;
     padding: 0 14px !important;
-    box-shadow: 0 8px 18px rgba(var(--v-theme-primary), 0.24);
-    transition: box-shadow 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
+    box-shadow: none;
+    transition: background-color 0.18s ease, opacity 0.18s ease;
 }
 
 .canvas-notes__save:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 10px 22px rgba(var(--v-theme-primary), 0.3);
-}
-
-.canvas-notes__save:active {
-    transform: translateY(1px) scale(0.98);
-    box-shadow: 0 5px 12px rgba(var(--v-theme-primary), 0.2);
+    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 92%, white) !important;
 }
 
 .canvas-notes__save:disabled {
     opacity: 0.6;
-    box-shadow: none;
-    transform: none;
 }
 
 .canvas-notes__editor {

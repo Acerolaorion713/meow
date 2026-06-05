@@ -203,7 +203,7 @@ function toggleSave(): void {
     gap: 4px;
     color: rgb(var(--v-theme-on-surface));
     font-size: 14px;
-    font-weight: 800;
+    font-weight: 600;
     text-decoration: none;
 }
 
@@ -225,29 +225,23 @@ function toggleSave(): void {
 
 .canvas-info__subscribe {
     flex: 0 0 auto;
-    background: rgb(var(--v-theme-on-surface)) !important;
-    color: rgb(var(--v-theme-surface)) !important;
+    background: rgb(var(--v-theme-primary)) !important;
+    color: rgb(var(--v-theme-on-primary)) !important;
     font-size: 12px;
-    font-weight: 800;
-    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
-    transition: background-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
+    font-weight: 600;
+    box-shadow: none;
+    transition: background-color 0.18s ease, color 0.18s ease, opacity 0.18s ease;
 }
 
 .canvas-info__subscribe:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 10px 22px rgba(15, 23, 42, 0.16);
-}
-
-.canvas-info__subscribe:active {
-    transform: translateY(1px) scale(0.98);
-    box-shadow: 0 5px 12px rgba(15, 23, 42, 0.1);
+    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 92%, white) !important;
 }
 
 .canvas-info__title {
     margin: 0 0 4px;
     color: rgb(var(--v-theme-on-surface));
     font-size: 16px;
-    font-weight: 800;
+    font-weight: 600;
     line-height: 1.35;
 }
 
@@ -274,18 +268,18 @@ function toggleSave(): void {
     justify-content: center;
     gap: 7px;
     border: 0;
-    border-radius: 999px;
+    border-radius: 16px;
     background: rgba(var(--v-theme-on-surface), 0.055);
     color: rgba(var(--v-theme-on-surface), 0.78);
     cursor: pointer;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
-    font-weight: 800;
+    font-weight: 600;
     line-height: 1;
     overflow: hidden;
     padding: 0 13px;
     box-shadow: 0 0 0 rgba(var(--v-theme-primary), 0);
-    transition: background-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
+    transition: background-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, opacity 0.18s ease;
 }
 
 .canvas-info__action::after {
@@ -302,18 +296,11 @@ function toggleSave(): void {
 .canvas-info__action:hover {
     background: rgba(var(--v-theme-primary), 0.1);
     color: rgb(var(--v-theme-primary));
-    transform: translateY(-1px);
-    box-shadow: 0 8px 18px rgba(var(--v-theme-primary), 0.1);
-}
-
-.canvas-info__action:active {
-    transform: translateY(1px) scale(0.98);
-    box-shadow: 0 4px 10px rgba(var(--v-theme-primary), 0.06);
+    box-shadow: inset 0 0 0 1px rgba(var(--v-theme-primary), 0.12);
 }
 
 .canvas-info__action:disabled {
     opacity: 0.6;
-    transform: none;
     box-shadow: none;
 }
 
@@ -337,17 +324,8 @@ function toggleSave(): void {
 }
 
 @keyframes canvas-info-action-pop {
-    0% {
-        transform: translateY(1px) scale(0.96);
-    }
-
-    65% {
-        transform: translateY(-1px) scale(1.03);
-    }
-
-    100% {
-        transform: translateY(0) scale(1);
-    }
+    0% { opacity: 0.84; }
+    100% { opacity: 1; }
 }
 
 @keyframes canvas-info-action-ripple {

@@ -10,45 +10,22 @@
     height: clamp(190px, 23vw, 250px);
     margin: 18px auto 0;
     overflow: hidden;
-    border-radius: 20px;
-    background:
-        radial-gradient(circle at 18% 86%, rgba(255, 255, 255, 0.24) 0 18%, transparent 19%),
-        radial-gradient(circle at 86% -18%, rgba(255, 255, 255, 0.18) 0 28%, transparent 29%),
-        linear-gradient(
-            135deg,
-            rgba(var(--v-theme-primary), 0.94),
-            color-mix(in srgb, rgb(var(--v-theme-primary)) 78%, rgb(var(--v-theme-secondary)))
-        ),
-        rgb(var(--v-theme-surface-variant));
-    box-shadow: 0 14px 34px rgba(var(--v-theme-primary), 0.18);
+    border: 1px solid rgba(var(--v-theme-outline-variant), 1);
+    border-radius: 28px;
+    background: rgb(var(--v-theme-surface-container));
+    box-shadow: none;
 }
 
 .profile-cover::before,
 .profile-cover::after {
-    position: absolute;
-    content: '';
-    pointer-events: none;
-}
-
-.profile-cover::before {
-    inset: -42% 54% 18% -10%;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.16);
-    transform: rotate(-13deg);
-}
-
-.profile-cover::after {
-    inset: -34% -8% 26% 68%;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.14);
-    transform: rotate(-18deg);
+    display: none;
 }
 
 .profile-cover-img {
     width: 100%;
     height: 100%;
-    opacity: 0.72;
-    mix-blend-mode: multiply;
+    opacity: 0.24;
+    mix-blend-mode: normal;
 }
 
 .profile-cover-action {
@@ -68,23 +45,15 @@
 }
 
 .profile-cover-button {
-    border-radius: 14px !important;
-    background: rgba(255, 255, 255, 0.2) !important;
+    border-radius: 20px !important;
+    background: rgb(var(--v-theme-surface-container-high)) !important;
     box-shadow: none !important;
-    backdrop-filter: blur(10px);
     transition:
-        box-shadow 0.18s ease,
-        transform 0.18s ease,
         background-color 0.18s ease;
 }
 
 .profile-cover-button:hover {
-    background: rgba(255, 255, 255, 0.28) !important;
-    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.1) !important;
-}
-
-.profile-cover-button:active {
-    transform: scale(0.98);
+    background: rgb(var(--v-theme-surface-container-highest)) !important;
 }
 
 .profile-cover-hint {
@@ -94,7 +63,7 @@
     background: rgba(15, 23, 42, 0.68);
     color: #fff;
     font-size: 0.72rem;
-    font-weight: 650;
+    font-weight: 400;
     line-height: 1.45;
     opacity: 0;
     transform: translateY(-2px);
@@ -124,11 +93,10 @@
     max-width: 940px;
     margin: -62px auto 0;
     padding: 22px 26px !important;
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
+    border: 1px solid rgba(var(--v-theme-outline-variant), 1);
     border-radius: 24px !important;
-    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 96%, transparent);
-    box-shadow: 0 18px 42px rgba(15, 23, 42, 0.08);
-    backdrop-filter: blur(12px);
+    background: rgb(var(--v-theme-surface-container-low));
+    box-shadow: none;
 }
 
 .profile-summary {
@@ -145,10 +113,8 @@
 .profile-avatar {
     width: 120px !important;
     height: 120px !important;
-    border: 6px solid rgb(var(--v-theme-surface));
-    box-shadow:
-        0 14px 28px rgba(15, 23, 42, 0.18),
-        0 0 0 1px rgba(var(--v-theme-primary), 0.12);
+    border: 4px solid rgb(var(--v-theme-surface-container-low));
+    box-shadow: none;
 }
 
 .profile-avatar-action {
@@ -172,25 +138,18 @@
 .profile-edit-button {
     min-height: 38px;
     padding: 0 18px !important;
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.06);
-    border-radius: 999px !important;
-    background: rgb(var(--v-theme-surface)) !important;
-    box-shadow: 0 7px 16px rgba(15, 23, 42, 0.07) !important;
+    border: 1px solid rgba(var(--v-theme-outline), 1);
+    border-radius: 20px !important;
+    background: rgb(var(--v-theme-surface-container-low)) !important;
     color: rgb(var(--v-theme-on-surface)) !important;
-    font-weight: 850;
+    font-weight: 500;
     transition:
-        box-shadow 0.18s ease,
-        transform 0.18s ease,
-        background-color 0.18s ease;
+        background-color 0.18s ease,
+        color 0.18s ease;
 }
 
 .profile-edit-button:hover {
-    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 6%, rgb(var(--v-theme-surface))) !important;
-    box-shadow: 0 9px 18px rgba(15, 23, 42, 0.1) !important;
-}
-
-.profile-edit-button:active {
-    transform: scale(0.98);
+    background: rgb(var(--v-theme-surface-container)) !important;
 }
 
 .profile-name {
@@ -209,9 +168,9 @@
 
 .profile-username {
     margin-top: 6px;
-    color: rgba(var(--v-theme-on-surface), 0.56);
+    color: rgb(var(--v-theme-on-surface-variant));
     font-size: 0.86rem;
-    font-weight: 700;
+    font-weight: 400;
 }
 
 .profile-readonly-line {
@@ -219,9 +178,9 @@
     flex-wrap: wrap;
     gap: 10px 18px;
     margin: 12px 0 18px;
-    color: rgba(var(--v-theme-on-surface), 0.52);
+    color: rgb(var(--v-theme-on-surface-variant));
     font-size: 0.8rem;
-    font-weight: 700;
+    font-weight: 400;
 }
 
 .profile-readonly-line span + span::before {
@@ -237,7 +196,7 @@
 .profile-bio {
     max-width: 720px;
     margin: 20px 0 24px;
-    color: rgba(var(--v-theme-on-surface), 0.66);
+    color: rgb(var(--v-theme-on-surface-variant));
     font-size: 0.98rem;
     line-height: 1.7;
 }
@@ -268,29 +227,21 @@
 button.profile-stat {
     cursor: pointer;
     border-radius: 14px;
-    transition:
-        color 0.18s ease,
-        opacity 0.18s ease,
-        transform 0.18s ease;
+    transition: color 0.18s ease, opacity 0.18s ease;
 }
 
 button.profile-stat:hover {
     color: rgb(var(--v-theme-primary));
     opacity: 0.86;
-}
-
-.profile-stat strong {
-    color: rgb(var(--v-theme-on-surface));
-    font-size: 1.32rem;
-    line-height: 1;
+    transform: none;
 }
 
 .profile-stat span {
-    color: rgba(var(--v-theme-on-surface), 0.52);
+    color: rgb(var(--v-theme-on-surface-variant));
     font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    text-transform: none;
 }
 
 .profile-stat.is-primary strong,
@@ -301,15 +252,15 @@ button.profile-stat:hover {
 .profile-tabs {
     max-width: 940px;
     margin: 30px auto 0;
-    border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+    border-bottom: 1px solid rgba(var(--v-theme-outline-variant), 1);
 }
 
 .profile-tab {
     min-height: 48px;
     border-radius: 12px 12px 0 0;
-    color: rgba(var(--v-theme-on-surface), 0.9);
+    color: rgb(var(--v-theme-on-surface-variant));
     text-transform: none;
-    font-weight: 800;
+    font-weight: 500;
     font-size: 0.9rem;
     transition:
         background-color 0.18s ease,
@@ -317,8 +268,8 @@ button.profile-stat:hover {
 }
 
 .profile-tab:hover {
-    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 7%, transparent);
-    color: rgb(var(--v-theme-primary));
+    background: rgba(var(--v-theme-on-surface), var(--meow-state-hover-opacity));
+    color: rgb(var(--v-theme-on-surface));
 }
 
 .profile-tab.v-tab--selected {
@@ -344,9 +295,9 @@ button.profile-stat:hover {
 
 .profile-dialog-card {
     overflow: hidden;
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
+    border: 1px solid rgba(var(--v-theme-outline-variant), 1);
     border-radius: 24px !important;
-    background: rgb(var(--v-theme-surface));
+    background: rgb(var(--v-theme-surface-container-low));
 }
 
 .profile-dialog-header {
@@ -354,14 +305,14 @@ button.profile-stat:hover {
     align-items: center;
     justify-content: space-between;
     padding: 16px 18px;
-    border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
-    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 3%, transparent);
+    border-bottom: 1px solid rgba(var(--v-theme-outline-variant), 1);
+    background: rgb(var(--v-theme-surface-container));
 }
 
 .profile-dialog-header h3 {
     margin: 0;
     font-size: 1rem;
-    font-weight: 850;
+    font-weight: 500;
 }
 
 .profile-dialog-list {
@@ -399,34 +350,33 @@ button.profile-stat:hover {
     min-height: 36px;
     padding: 0 14px !important;
     border-color: rgba(var(--v-theme-on-surface), 0.09) !important;
-    border-radius: 999px !important;
-    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 96%, rgb(var(--v-theme-primary))) !important;
-    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.045) !important;
-    font-weight: 820;
+    border-radius: 18px !important;
+    background: rgb(var(--v-theme-surface-container-low)) !important;
+    box-shadow: none !important;
+    font-weight: 600;
     font-size: 0.84rem;
     transition:
-        box-shadow 0.18s ease,
-        transform 0.18s ease,
+        border-color 0.18s ease,
         background-color 0.18s ease,
         opacity 0.18s ease;
 }
 
 .profile-action-pill--danger {
     border-color: rgba(var(--v-theme-error), 0.12) !important;
-    background: color-mix(in srgb, rgb(var(--v-theme-error)) 8%, rgb(var(--v-theme-surface))) !important;
+    background: color-mix(in srgb, rgb(var(--v-theme-error)) 8%, rgb(var(--v-theme-surface-container-low))) !important;
 }
 
 .profile-action-pill:not(.v-btn--disabled):hover {
-    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 7%, rgb(var(--v-theme-surface))) !important;
-    box-shadow: 0 8px 16px rgba(15, 23, 42, 0.075) !important;
+    border-color: rgba(var(--v-theme-outline), 1) !important;
+    background: rgb(var(--v-theme-surface-container)) !important;
 }
 
 .profile-action-pill--danger:not(.v-btn--disabled):hover {
-    background: color-mix(in srgb, rgb(var(--v-theme-error)) 11%, rgb(var(--v-theme-surface))) !important;
+    background: color-mix(in srgb, rgb(var(--v-theme-error)) 10%, rgb(var(--v-theme-surface-container))) !important;
 }
 
 .profile-action-pill:not(.v-btn--disabled):active {
-    transform: scale(0.98);
+    background: rgb(var(--v-theme-surface-container-high)) !important;
 }
 
 .profile-action-pill.v-btn--disabled {
@@ -436,7 +386,7 @@ button.profile-stat:hover {
 .profile-toolbar h3 {
     margin: 0 0 0 8px;
     font-size: 0.95rem;
-    font-weight: 850;
+    font-weight: 600;
 }
 
 .profile-toolbar-actions {
@@ -454,11 +404,11 @@ button.profile-stat:hover {
     padding: 16px !important;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.055);
     border-radius: 22px !important;
-    background: rgb(var(--v-theme-surface));
-    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.045);
+    background: rgb(var(--v-theme-surface-container-low));
+    box-shadow: none;
     transition:
-        box-shadow 0.2s ease,
-        transform 0.2s ease;
+        background-color 0.2s ease,
+        border-color 0.2s ease;
     cursor: pointer;
 }
 
@@ -466,12 +416,12 @@ button.profile-stat:hover {
 .note-card:hover,
 .favorite-card:hover,
 .public-tutorial-card:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 18px 38px rgba(15, 23, 42, 0.09);
+    border-color: rgba(var(--v-theme-outline), 1);
+    background: rgb(var(--v-theme-surface-container));
 }
 
 .learning-card:active {
-    transform: scale(0.998);
+    background: rgb(var(--v-theme-surface-container-high));
 }
 
 .learning-card.is-selected {
@@ -502,10 +452,10 @@ button.profile-stat:hover {
     bottom: 10px;
     padding: 3px 7px;
     border-radius: 8px;
-    background: rgba(15, 23, 42, 0.82);
-    color: #fff;
+    background: rgb(var(--v-theme-surface-container-high));
+    color: rgb(var(--v-theme-on-surface));
     font-size: 0.68rem;
-    font-weight: 850;
+    font-weight: 600;
 }
 
 .learning-body {
@@ -534,11 +484,11 @@ button.profile-stat:hover {
 
 .learning-delete-button:hover {
     background: color-mix(in srgb, rgb(var(--v-theme-error)) 14%, rgb(var(--v-theme-surface))) !important;
-    box-shadow: 0 8px 16px rgba(var(--v-theme-error), 0.11) !important;
+    box-shadow: none !important;
 }
 
 .learning-delete-button:active {
-    transform: scale(0.98);
+    background: color-mix(in srgb, rgb(var(--v-theme-error)) 18%, rgb(var(--v-theme-surface))) !important;
 }
 
 .learning-heading h3,
@@ -550,7 +500,7 @@ button.profile-stat:hover {
     margin: 0;
     color: rgb(var(--v-theme-on-surface));
     font-size: 0.98rem;
-    font-weight: 800;
+    font-weight: 600;
     line-height: 1.35;
 }
 
@@ -561,7 +511,7 @@ button.profile-stat:hover {
     margin-top: 10px;
     color: rgba(var(--v-theme-on-surface), 0.52);
     font-size: 0.74rem;
-    font-weight: 700;
+    font-weight: 500;
 }
 
 .profile-meta span {
@@ -579,7 +529,7 @@ button.profile-stat:hover {
 }
 
 .learning-progress .v-progress-linear {
-    border-radius: 999px;
+    border-radius: 16px;
 }
 
 .learning-progress div,
@@ -589,7 +539,7 @@ button.profile-stat:hover {
     margin-bottom: 8px;
     color: rgba(var(--v-theme-on-surface), 0.62);
     font-size: 0.74rem;
-    font-weight: 800;
+    font-weight: 500;
 }
 
 .learning-action {
@@ -605,40 +555,31 @@ button.profile-stat:hover {
 }
 
 .learning-status-chip {
-    border-radius: 999px !important;
-    font-weight: 850;
+    border-radius: 14px !important;
+    font-weight: 600;
     font-size: 0.72rem;
 }
 
 .learning-continue-button {
     min-height: 36px;
     padding: 0 14px !important;
-    border-radius: 999px !important;
+    border-radius: 16px !important;
     background: color-mix(in srgb, rgb(var(--v-theme-primary)) 10%, rgb(var(--v-theme-surface))) !important;
     box-shadow: none !important;
-    font-weight: 850;
+    font-weight: 600;
     font-size: 0.84rem;
     transition:
-        box-shadow 0.18s ease,
-        transform 0.18s ease,
+        color 0.18s ease,
         background-color 0.18s ease;
-}
-
-.learning-continue-button .v-icon {
-    transition: transform 0.18s ease;
 }
 
 .learning-continue-button:hover {
     background: color-mix(in srgb, rgb(var(--v-theme-primary)) 14%, rgb(var(--v-theme-surface))) !important;
-    box-shadow: 0 8px 16px rgba(var(--v-theme-primary), 0.09) !important;
-}
-
-.learning-continue-button:hover .v-icon {
-    transform: translateX(2px);
+    color: rgb(var(--v-theme-primary)) !important;
 }
 
 .learning-continue-button:active {
-    transform: scale(0.98);
+    background: color-mix(in srgb, rgb(var(--v-theme-primary)) 18%, rgb(var(--v-theme-surface))) !important;
 }
 
 .profile-empty-state {
@@ -658,7 +599,7 @@ button.profile-stat:hover {
     max-width: 520px;
     margin: 12px auto 0;
     color: rgba(var(--v-theme-on-surface), 0.58);
-    font-weight: 700;
+    font-weight: 500;
     line-height: 1.7;
 }
 
@@ -666,7 +607,7 @@ button.profile-stat:hover {
     margin: 18px 0 0;
     color: rgb(var(--v-theme-on-surface));
     font-size: 1.15rem;
-    font-weight: 850;
+    font-weight: 600;
 }
 
 .profile-empty-icon {
@@ -674,7 +615,7 @@ button.profile-stat:hover {
     width: 78px;
     height: 78px;
     place-items: center;
-    border-radius: 999px;
+    border-radius: 20px;
     background: color-mix(in srgb, rgb(var(--v-theme-primary)) 9%, transparent);
     color: rgb(var(--v-theme-primary));
 }
@@ -696,11 +637,11 @@ button.profile-stat:hover {
 .settings-card {
     border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
     border-radius: 24px !important;
-    background: rgb(var(--v-theme-surface));
-    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.045);
+    background: rgb(var(--v-theme-surface-container-low));
+    box-shadow: none;
     transition:
-        box-shadow 0.2s ease,
-        transform 0.2s ease;
+        background-color 0.2s ease,
+        border-color 0.2s ease;
 }
 
 .note-time {
@@ -709,9 +650,9 @@ button.profile-stat:hover {
     gap: 6px;
     color: rgba(var(--v-theme-on-surface), 0.45);
     font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    text-transform: none;
 }
 
 .note-card h3,
@@ -757,7 +698,7 @@ button.profile-stat:hover {
     overflow: hidden;
     border-color: rgba(var(--v-theme-on-surface), 0.06);
     border-radius: 22px !important;
-    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.04);
+    box-shadow: none;
 }
 
 .favorite-media-actions {
@@ -769,20 +710,18 @@ button.profile-stat:hover {
 .favorite-unsave-icon {
     border-radius: 12px !important;
     background: color-mix(in srgb, rgb(var(--v-theme-error)) 10%, rgb(var(--v-theme-surface))) !important;
-    box-shadow: 0 5px 12px rgba(var(--v-theme-error), 0.08) !important;
+    box-shadow: none !important;
     transition:
-        box-shadow 0.18s ease,
         background-color 0.18s ease,
-        transform 0.12s ease;
+        opacity 0.18s ease;
 }
 
 .favorite-unsave-icon:hover {
     background: color-mix(in srgb, rgb(var(--v-theme-error)) 14%, rgb(var(--v-theme-surface))) !important;
-    box-shadow: 0 7px 14px rgba(var(--v-theme-error), 0.11) !important;
 }
 
 .favorite-unsave-icon:active {
-    transform: scale(0.98);
+    background: color-mix(in srgb, rgb(var(--v-theme-error)) 18%, rgb(var(--v-theme-surface))) !important;
 }
 
 .favorite-progress {
@@ -800,41 +739,39 @@ button.profile-stat:hover {
 .favorite-unsave-button {
     min-height: 36px;
     padding: 0 14px !important;
-    border-radius: 999px !important;
-    font-weight: 850;
+    border-radius: 16px !important;
+    font-weight: 600;
     font-size: 0.84rem;
     transition:
-        box-shadow 0.18s ease,
         background-color 0.18s ease,
         border-color 0.18s ease,
-        transform 0.12s ease;
+        color 0.18s ease;
 }
 
 .favorite-learn-button {
     background: color-mix(in srgb, rgb(var(--v-theme-primary)) 10%, rgb(var(--v-theme-surface))) !important;
-    box-shadow: 0 5px 12px rgba(var(--v-theme-primary), 0.055) !important;
+    box-shadow: none !important;
 }
 
 .favorite-unsave-button {
     border-color: rgba(var(--v-theme-error), 0.16) !important;
     background: color-mix(in srgb, rgb(var(--v-theme-error)) 4%, rgb(var(--v-theme-surface))) !important;
-    box-shadow: 0 5px 12px rgba(var(--v-theme-error), 0.04) !important;
+    box-shadow: none !important;
 }
 
 .favorite-learn-button:hover {
     background: color-mix(in srgb, rgb(var(--v-theme-primary)) 14%, rgb(var(--v-theme-surface))) !important;
-    box-shadow: 0 7px 14px rgba(var(--v-theme-primary), 0.08) !important;
+    color: rgb(var(--v-theme-primary)) !important;
 }
 
 .favorite-unsave-button:hover {
     border-color: rgba(var(--v-theme-error), 0.24) !important;
     background: color-mix(in srgb, rgb(var(--v-theme-error)) 7%, rgb(var(--v-theme-surface))) !important;
-    box-shadow: 0 7px 14px rgba(var(--v-theme-error), 0.07) !important;
 }
 
 .favorite-learn-button:active,
 .favorite-unsave-button:active {
-    transform: scale(0.98);
+    opacity: 0.9;
 }
 
 .submission-stack {
@@ -847,8 +784,8 @@ button.profile-stat:hover {
 .submission-item-card {
     border: 1px solid rgba(var(--v-theme-on-surface), 0.06);
     border-radius: 24px !important;
-    background: rgb(var(--v-theme-surface));
-    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.045);
+    background: rgb(var(--v-theme-surface-container-low));
+    box-shadow: none;
 }
 
 .submission-action-card {
@@ -863,7 +800,7 @@ button.profile-stat:hover {
     margin: 0;
     color: rgb(var(--v-theme-on-surface));
     font-size: 1rem;
-    font-weight: 850;
+    font-weight: 600;
 }
 
 .submission-action-card p,
@@ -871,7 +808,7 @@ button.profile-stat:hover {
     margin: 6px 0 0;
     color: rgba(var(--v-theme-on-surface), 0.58);
     font-size: 0.88rem;
-    font-weight: 650;
+    font-weight: 500;
 }
 
 .submission-top-actions {
@@ -894,9 +831,7 @@ button.profile-stat:hover {
     min-height: 128px;
     overflow: hidden;
     border-radius: 18px;
-    background:
-        radial-gradient(circle at 72% 28%, rgba(var(--v-theme-success), 0.9) 0 11%, transparent 12%),
-        linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.9));
+    background: rgb(var(--v-theme-surface-container-high));
 }
 
 .submission-title-row {
@@ -909,8 +844,8 @@ button.profile-stat:hover {
 .submission-status-chip {
     min-width: 54px;
     justify-content: center;
-    border-radius: 999px !important;
-    font-weight: 820;
+    border-radius: 14px !important;
+    font-weight: 600;
 }
 
 .submission-reject {
@@ -927,20 +862,18 @@ button.profile-stat:hover {
 .submission-preview-button {
     min-height: 40px;
     padding: 0 18px !important;
-    border-radius: 999px !important;
-    font-weight: 850;
+    border-radius: 18px !important;
+    font-weight: 600;
     transition:
-        box-shadow 0.18s ease,
         background-color 0.18s ease,
         border-color 0.18s ease,
-        color 0.18s ease,
-        transform 0.12s ease;
+        color 0.18s ease;
 }
 
 .submission-toolbar-button {
     border-color: rgba(var(--v-theme-on-surface), 0.1) !important;
-    background: rgb(var(--v-theme-surface)) !important;
-    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.045) !important;
+    background: rgb(var(--v-theme-surface-container-low)) !important;
+    box-shadow: none !important;
 }
 
 .submission-toolbar-button--primary {
@@ -948,25 +881,25 @@ button.profile-stat:hover {
     border-color: transparent !important;
     background: rgb(var(--v-theme-primary)) !important;
     color: rgb(var(--v-theme-on-primary)) !important;
-    box-shadow: 0 8px 18px rgba(var(--v-theme-primary), 0.2) !important;
+    box-shadow: none !important;
 }
 
 .submission-edit-button {
     border: 1px solid rgba(var(--v-theme-on-surface), 0.1) !important;
-    background: rgb(var(--v-theme-surface)) !important;
+    background: rgb(var(--v-theme-surface-container-low)) !important;
     color: rgb(var(--v-theme-on-surface)) !important;
-    box-shadow: 0 5px 12px rgba(15, 23, 42, 0.035) !important;
+    box-shadow: none !important;
 }
 
 .submission-preview-button {
     background: color-mix(in srgb, rgb(var(--v-theme-primary)) 10%, rgb(var(--v-theme-surface))) !important;
-    box-shadow: 0 6px 14px rgba(var(--v-theme-primary), 0.055) !important;
+    box-shadow: none !important;
 }
 
 .submission-toolbar-button:not(.v-btn--disabled):hover,
 .submission-edit-button:not(.v-btn--disabled):hover,
 .submission-preview-button:not(.v-btn--disabled):hover {
-    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08) !important;
+    box-shadow: none !important;
 }
 
 .submission-toolbar-button:not(.v-btn--disabled):hover {
@@ -976,14 +909,12 @@ button.profile-stat:hover {
 
 .submission-toolbar-button--primary:not(.v-btn--disabled):hover {
     background: color-mix(in srgb, rgb(var(--v-theme-primary)) 94%, rgb(var(--v-theme-surface))) !important;
-    box-shadow: 0 8px 18px rgba(var(--v-theme-primary), 0.2) !important;
     filter: none;
 }
 
 .submission-edit-button:not(.v-btn--disabled):hover {
     border-color: rgba(var(--v-theme-on-surface), 0.14) !important;
     background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 2%, rgb(var(--v-theme-surface))) !important;
-    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.05) !important;
 }
 
 .submission-preview-button:not(.v-btn--disabled):hover {
@@ -993,7 +924,7 @@ button.profile-stat:hover {
 .submission-toolbar-button:not(.v-btn--disabled):active,
 .submission-edit-button:not(.v-btn--disabled):active,
 .submission-preview-button:not(.v-btn--disabled):active {
-    transform: scale(0.98);
+    opacity: 0.92;
 }
 
 .submission-card {
@@ -1030,16 +961,14 @@ button.profile-stat:hover {
 
 .settings-avatar {
     border: 4px solid rgb(var(--v-theme-surface));
-    box-shadow:
-        0 10px 24px rgba(15, 23, 42, 0.12),
-        0 0 0 1px rgba(var(--v-theme-primary), 0.08);
+    box-shadow: none;
 }
 
 .settings-avatar-row p {
     margin: 10px 0 0;
     color: rgba(var(--v-theme-on-surface), 0.52);
     font-size: 0.82rem;
-    font-weight: 650;
+    font-weight: 500;
 }
 
 .settings-profile-card {
@@ -1054,38 +983,30 @@ button.profile-stat:hover {
     margin: 8px 0 0;
     color: rgba(var(--v-theme-on-surface), 0.5);
     font-size: 0.9rem;
-    font-weight: 700;
+    font-weight: 500;
 }
 
 .settings-field .v-field {
     min-height: 56px;
     border-radius: 18px;
-    background: rgb(var(--v-theme-surface));
-    box-shadow:
-        inset 0 0 0 1px rgba(var(--v-theme-on-surface), 0.08),
-        0 5px 14px rgba(15, 23, 42, 0.025);
+    background: rgb(var(--v-theme-surface-container));
+    box-shadow: inset 0 0 0 1px rgba(var(--v-theme-on-surface), 0.08);
     transition:
         box-shadow 0.18s ease,
         background-color 0.18s ease;
 }
 
 .settings-field--editable .v-field {
-    background: rgb(var(--v-theme-surface));
-    box-shadow:
-        inset 0 0 0 1px rgba(var(--v-theme-on-surface), 0.1),
-        0 8px 18px rgba(15, 23, 42, 0.035);
+    background: rgb(var(--v-theme-surface-container-low));
+    box-shadow: inset 0 0 0 1px rgba(var(--v-theme-on-surface), 0.1);
 }
 
 .settings-field--editable .v-field:hover {
-    box-shadow:
-        inset 0 0 0 1px rgba(var(--v-theme-primary), 0.28),
-        0 8px 18px rgba(var(--v-theme-primary), 0.045);
+    box-shadow: inset 0 0 0 1px rgba(var(--v-theme-primary), 0.28);
 }
 
 .settings-field--editable .v-field--focused {
-    box-shadow:
-        inset 0 0 0 1px rgba(var(--v-theme-primary), 0.62),
-        0 0 0 3px rgba(var(--v-theme-primary), 0.08);
+    box-shadow: inset 0 0 0 1px rgba(var(--v-theme-primary), 0.62);
 }
 
 .readonly-field .v-field {
@@ -1098,12 +1019,12 @@ button.profile-stat:hover {
     padding-top: 18px;
     color: rgb(var(--v-theme-on-surface));
     font-size: 0.95rem;
-    font-weight: 650;
+    font-weight: 500;
 }
 
 .settings-field .v-label {
     color: rgba(var(--v-theme-on-surface), 0.68);
-    font-weight: 750;
+    font-weight: 500;
 }
 
 .readonly-field input {
@@ -1114,30 +1035,27 @@ button.profile-stat:hover {
 .settings-action-button {
     min-height: 40px;
     padding: 0 18px !important;
-    border-radius: 999px !important;
-    font-weight: 850;
+    border-radius: 18px !important;
+    font-weight: 600;
     transition:
-        box-shadow 0.18s ease,
         background-color 0.18s ease,
         border-color 0.18s ease,
-        opacity 0.18s ease,
-        transform 0.12s ease;
+        opacity 0.18s ease;
 }
 
 .settings-save-button {
     margin-top: 16px;
-    box-shadow: 0 8px 18px rgba(var(--v-theme-primary), 0.2) !important;
+    box-shadow: none !important;
 }
 
 .settings-save-button:hover {
-    box-shadow: 0 10px 22px rgba(var(--v-theme-primary), 0.26) !important;
     filter: saturate(1.03);
 }
 
 .settings-action-button {
     border-color: rgba(var(--v-theme-on-surface), 0.1) !important;
-    background: rgb(var(--v-theme-surface)) !important;
-    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.04) !important;
+    background: rgb(var(--v-theme-surface-container-low)) !important;
+    box-shadow: none !important;
 }
 
 .settings-action-button--primary {
@@ -1152,7 +1070,7 @@ button.profile-stat:hover {
 }
 
 .settings-action-button:not(.v-btn--disabled):hover {
-    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08) !important;
+    box-shadow: none !important;
 }
 
 .settings-action-button--primary:not(.v-btn--disabled):hover {
@@ -1167,7 +1085,7 @@ button.profile-stat:hover {
 
 .settings-save-button:active,
 .settings-action-button:not(.v-btn--disabled):active {
-    transform: scale(0.98);
+    opacity: 0.92;
 }
 
 .settings-action-button.v-btn--disabled {
@@ -1189,14 +1107,14 @@ button.profile-stat:hover {
     margin: 0;
     color: rgb(var(--v-theme-on-surface));
     font-size: 0.94rem;
-    font-weight: 850;
+    font-weight: 600;
 }
 
 .password-action-row p {
     margin: 8px 0 0;
     color: rgba(var(--v-theme-on-surface), 0.56);
     font-size: 0.84rem;
-    font-weight: 650;
+    font-weight: 500;
 }
 
 .preference-row {
@@ -1231,15 +1149,13 @@ button.profile-stat:hover {
 .danger-card {
     border: 1px solid rgba(var(--v-theme-error), 0.2);
     border-radius: 24px !important;
-    background:
-        linear-gradient(135deg, rgba(var(--v-theme-error), 0.07), rgba(var(--v-theme-error), 0.025)),
-        rgb(var(--v-theme-surface));
-    box-shadow: 0 10px 26px rgba(var(--v-theme-error), 0.055);
+    background: color-mix(in srgb, rgb(var(--v-theme-error)) 5%, rgb(var(--v-theme-surface-container-low)));
+    box-shadow: none;
 }
 
 .danger-card p {
     color: rgba(var(--v-theme-error), 0.78);
-    font-weight: 650;
+    font-weight: 500;
 }
 
 .danger-dialog {
@@ -1269,7 +1185,7 @@ button.profile-stat:hover {
     margin: 0;
     color: rgb(var(--v-theme-on-surface));
     font-size: 1.25rem;
-    font-weight: 900;
+    font-weight: 600;
 }
 
 .public-tutorial-grid {
@@ -1282,17 +1198,17 @@ button.profile-stat:hover {
     overflow: hidden;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
     border-radius: 20px;
-    background: rgb(var(--v-theme-surface));
+    background: rgb(var(--v-theme-surface-container-low));
     transition:
-        box-shadow 0.2s ease,
-        transform 0.2s ease;
+        background-color 0.2s ease,
+        border-color 0.2s ease;
 }
 
 .public-tutorial-card h3 {
     margin: 0;
     color: rgb(var(--v-theme-on-surface));
     font-size: 1rem;
-    font-weight: 850;
+    font-weight: 600;
     line-height: 1.4;
 }
 
@@ -1304,7 +1220,7 @@ button.profile-stat:hover {
     margin: 10px 0 16px;
     color: rgba(var(--v-theme-on-surface), 0.58);
     font-size: 0.88rem;
-    font-weight: 650;
+    font-weight: 500;
     line-height: 1.55;
 }
 
@@ -1316,7 +1232,7 @@ button.profile-stat:hover {
     border-top: 1px solid rgba(var(--v-theme-on-surface), 0.06);
     color: rgba(var(--v-theme-on-surface), 0.48);
     font-size: 0.72rem;
-    font-weight: 800;
+    font-weight: 500;
 }
 
 @media (max-width: 960px) {

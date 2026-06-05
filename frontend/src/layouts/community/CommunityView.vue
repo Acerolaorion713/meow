@@ -1,6 +1,6 @@
 ﻿<script setup lang="ts">
 import { reactive } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import CommunityFeedToolbar from '@/components/community/CommunityFeedToolbar.vue'
 import CommunitySidebar from '@/components/community/CommunitySidebar.vue'
 import CommunityTutorialList from '@/components/community/CommunityTutorialList.vue'
@@ -10,6 +10,7 @@ import '@/styles/home.scss'
 import '@/styles/community.scss'
 
 const router = useRouter()
+const route = useRoute()
 const snackbar = reactive({
     show: false,
     message: '',
@@ -22,6 +23,7 @@ const {
     currentPage,
     pageCount,
     isLoading,
+    hasLoadedOnce,
     isFollowLoading,
     errorMessage,
     loadCommunityFeed,
@@ -49,6 +51,7 @@ async function handleToggleFollow(): Promise<void> {
         fluid
         class="home-page community-page"
         :class="{ 'is-compact': viewMode === 'compact' }"
+        :key="`community-${route.params.id ?? ''}-${viewMode}`"
     >
         <div class="home-grid community-detail-grid">
             <section class="feed-column community-feed-column">
@@ -61,9 +64,23 @@ async function handleToggleFollow(): Promise<void> {
                     </div>
                 </v-alert>
 
-                <v-skeleton-loader v-else-if="isLoading" class="mt-4" type="card, card, card" />
+                <v-progress-linear
+                    v-else-if="isLoading && !hasLoadedOnce"
+                    indeterminate
+                    color="primary"
+                    bg-color="surface-container"
+                    class="community-feed-loading mt-4"
+                />
 
                 <template v-else>
+                    <v-progress-linear
+                        v-if="isLoading"
+                        indeterminate
+                        color="primary"
+                        bg-color="surface-container"
+                        class="community-feed-loading mt-4"
+                    />
+
                     <div v-if="communityTutorials.length === 0" class="community-empty-state">
                         <v-icon icon="mdi-book-open-page-variant-outline" size="28" />
                         <strong>暂无教程</strong>
@@ -103,3 +120,10 @@ async function handleToggleFollow(): Promise<void> {
         </v-snackbar>
     </v-container>
 </template>
+
+<style scoped>
+.community-feed-loading {
+    border-radius: 999px;
+    overflow: hidden;
+}
+</style>

@@ -33,7 +33,7 @@ async function shareVideo(): Promise<void> {
         <div class="post-header">
             <div class="post-author">
                 <v-avatar size="32">
-                    <v-img :src="video.channelAvatar" />
+                    <v-img :src="video.channelAvatar" eager />
                 </v-avatar>
                 <div>
                     <div class="text-body-2 font-weight-semibold">
@@ -51,9 +51,9 @@ async function shareVideo(): Promise<void> {
         <div class="text-body-2 meow-muted post-summary">
             {{ video.summary }}
         </div>
-        <v-img v-if="video.thumbnail" :src="video.thumbnail" height="260" class="post-cover" cover>
+        <v-img v-if="video.thumbnail" :src="video.thumbnail" height="260" class="post-cover" cover eager>
             <div class="d-flex justify-end pa-3">
-                <v-chip size="x-small" color="black" variant="flat">
+                <v-chip size="x-small" color="surface-container-high" variant="flat">
                     {{ video.duration }}
                 </v-chip>
             </div>
@@ -131,20 +131,18 @@ async function shareVideo(): Promise<void> {
 <style scoped>
 .feed-post {
     padding: 20px;
-    border: 1px solid rgba(var(--v-theme-on-surface), 0.06);
-    border-radius: 20px;
-    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 98%, transparent);
-    box-shadow: 0 10px 26px rgba(15, 23, 42, 0.035);
+    border: 1px solid rgba(var(--v-theme-outline-variant), 1);
+    border-radius: 24px;
+    background: rgb(var(--v-theme-surface-container-low));
+    box-shadow: none;
     transition:
         border-color 0.18s ease,
-        box-shadow 0.18s ease,
-        transform 0.18s ease;
+        background-color 0.18s ease;
 }
 
 .feed-post:hover {
-    transform: translateY(-1px);
-    border-color: rgba(var(--v-theme-primary), 0.16);
-    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.055);
+    background: rgb(var(--v-theme-surface-container));
+    border-color: rgba(var(--v-theme-outline), 1);
 }
 
 .post-header {
@@ -163,11 +161,6 @@ async function shareVideo(): Promise<void> {
 
 .post-title {
     margin-bottom: 6px;
-    transition: color 0.2s ease;
-}
-
-.feed-post:hover .post-title {
-    color: rgb(var(--v-theme-primary));
 }
 
 .post-summary {
@@ -177,6 +170,7 @@ async function shareVideo(): Promise<void> {
 .post-cover {
     margin-bottom: 12px;
     border-radius: 16px;
+    background: rgb(var(--v-theme-surface-container-high));
 }
 
 .post-footer {
@@ -196,35 +190,29 @@ async function shareVideo(): Promise<void> {
 .action-btn {
     width: 34px !important;
     height: 34px !important;
-    border-radius: 999px !important;
-    color: rgba(var(--v-theme-on-surface), 0.72) !important;
+    border-radius: 17px !important;
+    color: rgb(var(--v-theme-on-surface-variant)) !important;
     transition:
         background-color 0.18s ease,
-        box-shadow 0.18s ease,
-        color 0.18s ease,
-        transform 0.18s ease;
+        color 0.18s ease;
 }
 
 .action-btn:hover {
-    transform: translateY(-1px);
-    color: rgb(var(--v-theme-primary)) !important;
-    background-color: rgba(var(--v-theme-primary), 0.08) !important;
-    box-shadow: 0 6px 14px rgba(var(--v-theme-primary), 0.08);
+    color: rgb(var(--v-theme-on-surface)) !important;
+    background-color: rgba(var(--v-theme-on-surface), var(--meow-state-hover-opacity)) !important;
 }
 
 .action-btn:active {
-    transform: translateY(0);
-    background-color: rgba(var(--v-theme-primary), 0.12) !important;
-    box-shadow: 0 3px 8px rgba(var(--v-theme-primary), 0.08);
+    background-color: rgba(var(--v-theme-on-surface), var(--meow-state-pressed-opacity)) !important;
 }
 
 .action-btn.is-active {
-    color: rgb(var(--v-theme-primary)) !important;
-    background-color: rgba(var(--v-theme-primary), 0.1) !important;
+    color: rgb(var(--v-theme-on-secondary-container)) !important;
+    background-color: rgb(var(--v-theme-secondary-container)) !important;
 }
 
 .post-action-divider {
     height: 24px;
-    border-color: rgba(var(--v-theme-on-surface), 0.1);
+    border-color: rgba(var(--v-theme-outline-variant), 1);
 }
 </style>
