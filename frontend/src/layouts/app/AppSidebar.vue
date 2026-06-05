@@ -6,6 +6,10 @@ import { useAuthStore } from '@/stores/auth'
 const route = useRoute()
 const authStore = useAuthStore()
 
+defineProps<{
+    rail?: boolean
+}>()
+
 const mainLinks = [
     {
         title: '\u9996\u9875',
@@ -72,11 +76,12 @@ const activeKey = computed(() => {
             <v-list-item
                 v-for="item in visibleLinks"
                 :key="item.title"
-                :title="item.title"
+                :title="rail ? undefined : item.title"
                 :prepend-icon="activeKey === item.match ? item.activeIcon : item.icon"
                 :to="item.to"
                 :active="activeKey === item.match"
                 class="sidebar-item"
+                :class="{ 'is-rail': rail }"
             />
         </v-list>
     </div>

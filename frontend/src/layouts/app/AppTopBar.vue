@@ -95,8 +95,6 @@ function openAuthModal(): void {
             Create
         </v-btn>
 
-        <ThemeMenu />
-
         <v-btn
             v-if="!authStore.isAuthenticated"
             class="ml-2 btn-signin"
@@ -121,6 +119,8 @@ function openAuthModal(): void {
                 <v-list-item prepend-icon="mdi-logout" title="Sign Out" @click="handleLogout" />
             </v-list>
         </v-menu>
+
+        <ThemeMenu class="ml-2" />
     </v-app-bar>
 </template>
 
