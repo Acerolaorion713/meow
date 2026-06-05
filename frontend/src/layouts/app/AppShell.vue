@@ -28,7 +28,7 @@ function toggleDrawer(): void {
             <AppTopBar @toggle-drawer="toggleDrawer" />
 
             <v-navigation-drawer
-                v-model="drawer"
+                :model-value="mdAndDown ? drawer : true"
                 :temporary="mdAndDown"
                 :permanent="!mdAndDown"
                 :rail="!mdAndDown"
@@ -36,6 +36,7 @@ function toggleDrawer(): void {
                 width="228"
                 rail-width="84"
                 class="meow-surface"
+                @update:model-value="drawer = $event"
             >
                 <AppSidebar />
             </v-navigation-drawer>
