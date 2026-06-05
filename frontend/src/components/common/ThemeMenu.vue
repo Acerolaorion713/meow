@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useTheme } from 'vuetify'
 import { useThemeStore } from '@/stores/theme'
 import { themeOptions } from '@/plugins/vuetify'
@@ -21,6 +21,8 @@ const accentColors: Record<string, string> = {
     amber: '#7a5800',
     rose: '#904a5a',
 }
+
+const modeToggleIcon = computed(() => (themeStore.mode === 'light' ? 'mdi-weather-night' : 'mdi-white-balance-sunny'))
 </script>
 
 <template>
@@ -31,29 +33,18 @@ const accentColors: Record<string, string> = {
             </v-btn>
         </template>
         <v-card class="theme-menu">
-            <div class="theme-menu-title">主题</div>
-            <div class="theme-mode-row">
+            <div class="theme-menu-header">
                 <v-btn
-                    class="theme-mode-btn"
-                    :class="{ 'is-active': themeStore.mode === 'light' }"
+                    icon
                     variant="text"
-                    prepend-icon="mdi-white-balance-sunny"
-                    @click="themeStore.setMode('light')"
+                    class="theme-mode-toggle"
+                    :aria-label="themeStore.mode === 'light' ? '切换深色模式' : '切换浅色模式'"
+                    @click="themeStore.toggleMode()"
                 >
-                    浅色
-                </v-btn>
-                <v-btn
-                    class="theme-mode-btn"
-                    :class="{ 'is-active': themeStore.mode === 'dark' }"
-                    variant="text"
-                    prepend-icon="mdi-weather-night"
-                    @click="themeStore.setMode('dark')"
-                >
-                    深色
+                    <v-icon :icon="modeToggleIcon" />
                 </v-btn>
             </div>
 
-            <div class="theme-menu-title theme-menu-title--spaced">主题色</div>
             <div class="theme-color-grid">
                 <v-btn
                     v-for="accent in themeOptions.accents"
@@ -98,95 +89,62 @@ const accentColors: Record<string, string> = {
 }
 
 .theme-menu {
-    width: 320px;
-    padding: 24px;
+    width: 232px;
+    padding: 14px;
     border: 1px solid rgba(var(--v-theme-outline-variant), 1);
-    border-radius: 28px !important;
+    border-radius: 20px !important;
     background: rgb(var(--v-theme-surface-container-high));
     box-shadow: var(--meow-elevation-2);
 }
 
-.theme-menu-title {
-    margin-bottom: 14px;
-    color: rgb(var(--v-theme-on-surface));
-    font-size: 1rem;
-    font-weight: 500;
+.theme-menu-header {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 12px;
 }
 
-.theme-menu-title--spaced {
-    margin-top: 24px;
-}
-
-.theme-mode-row {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-}
-
-.theme-mode-btn {
-    min-height: 40px;
-    border: 1px solid rgba(var(--v-theme-outline-variant), 1);
+.theme-mode-toggle {
+    width: 40px !important;
+    height: 40px !important;
     border-radius: 20px !important;
     color: rgb(var(--v-theme-on-surface-variant)) !important;
     background: rgb(var(--v-theme-surface-container-low)) !important;
-    font-weight: 500;
-    transition:
-        border-color 0.18s ease,
-        background-color 0.18s ease,
-        color 0.18s ease;
 }
 
-.theme-mode-btn:hover {
+.theme-mode-toggle:hover {
     color: rgb(var(--v-theme-on-surface)) !important;
     background: rgb(var(--v-theme-surface-container)) !important;
 }
 
-.theme-mode-btn:active {
-    background: rgb(var(--v-theme-surface-container-high)) !important;
-}
-
-.theme-mode-btn.is-active {
-    border-color: transparent;
-    color: rgb(var(--v-theme-on-secondary-container)) !important;
-    background: rgb(var(--v-theme-secondary-container)) !important;
-}
-
 .theme-color-grid {
     display: grid;
-    grid-template-columns: repeat(4, 42px);
-    gap: 20px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
 }
 
 .theme-color-swatch {
     position: relative;
     width: 42px !important;
     height: 42px !important;
-    min-width: 42px;
-    border-radius: 16px !important;
-    background: var(--swatch-color) !important;
+    min-width: 42px !important;
+    border-radius: 14px !important;
+    border: 1px solid rgba(var(--v-theme-outline-variant), 1) !important;
+    background:
+        linear-gradient(
+            180deg,
+            color-mix(in srgb, var(--swatch-color) 22%, white) 0 48%,
+            color-mix(in srgb, var(--swatch-color) 10%, rgb(var(--v-theme-surface-container-low))) 48% 100%
+        ) !important;
     box-shadow: none;
-    transition:
-        outline-color 0.18s ease,
-        transform 0.18s ease;
-}
-
-.theme-color-swatch::before {
-    position: absolute;
-    inset: -6px;
-    border: 2px solid transparent;
-    border-radius: inherit;
-    content: '';
+    transition: border-color 0.18s ease, transform 0.18s ease;
 }
 
 .theme-color-swatch:hover {
-    transform: none;
+    transform: translateY(-1px);
 }
 
-.theme-color-swatch:active {
-    transform: scale(0.98);
-}
-
-.theme-color-swatch.is-active::before {
-    border-color: rgb(var(--v-theme-on-surface));
+.theme-color-swatch.is-active {
+    border-color: rgb(var(--v-theme-primary)) !important;
+    box-shadow: inset 0 0 0 1px rgb(var(--v-theme-primary));
 }
 </style>
