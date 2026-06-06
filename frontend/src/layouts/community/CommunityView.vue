@@ -48,10 +48,10 @@ async function handleToggleFollow(): Promise<void> {
 
 <template>
     <v-container
+        :key="`community-${route.params.id ?? ''}-${viewMode}`"
         fluid
         class="home-page community-page"
         :class="{ 'is-compact': viewMode === 'compact' }"
-        :key="`community-${route.params.id ?? ''}-${viewMode}`"
     >
         <div class="home-grid community-detail-grid">
             <section class="feed-column community-feed-column">

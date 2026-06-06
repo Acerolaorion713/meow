@@ -17,6 +17,15 @@ const emit = defineEmits<{
 
 const isCommunitiesExpanded = ref(false)
 
+function handleCommunityKeydown(event: KeyboardEvent, slug: string): void {
+    if (event.key !== 'Enter' && event.key !== ' ') {
+        return
+    }
+
+    event.preventDefault()
+    emit('openCommunity', slug)
+}
+
 const referenceFollowedCommunities = computed(() =>
     isCommunitiesExpanded.value ? props.followedCommunities : props.followedCommunities.slice(0, 3),
 )
@@ -80,7 +89,7 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
                     role="button"
                     tabindex="0"
                     @click="emit('openCommunity', community.slug)"
-                    @keyup.enter="emit('openCommunity', community.slug)"
+                    @keydown="handleCommunityKeydown($event, community.slug)"
                 >
                     <div class="reference-community-avatar" :class="`is-${community.tone}`">
                         <v-img v-if="community.avatarUrl" :src="community.avatarUrl" :alt="community.name" cover />
@@ -123,7 +132,7 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
                     role="button"
                     tabindex="0"
                     @click="emit('openCommunity', community.slug)"
-                    @keyup.enter="emit('openCommunity', community.slug)"
+                    @keydown="handleCommunityKeydown($event, community.slug)"
                 >
                     <div class="reference-community-avatar" :class="`is-${community.tone}`">
                         <v-img v-if="community.avatarUrl" :src="community.avatarUrl" :alt="community.name" cover />

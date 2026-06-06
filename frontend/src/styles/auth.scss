@@ -15,16 +15,6 @@
     padding: 24px;
 }
 
-.auth-modal-overlay {
-    position: fixed;
-    z-index: 2400;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    padding: 24px;
-    background: rgba(var(--v-theme-scrim), 0.32);
-}
-
 .auth-modal-panel {
     position: relative;
 }

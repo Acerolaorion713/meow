@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import type { CommunitySidebarViewModel } from '@/types/community'
@@ -16,16 +15,10 @@ const emit = defineEmits<{
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
-const snackbar = reactive({
-    show: false,
-    message: '',
-    color: 'warning',
-})
 
 function handleFollowClick(): void {
     if (!authStore.isAuthenticated) {
-        snackbar.message = '登录后才能关注社区'
-        snackbar.show = true
+        goLogin()
         return
     }
     emit('toggleFollow')
@@ -83,10 +76,10 @@ function submitTutorial(): void {
                 variant="flat"
                 rounded="lg"
                 :loading="followLoading"
+                :prepend-icon="community.followed ? 'mdi-check' : 'mdi-plus'"
                 @click="handleFollowClick"
             >
-                <span class="follow-default">{{ community.followed ? '已关注' : '关注社区' }}</span>
-                <span v-if="community.followed" class="follow-hover">取消关注</span>
+                {{ community.followed ? '已关注' : '关注社区' }}
             </v-btn>
 
             <div class="community-stats">
@@ -130,13 +123,6 @@ function submitTutorial(): void {
                 投稿教程
             </v-btn>
         </v-card>
-
-        <v-snackbar v-model="snackbar.show" :color="snackbar.color" location="top right">
-            {{ snackbar.message }}
-            <template #actions>
-                <v-btn variant="text" @click="goLogin">去登录</v-btn>
-            </template>
-        </v-snackbar>
     </aside>
 </template>
 

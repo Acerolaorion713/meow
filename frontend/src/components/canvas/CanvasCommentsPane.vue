@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useAuthStore } from '@/stores/auth'
 import type { CanvasCommentItem, CanvasCommentPage } from '@/types/canvas'
 
 const props = defineProps<{
@@ -12,14 +13,13 @@ const props = defineProps<{
 const emit = defineEmits<{
     createComment: [content: string, parentId?: string | number | null, rootId?: string | number | null]
 }>()
+const authStore = useAuthStore()
 
 const draft = ref('')
 const replyDraft = ref('')
 const replyingTo = ref<CanvasCommentItem | null>(null)
 const sortMode = ref<'hot' | 'latest'>('hot')
 const expandedThreads = ref<Record<string, boolean>>({})
-const likedComments = ref<Record<string, boolean>>({})
-const localLikeCounts = ref<Record<string, number>>({})
 
 const items = computed(() => props.comments?.items ?? [])
 const total = computed(() => props.comments?.total ?? 0)
@@ -28,8 +28,9 @@ const sortedItems = computed(() => {
     if (sortMode.value === 'latest') {
         return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     }
-    return list.sort((a, b) => displayLikeCount(b) - displayLikeCount(a))
+    return list.sort((a, b) => b.likeCount - a.likeCount)
 })
+const currentUserLabel = computed(() => authStore.user?.nickname.trim() ?? '你')
 
 function authorInitial(comment: CanvasCommentItem): string {
     return comment.author.nickname[0] ?? '?'
@@ -62,24 +63,6 @@ function submitReply(): void {
 
 function commentKey(comment: CanvasCommentItem): string {
     return String(comment.id)
-}
-
-function displayLikeCount(comment: CanvasCommentItem): number {
-    return localLikeCounts.value[commentKey(comment)] ?? comment.likeCount
-}
-
-function isCommentLiked(comment: CanvasCommentItem): boolean {
-    return likedComments.value[commentKey(comment)] ?? Boolean(comment.liked)
-}
-
-function toggleCommentLike(comment: CanvasCommentItem): void {
-    const key = commentKey(comment)
-    const liked = isCommentLiked(comment)
-    likedComments.value = { ...likedComments.value, [key]: !liked }
-    localLikeCounts.value = {
-        ...localLikeCounts.value,
-        [key]: Math.max(0, displayLikeCount(comment) + (liked ? -1 : 1)),
-    }
 }
 
 function visibleReplies(comment: CanvasCommentItem): CanvasCommentItem[] {
@@ -141,15 +124,10 @@ function replyPlaceholder(): string {
                             </p>
                             <p class="canvas-comments__text">{{ comment.content }}</p>
                             <div class="canvas-comments__actions">
-                                <button
-                                    class="canvas-comments__like"
-                                    :class="{ 'is-active': isCommentLiked(comment) }"
-                                    type="button"
-                                    @click="toggleCommentLike(comment)"
-                                >
-                                    <v-icon :icon="isCommentLiked(comment) ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="14" />
-                                    <span>{{ displayLikeCount(comment) }}</span>
-                                </button>
+                                <span class="canvas-comments__like" :class="{ 'is-active': comment.liked }">
+                                    <v-icon :icon="comment.liked ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="14" />
+                                    <span>{{ comment.likeCount }}</span>
+                                </span>
                                 <button type="button" @click="replyingTo = comment">&#22238;&#22797;</button>
                             </div>
                         </div>
@@ -174,15 +152,10 @@ function replyPlaceholder(): string {
                                 </p>
                                 <p class="canvas-comments__text">{{ reply.content }}</p>
                                 <div class="canvas-comments__actions">
-                                    <button
-                                        class="canvas-comments__like"
-                                        :class="{ 'is-active': isCommentLiked(reply) }"
-                                        type="button"
-                                        @click="toggleCommentLike(reply)"
-                                    >
-                                        <v-icon :icon="isCommentLiked(reply) ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="14" />
-                                        <span>{{ displayLikeCount(reply) }}</span>
-                                    </button>
+                                    <span class="canvas-comments__like" :class="{ 'is-active': reply.liked }">
+                                        <v-icon :icon="reply.liked ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="14" />
+                                        <span>{{ reply.likeCount }}</span>
+                                    </span>
                                     <button type="button" @click="replyingTo = reply">&#22238;&#22797;</button>
                                 </div>
                             </div>
@@ -228,7 +201,7 @@ function replyPlaceholder(): string {
         </div>
 
         <div class="canvas-comments__input-row">
-            <div class="canvas-comments__avatar canvas-comments__avatar--self">Me</div>
+            <div class="canvas-comments__avatar canvas-comments__avatar--self">{{ currentUserLabel.slice(0, 1) }}</div>
             <div class="canvas-comments__input-shell">
                 <input
                     v-model="draft"
@@ -449,8 +422,10 @@ function replyPlaceholder(): string {
 }
 
 .canvas-comments__like {
-    width: 38px;
-    justify-content: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 38px;
     font-variant-numeric: tabular-nums;
 }
 

@@ -4,6 +4,7 @@ defineProps<{
     approvalIsClean: boolean
     unreviewedCount: number
     hasStructureWarning: boolean
+    issueCount: number
 }>()
 
 const emit = defineEmits<{
@@ -22,11 +23,15 @@ const emit = defineEmits<{
             <p>通过后该教程将发布给学习者。</p>
             <div v-if="unreviewedCount > 0" class="admin-modal-warning">
                 <v-icon icon="mdi-alert-outline" size="20" />
-                <span>还有 {{ unreviewedCount }} 个步骤未审核，是否继续？</span>
+                <span>还有 {{ unreviewedCount }} 个步骤未审核，请先完成审核。</span>
+            </div>
+            <div v-else-if="issueCount > 0" class="admin-modal-warning">
+                <v-icon icon="mdi-alert-outline" size="20" />
+                <span>当前还有 {{ issueCount }} 个步骤被标记为有问题，请先处理。</span>
             </div>
             <div v-else-if="hasStructureWarning" class="admin-modal-warning">
                 <v-icon icon="mdi-alert-outline" size="20" />
-                <span>当前仍存在结构警告，是否继续？</span>
+                <span>当前仍存在结构警告，请先确认是否需要修复。</span>
             </div>
             <div class="admin-modal-actions">
                 <v-btn class="admin-modal-cancel" variant="flat" @click="emit('update:modelValue', false)">取消</v-btn>

@@ -102,7 +102,7 @@ async function toggleCommunityFollow(community: CommunitySearchDTO): Promise<voi
                 v-for="tutorial in view.tutorials"
                 :key="`tutorial-${tutorial.id}`"
                 :tutorial="tutorial"
-                @click="$router.push(`/canvas/${tutorial.id}`)"
+                @open="$router.push(`/canvas/${tutorial.id}`)"
             />
 
             <SearchUserCard
@@ -110,7 +110,7 @@ async function toggleCommunityFollow(community: CommunitySearchDTO): Promise<voi
                 :key="`user-${user.id}`"
                 :user="user"
                 :loading="togglingUsers.has(String(user.id))"
-                @click="$router.push(`/users/${user.id}`)"
+                @open="$router.push(`/users/${user.id}`)"
                 @toggle-subscribe="toggleUserSubscribe"
             />
 
@@ -119,7 +119,7 @@ async function toggleCommunityFollow(community: CommunitySearchDTO): Promise<voi
                 :key="`community-${community.id}`"
                 :community="community"
                 :loading="togglingCommunities.has(community.slug || String(community.id))"
-                @click="$router.push(`/community/${community.slug}`)"
+                @open="$router.push(`/community/${community.slug}`)"
                 @toggle-follow="toggleCommunityFollow"
             />
         </section>
