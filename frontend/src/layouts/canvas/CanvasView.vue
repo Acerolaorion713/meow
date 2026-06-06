@@ -121,62 +121,59 @@ useCanvasPersistence({
 </script>
 
 <template>
-    <v-app class="app-shell">
-        <v-layout class="app-layout">
-            <AppTopBar @toggle-drawer="toggleDrawer" />
+    <v-layout class="app-layout app-shell">
+        <AppTopBar @toggle-drawer="toggleDrawer" />
 
-            <v-navigation-drawer
-                v-model="drawer"
-                :temporary="true"
-                width="228"
-                class="meow-surface"
-            >
-                <AppSidebar />
-            </v-navigation-drawer>
+        <v-navigation-drawer
+            v-model="drawer"
+            :temporary="true"
+            width="228"
+            class="meow-surface"
+        >
+            <AppSidebar />
+        </v-navigation-drawer>
 
-            <v-main class="canvas-main">
-                <CanvasWorkspace
-                    :error="canvasStore.error"
-                    :has-workspace="hasWorkspace"
-                    :layout="layout"
-                    :active-pane="activePane"
-                    :comments-open="commentsOpen"
-                    :dragging-node-id="draggingNodeId"
-                    :floating-panes="floatingPanes"
-                    :floating-bounds="floatingBounds"
-                    :open-widget-list="openWidgetList"
-                    :hub-position="hubPosition"
-                    :active-page="activePage"
-                    :tldr-mode="tldrMode"
-                    :tutorial-hint="tutorialHint"
-                    @focus="activePane = $event"
-                    @close="closePane"
-                    @unpin="unpinPane"
-                    @maximize="maximizePane"
-                    @drag-start="draggingNodeId = $event"
-                    @drag-end="draggingNodeId = null"
-                    @drop="handleDrop"
-                    @resize="handleResize"
-                    @pin="pinPane"
-                    @bring-to-front="bringToFront"
-                    @update-floating-rect="updateFloatingRect"
-                    @update-hub-position="hubPosition = $event"
-                    @toggle-widget="toggleWidget"
-                    @preset="applyPreset"
-                    @update-active-page="setActivePage"
-                    @update-tldr-mode="tldrMode = $event"
-                    @seek-step="seekTutorialStep"
-                    @back-to-current-step="backToCurrentPlaybackStep"
-                />
-            </v-main>
-        </v-layout>
-    </v-app>
+        <v-main class="canvas-main">
+            <CanvasWorkspace
+                :error="canvasStore.error"
+                :has-workspace="hasWorkspace"
+                :layout="layout"
+                :active-pane="activePane"
+                :comments-open="commentsOpen"
+                :dragging-node-id="draggingNodeId"
+                :floating-panes="floatingPanes"
+                :floating-bounds="floatingBounds"
+                :open-widget-list="openWidgetList"
+                :hub-position="hubPosition"
+                :active-page="activePage"
+                :tldr-mode="tldrMode"
+                :tutorial-hint="tutorialHint"
+                @focus="activePane = $event"
+                @close="closePane"
+                @unpin="unpinPane"
+                @maximize="maximizePane"
+                @drag-start="draggingNodeId = $event"
+                @drag-end="draggingNodeId = null"
+                @drop="handleDrop"
+                @resize="handleResize"
+                @pin="pinPane"
+                @bring-to-front="bringToFront"
+                @update-floating-rect="updateFloatingRect"
+                @update-hub-position="hubPosition = $event"
+                @toggle-widget="toggleWidget"
+                @preset="applyPreset"
+                @update-active-page="setActivePage"
+                @update-tldr-mode="tldrMode = $event"
+                @seek-step="seekTutorialStep"
+                @back-to-current-step="backToCurrentPlaybackStep"
+            />
+        </v-main>
+    </v-layout>
 </template>
 
 <style scoped>
 .canvas-main {
-    padding-top: var(--v-layout-top);
     overflow: hidden;
-    height: 100vh;
+    min-height: 0;
 }
 </style>

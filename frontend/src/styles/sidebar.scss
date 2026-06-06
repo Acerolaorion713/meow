@@ -14,11 +14,11 @@
     margin-inline: 0;
 }
 
-.v-navigation-drawer--rail .sidebar-list :deep(.v-list-item__prepend) {
+.v-navigation-drawer--rail .sidebar-list .v-list-item__prepend {
     margin-inline-end: 0;
 }
 
-.v-navigation-drawer--rail .sidebar-list :deep(.v-list-item__prepend > .v-icon ~ .v-list-item__spacer) {
+.v-navigation-drawer--rail .sidebar-list .v-list-item__prepend > .v-icon ~ .v-list-item__spacer {
     display: none;
 }
 

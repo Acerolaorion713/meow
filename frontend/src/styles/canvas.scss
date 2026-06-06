@@ -2,7 +2,8 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    height: calc(100vh - var(--v-layout-top));
+    height: 100%;
+    min-height: 0;
     overflow: hidden;
     background: rgb(var(--v-theme-background));
     color: rgb(var(--v-theme-on-background));

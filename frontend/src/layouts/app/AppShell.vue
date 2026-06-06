@@ -42,25 +42,23 @@ function toggleDrawer(): void {
 </script>
 
 <template>
-    <v-app class="app-shell">
-        <v-layout class="app-layout">
-            <AppTopBar @toggle-drawer="toggleDrawer" />
+    <v-layout class="app-layout app-shell">
+        <AppTopBar @toggle-drawer="toggleDrawer" />
 
-            <v-navigation-drawer
-                :model-value="mdAndDown ? drawer : true"
-                :temporary="mdAndDown"
-                :permanent="!mdAndDown"
-                :rail="!mdAndDown && isRail"
-                width="228"
-                class="meow-surface"
-                @update:model-value="drawer = $event"
-            >
-                <AppSidebar />
-            </v-navigation-drawer>
+        <v-navigation-drawer
+            :model-value="mdAndDown ? drawer : true"
+            :temporary="mdAndDown"
+            :permanent="!mdAndDown"
+            :rail="!mdAndDown && isRail"
+            width="228"
+            class="meow-surface"
+            @update:model-value="drawer = $event"
+        >
+            <AppSidebar />
+        </v-navigation-drawer>
 
-            <v-main class="app-main">
-                <router-view :key="route.fullPath" />
-            </v-main>
-        </v-layout>
-    </v-app>
+        <v-main class="app-main">
+            <router-view :key="route.fullPath" />
+        </v-main>
+    </v-layout>
 </template>
