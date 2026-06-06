@@ -13,7 +13,11 @@ import type {
     ProfileLikeItemViewModel,
 } from '@/types/profile'
 
-const LOCAL_COVER_KEY = 'meow.profile.localCover'
+const LOCAL_COVER_KEY_PREFIX = 'meow.profile.localCover'
+
+function localCoverKey(userId: number | string): string {
+    return `${LOCAL_COVER_KEY_PREFIX}:${String(userId)}`
+}
 
 function readFileAsDataUrl(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
@@ -56,6 +60,7 @@ export function useProfileCenter() {
         error.value = null
         try {
             profile.value = await getProfileHeader()
+            loadLocalCover(profile.value.id)
         } catch (caught) {
             error.value = caught instanceof Error ? caught.message : '个人中心加载失败'
         } finally {
@@ -63,15 +68,23 @@ export function useProfileCenter() {
         }
     }
 
-    function loadLocalCover(): void {
-        localCoverUrl.value = localStorage.getItem(LOCAL_COVER_KEY)
+    function loadLocalCover(userId?: number | string): void {
+        if (!userId) {
+            localCoverUrl.value = null
+            return
+        }
+        localCoverUrl.value = localStorage.getItem(localCoverKey(userId))
     }
 
     async function uploadLocalCover(file: File): Promise<void> {
+        if (!profile.value) {
+            coverError.value = '本地封面保存失败'
+            return
+        }
         coverError.value = null
         try {
             const dataUrl = await readFileAsDataUrl(file)
-            localStorage.setItem(LOCAL_COVER_KEY, dataUrl)
+            localStorage.setItem(localCoverKey(profile.value.id), dataUrl)
             localCoverUrl.value = dataUrl
         } catch (caught) {
             coverError.value = caught instanceof Error ? caught.message : '本地封面保存失败'
@@ -79,7 +92,9 @@ export function useProfileCenter() {
     }
 
     function resetLocalCover(): void {
-        localStorage.removeItem(LOCAL_COVER_KEY)
+        if (profile.value) {
+            localStorage.removeItem(localCoverKey(profile.value.id))
+        }
         localCoverUrl.value = null
     }
 
@@ -128,7 +143,6 @@ export function useProfileCenter() {
     }
 
     onMounted(() => {
-        loadLocalCover()
         void refreshProfile()
     })
 
