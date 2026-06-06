@@ -13,7 +13,7 @@ const emit = defineEmits<{
 }>()
 
 const isFollowingView = computed(() => props.view === 'FOLLOWED')
-const hasSearch = computed(() => Boolean(props.searching))
+const hasSearch = computed(() => props.searching)
 </script>
 
 <template>
