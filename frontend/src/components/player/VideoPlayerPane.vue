@@ -34,7 +34,7 @@ const playerStepMarkers = computed<PlayerStepMarker[]>(() =>
         label: step.title,
     })),
 )
-const progress = useLocalPlaybackProgress(() => manifest.value?.id ?? 'demo-tutorial-001')
+const progress = useLocalPlaybackProgress(() => manifest.value?.id ?? '')
 
 progress.bindBeforeUnload(() => playerStore.currentTimeMs)
 
@@ -60,7 +60,8 @@ function handleSeeking(): void {
 }
 
 function handleLoadedMetadata(): void {
-    const snapshot = playerStore.getPlaybackSnapshot(manifest.value?.id ?? 'demo-tutorial-001')
+    const tutorialId = manifest.value?.id ?? ''
+    const snapshot = tutorialId ? playerStore.getPlaybackSnapshot(tutorialId) : null
     if (snapshot && snapshot.currentTimeMs > 0) {
         playerStore.clearPlaybackSnapshot(snapshot.tutorialId)
         hasRestored.value = true
@@ -131,12 +132,14 @@ watch(restoredMessage, (message) => {
 })
 
 onBeforeUnmount(() => {
-    playerStore.setPlaybackSnapshot({
-        tutorialId: manifest.value?.id ?? 'demo-tutorial-001',
-        currentTimeMs: playerStore.currentTimeMs,
-        durationMs: playerStore.durationMs,
-        playing: playerStore.playing,
-    })
+    if (manifest.value?.id) {
+        playerStore.setPlaybackSnapshot({
+            tutorialId: manifest.value.id,
+            currentTimeMs: playerStore.currentTimeMs,
+            durationMs: playerStore.durationMs,
+            playing: playerStore.playing,
+        })
+    }
     if (restoredMessageTimer) {
         window.clearTimeout(restoredMessageTimer)
     }
