@@ -53,6 +53,7 @@ const draftKey = computed(() => `meow:creator:upload-draft:${tutorialId.value}`)
 const effectiveStatus = computed(() => (restoredVideoDraft.value && status.value === 'IDLE' ? 'COMPLETED' : status.value))
 const hasReadyVideo = computed(() => effectiveStatus.value === 'COMPLETED' || transcode.value?.status === 'READY')
 const canGoNext = computed(() => hasRequiredInfo.value && hasReadyVideo.value)
+const uploadDisabled = computed(() => !tutorialId.value || !detail.value || primaryVideoId.value == null)
 
 function applyDetailToForm(): void {
     if (!detail.value || restoredFormDraft.value) return
@@ -83,11 +84,13 @@ onMounted(async () => {
 })
 
 function uploadVideo(): void {
+    if (uploadDisabled.value) return
     restoredVideoDraft.value = false
     videoInputRef.value?.click()
 }
 
 function uploadAsset(purpose: CreatorUploadCardViewModel['purpose']): void {
+    if (uploadDisabled.value) return
     pendingAssetPurpose.value = purpose
     assetInputRef.value?.click()
 }
@@ -100,6 +103,7 @@ async function handleVideoSelected(event: Event): Promise<void> {
     restoredVideoDraft.value = false
     await uploadFile('PRIMARY_VIDEO', file)
     uploadedVideoFileName.value = file.name
+    if (primaryVideoId.value == null) return
     await startTranscode(primaryVideoId.value)
 }
 
@@ -163,6 +167,7 @@ function cancelVideo(): void {
                 <CreatorUploadPanel
                     :progress="progress"
                     :status="effectiveStatus"
+                    :disabled="uploadDisabled"
                     :upload-error="uploadError"
                     :video-file-name="uploadedVideoFileName"
                     :transcode="transcode"

@@ -4,6 +4,7 @@ import type { TranscodeStatusDTO, UploadPurpose } from '@/types/creator'
 defineProps<{
     progress: number
     status: 'IDLE' | 'UPLOADING' | 'COMPLETED' | 'CANCELLED' | 'FAILED'
+    disabled?: boolean
     uploadError?: string | null
     videoFileName?: string | null
     transcode: TranscodeStatusDTO | null
@@ -21,10 +22,10 @@ defineEmits<{
     <v-card class="creator-flow-card" variant="flat">
         <h2>素材上传</h2>
         <label>视频文件 <span>*</span></label>
-        <button class="creator-video-drop" type="button" @click="$emit('uploadVideo')">
+        <button class="creator-video-drop" type="button" :disabled="disabled" @click="$emit('uploadVideo')">
             <v-icon icon="mdi-video-outline" size="34" />
             <strong>{{ status === 'COMPLETED' ? `视频已上传（${videoFileName ?? '已完成'}）` : '点击或拖拽上传视频' }}</strong>
-            <small>支持 mp4 / mov / webm，上传后会转码</small>
+            <small>{{ disabled ? '正在加载教程上传信息...' : '支持 mp4 / mov / webm，上传后会转码' }}</small>
             <v-progress-linear v-if="status === 'UPLOADING'" :model-value="progress" height="6" rounded />
         </button>
         <v-btn
@@ -44,6 +45,7 @@ defineEmits<{
                 :key="item.purpose"
                 class="creator-mini-upload"
                 type="button"
+                :disabled="disabled"
                 @click="$emit('uploadAsset', item.purpose)"
             >
                 <v-icon :icon="item.icon" size="26" />
