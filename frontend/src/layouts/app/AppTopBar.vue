@@ -67,7 +67,15 @@ function openAuthModal(): void {
 </script>
 
 <template>
-    <v-app-bar class="app-topbar px-2" color="surface" density="comfortable" elevation="0" flat height="66">
+    <v-app-bar
+        class="app-topbar px-2"
+        color="surface"
+        density="comfortable"
+        elevation="0"
+        flat
+        height="66"
+        scroll-behavior="fade-image"
+    >
         <v-app-bar-nav-icon @click="emit('toggle-drawer')" />
 
         <v-btn class="meow-heading text-primary font-weight-bold" variant="text" @click="router.push('/')">
