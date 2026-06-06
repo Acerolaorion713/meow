@@ -40,7 +40,7 @@ const router = createRouter({
                 {
                     path: 'creator/new',
                     name: 'creator-new',
-                    component: () => import('@/layouts/creator/CreatorUploadView.vue'),
+                    component: () => import('@/layouts/creator/CreatorNewView.vue'),
                     meta: {
                         requiresAuth: true,
                     },
