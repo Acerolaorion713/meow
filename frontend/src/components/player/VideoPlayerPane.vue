@@ -14,6 +14,7 @@ const playerRef = ref<{ play: () => void } | null>(null)
 const restoredMessage = ref<string | null>(null)
 const hasRestored = ref(false)
 let restoredMessageTimer: ReturnType<typeof window.setTimeout> | null = null
+let restoreAutoPlayTimer: ReturnType<typeof window.setTimeout> | null = null
 let lastProgressReportAt = 0
 
 const manifest = computed(() => tutorialStore.manifest)
@@ -38,13 +39,24 @@ const progress = useLocalPlaybackProgress(() => manifest.value?.id ?? '')
 
 progress.bindBeforeUnload(() => playerStore.currentTimeMs)
 
+function clearRestoreAutoPlayTimer(): void {
+    if (!restoreAutoPlayTimer) {
+        return
+    }
+
+    window.clearTimeout(restoreAutoPlayTimer)
+    restoreAutoPlayTimer = null
+}
+
 watch(
     () => manifest.value?.id ?? '',
     () => {
+        clearRestoreAutoPlayTimer()
         hasRestored.value = false
         restoredMessage.value = null
         lastProgressReportAt = 0
         playerStore.clearPendingSeek()
+        playerStore.lastSeekSource = null
         playerStore.setError(null)
         playerStore.setPlaying(false)
         playerStore.setDurationMs(0)
@@ -81,8 +93,10 @@ function handleLoadedMetadata(): void {
         hasRestored.value = true
         playerStore.requestSeek(snapshot.currentTimeMs, 'restore')
         if (snapshot.playing) {
-            window.setTimeout(() => {
+            clearRestoreAutoPlayTimer()
+            restoreAutoPlayTimer = window.setTimeout(() => {
                 playerRef.value?.play()
+                restoreAutoPlayTimer = null
             }, 0)
         }
         return
@@ -146,6 +160,7 @@ watch(restoredMessage, (message) => {
 })
 
 onBeforeUnmount(() => {
+    clearRestoreAutoPlayTimer()
     if (manifest.value?.id) {
         playerStore.setPlaybackSnapshot({
             tutorialId: manifest.value.id,
