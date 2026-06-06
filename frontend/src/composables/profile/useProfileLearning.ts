@@ -42,6 +42,11 @@ export function useProfileLearning() {
             hasNext.value = result.hasNext
             selectedTutorialIds.value = new Set([...selectedTutorialIds.value].filter((id) => items.value.some((item) => item.tutorialId === id)))
         } catch (caught) {
+            items.value = []
+            page.value = nextPage
+            total.value = 0
+            hasNext.value = false
+            selectedTutorialIds.value = new Set()
             error.value = caught instanceof Error ? caught.message : '学习记录加载失败'
         } finally {
             loading.value = false
