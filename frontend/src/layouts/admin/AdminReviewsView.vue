@@ -138,7 +138,18 @@ function handleReviewCardKeydown(event: KeyboardEvent, id: string | number): voi
         </section>
 
         <v-alert v-if="error" type="error" variant="tonal" class="mb-4" :text="error"><template #append><v-btn variant="text" @click="load">重试</v-btn></template></v-alert>
-        <v-skeleton-loader v-if="loading" type="article, article, article" />
+        <div v-if="loading" class="admin-review-loading">
+            <v-progress-linear
+                v-for="index in 3"
+                :key="index"
+                color="primary"
+                bg-color="surface-container"
+                height="6"
+                indeterminate
+                rounded
+                class="admin-review-loading-bar"
+            />
+        </div>
 
         <section v-else class="review-card-list">
             <v-empty-state v-if="page.items.length === 0" icon="mdi-file-search-outline" title="没有找到符合条件的审核记录" />

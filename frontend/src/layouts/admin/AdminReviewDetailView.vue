@@ -125,7 +125,18 @@ onMounted(() => void load())
         />
 
         <v-alert v-if="error" type="error" variant="tonal" class="ma-4" :text="error" />
-        <v-skeleton-loader v-if="loading" class="ma-6" type="article, article" />
+        <div v-if="loading" class="admin-review-detail-loading ma-6">
+            <v-progress-linear
+                v-for="index in 2"
+                :key="index"
+                color="primary"
+                bg-color="surface-container"
+                height="6"
+                indeterminate
+                rounded
+                class="admin-review-loading-bar"
+            />
+        </div>
 
         <main v-else-if="detail" class="admin-review-detail-grid">
             <section class="admin-review-left">

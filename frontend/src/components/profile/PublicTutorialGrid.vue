@@ -28,7 +28,25 @@ function handleKeydown(event: KeyboardEvent, id: number): void {
             <v-chip size="small" variant="tonal">{{ total }}</v-chip>
         </div>
 
-        <v-skeleton-loader v-if="loading" type="card@3" />
+        <div v-if="loading" class="public-tutorial-loading">
+            <v-progress-linear
+                color="primary"
+                bg-color="surface-container"
+                height="6"
+                indeterminate
+                rounded
+                class="public-tutorial-loading__bar"
+            />
+            <div class="public-tutorial-loading__grid">
+                <div v-for="index in 3" :key="index" class="public-tutorial-loading__card">
+                    <div class="public-tutorial-loading__media" />
+                    <div class="public-tutorial-loading__copy">
+                        <div class="public-tutorial-loading__line public-tutorial-loading__line--title" />
+                        <div class="public-tutorial-loading__line public-tutorial-loading__line--body" />
+                    </div>
+                </div>
+            </div>
+        </div>
 
         <div v-else-if="tutorials.length" class="public-tutorial-grid">
             <v-card

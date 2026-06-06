@@ -93,6 +93,18 @@
     gap: 14px;
 }
 
+.search-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 8px 0 4px;
+}
+
+.search-loading-bar {
+    border-radius: 999px;
+    overflow: hidden;
+}
+
 .search-tutorial-card,
 .result-card {
     border: 1px solid rgba(var(--v-theme-outline-variant), 1);

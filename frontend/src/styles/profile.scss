@@ -105,6 +105,69 @@
     gap: 24px;
 }
 
+.profile-summary-loading {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+.profile-summary-loading__avatar {
+    width: 120px;
+    height: 120px;
+    flex: 0 0 120px;
+    border-radius: 60px;
+    background: rgb(var(--v-theme-surface-container-high));
+}
+
+.profile-summary-loading__copy {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.profile-summary-loading__line {
+    border-radius: 999px;
+    background: rgb(var(--v-theme-surface-container-high));
+}
+
+.profile-summary-loading__line--title {
+    width: min(320px, 60%);
+    height: 28px;
+}
+
+.profile-summary-loading__line--meta {
+    width: min(220px, 42%);
+    height: 14px;
+}
+
+.profile-summary-loading__line--body {
+    width: min(520px, 88%);
+    height: 16px;
+}
+
+.profile-panel-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 22px 24px;
+    border: 1px solid rgba(var(--v-theme-outline-variant), 1);
+    border-radius: 24px;
+    background: rgb(var(--v-theme-surface-container-low));
+}
+
+.profile-panel-loading__bar {
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.profile-panel-loading__row {
+    height: 72px;
+    border-radius: 18px;
+    background: rgb(var(--v-theme-surface-container-high));
+}
+
 .profile-avatar-wrap {
     position: relative;
     flex: 0 0 auto;
@@ -199,6 +262,57 @@
     color: rgb(var(--v-theme-on-surface-variant));
     font-size: 0.98rem;
     line-height: 1.7;
+}
+
+.public-tutorial-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.public-tutorial-loading__bar {
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.public-tutorial-loading__grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.public-tutorial-loading__card {
+    overflow: hidden;
+    border: 1px solid rgba(var(--v-theme-outline-variant), 1);
+    border-radius: 24px;
+    background: rgb(var(--v-theme-surface-container-low));
+}
+
+.public-tutorial-loading__media {
+    aspect-ratio: 16 / 9;
+    background: rgb(var(--v-theme-surface-container-high));
+}
+
+.public-tutorial-loading__copy {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+}
+
+.public-tutorial-loading__line {
+    border-radius: 999px;
+    background: rgb(var(--v-theme-surface-container-high));
+}
+
+.public-tutorial-loading__line--title {
+    width: 76%;
+    height: 18px;
+}
+
+.public-tutorial-loading__line--body {
+    width: 52%;
+    height: 14px;
 }
 
 .profile-stats {

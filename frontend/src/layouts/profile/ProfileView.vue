@@ -71,9 +71,26 @@ function handleAvatarUpload(file: File): void {
             <div class="profile-cover-skeleton" />
             <div class="profile-content">
                 <v-card class="profile-summary-card pa-6" variant="flat">
-                    <v-skeleton-loader type="avatar, heading, paragraph, actions" />
+                    <div class="profile-summary-loading">
+                        <div class="profile-summary-loading__avatar" />
+                        <div class="profile-summary-loading__copy">
+                            <div class="profile-summary-loading__line profile-summary-loading__line--title" />
+                            <div class="profile-summary-loading__line profile-summary-loading__line--meta" />
+                            <div class="profile-summary-loading__line profile-summary-loading__line--body" />
+                        </div>
+                    </div>
                 </v-card>
-                <v-skeleton-loader v-if="center.loading.value" class="mt-6" type="table" />
+                <div v-if="center.loading.value" class="profile-panel-loading mt-6">
+                    <v-progress-linear
+                        color="primary"
+                        bg-color="surface-container"
+                        height="6"
+                        indeterminate
+                        rounded
+                        class="profile-panel-loading__bar"
+                    />
+                    <div v-for="index in 3" :key="index" class="profile-panel-loading__row" />
+                </div>
                 <v-card v-else class="profile-empty-state pa-10 mt-6" variant="flat">
                     <v-icon icon="mdi-account-circle-outline" size="42" />
                     <p>暂时没有可展示的个人内容</p>

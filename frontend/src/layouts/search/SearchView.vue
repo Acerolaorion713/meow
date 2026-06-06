@@ -90,7 +90,18 @@ async function toggleCommunityFollow(community: CommunitySearchDTO): Promise<voi
 
         <SearchToolbar :query="query" :tabs="tabs" :sorts="sorts" @update-query="updateQuery" />
 
-        <v-skeleton-loader v-if="loading" type="article, article, article" />
+        <div v-if="loading" class="search-loading">
+            <v-progress-linear
+                v-for="index in 3"
+                :key="index"
+                color="primary"
+                bg-color="surface-container"
+                height="6"
+                indeterminate
+                rounded
+                class="search-loading-bar"
+            />
+        </div>
 
         <section v-else class="search-results">
             <v-empty-state v-if="page.total === 0" icon="mdi-magnify-close" title="没有找到结果" text="换一个关键词或切换类型试试。" />

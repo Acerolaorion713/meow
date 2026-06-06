@@ -26,7 +26,14 @@ function updateTutorialPage(nextPage: number): void {
             <div class="profile-cover-skeleton" />
             <div class="profile-content">
                 <v-card class="profile-summary-card pa-6" variant="flat">
-                    <v-skeleton-loader type="avatar, heading, paragraph, actions" />
+                    <div class="profile-summary-loading">
+                        <div class="profile-summary-loading__avatar" />
+                        <div class="profile-summary-loading__copy">
+                            <div class="profile-summary-loading__line profile-summary-loading__line--title" />
+                            <div class="profile-summary-loading__line profile-summary-loading__line--meta" />
+                            <div class="profile-summary-loading__line profile-summary-loading__line--body" />
+                        </div>
+                    </div>
                 </v-card>
                 <v-card v-if="!publicProfile.loading.value" class="profile-empty-state pa-10 mt-6" variant="flat">
                     <v-icon icon="mdi-account-outline" size="42" />
