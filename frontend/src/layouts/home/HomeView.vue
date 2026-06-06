@@ -14,11 +14,14 @@ const {
     sortOptions,
     activeSort,
     filteredVideos,
+    isLoading,
+    errorMessage,
     continueLearning,
     continueLearningLoading,
     followedCommunities,
     trendingCommunities,
     communitiesLoading,
+    loadHomeTutorials,
     updateActiveSort,
     toggleTutorialLike,
     toggleTutorialSave,
@@ -51,7 +54,23 @@ function openCommunity(slug: string): void {
                     @update:active-sort="updateActiveSort"
                 />
 
-                <div v-if="viewMode === 'card'" class="card-list">
+                <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-4">
+                    <div class="d-flex align-center justify-space-between ga-4">
+                        <span>{{ errorMessage }}</span>
+                        <v-btn variant="text" color="error" @click="loadHomeTutorials">重试</v-btn>
+                    </div>
+                </v-alert>
+
+                <v-skeleton-loader v-if="isLoading" type="card@3" />
+
+                <v-empty-state
+                    v-else-if="filteredVideos.length === 0"
+                    icon="mdi-video-outline"
+                    title="暂无可展示的教程"
+                    text="稍后再来看看，或者换个关键词试试。"
+                />
+
+                <div v-else-if="viewMode === 'card'" class="card-list">
                     <HomeVideoCard
                         v-for="video in filteredVideos"
                         :key="video.id"
