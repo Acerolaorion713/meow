@@ -58,8 +58,8 @@ defineEmits<{
         <v-alert v-if="transcode" class="mt-4" :type="transcode.status === 'READY' ? 'success' : 'info'" variant="tonal" density="compact">
             {{ transcode.pipeline?.message }} · {{ transcode.pipeline?.progress }}%
         </v-alert>
-        <v-alert v-if="uploadError" class="mt-4" type="error" variant="tonal" density="compact">
-            {{ uploadError }}
+        <v-alert v-if="uploadError" class="mt-4" type="warning" variant="tonal" density="compact">
+            当前素材暂时无法上传，请稍后再试。
         </v-alert>
         <v-btn v-if="status === 'UPLOADING'" class="mt-2" variant="text" color="error" @click="$emit('cancel')">取消上传</v-btn>
     </v-card>

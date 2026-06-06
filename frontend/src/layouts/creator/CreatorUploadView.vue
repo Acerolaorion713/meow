@@ -214,10 +214,10 @@ function cancelVideo(): void {
             </v-col>
         </v-row>
 
-        <v-alert v-if="detailError" type="error" variant="tonal" class="mt-4">
+        <v-alert v-if="detailError" type="warning" variant="tonal" class="mt-4">
             <div class="d-flex align-center justify-space-between ga-4">
-                <span>{{ detailError }}</span>
-                <v-btn variant="text" color="error" @click="reloadUploadDetail">重试</v-btn>
+                <span>当前投稿信息暂时无法完整加载。</span>
+                <v-btn variant="text" color="warning" @click="reloadUploadDetail">重试</v-btn>
             </div>
         </v-alert>
 

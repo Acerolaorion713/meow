@@ -56,7 +56,7 @@ function save(): void {
 <template>
     <div class="canvas-notes">
         <v-alert v-if="displayError" type="warning" variant="tonal" density="compact" class="canvas-notes__alert">
-            {{ displayError }}
+            登录后可保存个人笔记。
         </v-alert>
 
         <div class="canvas-notes__toolbar">

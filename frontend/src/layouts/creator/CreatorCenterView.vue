@@ -44,7 +44,7 @@ async function withdrawReview(id: string | number): Promise<void> {
         await load()
     } catch {
         notification.color = 'error'
-        notification.message = '撤回审核失败，请稍后重试'
+        notification.message = '当前暂时无法撤回，请稍后再试'
         notification.show = true
     }
 }
@@ -62,7 +62,12 @@ async function withdrawReview(id: string | number): Promise<void> {
 
         <CreatorListToolbar v-model:keyword-draft="keywordDraft" :status="status" :statuses="statuses" @filter="updateFilters" />
 
-        <v-alert v-if="error" type="error" variant="tonal" class="mb-4" :text="error"><template #append><v-btn variant="text" @click="load">重试</v-btn></template></v-alert>
+        <v-alert v-if="error" type="warning" variant="tonal" class="mb-4">
+            <div class="d-flex align-center justify-space-between ga-4">
+                <span>当前列表暂时无法完整刷新。</span>
+                <v-btn variant="text" @click="load">重试</v-btn>
+            </div>
+        </v-alert>
         <v-skeleton-loader v-if="loading" type="table" />
 
         <CreatorTutorialTable
