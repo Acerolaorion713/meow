@@ -154,6 +154,7 @@ function openAuthModal(): void {
 
 <style scoped>
 .app-topbar {
+    --v-toolbar-image-opacity: 1;
     border-bottom: 1px solid rgba(var(--v-theme-outline-variant), 1) !important;
     box-shadow: none !important;
 }
