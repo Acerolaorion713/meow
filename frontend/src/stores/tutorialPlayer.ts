@@ -61,6 +61,16 @@ export const useTutorialPlayerStore = defineStore('tutorialPlayer', {
         tutorialReady: false,
     }),
     actions: {
+        reset() {
+            this.manifest = null
+            this.rawMarkdown = ''
+            this.stepsForPlayer = []
+            this.currentStepIndex = 0
+            this.loadError = null
+            this.compileError = null
+            this.stepTimeWarnings = []
+            this.tutorialReady = false
+        },
         loadWorkspace(workspace: CanvasWorkspaceData) {
             this.manifest = {
                 id: String(workspace.tutorial.id),
