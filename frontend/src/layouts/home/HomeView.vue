@@ -18,9 +18,11 @@ const {
     errorMessage,
     continueLearning,
     continueLearningLoading,
+    continueLearningError,
     followedCommunities,
     trendingCommunities,
     communitiesLoading,
+    communitiesError,
     loadHomeTutorials,
     updateActiveSort,
     toggleTutorialLike,
@@ -100,9 +102,11 @@ function openCommunity(slug: string): void {
             <HomeSidebar
                 :continue-learning="continueLearning"
                 :continue-learning-loading="continueLearningLoading"
+                :continue-learning-error="continueLearningError"
                 :followed-communities="followedCommunities"
                 :trending-communities="trendingCommunities"
                 :communities-loading="communitiesLoading"
+                :communities-error="communitiesError"
                 @open-community="openCommunity"
                 @toggle-community-follow="toggleCommunityFollow"
             />
