@@ -27,12 +27,26 @@ export function usePublicProfile(userId: Ref<string | number>) {
     const error = ref<string | null>(null)
     const pageCount = computed(() => Math.max(1, Math.ceil(total.value / size.value)))
 
+    function resetPublicProfileState(options: { clearProfile?: boolean; clearError?: boolean } = {}): void {
+        tutorials.value = []
+        page.value = 1
+        total.value = 0
+        hasNext.value = false
+        if (options.clearProfile) {
+            profile.value = null
+        }
+        if (options.clearError) {
+            error.value = null
+        }
+    }
+
     async function loadProfile(): Promise<void> {
         loading.value = true
         error.value = null
         try {
             profile.value = await getPublicUser(userId.value)
         } catch (caught) {
+            profile.value = null
             error.value = caught instanceof Error ? caught.message : '公开主页加载失败'
         } finally {
             loading.value = false
@@ -55,6 +69,10 @@ export function usePublicProfile(userId: Ref<string | number>) {
             total.value = result.total
             hasNext.value = result.hasNext
         } catch (caught) {
+            tutorials.value = []
+            page.value = nextPage
+            total.value = 0
+            hasNext.value = false
             error.value = caught instanceof Error ? caught.message : '已发布教程加载失败'
         } finally {
             tutorialsLoading.value = false
@@ -100,6 +118,7 @@ export function usePublicProfile(userId: Ref<string | number>) {
     })
 
     watch(userId, () => {
+        resetPublicProfileState({ clearProfile: true, clearError: true })
         void loadPublicProfile()
     })
 
