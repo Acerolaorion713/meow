@@ -62,9 +62,13 @@ function applyDetailToForm(): void {
     form.communityId = Number(detail.value.community.id)
 }
 
-onMounted(async () => {
+async function reloadUploadDetail(): Promise<void> {
     await loadDetail()
     applyDetailToForm()
+}
+
+onMounted(async () => {
+    await reloadUploadDetail()
 
     const raw = window.localStorage.getItem(draftKey.value)
     if (!raw) return
@@ -182,7 +186,7 @@ function cancelVideo(): void {
         <v-alert v-if="detailError" type="error" variant="tonal" class="mt-4">
             <div class="d-flex align-center justify-space-between ga-4">
                 <span>{{ detailError }}</span>
-                <v-btn variant="text" color="error" @click="loadDetail">重试</v-btn>
+                <v-btn variant="text" color="error" @click="reloadUploadDetail">重试</v-btn>
             </div>
         </v-alert>
 
