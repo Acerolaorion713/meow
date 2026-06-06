@@ -46,7 +46,7 @@ const emit = defineEmits<{
 <style scoped>
 .feed-toolbar {
     position: sticky;
-    top: 0;
+    top: calc(var(--v-layout-top, 0px) + 8px);
     z-index: 12;
     display: flex;
     align-items: center;

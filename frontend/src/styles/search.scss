@@ -13,7 +13,7 @@
 
 .search-toolbar {
     position: sticky;
-    top: 8px;
+    top: calc(var(--v-layout-top, 0px) + 8px);
     z-index: 12;
     display: flex;
     gap: 16px;

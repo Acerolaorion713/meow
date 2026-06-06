@@ -95,7 +95,7 @@
 
 .admin-floating-toolbar {
     position: sticky;
-    top: 8px;
+    top: calc(var(--v-layout-top, 0px) + 8px);
     z-index: 14;
     display: flex;
     gap: 18px;
