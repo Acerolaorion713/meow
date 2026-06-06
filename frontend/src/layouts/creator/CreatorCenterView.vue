@@ -10,7 +10,7 @@ import '@/styles/creator.scss'
 
 const router = useRouter()
 const keywordDraft = ref('')
-const { status, page, loading, error, updateFilters, load } = useCreatorTutorials()
+const { status, currentPage, page, loading, error, updateFilters, load } = useCreatorTutorials()
 const notification = reactive({
     show: false,
     color: 'success',
