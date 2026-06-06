@@ -92,6 +92,10 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
             </div>
 
             <p v-if="communitiesError" class="reference-widget-state">{{ communitiesError }}</p>
+            <v-skeleton-loader
+                v-else-if="communitiesLoading"
+                type="list-item-avatar-two-line@3"
+            />
 
             <div v-else class="reference-community-list">
                 <div
@@ -137,6 +141,10 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
             </div>
 
             <p v-if="communitiesError" class="reference-widget-state">{{ communitiesError }}</p>
+            <v-skeleton-loader
+                v-else-if="communitiesLoading"
+                type="list-item-avatar-two-line@3"
+            />
 
             <div v-else class="reference-community-list">
                 <div
