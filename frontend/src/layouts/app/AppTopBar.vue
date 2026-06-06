@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useDisplay } from 'vuetify'
 import { useAuthStore } from '@/stores/auth'
 import ThemeMenu from '@/components/common/ThemeMenu.vue'
 import SearchHistoryCombobox from '@/components/common/SearchHistoryCombobox.vue'
 import { useSearchHistory } from '@/composables/common'
 
 const emit = defineEmits<(event: 'toggle-drawer') => void>()
-const { mdAndDown } = useDisplay()
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
@@ -41,11 +39,18 @@ function submitSearch(): void {
 
 async function handleLogout(): Promise<void> {
     await authStore.logout()
-    openAuthModal()
 }
 
 function goToProfile(): void {
     void router.push('/profile')
+}
+
+function openSearchPage(): void {
+    const keyword = searchQuery.value.trim()
+    void router.push({
+        path: '/search',
+        query: keyword ? { q: keyword, type: 'ALL', sort: 'RELEVANCE', page: '1' } : { type: 'ALL', sort: 'RELEVANCE', page: '1' },
+    })
 }
 
 function openAuthModal(): void {
@@ -62,7 +67,15 @@ function openAuthModal(): void {
 </script>
 
 <template>
-    <v-app-bar class="app-topbar px-2" color="surface" density="comfortable" elevation="0" flat height="66">
+    <v-app-bar
+        class="app-topbar px-2"
+        color="surface"
+        density="comfortable"
+        elevation="0"
+        flat
+        height="66"
+        scroll-behavior="fade-image"
+    >
         <v-app-bar-nav-icon @click="emit('toggle-drawer')" />
 
         <v-btn class="meow-heading text-primary font-weight-bold" variant="text" @click="router.push('/')">
@@ -93,8 +106,27 @@ function openAuthModal(): void {
 
         <v-spacer />
 
-        <v-btn class="d-none d-md-flex btn-create mr-3" color="primary" variant="flat" density="comfortable" prepend-icon="mdi-plus" @click="router.push('/creator/new')">
-            Create
+        <v-btn class="d-flex d-md-none" variant="text" icon="mdi-magnify" aria-label="搜索" @click="openSearchPage" />
+
+        <v-btn
+            v-if="authStore.isAuthenticated"
+            class="d-flex d-md-none"
+            variant="text"
+            icon="mdi-plus"
+            aria-label="新建投稿"
+            @click="router.push('/creator/new')"
+        />
+
+        <v-btn
+            v-if="authStore.isAuthenticated"
+            class="d-none d-md-flex btn-create mr-3"
+            color="primary"
+            variant="flat"
+            density="comfortable"
+            prepend-icon="mdi-plus"
+            @click="router.push('/creator/new')"
+        >
+            新建投稿
         </v-btn>
 
         <v-btn
@@ -104,7 +136,7 @@ function openAuthModal(): void {
             color="primary"
             @click="openAuthModal"
         >
-            Sign In
+            登录
         </v-btn>
 
         <v-menu v-else location="bottom end">
@@ -116,9 +148,9 @@ function openAuthModal(): void {
                 </v-btn>
             </template>
             <v-list class="py-2" min-width="200">
-                <v-list-item prepend-icon="mdi-account" title="Personal Center" @click="goToProfile" />
+                <v-list-item prepend-icon="mdi-account" title="个人中心" @click="goToProfile" />
                 <v-divider class="my-1" />
-                <v-list-item prepend-icon="mdi-logout" title="Sign Out" @click="handleLogout" />
+                <v-list-item prepend-icon="mdi-logout" title="退出登录" @click="handleLogout" />
             </v-list>
         </v-menu>
 
@@ -130,6 +162,7 @@ function openAuthModal(): void {
 
 <style scoped>
 .app-topbar {
+    --v-toolbar-image-opacity: 1;
     border-bottom: 1px solid rgba(var(--v-theme-outline-variant), 1) !important;
     box-shadow: none !important;
 }

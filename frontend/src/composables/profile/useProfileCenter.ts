@@ -13,7 +13,11 @@ import type {
     ProfileLikeItemViewModel,
 } from '@/types/profile'
 
-const LOCAL_COVER_KEY = 'meow.profile.localCover'
+const LOCAL_COVER_KEY_PREFIX = 'meow.profile.localCover'
+
+function localCoverKey(userId: number | string): string {
+    return `${LOCAL_COVER_KEY_PREFIX}:${String(userId)}`
+}
 
 function readFileAsDataUrl(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
@@ -56,30 +60,41 @@ export function useProfileCenter() {
         error.value = null
         try {
             profile.value = await getProfileHeader()
-        } catch (caught) {
-            error.value = caught instanceof Error ? caught.message : '个人中心加载失败'
+            loadLocalCover(profile.value.id)
+        } catch {
+            error.value = '个人中心加载失败，请稍后重试'
         } finally {
             loading.value = false
         }
     }
 
-    function loadLocalCover(): void {
-        localCoverUrl.value = localStorage.getItem(LOCAL_COVER_KEY)
+    function loadLocalCover(userId?: number | string): void {
+        if (!userId) {
+            localCoverUrl.value = null
+            return
+        }
+        localCoverUrl.value = localStorage.getItem(localCoverKey(userId))
     }
 
     async function uploadLocalCover(file: File): Promise<void> {
+        if (!profile.value) {
+            coverError.value = '本地封面保存失败'
+            return
+        }
         coverError.value = null
         try {
             const dataUrl = await readFileAsDataUrl(file)
-            localStorage.setItem(LOCAL_COVER_KEY, dataUrl)
+            localStorage.setItem(localCoverKey(profile.value.id), dataUrl)
             localCoverUrl.value = dataUrl
-        } catch (caught) {
-            coverError.value = caught instanceof Error ? caught.message : '本地封面保存失败'
+        } catch {
+            coverError.value = '本地封面保存失败，请稍后重试'
         }
     }
 
     function resetLocalCover(): void {
-        localStorage.removeItem(LOCAL_COVER_KEY)
+        if (profile.value) {
+            localStorage.removeItem(localCoverKey(profile.value.id))
+        }
         localCoverUrl.value = null
     }
 
@@ -89,8 +104,8 @@ export function useProfileCenter() {
         dialogError.value = null
         try {
             likes.value = (await getProfileLikes({ page: 1, size: 5 })).items
-        } catch (caught) {
-            dialogError.value = caught instanceof Error ? caught.message : '点赞列表加载失败'
+        } catch {
+            dialogError.value = '点赞列表加载失败，请稍后重试'
         } finally {
             dialogLoading.value = false
         }
@@ -102,8 +117,8 @@ export function useProfileCenter() {
         dialogError.value = null
         try {
             followingUsers.value = (await getProfileFollowingUsers({ page: 1, size: 5 })).items
-        } catch (caught) {
-            dialogError.value = caught instanceof Error ? caught.message : '关注用户加载失败'
+        } catch {
+            dialogError.value = '关注用户加载失败，请稍后重试'
         } finally {
             dialogLoading.value = false
         }
@@ -115,8 +130,8 @@ export function useProfileCenter() {
         dialogError.value = null
         try {
             followingCommunities.value = (await getProfileFollowingCommunities({ page: 1, size: 5 })).items
-        } catch (caught) {
-            dialogError.value = caught instanceof Error ? caught.message : '关注社区加载失败'
+        } catch {
+            dialogError.value = '关注社区加载失败，请稍后重试'
         } finally {
             dialogLoading.value = false
         }
@@ -128,7 +143,6 @@ export function useProfileCenter() {
     }
 
     onMounted(() => {
-        loadLocalCover()
         void refreshProfile()
     })
 

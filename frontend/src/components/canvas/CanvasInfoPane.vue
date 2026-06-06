@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useLocalShare } from '@/composables/common'
+import { useAuthStore } from '@/stores/auth'
 import type { CanvasAuthorSummary, CanvasTutorialSummary, CanvasViewerState } from '@/types/canvas'
 import { formatCount, formatDate } from '@/utils/format'
 
@@ -17,6 +19,9 @@ const emit = defineEmits<{
     toggleSubscribe: []
 }>()
 
+const authStore = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 const { share, getTutorialShareUrl } = useLocalShare()
 const pressedAction = ref<'like' | 'comments' | 'share' | 'save' | null>(null)
 
@@ -30,6 +35,23 @@ function pulse(action: NonNullable<typeof pressedAction.value>): void {
 function openComments(): void {
     pulse('comments')
     window.dispatchEvent(new CustomEvent('meow:canvas-toggle-comments'))
+}
+
+function requireLogin(): boolean {
+    if (authStore.isAuthenticated) {
+        return true
+    }
+
+    void router.push({
+        path: route.path,
+        query: {
+            ...route.query,
+            auth: '1',
+            redirect: route.fullPath,
+        },
+        hash: route.hash,
+    })
+    return false
 }
 
 async function shareTutorial(): Promise<void> {
@@ -47,13 +69,20 @@ async function shareTutorial(): Promise<void> {
 }
 
 function toggleLike(): void {
+    if (!requireLogin()) return
     pulse('like')
     emit('toggleLike')
 }
 
 function toggleSave(): void {
+    if (!requireLogin()) return
     pulse('save')
     emit('toggleSave')
+}
+
+function toggleSubscribe(): void {
+    if (!requireLogin()) return
+    emit('toggleSubscribe')
 }
 </script>
 
@@ -81,7 +110,7 @@ function toggleSave(): void {
                     variant="flat"
                     size="small"
                     rounded="pill"
-                    @click="emit('toggleSubscribe')"
+                    @click="toggleSubscribe"
                 >
                     <span v-if="author.subscribed || viewerState?.subscribed">&#24050;&#35746;&#38405;</span>
                     <span v-else>&#35746;&#38405;</span>

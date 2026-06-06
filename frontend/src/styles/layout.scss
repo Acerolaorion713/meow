@@ -3,7 +3,7 @@
 }
 
 .app-layout {
-    height: 100vh;
+    min-height: 100dvh;
 }
 
 .app-topbar {
@@ -12,10 +12,9 @@
 }
 
 .app-main {
-    padding-top: var(--v-layout-top);
     padding-bottom: 0;
     overflow-y: auto;
-    height: 100vh;
+    min-height: 0;
     box-sizing: border-box;
 }
 

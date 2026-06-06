@@ -47,6 +47,18 @@ function handleLearningManaging(value: boolean): void {
     if (!value) learning.clearSelection()
 }
 
+function updateLearningPage(nextPage: number): void {
+    void learning.loadLearning(nextPage)
+}
+
+function updateSavesPage(nextPage: number): void {
+    void tabs.loadSaves(nextPage)
+}
+
+function updateSubmissionsPage(nextPage: number): void {
+    void tabs.loadSubmissions(nextPage)
+}
+
 function handleAvatarUpload(file: File): void {
     if (!center.profile.value) return
     void tabs.uploadAvatar(center.profile.value.id, file)
@@ -55,20 +67,35 @@ function handleAvatarUpload(file: File): void {
 
 <template>
     <v-container fluid class="profile-page pa-0">
-        <v-alert v-if="center.error.value" type="error" variant="tonal" class="ma-6">
-            <div class="d-flex align-center justify-space-between ga-4">
-                <span>{{ center.error.value }}</span>
-                <v-btn variant="text" color="error" @click="center.refreshProfile">重试</v-btn>
-            </div>
-        </v-alert>
-
         <template v-if="center.loading.value || !center.profile.value">
             <div class="profile-cover-skeleton" />
             <div class="profile-content">
                 <v-card class="profile-summary-card pa-6" variant="flat">
-                    <v-skeleton-loader type="avatar, heading, paragraph, actions" />
+                    <div class="profile-summary-loading">
+                        <div class="profile-summary-loading__avatar" />
+                        <div class="profile-summary-loading__copy">
+                            <div class="profile-summary-loading__line profile-summary-loading__line--title" />
+                            <div class="profile-summary-loading__line profile-summary-loading__line--meta" />
+                            <div class="profile-summary-loading__line profile-summary-loading__line--body" />
+                        </div>
+                    </div>
                 </v-card>
-                <v-skeleton-loader class="mt-6" type="table" />
+                <div v-if="center.loading.value" class="profile-panel-loading mt-6">
+                    <v-progress-linear
+                        color="primary"
+                        bg-color="surface-container"
+                        height="6"
+                        indeterminate
+                        rounded
+                        class="profile-panel-loading__bar"
+                    />
+                    <div v-for="index in 3" :key="index" class="profile-panel-loading__row" />
+                </div>
+                <v-card v-else class="profile-empty-state pa-10 mt-6" variant="flat">
+                    <v-icon icon="mdi-account-circle-outline" size="42" />
+                    <p>暂时没有可展示的个人内容</p>
+                    <v-btn variant="tonal" color="primary" class="mt-4" @click="center.refreshProfile">刷新</v-btn>
+                </v-card>
             </div>
         </template>
 
@@ -76,6 +103,7 @@ function handleAvatarUpload(file: File): void {
             <ProfileHeader
                 :profile="center.profile.value"
                 :local-cover-url="center.localCoverUrl.value"
+                :cover-error="center.coverError.value"
                 @edit-profile="activeTab = 'settings'"
                 @upload-cover="center.uploadLocalCover"
                 @reset-cover="center.resetLocalCover"
@@ -95,6 +123,8 @@ function handleAvatarUpload(file: File): void {
                             :managing="learning.managing.value"
                             :selected-ids="learning.selectedTutorialIds.value"
                             :all-selected="learning.allSelected.value"
+                            :page="learning.page.value"
+                            :page-count="learning.pageCount.value"
                             @open-tutorial="openTutorial"
                             @reload="learning.loadLearning"
                             @update-managing="handleLearningManaging"
@@ -103,6 +133,7 @@ function handleAvatarUpload(file: File): void {
                             @delete-one="learning.deleteOne"
                             @batch-delete="learning.batchDelete"
                             @clear-all="learning.clearAll"
+                            @update-page="updateLearningPage"
                         />
                     </v-window-item>
 
@@ -111,9 +142,12 @@ function handleAvatarUpload(file: File): void {
                             :saves="tabs.saves.value"
                             :loading="tabs.savesLoading.value"
                             :error="tabs.savesError.value"
+                            :page="tabs.savesPage.value"
+                            :page-count="tabs.savesPageCount.value"
                             @open-tutorial="openTutorial"
                             @reload="tabs.loadSaves"
                             @unsave="tabs.unsave"
+                            @update-page="updateSavesPage"
                         />
                     </v-window-item>
 
@@ -126,7 +160,10 @@ function handleAvatarUpload(file: File): void {
                             :submissions="tabs.submissions.value"
                             :loading="tabs.submissionsLoading.value"
                             :error="tabs.submissionsError.value"
+                            :page="tabs.submissionsPage.value"
+                            :page-count="tabs.submissionsPageCount.value"
                             @reload="tabs.loadSubmissions"
+                            @update-page="updateSubmissionsPage"
                         />
                     </v-window-item>
 

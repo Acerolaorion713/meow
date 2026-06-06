@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import CanvasWorkspace from '@/components/canvas/CanvasWorkspace.vue'
 import CreatorPreviewActions from '@/components/creator/CreatorPreviewActions.vue'
@@ -12,6 +12,7 @@ import '@/styles/creator.scss'
 const { tutorialId, workspace, blockers, loading, submitted, load, submitReview } = useCreatorPreview()
 const router = useRouter()
 const successDialog = ref(false)
+let redirectTimer: ReturnType<typeof window.setTimeout> | null = null
 
 const {
     canvasStore,
@@ -45,12 +46,22 @@ async function handleSubmitReview(): Promise<void> {
     if (blockers.value.length > 0) return
     await submitReview()
     successDialog.value = true
-    window.setTimeout(() => {
+    if (redirectTimer) {
+        window.clearTimeout(redirectTimer)
+    }
+    redirectTimer = window.setTimeout(() => {
         void router.push('/creator')
     }, 1200)
 }
 
 onMounted(() => void load())
+
+onBeforeUnmount(() => {
+    if (redirectTimer) {
+        window.clearTimeout(redirectTimer)
+        redirectTimer = null
+    }
+})
 </script>
 
 <template>

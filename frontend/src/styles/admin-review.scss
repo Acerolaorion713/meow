@@ -95,7 +95,7 @@
 
 .admin-floating-toolbar {
     position: sticky;
-    top: 8px;
+    top: calc(var(--v-layout-top, 0px) + 8px);
     z-index: 14;
     display: flex;
     gap: 18px;
@@ -156,6 +156,18 @@
     display: grid;
     gap: 14px;
     padding-bottom: 32px;
+}
+
+.admin-review-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-bottom: 24px;
+}
+
+.admin-review-loading-bar {
+    border-radius: 999px;
+    overflow: hidden;
 }
 
 .review-course-card {
@@ -318,6 +330,12 @@
     height: calc(100vh - var(--v-layout-top, 0px));
     overflow: hidden;
     background: rgb(var(--v-theme-background));
+}
+
+.admin-review-detail-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
 }
 
 .admin-review-topbar {
@@ -1122,7 +1140,7 @@
     box-shadow: none;
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1380px) {
     .review-course-card {
         grid-template-columns: 132px minmax(0, 1fr);
     }

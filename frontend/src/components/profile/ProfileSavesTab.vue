@@ -5,13 +5,22 @@ defineProps<{
     saves: ProfileSaveItemViewModel[]
     loading: boolean
     error: string | null
+    page: number
+    pageCount: number
 }>()
 
 const emit = defineEmits<{
     openTutorial: [id: number]
     reload: []
     unsave: [id: number]
+    updatePage: [page: number]
 }>()
+
+function handleKeydown(event: KeyboardEvent, id: number): void {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    emit('openTutorial', id)
+}
 </script>
 
 <template>
@@ -36,8 +45,10 @@ const emit = defineEmits<{
                 :key="save.tutorialId"
                 class="favorite-card"
                 variant="flat"
-                link
+                role="link"
+                tabindex="0"
                 @click="emit('openTutorial', save.tutorialId)"
+                @keydown="handleKeydown($event, save.tutorialId)"
             >
                 <v-img :src="save.coverUrl || undefined" cover aspect-ratio="16/9">
                     <div class="favorite-media-actions">
@@ -85,5 +96,14 @@ const emit = defineEmits<{
                 </div>
             </v-card>
         </template>
+
+        <div v-if="pageCount > 1" class="profile-grid-pagination profile-grid-span">
+            <v-pagination
+                :model-value="page"
+                :length="pageCount"
+                rounded="circle"
+                @update:model-value="emit('updatePage', $event)"
+            />
+        </div>
     </div>
 </template>

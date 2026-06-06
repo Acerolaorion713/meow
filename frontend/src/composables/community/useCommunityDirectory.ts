@@ -67,19 +67,24 @@ export function useCommunityDirectory() {
     async function reload(): Promise<void> {
         isLoading.value = true
         errorMessage.value = null
-        try {
-            await Promise.all([loadOverview(), loadCommunities()])
-        } catch (error) {
+        const [overviewResult, communitiesResult] = await Promise.allSettled([loadOverview(), loadCommunities()])
+
+        if (communitiesResult.status === 'rejected') {
             communities.value = []
             total.value = 0
-            if (activeView.value === 'FOLLOWED' && isAuthError(error)) {
+            hasNext.value = false
+            if (activeView.value === 'FOLLOWED' && isAuthError(communitiesResult.reason)) {
                 followedViewAuthRequired.value = true
-                return
+            } else {
+                errorMessage.value = mapCommunityLoadError(communitiesResult.reason)
             }
-            errorMessage.value = mapCommunityLoadError(error)
-        } finally {
-            isLoading.value = false
         }
+
+        if (overviewResult.status === 'rejected' && communitiesResult.status === 'fulfilled') {
+            errorMessage.value = '社区概览加载失败'
+        }
+
+        isLoading.value = false
     }
 
     function changeView(view: CommunityListView): void {

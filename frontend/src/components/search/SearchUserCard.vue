@@ -8,12 +8,22 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
+    open: []
     toggleSubscribe: [user: UserSearchDTO]
 }>()
+
+function handleKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' && event.key !== ' ') {
+        return
+    }
+
+    event.preventDefault()
+    emit('open')
+}
 </script>
 
 <template>
-    <v-card class="result-card" variant="flat">
+    <v-card class="result-card" variant="flat" tabindex="0" role="link" @click="emit('open')" @keydown="handleKeydown">
         <v-avatar size="58"><v-img :src="user.avatarUrl ?? PLACEHOLDER_AVATAR" /></v-avatar>
         <div class="result-card__body">
             <h3>{{ user.nickname }}</h3>

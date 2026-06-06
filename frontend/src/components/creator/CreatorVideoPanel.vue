@@ -41,8 +41,8 @@ defineExpose({
                 @pending-seek-handled="emit('pendingSeekHandled')"
             />
             <v-alert v-else type="warning" variant="tonal">视频尚未就绪，请返回上传页处理主视频。</v-alert>
-            <v-chip v-if="videoStatus !== 'READY'" class="creator-video-status" :color="videoStatus === 'FAILED' ? 'error' : 'info'" variant="flat" size="small">
-                {{ videoStatus === 'FAILED' ? '转码失败' : '转码中' }}
+            <v-chip v-if="videoStatus !== 'READY'" class="creator-video-status" :color="videoStatus === 'FAILED' ? 'warning' : 'info'" variant="flat" size="small">
+                {{ videoStatus === 'FAILED' ? '需要重新处理' : '转码中' }}
             </v-chip>
         </div>
     </v-card>

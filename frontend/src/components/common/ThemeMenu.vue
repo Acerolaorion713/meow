@@ -10,7 +10,7 @@ const themeStore = useThemeStore()
 watch(
     () => themeStore.themeName,
     (next) => {
-        theme.global.name.value = next
+        theme.change(next)
     },
     { immediate: true },
 )

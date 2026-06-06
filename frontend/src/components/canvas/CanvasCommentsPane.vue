@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
 import type { CanvasCommentItem, CanvasCommentPage } from '@/types/canvas'
 
 const props = defineProps<{
@@ -11,25 +13,33 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     createComment: [content: string, parentId?: string | number | null, rootId?: string | number | null]
+    updatePage: [page: number]
 }>()
+const authStore = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 
 const draft = ref('')
 const replyDraft = ref('')
 const replyingTo = ref<CanvasCommentItem | null>(null)
 const sortMode = ref<'hot' | 'latest'>('hot')
 const expandedThreads = ref<Record<string, boolean>>({})
-const likedComments = ref<Record<string, boolean>>({})
-const localLikeCounts = ref<Record<string, number>>({})
 
 const items = computed(() => props.comments?.items ?? [])
 const total = computed(() => props.comments?.total ?? 0)
+const currentPage = computed(() => props.comments?.page ?? 1)
+const pageCount = computed(() => {
+    const size = props.comments?.size ?? 20
+    return Math.max(1, Math.ceil(total.value / size))
+})
 const sortedItems = computed(() => {
     const list = [...items.value]
     if (sortMode.value === 'latest') {
         return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     }
-    return list.sort((a, b) => displayLikeCount(b) - displayLikeCount(a))
+    return list.sort((a, b) => b.likeCount - a.likeCount)
 })
+const currentUserLabel = computed(() => authStore.user?.nickname.trim() ?? '你')
 
 function authorInitial(comment: CanvasCommentItem): string {
     return comment.author.nickname[0] ?? '?'
@@ -44,7 +54,25 @@ function formatTime(value: string): string {
     }).format(new Date(value))
 }
 
+function requireLogin(): boolean {
+    if (authStore.isAuthenticated) {
+        return true
+    }
+
+    void router.push({
+        path: route.path,
+        query: {
+            ...route.query,
+            auth: '1',
+            redirect: route.fullPath,
+        },
+        hash: route.hash,
+    })
+    return false
+}
+
 function submitRoot(): void {
+    if (!requireLogin()) return
     const content = draft.value.trim()
     if (!content) return
     emit('createComment', content, null, null)
@@ -52,6 +80,7 @@ function submitRoot(): void {
 }
 
 function submitReply(): void {
+    if (!requireLogin()) return
     const target = replyingTo.value
     const content = replyDraft.value.trim()
     if (!target || !content) return
@@ -62,24 +91,6 @@ function submitReply(): void {
 
 function commentKey(comment: CanvasCommentItem): string {
     return String(comment.id)
-}
-
-function displayLikeCount(comment: CanvasCommentItem): number {
-    return localLikeCounts.value[commentKey(comment)] ?? comment.likeCount
-}
-
-function isCommentLiked(comment: CanvasCommentItem): boolean {
-    return likedComments.value[commentKey(comment)] ?? Boolean(comment.liked)
-}
-
-function toggleCommentLike(comment: CanvasCommentItem): void {
-    const key = commentKey(comment)
-    const liked = isCommentLiked(comment)
-    likedComments.value = { ...likedComments.value, [key]: !liked }
-    localLikeCounts.value = {
-        ...localLikeCounts.value,
-        [key]: Math.max(0, displayLikeCount(comment) + (liked ? -1 : 1)),
-    }
 }
 
 function visibleReplies(comment: CanvasCommentItem): CanvasCommentItem[] {
@@ -104,6 +115,11 @@ function isReplyingInThread(comment: CanvasCommentItem): boolean {
 function replyPlaceholder(): string {
     const target = replyingTo.value
     return `\u56de\u590d ${target ? target.author.nickname : ''}`.trim()
+}
+
+function startReply(comment: CanvasCommentItem): void {
+    if (!requireLogin()) return
+    replyingTo.value = comment
 }
 </script>
 
@@ -141,16 +157,15 @@ function replyPlaceholder(): string {
                             </p>
                             <p class="canvas-comments__text">{{ comment.content }}</p>
                             <div class="canvas-comments__actions">
-                                <button
-                                    class="canvas-comments__like"
-                                    :class="{ 'is-active': isCommentLiked(comment) }"
-                                    type="button"
-                                    @click="toggleCommentLike(comment)"
+                                <span
+                                    class="canvas-comments__metric"
+                                    :class="{ 'is-active': comment.liked }"
+                                    :aria-label="comment.liked ? '已点赞评论' : '评论点赞数'"
                                 >
-                                    <v-icon :icon="isCommentLiked(comment) ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="14" />
-                                    <span>{{ displayLikeCount(comment) }}</span>
-                                </button>
-                                <button type="button" @click="replyingTo = comment">&#22238;&#22797;</button>
+                                    <v-icon :icon="comment.liked ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="14" />
+                                    <span>{{ comment.likeCount }}</span>
+                                </span>
+                                <button type="button" @click="startReply(comment)">&#22238;&#22797;</button>
                             </div>
                         </div>
                     </div>
@@ -174,16 +189,15 @@ function replyPlaceholder(): string {
                                 </p>
                                 <p class="canvas-comments__text">{{ reply.content }}</p>
                                 <div class="canvas-comments__actions">
-                                    <button
-                                        class="canvas-comments__like"
-                                        :class="{ 'is-active': isCommentLiked(reply) }"
-                                        type="button"
-                                        @click="toggleCommentLike(reply)"
+                                    <span
+                                        class="canvas-comments__metric"
+                                        :class="{ 'is-active': reply.liked }"
+                                        :aria-label="reply.liked ? '已点赞回复' : '回复点赞数'"
                                     >
-                                        <v-icon :icon="isCommentLiked(reply) ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="14" />
-                                        <span>{{ displayLikeCount(reply) }}</span>
-                                    </button>
-                                    <button type="button" @click="replyingTo = reply">&#22238;&#22797;</button>
+                                        <v-icon :icon="reply.liked ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="14" />
+                                        <span>{{ reply.likeCount }}</span>
+                                    </span>
+                                    <button type="button" @click="startReply(reply)">&#22238;&#22797;</button>
                                 </div>
                             </div>
                         </div>
@@ -227,33 +241,48 @@ function replyPlaceholder(): string {
             </template>
         </div>
 
+        <div v-if="pageCount > 1" class="canvas-comments__pagination">
+            <v-pagination
+                :model-value="currentPage"
+                :length="pageCount"
+                rounded="circle"
+                @update:model-value="emit('updatePage', $event)"
+            />
+        </div>
+
         <div class="canvas-comments__input-row">
-            <div class="canvas-comments__avatar canvas-comments__avatar--self">Me</div>
-            <div class="canvas-comments__input-shell">
-                <input
-                    v-model="draft"
-                    class="canvas-comments__input"
-                    type="text"
-                    placeholder="&#28155;&#21152;&#35780;&#35770;..."
-                    @keyup.enter="submitRoot"
-                />
-                <button class="canvas-comments__input-tool" type="button" aria-label="添加表情">
-                    <v-icon icon="mdi-emoticon-outline" size="19" />
-                </button>
-                <button class="canvas-comments__input-tool" type="button" aria-label="添加图片">
-                    <v-icon icon="mdi-image-outline" size="19" />
-                </button>
-            </div>
+            <div class="canvas-comments__avatar canvas-comments__avatar--self">{{ currentUserLabel.slice(0, 1) }}</div>
+            <template v-if="authStore.isAuthenticated">
+                <div class="canvas-comments__input-shell">
+                    <input
+                        v-model="draft"
+                        class="canvas-comments__input"
+                        type="text"
+                        placeholder="&#28155;&#21152;&#35780;&#35770;..."
+                        @keyup.enter="submitRoot"
+                    />
+                </div>
+                <v-btn
+                    class="canvas-comments__send"
+                    size="x-small"
+                    variant="flat"
+                    prepend-icon="mdi-send"
+                    :loading="posting"
+                    :disabled="!draft.trim()"
+                    @click="submitRoot"
+                >
+                    &#21457;&#36865;
+                </v-btn>
+            </template>
             <v-btn
-                class="canvas-comments__send"
-                size="x-small"
-                variant="flat"
-                prepend-icon="mdi-send"
-                :loading="posting"
-                :disabled="!draft.trim()"
-                @click="submitRoot"
+                v-else
+                class="canvas-comments__login"
+                size="small"
+                variant="tonal"
+                prepend-icon="mdi-login"
+                @click="requireLogin"
             >
-                &#21457;&#36865;
+                登录后评论
             </v-btn>
         </div>
     </div>
@@ -330,6 +359,13 @@ function replyPlaceholder(): string {
 
 .canvas-comments__list::-webkit-scrollbar {
     display: none;
+}
+
+.canvas-comments__pagination {
+    display: flex;
+    justify-content: center;
+    flex-shrink: 0;
+    padding-top: 12px;
 }
 
 .canvas-comments__thread {
@@ -448,14 +484,17 @@ function replyPlaceholder(): string {
     transition: color 0.16s ease, opacity 0.16s ease, background-color 0.16s ease;
 }
 
-.canvas-comments__like {
-    width: 38px;
-    justify-content: flex-start;
+.canvas-comments__metric {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 38px;
+    cursor: default;
     font-variant-numeric: tabular-nums;
 }
 
 .canvas-comments__actions button:hover,
-.canvas-comments__like.is-active {
+.canvas-comments__metric.is-active {
     color: rgb(var(--v-theme-primary));
 }
 
@@ -540,26 +579,6 @@ function replyPlaceholder(): string {
     box-shadow: 0 0 0 3px rgba(var(--v-theme-primary), 0.1);
 }
 
-.canvas-comments__input-tool {
-    display: none;
-    width: 28px;
-    height: 28px;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 auto;
-    border: 0;
-    border-radius: 14px;
-    background: transparent;
-    color: rgba(var(--v-theme-on-surface), 0.58);
-    cursor: pointer;
-    transition: background-color 0.16s ease, color 0.16s ease;
-}
-
-.canvas-comments__input-tool:hover {
-    background: rgba(var(--v-theme-primary), 0.08);
-    color: rgb(var(--v-theme-primary));
-}
-
 .canvas-comments__input {
     min-width: 0;
     flex: 1;
@@ -608,6 +627,13 @@ function replyPlaceholder(): string {
 
 .canvas-comments__send:disabled {
     opacity: 0.6;
+}
+
+.canvas-comments__login {
+    min-width: 124px !important;
+    border-radius: 18px !important;
+    font-weight: 600;
+    text-transform: none;
 }
 
 .canvas-comments__state {

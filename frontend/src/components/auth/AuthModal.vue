@@ -30,23 +30,21 @@ function closeModal(): void {
 </script>
 
 <template>
-    <Teleport to="body">
-        <div v-if="visible" class="auth-modal-overlay" @click.self="closeModal">
-            <div class="auth-modal-panel">
-                <v-btn class="auth-modal-close" icon="mdi-close" variant="text" size="small" @click="closeModal" />
-                <AuthForm
-                    v-model:show-password="showPassword"
-                    v-model:show-confirm-password="showConfirmPassword"
-                    :is-login="isLogin"
-                    :form="form"
-                    :display-error="displayError"
-                    :helper-text="helperText"
-                    :is-submitting="isSubmitting"
-                    @update:form="Object.assign(form, $event)"
-                    @submit="handleSubmit"
-                    @toggle-mode="toggleMode"
-                />
-            </div>
+    <v-dialog :model-value="visible" max-width="460" scrim="rgba(0, 0, 0, 0.32)" @update:model-value="closeModal">
+        <div class="auth-modal-panel">
+            <v-btn class="auth-modal-close" icon="mdi-close" variant="text" size="small" @click="closeModal" />
+            <AuthForm
+                v-model:show-password="showPassword"
+                v-model:show-confirm-password="showConfirmPassword"
+                :is-login="isLogin"
+                :form="form"
+                :display-error="displayError"
+                :helper-text="helperText"
+                :is-submitting="isSubmitting"
+                @update:form="Object.assign(form, $event)"
+                @submit="handleSubmit"
+                @toggle-mode="toggleMode"
+            />
         </div>
-    </Teleport>
+    </v-dialog>
 </template>

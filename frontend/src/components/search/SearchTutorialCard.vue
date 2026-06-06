@@ -4,10 +4,23 @@ import type { HomeTutorialViewModel } from '@/types/home'
 defineProps<{
     tutorial: HomeTutorialViewModel
 }>()
+
+const emit = defineEmits<{
+    open: []
+}>()
+
+function handleKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' && event.key !== ' ') {
+        return
+    }
+
+    event.preventDefault()
+    emit('open')
+}
 </script>
 
 <template>
-    <v-card class="search-tutorial-card" variant="flat" link>
+    <v-card class="search-tutorial-card" variant="flat" tabindex="0" role="link" @click="emit('open')" @keydown="handleKeydown">
         <v-img :src="tutorial.thumbnail" width="250" height="130" cover class="search-tutorial-card__cover">
             <div class="search-duration">{{ tutorial.duration }}</div>
         </v-img>

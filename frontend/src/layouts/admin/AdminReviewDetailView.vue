@@ -35,6 +35,18 @@ const rejectType = ref('content')
 const tldrMode = ref(false)
 const pendingSeekMs = ref<number | null>(null)
 const playerRef = ref<{ seekToMs: (ms: number) => void; play: () => void } | null>(null)
+const approveDisabled = computed(
+    () =>
+        structure.hasBlockingStructureError.value ||
+        stepAudit.unreviewedCount.value > 0 ||
+        stepAudit.issueCount.value > 0,
+)
+const approveDisabledReason = computed(() => {
+    if (structure.hasBlockingStructureError.value) return '当前存在阻塞性的结构问题'
+    if (stepAudit.unreviewedCount.value > 0) return '请先完成所有步骤审核'
+    if (stepAudit.issueCount.value > 0) return '请先处理已标记的问题步骤'
+    return ''
+})
 
 const rejectTypes = [
     { title: '视频内容问题', value: 'content' },
@@ -105,14 +117,26 @@ onMounted(() => void load())
             :status="stepAudit.headerStatus.value"
             :reviewed-count="stepAudit.reviewedCount.value"
             :draft-count="drafts.length"
-            :approve-disabled="structure.hasBlockingStructureError.value"
+            :approve-disabled="approveDisabled"
+            :approve-disabled-reason="approveDisabledReason"
             @back="router.push('/admin/reviews')"
             @reject="openReject"
             @approve="confirmDialog = true"
         />
 
         <v-alert v-if="error" type="error" variant="tonal" class="ma-4" :text="error" />
-        <v-skeleton-loader v-if="loading" class="ma-6" type="article, article" />
+        <div v-if="loading" class="admin-review-detail-loading ma-6">
+            <v-progress-linear
+                v-for="index in 2"
+                :key="index"
+                color="primary"
+                bg-color="surface-container"
+                height="6"
+                indeterminate
+                rounded
+                class="admin-review-loading-bar"
+            />
+        </div>
 
         <main v-else-if="detail" class="admin-review-detail-grid">
             <section class="admin-review-left">
@@ -175,6 +199,7 @@ onMounted(() => void load())
             :approval-is-clean="approvalIsClean"
             :unreviewed-count="stepAudit.unreviewedCount.value"
             :has-structure-warning="structure.hasStructureWarning.value"
+            :issue-count="stepAudit.issueCount.value"
             @confirm="confirmApprove"
         />
 

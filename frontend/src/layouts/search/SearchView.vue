@@ -12,7 +12,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { CommunitySearchDTO, UserSearchDTO } from '@/types/search'
 import '@/styles/search.scss'
 
-const { query, page, view, loading, error, updateQuery, load } = useSearchResults()
+const { query, page, view, loading, updateQuery } = useSearchResults()
 const authStore = useAuthStore()
 const route = useRoute()
 const router = useRouter()
@@ -90,10 +90,18 @@ async function toggleCommunityFollow(community: CommunitySearchDTO): Promise<voi
 
         <SearchToolbar :query="query" :tabs="tabs" :sorts="sorts" @update-query="updateQuery" />
 
-        <v-alert v-if="error" type="error" variant="tonal" class="mb-4" :text="error">
-            <template #append><v-btn variant="text" @click="load">重试</v-btn></template>
-        </v-alert>
-        <v-skeleton-loader v-if="loading" type="article, article, article" />
+        <div v-if="loading" class="search-loading">
+            <v-progress-linear
+                v-for="index in 3"
+                :key="index"
+                color="primary"
+                bg-color="surface-container"
+                height="6"
+                indeterminate
+                rounded
+                class="search-loading-bar"
+            />
+        </div>
 
         <section v-else class="search-results">
             <v-empty-state v-if="page.total === 0" icon="mdi-magnify-close" title="没有找到结果" text="换一个关键词或切换类型试试。" />
@@ -102,7 +110,7 @@ async function toggleCommunityFollow(community: CommunitySearchDTO): Promise<voi
                 v-for="tutorial in view.tutorials"
                 :key="`tutorial-${tutorial.id}`"
                 :tutorial="tutorial"
-                @click="$router.push(`/canvas/${tutorial.id}`)"
+                @open="$router.push(`/canvas/${tutorial.id}`)"
             />
 
             <SearchUserCard
@@ -110,7 +118,7 @@ async function toggleCommunityFollow(community: CommunitySearchDTO): Promise<voi
                 :key="`user-${user.id}`"
                 :user="user"
                 :loading="togglingUsers.has(String(user.id))"
-                @click="$router.push(`/users/${user.id}`)"
+                @open="$router.push(`/users/${user.id}`)"
                 @toggle-subscribe="toggleUserSubscribe"
             />
 
@@ -119,7 +127,7 @@ async function toggleCommunityFollow(community: CommunitySearchDTO): Promise<voi
                 :key="`community-${community.id}`"
                 :community="community"
                 :loading="togglingCommunities.has(community.slug || String(community.id))"
-                @click="$router.push(`/community/${community.slug}`)"
+                @open="$router.push(`/community/${community.slug}`)"
                 @toggle-follow="toggleCommunityFollow"
             />
         </section>

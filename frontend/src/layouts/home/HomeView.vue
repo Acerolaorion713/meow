@@ -14,6 +14,7 @@ const {
     sortOptions,
     activeSort,
     filteredVideos,
+    isLoading,
     continueLearning,
     continueLearningLoading,
     followedCommunities,
@@ -51,7 +52,27 @@ function openCommunity(slug: string): void {
                     @update:active-sort="updateActiveSort"
                 />
 
-                <div v-if="viewMode === 'card'" class="card-list">
+                <div v-if="isLoading" class="home-feed-loading">
+                    <v-progress-linear
+                        v-for="index in 3"
+                        :key="index"
+                        color="primary"
+                        bg-color="surface-container"
+                        height="6"
+                        indeterminate
+                        rounded
+                        class="home-feed-loading-bar"
+                    />
+                </div>
+
+                <v-empty-state
+                    v-else-if="filteredVideos.length === 0"
+                    icon="mdi-video-outline"
+                    title="暂无可展示的教程"
+                    text="稍后再来看看，或者换个关键词试试。"
+                />
+
+                <div v-else-if="viewMode === 'card'" class="card-list">
                     <HomeVideoCard
                         v-for="video in filteredVideos"
                         :key="video.id"

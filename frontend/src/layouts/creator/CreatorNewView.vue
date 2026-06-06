@@ -1,15 +1,17 @@
 ﻿<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { getCommunityPageApi } from '@/api/community'
 import { creatorRepository } from '@/api/creator'
 import '@/styles/creator.scss'
 
+const route = useRoute()
 const router = useRouter()
 const saving = ref(false)
 const communitiesLoading = ref(false)
 const communityItems = ref<{ title: string; value: number | string }[]>([])
 const form = reactive<{ title: string; summary: string; communityId: number | string | null }>({ title: '', summary: '', communityId: null })
+const initialCommunityId = Number.parseInt(String(route.query.communityId ?? ''), 10)
 
 const canSubmit = computed(() => Boolean(form.title.trim() && form.summary.trim() && form.communityId != null))
 
@@ -21,7 +23,10 @@ async function loadCommunities(): Promise<void> {
             title: community.name,
             value: community.id,
         }))
-        form.communityId = communityItems.value[0]?.value ?? null
+        const preferredCommunity = Number.isFinite(initialCommunityId)
+            ? communityItems.value.find((community) => Number(community.value) === initialCommunityId)?.value
+            : null
+        form.communityId = preferredCommunity ?? communityItems.value[0]?.value ?? null
     } finally {
         communitiesLoading.value = false
     }

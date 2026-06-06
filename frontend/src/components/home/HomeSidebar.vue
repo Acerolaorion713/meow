@@ -17,6 +17,15 @@ const emit = defineEmits<{
 
 const isCommunitiesExpanded = ref(false)
 
+function handleCommunityKeydown(event: KeyboardEvent, slug: string): void {
+    if (event.key !== 'Enter' && event.key !== ' ') {
+        return
+    }
+
+    event.preventDefault()
+    emit('openCommunity', slug)
+}
+
 const referenceFollowedCommunities = computed(() =>
     isCommunitiesExpanded.value ? props.followedCommunities : props.followedCommunities.slice(0, 3),
 )
@@ -26,8 +35,20 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
 
 <template>
     <aside class="reference-side-column">
-        <v-card v-if="continueLearningLoading" class="reference-widget pa-5" variant="flat">
-            <v-skeleton-loader type="image, list-item-two-line" />
+        <v-card v-if="continueLearningLoading" class="reference-widget reference-widget--loading pa-5" variant="flat">
+            <v-progress-linear
+                color="primary"
+                bg-color="surface-container"
+                height="6"
+                indeterminate
+                rounded
+                class="reference-loading-bar"
+            />
+            <div class="reference-loading-panel reference-loading-panel--media" />
+            <div class="reference-loading-copy">
+                <div class="reference-loading-line reference-loading-line--title" />
+                <div class="reference-loading-line reference-loading-line--meta" />
+            </div>
         </v-card>
 
         <v-card
@@ -69,10 +90,28 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
 
         <v-card class="reference-widget communities-widget pa-5" variant="flat">
             <div class="widget-heading text-only">
-                <span>&#20851;&#27880;&#30340;&#31038;&#21306;</span>
+                <span>关注的社区</span>
             </div>
 
-            <div class="reference-community-list">
+            <div v-if="communitiesLoading" class="reference-loading-list">
+                <v-progress-linear
+                    color="primary"
+                    bg-color="surface-container"
+                    height="6"
+                    indeterminate
+                    rounded
+                    class="reference-loading-bar"
+                />
+                <div v-for="index in 3" :key="`followed-${index}`" class="reference-loading-row">
+                    <div class="reference-loading-avatar" />
+                    <div class="reference-loading-copy">
+                        <div class="reference-loading-line reference-loading-line--title" />
+                        <div class="reference-loading-line reference-loading-line--meta" />
+                    </div>
+                </div>
+            </div>
+
+            <div v-else class="reference-community-list">
                 <div
                     v-for="community in referenceFollowedCommunities"
                     :key="community.id"
@@ -80,7 +119,7 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
                     role="button"
                     tabindex="0"
                     @click="emit('openCommunity', community.slug)"
-                    @keyup.enter="emit('openCommunity', community.slug)"
+                    @keydown="handleCommunityKeydown($event, community.slug)"
                 >
                     <div class="reference-community-avatar" :class="`is-${community.tone}`">
                         <v-img v-if="community.avatarUrl" :src="community.avatarUrl" :alt="community.name" cover />
@@ -112,10 +151,28 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
         <v-card class="reference-widget communities-widget pa-5" variant="flat">
             <div class="widget-heading">
                 <v-icon icon="mdi-fire" color="error" size="18" />
-                <span>&#28909;&#38376;&#31038;&#21306;</span>
+                <span>热门社区</span>
             </div>
 
-            <div class="reference-community-list">
+            <div v-if="communitiesLoading" class="reference-loading-list">
+                <v-progress-linear
+                    color="primary"
+                    bg-color="surface-container"
+                    height="6"
+                    indeterminate
+                    rounded
+                    class="reference-loading-bar"
+                />
+                <div v-for="index in 3" :key="`trending-${index}`" class="reference-loading-row">
+                    <div class="reference-loading-avatar" />
+                    <div class="reference-loading-copy">
+                        <div class="reference-loading-line reference-loading-line--title" />
+                        <div class="reference-loading-line reference-loading-line--meta" />
+                    </div>
+                </div>
+            </div>
+
+            <div v-else class="reference-community-list">
                 <div
                     v-for="community in trendingCommunities"
                     :key="community.id"
@@ -123,7 +180,7 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
                     role="button"
                     tabindex="0"
                     @click="emit('openCommunity', community.slug)"
-                    @keyup.enter="emit('openCommunity', community.slug)"
+                    @keydown="handleCommunityKeydown($event, community.slug)"
                 >
                     <div class="reference-community-avatar" :class="`is-${community.tone}`">
                         <v-img v-if="community.avatarUrl" :src="community.avatarUrl" :alt="community.name" cover />
@@ -144,6 +201,9 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
                         <span v-if="community.followed">&#24050;&#20851;&#27880;</span>
                         <span v-else>&#20851;&#27880;</span>
                     </v-btn>
+                </div>
+                <div v-if="!communitiesLoading && trendingCommunities.length === 0" class="reference-community-empty">
+                    暂无热门社区推荐
                 </div>
             </div>
         </v-card>
@@ -178,6 +238,12 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
     border-radius: 24px;
     background: rgb(var(--v-theme-surface-container-low));
     box-shadow: none;
+}
+
+.reference-widget--loading {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
 }
 
 .widget-heading {
@@ -236,6 +302,63 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
     color: rgb(var(--v-theme-on-surface-variant));
     font-size: 0.68rem;
     font-weight: 500;
+}
+
+.reference-loading-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.reference-loading-bar {
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.reference-loading-panel {
+    border-radius: 14px;
+    background: rgb(var(--v-theme-surface-container-high));
+}
+
+.reference-loading-panel--media {
+    height: 166px;
+}
+
+.reference-loading-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.reference-loading-avatar {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: 999px;
+    background: rgb(var(--v-theme-surface-container-high));
+}
+
+.reference-loading-copy {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.reference-loading-line {
+    border-radius: 999px;
+    background: rgb(var(--v-theme-surface-container-high));
+}
+
+.reference-loading-line--title {
+    width: 72%;
+    height: 14px;
+}
+
+.reference-loading-line--meta {
+    width: 46%;
+    height: 11px;
 }
 
 .reference-community-list {

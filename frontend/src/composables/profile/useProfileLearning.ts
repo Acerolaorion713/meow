@@ -22,6 +22,7 @@ export function useProfileLearning() {
     const error = ref<string | null>(null)
 
     const allSelected = computed(() => items.value.length > 0 && selectedTutorialIds.value.size === items.value.length)
+    const pageCount = computed(() => Math.max(1, Math.ceil(total.value / size.value)))
 
     async function loadLearning(nextPage = page.value): Promise<void> {
         loading.value = true
@@ -40,8 +41,13 @@ export function useProfileLearning() {
             total.value = result.total
             hasNext.value = result.hasNext
             selectedTutorialIds.value = new Set([...selectedTutorialIds.value].filter((id) => items.value.some((item) => item.tutorialId === id)))
-        } catch (caught) {
-            error.value = caught instanceof Error ? caught.message : '学习记录加载失败'
+        } catch {
+            items.value = []
+            page.value = nextPage
+            total.value = 0
+            hasNext.value = false
+            selectedTutorialIds.value = new Set()
+            error.value = '学习记录加载失败，请稍后重试'
         } finally {
             loading.value = false
         }
@@ -91,6 +97,7 @@ export function useProfileLearning() {
         size,
         total,
         hasNext,
+        pageCount,
         status,
         sort,
         keyword,

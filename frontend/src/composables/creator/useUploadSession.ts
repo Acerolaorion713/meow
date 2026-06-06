@@ -115,7 +115,7 @@ export function useUploadSession(tutorialId: () => string | number, primaryVideo
             return completed
         } catch (caught) {
             status.value = 'FAILED'
-            error.value = caught instanceof Error ? caught.message : '上传失败'
+            error.value = '上传失败，请稍后重试'
             throw caught
         }
     }

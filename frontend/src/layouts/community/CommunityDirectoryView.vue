@@ -17,10 +17,8 @@ const {
     currentPage,
     pageCount,
     isLoading,
-    errorMessage,
     followedViewAuthRequired,
     changeView,
-    reload,
 } = useCommunityDirectory()
 
 const {
@@ -47,6 +45,7 @@ const visibleCommunities = computed(() => {
     })
 })
 const showEmptyState = computed(() => !isLoading.value && visibleCommunities.value.length === 0)
+const isSearching = computed(() => searchKeyword.value.trim().length > 0)
 </script>
 
 <template>
@@ -62,13 +61,6 @@ const showEmptyState = computed(() => !isLoading.value && visibleCommunities.val
                 @update:search="searchKeyword = $event"
             />
 
-            <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-4">
-                <div class="d-flex align-center justify-space-between ga-4">
-                    <span>{{ errorMessage }}</span>
-                    <v-btn color="error" variant="text" @click="reload">重试</v-btn>
-                </div>
-            </v-alert>
-
             <v-progress-linear
                 v-if="isLoading"
                 indeterminate
@@ -81,6 +73,7 @@ const showEmptyState = computed(() => !isLoading.value && visibleCommunities.val
                 v-else-if="showEmptyState"
                 :view="activeView"
                 :auth-required="followedViewAuthRequired"
+                :searching="isSearching"
                 @login="goLogin"
             />
 

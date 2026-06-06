@@ -14,6 +14,7 @@ const playerRef = ref<{ play: () => void } | null>(null)
 const restoredMessage = ref<string | null>(null)
 const hasRestored = ref(false)
 let restoredMessageTimer: ReturnType<typeof window.setTimeout> | null = null
+let restoreAutoPlayTimer: ReturnType<typeof window.setTimeout> | null = null
 let lastProgressReportAt = 0
 
 const manifest = computed(() => tutorialStore.manifest)
@@ -34,9 +35,34 @@ const playerStepMarkers = computed<PlayerStepMarker[]>(() =>
         label: step.title,
     })),
 )
-const progress = useLocalPlaybackProgress(() => manifest.value?.id ?? 'demo-tutorial-001')
+const progress = useLocalPlaybackProgress(() => manifest.value?.id ?? '')
 
 progress.bindBeforeUnload(() => playerStore.currentTimeMs)
+
+function clearRestoreAutoPlayTimer(): void {
+    if (!restoreAutoPlayTimer) {
+        return
+    }
+
+    window.clearTimeout(restoreAutoPlayTimer)
+    restoreAutoPlayTimer = null
+}
+
+watch(
+    () => manifest.value?.id ?? '',
+    () => {
+        clearRestoreAutoPlayTimer()
+        hasRestored.value = false
+        restoredMessage.value = null
+        lastProgressReportAt = 0
+        playerStore.clearPendingSeek()
+        playerStore.lastSeekSource = null
+        playerStore.setError(null)
+        playerStore.setPlaying(false)
+        playerStore.setDurationMs(0)
+        playerStore.setCurrentTimeMs(0)
+    },
+)
 
 function handleMarkerSelect(marker: PlayerStepMarker): void {
     playerStore.requestSeek(marker.startMs, 'timeline')
@@ -60,14 +86,17 @@ function handleSeeking(): void {
 }
 
 function handleLoadedMetadata(): void {
-    const snapshot = playerStore.getPlaybackSnapshot(manifest.value?.id ?? 'demo-tutorial-001')
+    const tutorialId = manifest.value?.id ?? ''
+    const snapshot = tutorialId ? playerStore.getPlaybackSnapshot(tutorialId) : null
     if (snapshot && snapshot.currentTimeMs > 0) {
         playerStore.clearPlaybackSnapshot(snapshot.tutorialId)
         hasRestored.value = true
         playerStore.requestSeek(snapshot.currentTimeMs, 'restore')
         if (snapshot.playing) {
-            window.setTimeout(() => {
+            clearRestoreAutoPlayTimer()
+            restoreAutoPlayTimer = window.setTimeout(() => {
                 playerRef.value?.play()
+                restoreAutoPlayTimer = null
             }, 0)
         }
         return
@@ -131,12 +160,15 @@ watch(restoredMessage, (message) => {
 })
 
 onBeforeUnmount(() => {
-    playerStore.setPlaybackSnapshot({
-        tutorialId: manifest.value?.id ?? 'demo-tutorial-001',
-        currentTimeMs: playerStore.currentTimeMs,
-        durationMs: playerStore.durationMs,
-        playing: playerStore.playing,
-    })
+    clearRestoreAutoPlayTimer()
+    if (manifest.value?.id) {
+        playerStore.setPlaybackSnapshot({
+            tutorialId: manifest.value.id,
+            currentTimeMs: playerStore.currentTimeMs,
+            durationMs: playerStore.durationMs,
+            playing: playerStore.playing,
+        })
+    }
     if (restoredMessageTimer) {
         window.clearTimeout(restoredMessageTimer)
     }
@@ -157,7 +189,7 @@ onBeforeUnmount(() => {
             density="compact"
             class="video-player-pane__alert"
         >
-            {{ tutorialStore.loadError }}
+            当前视频内容暂不可用。
         </v-alert>
 
         <v-alert
@@ -167,7 +199,7 @@ onBeforeUnmount(() => {
             density="compact"
             class="video-player-pane__alert"
         >
-            {{ playerStore.playerError }}
+            当前播放器暂不可用。
         </v-alert>
 
         <div class="video-player-pane__player">

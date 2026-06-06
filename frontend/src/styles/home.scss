@@ -25,6 +25,19 @@
     min-width: 0;
 }
 
+.home-feed-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-top: 16px;
+    padding-bottom: 16px;
+}
+
+.home-feed-loading-bar {
+    border-radius: 999px;
+    overflow: hidden;
+}
+
 .home-page:not(.is-compact) .home-grid {
     max-width: 1240px;
     margin: 0 auto;
@@ -50,7 +63,7 @@
     margin-right: 8px;
 }
 
-@media (max-width: 1264px) {
+@media (max-width: 1440px) {
     .home-grid {
         grid-template-columns: 1fr;
     }

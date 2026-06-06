@@ -1,6 +1,7 @@
 ﻿<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { getCommunityPageApi } from '@/api/community'
 import { creatorRepository } from '@/api/creator'
 import CreatorBasicInfoForm from '@/components/creator/CreatorBasicInfoForm.vue'
 import CreatorFlowFooter from '@/components/creator/CreatorFlowFooter.vue'
@@ -11,31 +12,40 @@ import '@/styles/creator.scss'
 
 const router = useRouter()
 const route = useRoute()
-const { tutorialId, primaryVideoId, progress, status, uploadError, transcode, loadDetail, uploadFile, startTranscode, cancel } = useCreatorUpload()
-const initialCommunityId = Number.parseInt(String(route.query.communityId ?? '3'), 10)
-const initialCommunityName = String(route.query.communityName ?? 'Frontend')
+const { tutorialId, detail, loading, error: detailError, primaryVideoId, progress, status, uploadError, transcode, loadDetail, uploadFile, startTranscode, cancel } = useCreatorUpload()
+const initialCommunityId = Number.parseInt(String(route.query.communityId ?? ''), 10)
+const initialCommunityName = String(route.query.communityName ?? '')
+const communitiesLoading = ref(false)
+const communityItems = ref<{ title: string; value: number }[]>([])
 
 const form = reactive<CreatorUploadForm>({
-    title: 'RAG 全栈技术从基础到精进',
-    summary: '从知识库到 AI 应用落地的完整教程草稿。',
-    communityId: Number.isFinite(initialCommunityId) ? initialCommunityId : 3,
+    title: '',
+    summary: '',
+    communityId: Number.isFinite(initialCommunityId) ? initialCommunityId : 0,
 })
 const draftSaved = ref(false)
+const restoredFormDraft = ref(false)
 const restoredVideoDraft = ref(false)
 const videoInputRef = ref<HTMLInputElement | null>(null)
 const assetInputRef = ref<HTMLInputElement | null>(null)
 const pendingAssetPurpose = ref<CreatorUploadCardViewModel['purpose'] | null>(null)
 const uploadedVideoFileName = ref<string | null>(null)
 
-const communityItems = computed(() => {
+const resolvedCommunityItems = computed(() => {
     const fallback = [
         { title: 'Frontend', value: 3 },
         { title: 'AI 应用实验室', value: 4 },
     ]
+    if (communityItems.value.length > 0) {
+        return communityItems.value
+    }
+    if (detail.value?.community && !fallback.some((item) => String(item.value) === String(detail.value?.community.id))) {
+        return [{ title: detail.value.community.name, value: Number(detail.value.community.id) }, ...fallback]
+    }
     if (!Number.isFinite(initialCommunityId) || fallback.some((item) => item.value === initialCommunityId)) {
         return fallback
     }
-    return [{ title: initialCommunityName, value: initialCommunityId }, ...fallback]
+    return [{ title: initialCommunityName || `社区 ${String(initialCommunityId)}`, value: initialCommunityId }, ...fallback]
 })
 
 const uploadCards: CreatorUploadCardViewModel[] = [
@@ -49,9 +59,43 @@ const draftKey = computed(() => `meow:creator:upload-draft:${tutorialId.value}`)
 const effectiveStatus = computed(() => (restoredVideoDraft.value && status.value === 'IDLE' ? 'COMPLETED' : status.value))
 const hasReadyVideo = computed(() => effectiveStatus.value === 'COMPLETED' || transcode.value?.status === 'READY')
 const canGoNext = computed(() => hasRequiredInfo.value && hasReadyVideo.value)
+const uploadDisabled = computed(() => loading.value || !tutorialId.value || !detail.value || primaryVideoId.value == null)
 
-onMounted(() => {
-    void loadDetail()
+function applyDetailToForm(): void {
+    if (!detail.value || restoredFormDraft.value) return
+    form.title = detail.value.title
+    form.summary = detail.value.summary
+    form.communityId = Number(detail.value.community.id)
+}
+
+async function loadCommunities(): Promise<void> {
+    communitiesLoading.value = true
+    try {
+        const page = await getCommunityPageApi({ view: 'ALL', page: 1, size: 100 })
+        communityItems.value = page.items.map((community) => ({
+            title: community.name,
+            value: community.id,
+        }))
+        if (!communityItems.value.some((item) => item.value === form.communityId) && detail.value?.community) {
+            communityItems.value = [
+                { title: detail.value.community.name, value: Number(detail.value.community.id) },
+                ...communityItems.value,
+            ]
+        }
+    } finally {
+        communitiesLoading.value = false
+    }
+}
+
+async function reloadUploadDetail(): Promise<void> {
+    await loadDetail()
+    applyDetailToForm()
+}
+
+onMounted(async () => {
+    await reloadUploadDetail()
+    await loadCommunities()
+
     const raw = window.localStorage.getItem(draftKey.value)
     if (!raw) return
 
@@ -62,6 +106,7 @@ onMounted(() => {
             summary: typeof draft.summary === 'string' ? draft.summary : form.summary,
             communityId: typeof draft.communityId === 'number' ? draft.communityId : form.communityId,
         })
+        restoredFormDraft.value = typeof draft.title === 'string' || typeof draft.summary === 'string'
         restoredVideoDraft.value = draft.videoReady === true
     } catch {
         window.localStorage.removeItem(draftKey.value)
@@ -69,11 +114,13 @@ onMounted(() => {
 })
 
 function uploadVideo(): void {
+    if (uploadDisabled.value) return
     restoredVideoDraft.value = false
     videoInputRef.value?.click()
 }
 
 function uploadAsset(purpose: CreatorUploadCardViewModel['purpose']): void {
+    if (uploadDisabled.value) return
     pendingAssetPurpose.value = purpose
     assetInputRef.value?.click()
 }
@@ -86,6 +133,7 @@ async function handleVideoSelected(event: Event): Promise<void> {
     restoredVideoDraft.value = false
     await uploadFile('PRIMARY_VIDEO', file)
     uploadedVideoFileName.value = file.name
+    if (primaryVideoId.value == null) return
     await startTranscode(primaryVideoId.value)
 }
 
@@ -140,7 +188,12 @@ function cancelVideo(): void {
     <v-container class="creator-page creator-page--flow" fluid>
         <v-row class="creator-step-grid">
             <v-col cols="12" md="6">
-                <CreatorBasicInfoForm :form="form" :community-items="communityItems" @update:form="Object.assign(form, $event)" />
+                <CreatorBasicInfoForm
+                    :form="form"
+                    :communities-loading="communitiesLoading"
+                    :community-items="resolvedCommunityItems"
+                    @update:form="Object.assign(form, $event)"
+                />
             </v-col>
 
             <v-col cols="12" md="6">
@@ -149,6 +202,7 @@ function cancelVideo(): void {
                 <CreatorUploadPanel
                     :progress="progress"
                     :status="effectiveStatus"
+                    :disabled="uploadDisabled"
                     :upload-error="uploadError"
                     :video-file-name="uploadedVideoFileName"
                     :transcode="transcode"
@@ -159,6 +213,13 @@ function cancelVideo(): void {
                 />
             </v-col>
         </v-row>
+
+        <v-alert v-if="detailError" type="warning" variant="tonal" class="mt-4">
+            <div class="d-flex align-center justify-space-between ga-4">
+                <span>当前投稿信息暂时无法完整加载。</span>
+                <v-btn variant="text" color="warning" @click="reloadUploadDetail">重试</v-btn>
+            </div>
+        </v-alert>
 
         <v-alert v-if="draftSaved" class="creator-draft-toast" type="success" variant="tonal" density="compact">
             草稿已保存，返回后会保留当前基础信息和视频状态。

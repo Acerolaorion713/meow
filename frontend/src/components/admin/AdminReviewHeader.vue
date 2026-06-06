@@ -5,6 +5,7 @@ defineProps<{
     reviewedCount: number
     draftCount: number
     approveDisabled: boolean
+    approveDisabledReason?: string
 }>()
 
 const emit = defineEmits<{
@@ -28,9 +29,15 @@ const emit = defineEmits<{
         </div>
         <div class="admin-review-top-actions">
             <v-btn class="admin-review-reject-btn" variant="outlined" prepend-icon="mdi-close-circle-outline" @click="emit('reject')">驳回</v-btn>
-            <v-btn class="admin-review-approve-btn" variant="flat" prepend-icon="mdi-check" :disabled="approveDisabled" @click="emit('approve')">
-                通过
-            </v-btn>
+            <v-tooltip :disabled="!approveDisabledReason" :text="approveDisabledReason" location="top">
+                <template #activator="{ props }">
+                    <span v-bind="props">
+                        <v-btn class="admin-review-approve-btn" variant="flat" prepend-icon="mdi-check" :disabled="approveDisabled" @click="emit('approve')">
+                            通过
+                        </v-btn>
+                    </span>
+                </template>
+            </v-tooltip>
         </div>
     </header>
 </template>

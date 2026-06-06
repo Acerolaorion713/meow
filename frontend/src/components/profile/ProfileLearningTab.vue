@@ -8,6 +8,8 @@ defineProps<{
     managing: boolean
     selectedIds: Set<number>
     allSelected: boolean
+    page: number
+    pageCount: number
 }>()
 
 const emit = defineEmits<{
@@ -19,7 +21,18 @@ const emit = defineEmits<{
     deleteOne: [id: number]
     batchDelete: []
     clearAll: []
+    updatePage: [page: number]
 }>()
+
+function handleCardKeydown(event: KeyboardEvent, id: number, managing: boolean): void {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    if (managing) {
+        emit('toggleSelect', id)
+        return
+    }
+    emit('openTutorial', id)
+}
 </script>
 
 <template>
@@ -85,7 +98,11 @@ const emit = defineEmits<{
                 class="learning-card pa-4 pa-sm-5"
                 :class="{ 'is-selecting': managing, 'is-selected': selectedIds.has(item.tutorialId) }"
                 variant="flat"
+                :role="managing ? 'checkbox' : 'link'"
+                :aria-checked="managing ? String(selectedIds.has(item.tutorialId)) : undefined"
+                tabindex="0"
                 @click="managing ? emit('toggleSelect', item.tutorialId) : emit('openTutorial', item.tutorialId)"
+                @keydown="handleCardKeydown($event, item.tutorialId, managing)"
             >
                 <div v-if="managing" class="learning-select">
                     <v-icon :icon="selectedIds.has(item.tutorialId) ? 'mdi-checkbox-marked' : 'mdi-checkbox-blank-outline'" color="primary" />
@@ -152,5 +169,14 @@ const emit = defineEmits<{
                 </div>
             </v-card>
         </template>
+
+        <div v-if="pageCount > 1" class="profile-list-pagination">
+            <v-pagination
+                :model-value="page"
+                :length="pageCount"
+                rounded="circle"
+                @update:model-value="emit('updatePage', $event)"
+            />
+        </div>
     </div>
 </template>

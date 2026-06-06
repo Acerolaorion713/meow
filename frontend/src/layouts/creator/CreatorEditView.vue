@@ -96,7 +96,7 @@ onMounted(async () => {
                 <CreatorEditorToolbar v-model:editor-mode="editorMode" :dirty="dirty" :saving="saving" @save="saveDraft" />
 
                 <div v-if="validation" class="creator-parse-line">
-                    {{ validation.valid ? `解析成功 · 共 ${validation.stepCount} 个步骤` : '解析失败' }}
+                    {{ validation.valid ? `解析成功 · 共 ${validation.stepCount} 个步骤` : '当前内容需要检查' }}
                 </div>
 
                 <div class="creator-editor-surface" :class="`creator-editor-surface--${editorMode}`">

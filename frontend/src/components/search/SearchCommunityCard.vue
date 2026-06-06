@@ -8,12 +8,22 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
+    open: []
     toggleFollow: [community: CommunitySearchDTO]
 }>()
+
+function handleKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' && event.key !== ' ') {
+        return
+    }
+
+    event.preventDefault()
+    emit('open')
+}
 </script>
 
 <template>
-    <v-card class="result-card" variant="flat">
+    <v-card class="result-card" variant="flat" tabindex="0" role="link" @click="emit('open')" @keydown="handleKeydown">
         <v-avatar size="56" rounded="lg"><v-img :src="community.avatarUrl ?? PLACEHOLDER_COMMUNITY" /></v-avatar>
         <div class="result-card__body">
             <h3>{{ community.name }}</h3>

@@ -6,10 +6,13 @@ defineProps<{
     submissions: ProfileSubmissionItemViewModel[]
     loading: boolean
     error: string | null
+    page: number
+    pageCount: number
 }>()
 
 const emit = defineEmits<{
     reload: []
+    updatePage: [page: number]
 }>()
 
 const router = useRouter()
@@ -23,11 +26,11 @@ function goCreate(): void {
 }
 
 function goEdit(id: number): void {
-    void router.push(`/creator/edit/${String(id)}`)
+    void router.push(`/creator/${String(id)}/edit`)
 }
 
 function goPreview(id: number): void {
-    void router.push(`/canvas/${String(id)}`)
+    void router.push(`/creator/${String(id)}/preview`)
 }
 </script>
 
@@ -96,7 +99,7 @@ function goPreview(id: number): void {
 
                     <div class="profile-meta">
                         <span>{{ submission.communityName }}</span>
-                        <span>审核：{{ submission.reviewStatus }}</span>
+                        <span>审核：{{ submission.reviewStatusText }}</span>
                         <span>主视频：{{ submission.primaryVideoText }}</span>
                         <span>创建：{{ submission.createdAtText }}</span>
                         <span>最后更新：{{ submission.updatedAtText }}</span>
@@ -117,5 +120,14 @@ function goPreview(id: number): void {
                 </div>
             </v-card>
         </template>
+
+        <div v-if="pageCount > 1" class="profile-list-pagination">
+            <v-pagination
+                :model-value="page"
+                :length="pageCount"
+                rounded="circle"
+                @update:model-value="emit('updatePage', $event)"
+            />
+        </div>
     </div>
 </template>

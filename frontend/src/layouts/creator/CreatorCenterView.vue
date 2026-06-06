@@ -1,6 +1,7 @@
 ﻿<script setup lang="ts">
-import { ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { creatorRepository } from '@/api/creator'
 import CreatorListToolbar from '@/components/creator/CreatorListToolbar.vue'
 import CreatorTutorialTable from '@/components/creator/CreatorTutorialTable.vue'
 import { useCreatorTutorials } from '@/composables/creator'
@@ -9,7 +10,12 @@ import '@/styles/creator.scss'
 
 const router = useRouter()
 const keywordDraft = ref('')
-const { status, page, loading, error, updateFilters, load } = useCreatorTutorials()
+const { status, currentPage, page, loading, error, updateFilters, load } = useCreatorTutorials()
+const notification = reactive({
+    show: false,
+    color: 'success',
+    message: '',
+})
 
 const statuses: { value: AuthoringListStatusFilter; label: string }[] = [
     { value: 'ALL', label: '全部' },
@@ -28,6 +34,20 @@ function goEdit(id: string | number): void {
 function goPreview(id: string | number): void {
     void router.push(`/creator/${String(id)}/preview`)
 }
+
+async function withdrawReview(id: string | number): Promise<void> {
+    try {
+        await creatorRepository.withdrawReview(id)
+        notification.color = 'success'
+        notification.message = '已撤回审核'
+        notification.show = true
+        await load()
+    } catch {
+        notification.color = 'error'
+        notification.message = '当前暂时无法撤回，请稍后再试'
+        notification.show = true
+    }
+}
 </script>
 
 <template>
@@ -42,9 +62,33 @@ function goPreview(id: string | number): void {
 
         <CreatorListToolbar v-model:keyword-draft="keywordDraft" :status="status" :statuses="statuses" @filter="updateFilters" />
 
-        <v-alert v-if="error" type="error" variant="tonal" class="mb-4" :text="error"><template #append><v-btn variant="text" @click="load">重试</v-btn></template></v-alert>
+        <v-alert v-if="error" type="warning" variant="tonal" class="mb-4">
+            <div class="d-flex align-center justify-space-between ga-4">
+                <span>当前列表暂时无法完整刷新。</span>
+                <v-btn variant="text" @click="load">重试</v-btn>
+            </div>
+        </v-alert>
         <v-skeleton-loader v-if="loading" type="table" />
 
-        <CreatorTutorialTable v-else :page="page" @edit="goEdit" @preview="goPreview" />
+        <CreatorTutorialTable
+            v-else
+            :page="page"
+            @edit="goEdit"
+            @preview="goPreview"
+            @withdraw="withdrawReview"
+        />
+
+        <div v-if="!loading && page.total > page.size" class="creator-pagination">
+            <v-pagination
+                :model-value="currentPage"
+                :length="Math.ceil(page.total / page.size)"
+                rounded="circle"
+                @update:model-value="updateFilters({ page: $event })"
+            />
+        </div>
+
+        <v-snackbar v-model="notification.show" :color="notification.color" location="top right">
+            {{ notification.message }}
+        </v-snackbar>
     </v-container>
 </template>

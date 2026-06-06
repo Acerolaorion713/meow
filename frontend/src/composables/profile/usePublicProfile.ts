@@ -1,13 +1,18 @@
-﻿import { onMounted, ref, watch, type Ref } from 'vue'
+﻿import { computed, onMounted, ref, watch, type Ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
     followPublicUser,
     getPublicUser,
     getPublicUserTutorials,
     unfollowPublicUser,
 } from '@/api/profile'
+import { useAuthStore } from '@/stores/auth'
 import type { PublicProfileHeaderViewModel, PublicTutorialItemViewModel, PublicTutorialSort } from '@/types/profile'
 
 export function usePublicProfile(userId: Ref<string | number>) {
+    const route = useRoute()
+    const router = useRouter()
+    const authStore = useAuthStore()
     const profile = ref<PublicProfileHeaderViewModel | null>(null)
     const tutorials = ref<PublicTutorialItemViewModel[]>([])
     const page = ref(1)
@@ -20,14 +25,29 @@ export function usePublicProfile(userId: Ref<string | number>) {
     const tutorialsLoading = ref(false)
     const followLoading = ref(false)
     const error = ref<string | null>(null)
+    const pageCount = computed(() => Math.max(1, Math.ceil(total.value / size.value)))
+
+    function resetPublicProfileState(options: { clearProfile?: boolean; clearError?: boolean } = {}): void {
+        tutorials.value = []
+        page.value = 1
+        total.value = 0
+        hasNext.value = false
+        if (options.clearProfile) {
+            profile.value = null
+        }
+        if (options.clearError) {
+            error.value = null
+        }
+    }
 
     async function loadProfile(): Promise<void> {
         loading.value = true
         error.value = null
         try {
             profile.value = await getPublicUser(userId.value)
-        } catch (caught) {
-            error.value = caught instanceof Error ? caught.message : '公开主页加载失败'
+        } catch {
+            profile.value = null
+            error.value = '公开主页加载失败，请稍后重试'
         } finally {
             loading.value = false
         }
@@ -48,8 +68,12 @@ export function usePublicProfile(userId: Ref<string | number>) {
             size.value = result.size
             total.value = result.total
             hasNext.value = result.hasNext
-        } catch (caught) {
-            error.value = caught instanceof Error ? caught.message : '已发布教程加载失败'
+        } catch {
+            tutorials.value = []
+            page.value = nextPage
+            total.value = 0
+            hasNext.value = false
+            error.value = '已发布教程加载失败，请稍后重试'
         } finally {
             tutorialsLoading.value = false
         }
@@ -59,8 +83,15 @@ export function usePublicProfile(userId: Ref<string | number>) {
         await Promise.all([loadProfile(), loadTutorials(1)])
     }
 
+    function requireLogin(): boolean {
+        if (authStore.isAuthenticated) return true
+        void router.push({ path: route.path, query: { ...route.query, auth: '1', redirect: route.fullPath }, hash: route.hash })
+        return false
+    }
+
     async function toggleFollow(): Promise<void> {
         if (!profile.value || profile.value.self) return
+        if (!requireLogin()) return
         followLoading.value = true
         error.value = null
         try {
@@ -75,8 +106,8 @@ export function usePublicProfile(userId: Ref<string | number>) {
                     followers: result.followerCount,
                 },
             }
-        } catch (caught) {
-            error.value = caught instanceof Error ? caught.message : '关注状态更新失败'
+        } catch {
+            error.value = '关注状态更新失败，请稍后重试'
         } finally {
             followLoading.value = false
         }
@@ -87,6 +118,7 @@ export function usePublicProfile(userId: Ref<string | number>) {
     })
 
     watch(userId, () => {
+        resetPublicProfileState({ clearProfile: true, clearError: true })
         void loadPublicProfile()
     })
 
@@ -97,6 +129,7 @@ export function usePublicProfile(userId: Ref<string | number>) {
         size,
         total,
         hasNext,
+        pageCount,
         sort,
         keyword,
         loading,

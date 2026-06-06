@@ -14,7 +14,7 @@ import type { CanvasCommentPage, CanvasNote, CanvasWorkspaceData } from '@/types
 
 export const useCanvasStore = defineStore('canvas', {
     state: () => ({
-        tutorialId: 'rag-course-intro' as string | number,
+        tutorialId: '' as string | number,
         loading: false,
         commentsLoading: false,
         noteLoading: false,
@@ -37,7 +37,7 @@ export const useCanvasStore = defineStore('canvas', {
                 this.workspace = await getCanvasWorkspace(tutorialId)
             } catch (error) {
                 this.workspace = null
-                this.error = error instanceof Error ? error.message : '播放页数据加载失败'
+                this.error = '播放页数据加载失败，请稍后重试'
             } finally {
                 this.loading = false
             }
@@ -81,7 +81,7 @@ export const useCanvasStore = defineStore('canvas', {
             try {
                 this.comments = await getCanvasComments(targetTutorialId, page, size)
             } catch (error) {
-                this.commentsError = error instanceof Error ? error.message : '评论加载失败'
+                this.commentsError = '评论加载失败，请稍后重试'
             } finally {
                 this.commentsLoading = false
             }
@@ -94,7 +94,7 @@ export const useCanvasStore = defineStore('canvas', {
                 this.myNote = await getCanvasMyNote(targetTutorialId)
             } catch (error) {
                 this.myNote = null
-                this.noteError = error instanceof Error ? error.message : '笔记加载失败'
+                this.noteError = '笔记加载失败，请稍后重试'
             } finally {
                 this.noteLoading = false
             }
@@ -108,7 +108,7 @@ export const useCanvasStore = defineStore('canvas', {
                     contentType: 'MARKDOWN',
                 })
             } catch (error) {
-                this.noteError = error instanceof Error ? error.message : '笔记保存失败'
+                this.noteError = '笔记保存失败，请稍后重试'
                 throw error
             } finally {
                 this.savingNote = false
@@ -121,7 +121,7 @@ export const useCanvasStore = defineStore('canvas', {
                 await createCanvasComment(this.tutorialId, { content, parentId, rootId })
                 await this.loadCanvasComments(this.tutorialId, this.comments?.page ?? 1, this.comments?.size ?? 20)
             } catch (error) {
-                this.commentsError = error instanceof Error ? error.message : '评论发布失败'
+                this.commentsError = '评论发布失败，请稍后重试'
                 throw error
             } finally {
                 this.postingComment = false

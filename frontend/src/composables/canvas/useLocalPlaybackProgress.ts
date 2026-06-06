@@ -21,6 +21,10 @@ export function useLocalPlaybackProgress(tutorialId: TutorialIdSource) {
     let lastSavedAt = 0
 
     function load(durationMs?: number): LocalPlaybackProgress | null {
+        const resolvedTutorialId = resolveTutorialId(tutorialId)
+        if (!resolvedTutorialId) {
+            return null
+        }
         try {
             const raw = localStorage.getItem(storageKey(tutorialId))
             if (!raw) {
@@ -28,7 +32,6 @@ export function useLocalPlaybackProgress(tutorialId: TutorialIdSource) {
             }
 
             const parsed = JSON.parse(raw) as Partial<LocalPlaybackProgress>
-            const resolvedTutorialId = resolveTutorialId(tutorialId)
             if (parsed.tutorialId !== resolvedTutorialId || typeof parsed.currentTimeMs !== 'number') {
                 return null
             }
@@ -49,8 +52,12 @@ export function useLocalPlaybackProgress(tutorialId: TutorialIdSource) {
     }
 
     function save(currentTimeMs: number): void {
+        const resolvedTutorialId = resolveTutorialId(tutorialId)
+        if (!resolvedTutorialId) {
+            return
+        }
         const payload: LocalPlaybackProgress = {
-            tutorialId: resolveTutorialId(tutorialId),
+            tutorialId: resolvedTutorialId,
             currentTimeMs: normalizeMs(currentTimeMs),
             updatedAt: Date.now(),
         }

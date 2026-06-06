@@ -41,8 +41,7 @@ const tutorialStore = useTutorialPlayerStore()
             density="compact"
             class="canvas-tutorial-alert"
         >
-            Line {{ tutorialStore.compileError.lineNumber }}:
-            {{ tutorialStore.compileError.message }}
+            当前教程内容暂不可用。
         </v-alert>
         <v-alert
             v-else-if="tutorialStore.stepTimeWarnings.length > 0"
@@ -51,7 +50,7 @@ const tutorialStore = useTutorialPlayerStore()
             density="compact"
             class="canvas-tutorial-alert"
         >
-            {{ tutorialStore.stepTimeWarnings[0] }}
+            当前教程内容需要调整。
         </v-alert>
         <v-alert
             v-if="tutorialHint"
@@ -101,5 +100,6 @@ const tutorialStore = useTutorialPlayerStore()
         :posting="canvasStore.postingComment"
         :error="canvasStore.commentsError"
         @create-comment="canvasStore.createComment"
+        @update-page="canvasStore.loadCanvasComments(undefined, $event)"
     />
 </template>

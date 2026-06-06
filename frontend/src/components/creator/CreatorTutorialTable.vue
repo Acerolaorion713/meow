@@ -9,6 +9,7 @@ defineProps<{
 const emit = defineEmits<{
     edit: [id: string | number]
     preview: [id: string | number]
+    withdraw: [id: string | number]
 }>()
 
 function statusColor(item: AuthoringTutorialListItemDTO): string {
@@ -34,7 +35,7 @@ function statusLabel(item: AuthoringTutorialListItemDTO): string {
 }
 
 function canWithdraw(item: AuthoringTutorialListItemDTO): boolean {
-    return item.status === 'PENDING_REVIEW' || item.primaryVideo?.status === 'PROCESSING'
+    return item.status === 'PENDING_REVIEW'
 }
 </script>
 
@@ -86,30 +87,14 @@ function canWithdraw(item: AuthoringTutorialListItemDTO): boolean {
                                 @click="emit('preview', item.id)"
                             />
                             <v-btn
-                                v-if="item.status === 'DRAFT'"
-                                class="creator-action-icon creator-action-icon--muted"
-                                size="small"
-                                variant="outlined"
-                                icon="mdi-delete-outline"
-                                aria-label="删除"
-                            />
-                            <v-btn
                                 v-if="canWithdraw(item)"
                                 class="creator-action-btn creator-action-btn--warning"
                                 size="small"
                                 variant="outlined"
                                 prepend-icon="mdi-undo-variant"
+                                @click="emit('withdraw', item.id)"
                             >
                                 撤回审核
-                            </v-btn>
-                            <v-btn
-                                v-if="item.status === 'REJECTED'"
-                                class="creator-action-btn creator-action-btn--danger"
-                                size="small"
-                                variant="outlined"
-                                prepend-icon="mdi-information-outline"
-                            >
-                                查看原因
                             </v-btn>
                         </td>
                     </tr>

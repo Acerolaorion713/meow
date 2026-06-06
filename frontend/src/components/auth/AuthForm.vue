@@ -35,7 +35,7 @@ function updateFormField(field: keyof AuthFormState, value: string): void {
         <div class="text-body-2 meow-muted mb-6">{{ helperText }}</div>
 
         <v-alert v-if="displayError" type="error" variant="tonal" class="mb-4">
-            {{ displayError }}
+            当前暂时无法继续，请稍后再试。
         </v-alert>
 
         <v-form @submit.prevent="emit('submit')">
