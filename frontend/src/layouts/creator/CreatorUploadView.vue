@@ -11,7 +11,7 @@ import '@/styles/creator.scss'
 
 const router = useRouter()
 const route = useRoute()
-const { tutorialId, detail, primaryVideoId, progress, status, uploadError, transcode, loadDetail, uploadFile, startTranscode, cancel } = useCreatorUpload()
+const { tutorialId, detail, loading, error: detailError, primaryVideoId, progress, status, uploadError, transcode, loadDetail, uploadFile, startTranscode, cancel } = useCreatorUpload()
 const initialCommunityId = Number.parseInt(String(route.query.communityId ?? ''), 10)
 const initialCommunityName = String(route.query.communityName ?? '')
 
@@ -53,7 +53,7 @@ const draftKey = computed(() => `meow:creator:upload-draft:${tutorialId.value}`)
 const effectiveStatus = computed(() => (restoredVideoDraft.value && status.value === 'IDLE' ? 'COMPLETED' : status.value))
 const hasReadyVideo = computed(() => effectiveStatus.value === 'COMPLETED' || transcode.value?.status === 'READY')
 const canGoNext = computed(() => hasRequiredInfo.value && hasReadyVideo.value)
-const uploadDisabled = computed(() => !tutorialId.value || !detail.value || primaryVideoId.value == null)
+const uploadDisabled = computed(() => loading.value || !tutorialId.value || !detail.value || primaryVideoId.value == null)
 
 function applyDetailToForm(): void {
     if (!detail.value || restoredFormDraft.value) return
@@ -178,6 +178,13 @@ function cancelVideo(): void {
                 />
             </v-col>
         </v-row>
+
+        <v-alert v-if="detailError" type="error" variant="tonal" class="mt-4">
+            <div class="d-flex align-center justify-space-between ga-4">
+                <span>{{ detailError }}</span>
+                <v-btn variant="text" color="error" @click="loadDetail">重试</v-btn>
+            </div>
+        </v-alert>
 
         <v-alert v-if="draftSaved" class="creator-draft-toast" type="success" variant="tonal" density="compact">
             草稿已保存，返回后会保留当前基础信息和视频状态。

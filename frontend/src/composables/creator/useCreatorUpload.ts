@@ -10,6 +10,8 @@ export function useCreatorUpload() {
     const route = useRoute()
     const tutorialId = computed(() => String(route.params.tutorialId ?? ''))
     const detail = ref<AuthoringTutorialDetailDTO | null>(null)
+    const loading = ref(false)
+    const error = ref<string | null>(null)
     const primaryVideoId = computed(() => detail.value?.primaryVideo?.id ?? null)
     const uploadSession = useUploadSession(() => tutorialId.value, () => primaryVideoId.value)
     const transcodeStatus = useTranscodeStatus(() => tutorialId.value)
@@ -17,9 +19,19 @@ export function useCreatorUpload() {
     async function loadDetail(): Promise<void> {
         if (!tutorialId.value) {
             detail.value = null
+            error.value = '上传信息加载失败'
             return
         }
-        detail.value = await creatorRepository.getTutorial(tutorialId.value)
+        loading.value = true
+        error.value = null
+        try {
+            detail.value = await creatorRepository.getTutorial(tutorialId.value)
+        } catch (caught) {
+            detail.value = null
+            error.value = caught instanceof Error ? caught.message : '上传信息加载失败'
+        } finally {
+            loading.value = false
+        }
     }
 
     async function uploadFile(purpose: UploadPurpose, file: File): Promise<void> {
@@ -38,6 +50,8 @@ export function useCreatorUpload() {
     return {
         tutorialId,
         detail,
+        loading,
+        error,
         primaryVideoId,
         progress: uploadSession.progress,
         status: uploadSession.status,
