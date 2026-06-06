@@ -35,7 +35,7 @@ function statusLabel(item: AuthoringTutorialListItemDTO): string {
 }
 
 function canWithdraw(item: AuthoringTutorialListItemDTO): boolean {
-    return item.status === 'PENDING_REVIEW' || item.primaryVideo?.status === 'PROCESSING'
+    return item.status === 'PENDING_REVIEW'
 }
 </script>
 
