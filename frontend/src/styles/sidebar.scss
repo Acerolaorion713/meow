@@ -26,11 +26,26 @@
 }
 
 .v-navigation-drawer--rail .sidebar-item {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    justify-items: center;
     padding-inline: 0 !important;
+}
+
+.v-navigation-drawer--rail .sidebar-item .v-list-item__overlay,
+.v-navigation-drawer--rail .sidebar-item .v-list-item__underlay {
+    grid-column: 1;
 }
 
 .v-navigation-drawer--rail .sidebar-item :is(.v-list-item-title, .v-list-item-subtitle) {
     display: none;
+}
+
+.v-navigation-drawer--rail .sidebar-item .v-list-item__prepend {
+    grid-area: auto !important;
+    width: auto;
+    min-width: 0;
+    place-self: center;
 }
 
 .v-navigation-drawer--rail .sidebar-item .v-list-item__content {
