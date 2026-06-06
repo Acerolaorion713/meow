@@ -8,6 +8,8 @@ defineProps<{
     managing: boolean
     selectedIds: Set<number>
     allSelected: boolean
+    page: number
+    pageCount: number
 }>()
 
 const emit = defineEmits<{
@@ -19,6 +21,7 @@ const emit = defineEmits<{
     deleteOne: [id: number]
     batchDelete: []
     clearAll: []
+    updatePage: [page: number]
 }>()
 
 function handleCardKeydown(event: KeyboardEvent, id: number, managing: boolean): void {
@@ -166,5 +169,14 @@ function handleCardKeydown(event: KeyboardEvent, id: number, managing: boolean):
                 </div>
             </v-card>
         </template>
+
+        <div v-if="pageCount > 1" class="profile-list-pagination">
+            <v-pagination
+                :model-value="page"
+                :length="pageCount"
+                rounded="circle"
+                @update:model-value="emit('updatePage', $event)"
+            />
+        </div>
     </div>
 </template>

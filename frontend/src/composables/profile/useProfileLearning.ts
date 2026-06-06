@@ -22,6 +22,7 @@ export function useProfileLearning() {
     const error = ref<string | null>(null)
 
     const allSelected = computed(() => items.value.length > 0 && selectedTutorialIds.value.size === items.value.length)
+    const pageCount = computed(() => Math.max(1, Math.ceil(total.value / size.value)))
 
     async function loadLearning(nextPage = page.value): Promise<void> {
         loading.value = true
@@ -91,6 +92,7 @@ export function useProfileLearning() {
         size,
         total,
         hasNext,
+        pageCount,
         status,
         sort,
         keyword,

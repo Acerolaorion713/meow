@@ -47,6 +47,10 @@ function handleLearningManaging(value: boolean): void {
     if (!value) learning.clearSelection()
 }
 
+function updateLearningPage(nextPage: number): void {
+    void learning.loadLearning(nextPage)
+}
+
 function handleAvatarUpload(file: File): void {
     if (!center.profile.value) return
     void tabs.uploadAvatar(center.profile.value.id, file)
@@ -95,6 +99,8 @@ function handleAvatarUpload(file: File): void {
                             :managing="learning.managing.value"
                             :selected-ids="learning.selectedTutorialIds.value"
                             :all-selected="learning.allSelected.value"
+                            :page="learning.page.value"
+                            :page-count="learning.pageCount.value"
                             @open-tutorial="openTutorial"
                             @reload="learning.loadLearning"
                             @update-managing="handleLearningManaging"
@@ -103,6 +109,7 @@ function handleAvatarUpload(file: File): void {
                             @delete-one="learning.deleteOne"
                             @batch-delete="learning.batchDelete"
                             @clear-all="learning.clearAll"
+                            @update-page="updateLearningPage"
                         />
                     </v-window-item>
 

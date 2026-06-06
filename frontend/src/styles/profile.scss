@@ -327,6 +327,12 @@ button.profile-stat:hover {
     gap: 18px;
 }
 
+.profile-list-pagination {
+    display: flex;
+    justify-content: center;
+    margin-top: 6px;
+}
+
 .profile-toolbar {
     display: flex;
     align-items: center;
