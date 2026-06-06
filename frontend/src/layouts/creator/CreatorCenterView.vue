@@ -46,5 +46,14 @@ function goPreview(id: string | number): void {
         <v-skeleton-loader v-if="loading" type="table" />
 
         <CreatorTutorialTable v-else :page="page" @edit="goEdit" @preview="goPreview" />
+
+        <div v-if="!loading && page.total > page.size" class="creator-pagination">
+            <v-pagination
+                :model-value="currentPage"
+                :length="Math.ceil(page.total / page.size)"
+                rounded="circle"
+                @update:model-value="updateFilters({ page: $event })"
+            />
+        </div>
     </v-container>
 </template>

@@ -10,7 +10,7 @@ import '@/styles/admin-review.scss'
 
 const keywordDraft = ref('')
 const router = useRouter()
-const { overview, page, loading, error, status, updateFilters, load } = useAdminReviews()
+const { overview, page, loading, error, status, currentPage, updateFilters, load } = useAdminReviews()
 const {
     history: adminSearchHistory,
     addHistory: addAdminSearchHistory,
@@ -184,5 +184,14 @@ function handleReviewCardKeydown(event: KeyboardEvent, id: string | number): voi
                 </div>
             </v-card>
         </section>
+
+        <div v-if="!loading && page.total > page.size" class="admin-pagination">
+            <v-pagination
+                :model-value="currentPage"
+                :length="Math.ceil(page.total / page.size)"
+                rounded="circle"
+                @update:model-value="updateFilters({ page: $event })"
+            />
+        </div>
     </v-container>
 </template>
