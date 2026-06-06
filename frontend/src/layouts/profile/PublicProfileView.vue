@@ -48,6 +48,7 @@ function updateTutorialPage(nextPage: number): void {
             <div class="profile-content">
                 <PublicTutorialGrid
                     :tutorials="publicProfile.tutorials.value"
+                    :total="publicProfile.total.value"
                     :loading="publicProfile.tutorialsLoading.value"
                     :page="publicProfile.page.value"
                     :page-count="publicProfile.pageCount.value"

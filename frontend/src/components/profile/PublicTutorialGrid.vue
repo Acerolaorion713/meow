@@ -3,6 +3,7 @@ import type { PublicTutorialItemViewModel } from '@/types/profile'
 
 defineProps<{
     tutorials: PublicTutorialItemViewModel[]
+    total: number
     loading: boolean
     page: number
     pageCount: number
@@ -24,7 +25,7 @@ function handleKeydown(event: KeyboardEvent, id: number): void {
     <section class="public-tutorial-section">
         <div class="public-section-heading">
             <h2>已发布教程</h2>
-            <v-chip size="small" variant="tonal">{{ tutorials.length }}</v-chip>
+            <v-chip size="small" variant="tonal">{{ total }}</v-chip>
         </div>
 
         <v-skeleton-loader v-if="loading" type="card@3" />
