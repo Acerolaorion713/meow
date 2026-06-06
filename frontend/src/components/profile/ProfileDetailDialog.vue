@@ -36,6 +36,18 @@ const title = computed(() => {
     if (props.activeDialog === 'followingCommunities') return '关注社区'
     return ''
 })
+
+function handleActivate(
+    event: KeyboardEvent,
+    action: () => void,
+): void {
+    if (event.key !== 'Enter' && event.key !== ' ') {
+        return
+    }
+
+    event.preventDefault()
+    action()
+}
 </script>
 
 <template>
@@ -59,7 +71,10 @@ const title = computed(() => {
                     v-for="item in likes"
                     :key="item.tutorialId"
                     rounded="lg"
+                    role="button"
+                    tabindex="0"
                     @click="emit('openTutorial', item.tutorialId)"
+                    @keydown="handleActivate($event, () => emit('openTutorial', item.tutorialId))"
                 >
                     <template #prepend>
                         <v-avatar rounded="lg" size="44"><v-img :src="item.coverUrl || undefined" cover /></v-avatar>
@@ -76,7 +91,10 @@ const title = computed(() => {
                     v-for="item in followingUsers"
                     :key="item.id"
                     rounded="lg"
+                    role="button"
+                    tabindex="0"
                     @click="emit('openUser', item.id)"
+                    @keydown="handleActivate($event, () => emit('openUser', item.id))"
                 >
                     <template #prepend>
                         <v-avatar size="42"><v-img :src="item.avatarUrl || undefined" /></v-avatar>
@@ -93,7 +111,10 @@ const title = computed(() => {
                     v-for="item in followingCommunities"
                     :key="item.id"
                     rounded="lg"
+                    role="button"
+                    tabindex="0"
                     @click="emit('openCommunity', item.id)"
+                    @keydown="handleActivate($event, () => emit('openCommunity', item.id))"
                 >
                     <template #prepend>
                         <v-avatar rounded="lg" size="42"><v-img :src="item.coverUrl || undefined" /></v-avatar>
