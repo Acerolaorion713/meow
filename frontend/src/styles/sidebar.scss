@@ -14,12 +14,28 @@
     margin-inline: 0;
 }
 
+.sidebar-item :is(.v-list-item-title, .v-list-item-subtitle) {
+    transform-origin: left center;
+    transition:
+        opacity 0.12s ease,
+        transform 0.12s ease;
+}
+
 .v-navigation-drawer--rail .sidebar-list .v-list-item__prepend {
     margin-inline-end: 0;
 }
 
 .v-navigation-drawer--rail .sidebar-list .v-list-item__prepend > .v-icon ~ .v-list-item__spacer {
     display: none;
+}
+
+.v-navigation-drawer--rail .sidebar-item :is(.v-list-item-title, .v-list-item-subtitle) {
+    opacity: 0;
+    transform: scaleX(0.92);
+}
+
+.v-navigation-drawer--rail .sidebar-item .v-list-item__content {
+    min-width: 0;
 }
 
 .sidebar-footer {
