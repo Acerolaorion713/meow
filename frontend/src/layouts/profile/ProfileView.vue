@@ -88,6 +88,7 @@ function handleAvatarUpload(file: File): void {
             <ProfileHeader
                 :profile="center.profile.value"
                 :local-cover-url="center.localCoverUrl.value"
+                :cover-error="center.coverError.value"
                 @edit-profile="activeTab = 'settings'"
                 @upload-cover="center.uploadLocalCover"
                 @reset-cover="center.resetLocalCover"

@@ -6,6 +6,7 @@ import type { ProfileDetailDialogType, ProfileHeaderViewModel, ProfileTab } from
 defineProps<{
     profile: ProfileHeaderViewModel
     localCoverUrl: string | null
+    coverError?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -55,6 +56,15 @@ function handleCoverUpload(event: Event): void {
             <div class="profile-cover-hint">
                 本地封面：仅保存在当前设备，不会同步，也不会展示给其他用户。
             </div>
+            <v-alert
+                v-if="coverError"
+                type="error"
+                variant="tonal"
+                density="compact"
+                class="profile-cover-alert"
+            >
+                {{ coverError }}
+            </v-alert>
         </div>
     </div>
 
@@ -107,3 +117,10 @@ function handleCoverUpload(event: Event): void {
         </v-card>
     </div>
 </template>
+
+<style scoped>
+.profile-cover-alert {
+    margin-top: 12px;
+    max-width: min(360px, 100%);
+}
+</style>
