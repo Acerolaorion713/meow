@@ -23,8 +23,8 @@ export function useAdminReviewDetail() {
         try {
             detail.value = await adminReviewRepository.getDetail(tutorialId.value)
             drafts.value = detail.value.structureCheck.parsedSteps.map((step) => ({ stepIndex: step.stepIndex, stepTitle: step.title, status: 'UNREVIEWED' }))
-        } catch (caught) {
-            error.value = caught instanceof Error ? caught.message : '审核详情加载失败'
+        } catch {
+            error.value = '审核详情加载失败，请稍后重试'
         } finally {
             loading.value = false
         }

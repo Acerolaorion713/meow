@@ -26,9 +26,9 @@ export function useCreatorUpload() {
         error.value = null
         try {
             detail.value = await creatorRepository.getTutorial(tutorialId.value)
-        } catch (caught) {
+        } catch {
             detail.value = null
-            error.value = caught instanceof Error ? caught.message : '上传信息加载失败'
+            error.value = '上传信息加载失败，请稍后重试'
         } finally {
             loading.value = false
         }

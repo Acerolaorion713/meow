@@ -124,8 +124,8 @@ watch(
             steps.value = []
             compileError.value =
                 error instanceof TutorialCompileError
-                    ? error
-                    : new TutorialCompileError(error instanceof Error ? error.message : 'Unknown compile error.', 0)
+                    ? new TutorialCompileError('教程内容解析失败，请稍后重试', error.lineNumber)
+                    : new TutorialCompileError('教程内容解析失败，请稍后重试', 0)
         }
     },
     { immediate: true },

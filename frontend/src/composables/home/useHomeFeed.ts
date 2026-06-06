@@ -68,11 +68,11 @@ export function useHomeFeed() {
             size.value = result.size
             total.value = result.total
             hasNext.value = result.hasNext
-        } catch (error) {
+        } catch {
             videos.value = []
             total.value = 0
             hasNext.value = false
-            errorMessage.value = error instanceof Error ? error.message : 'Failed to load tutorials'
+            errorMessage.value = '教程加载失败，请稍后重试'
         } finally {
             isLoading.value = false
         }
@@ -90,9 +90,9 @@ export function useHomeFeed() {
         continueLearningError.value = null
         try {
             continueLearning.value = await getContinueLearning()
-        } catch (error) {
+        } catch {
             continueLearning.value = null
-            continueLearningError.value = error instanceof Error ? error.message : 'Failed to load continue learning'
+            continueLearningError.value = '继续学习加载失败，请稍后重试'
         } finally {
             continueLearningLoading.value = false
         }
@@ -105,10 +105,10 @@ export function useHomeFeed() {
             const result = await getHomeCommunities()
             followedCommunities.value = result.followedCommunities
             trendingCommunities.value = result.trendingCommunities
-        } catch (error) {
+        } catch {
             followedCommunities.value = []
             trendingCommunities.value = []
-            communitiesError.value = error instanceof Error ? error.message : 'Failed to load communities'
+            communitiesError.value = '社区列表加载失败，请稍后重试'
         } finally {
             communitiesLoading.value = false
         }

@@ -262,7 +262,7 @@ export function usePlyrPlayer(
                 plyrReady.value = true
             })
         } catch (error) {
-            emit('error', error instanceof Error ? error.message : 'Plyr 初始化失败')
+            emit('error', '播放器初始化失败，请稍后重试')
             return
         }
 

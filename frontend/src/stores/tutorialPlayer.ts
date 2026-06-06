@@ -125,20 +125,16 @@ export const useTutorialPlayerStore = defineStore('tutorialPlayer', {
                             },
                         ]
                     } catch (error) {
-                        this.stepTimeWarnings.push(
-                            `Step ${String(index + 1)} has an invalid time range: ${
-                                error instanceof Error ? error.message : 'Unknown error'
-                            }`,
-                        )
+                        this.stepTimeWarnings.push(`Step ${String(index + 1)} has an invalid time range.`)
                         return []
                     }
                 })
             } catch (error) {
                 this.rawMarkdown = ''
                 if (error instanceof TutorialCompileError) {
-                    this.compileError = error
+                    this.compileError = new TutorialCompileError('教程内容解析失败，请稍后重试', error.lineNumber)
                 } else {
-                    this.loadError = error instanceof Error ? error.message : 'tutorial.md compile failed'
+                    this.loadError = '教程内容解析失败，请稍后重试'
                 }
             } finally {
                 this.tutorialReady = true

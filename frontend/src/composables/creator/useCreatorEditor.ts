@@ -26,8 +26,8 @@ export function useCreatorEditor() {
             const [detailData, sourceData] = await Promise.all([creatorRepository.getTutorial(tutorialId.value), creatorRepository.getSource(tutorialId.value)])
             detail.value = detailData
             source.value = sourceData
-        } catch (caught) {
-            error.value = caught instanceof Error ? caught.message : '编辑数据加载失败'
+        } catch {
+            error.value = '编辑数据加载失败，请稍后重试'
         } finally {
             loading.value = false
         }

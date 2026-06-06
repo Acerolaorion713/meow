@@ -71,7 +71,7 @@ export const useAuthStore = defineStore('auth', () => {
             user.value = response.user
             persistAuthState(response)
         } catch (error) {
-            errorMessage.value = error instanceof Error ? error.message : 'Login failed'
+            errorMessage.value = '登录失败，请检查输入后重试'
             throw error
         } finally {
             isLoading.value = false
@@ -84,7 +84,7 @@ export const useAuthStore = defineStore('auth', () => {
         try {
             await registerApi(payload)
         } catch (error) {
-            errorMessage.value = error instanceof Error ? error.message : 'Register failed'
+            errorMessage.value = '注册失败，请检查输入后重试'
             throw error
         } finally {
             isLoading.value = false

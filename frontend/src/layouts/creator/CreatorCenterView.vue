@@ -42,9 +42,9 @@ async function withdrawReview(id: string | number): Promise<void> {
         notification.message = '已撤回审核'
         notification.show = true
         await load()
-    } catch (caught) {
+    } catch {
         notification.color = 'error'
-        notification.message = caught instanceof Error ? caught.message : '撤回审核失败'
+        notification.message = '撤回审核失败，请稍后重试'
         notification.show = true
     }
 }

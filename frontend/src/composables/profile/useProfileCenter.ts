@@ -61,8 +61,8 @@ export function useProfileCenter() {
         try {
             profile.value = await getProfileHeader()
             loadLocalCover(profile.value.id)
-        } catch (caught) {
-            error.value = caught instanceof Error ? caught.message : '个人中心加载失败'
+        } catch {
+            error.value = '个人中心加载失败，请稍后重试'
         } finally {
             loading.value = false
         }
@@ -86,8 +86,8 @@ export function useProfileCenter() {
             const dataUrl = await readFileAsDataUrl(file)
             localStorage.setItem(localCoverKey(profile.value.id), dataUrl)
             localCoverUrl.value = dataUrl
-        } catch (caught) {
-            coverError.value = caught instanceof Error ? caught.message : '本地封面保存失败'
+        } catch {
+            coverError.value = '本地封面保存失败，请稍后重试'
         }
     }
 
@@ -104,8 +104,8 @@ export function useProfileCenter() {
         dialogError.value = null
         try {
             likes.value = (await getProfileLikes({ page: 1, size: 5 })).items
-        } catch (caught) {
-            dialogError.value = caught instanceof Error ? caught.message : '点赞列表加载失败'
+        } catch {
+            dialogError.value = '点赞列表加载失败，请稍后重试'
         } finally {
             dialogLoading.value = false
         }
@@ -117,8 +117,8 @@ export function useProfileCenter() {
         dialogError.value = null
         try {
             followingUsers.value = (await getProfileFollowingUsers({ page: 1, size: 5 })).items
-        } catch (caught) {
-            dialogError.value = caught instanceof Error ? caught.message : '关注用户加载失败'
+        } catch {
+            dialogError.value = '关注用户加载失败，请稍后重试'
         } finally {
             dialogLoading.value = false
         }
@@ -130,8 +130,8 @@ export function useProfileCenter() {
         dialogError.value = null
         try {
             followingCommunities.value = (await getProfileFollowingCommunities({ page: 1, size: 5 })).items
-        } catch (caught) {
-            dialogError.value = caught instanceof Error ? caught.message : '关注社区加载失败'
+        } catch {
+            dialogError.value = '关注社区加载失败，请稍后重试'
         } finally {
             dialogLoading.value = false
         }

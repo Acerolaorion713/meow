@@ -40,7 +40,7 @@ export function mapCreateCommunityFieldErrors(error: unknown): CommunityCreateFi
     if (code === 40942) return { slug: '该社区标识已被使用' }
     if (code === 50000) return { general: '服务器错误，请稍后重试' }
 
-    return { general: error instanceof Error ? error.message : '创建社区失败' }
+    return { general: '创建社区失败，请稍后重试' }
 }
 
 export function mapFollowCommunityError(error: unknown): string {
@@ -51,5 +51,5 @@ export function mapFollowCommunityError(error: unknown): string {
 
 export function mapCommunityLoadError(error: unknown): string {
     if (isNotFoundError(error)) return '社区不存在或已不可访问'
-    return error instanceof Error ? error.message : '社区加载失败'
+    return '社区加载失败，请稍后重试'
 }

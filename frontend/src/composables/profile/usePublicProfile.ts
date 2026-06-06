@@ -45,9 +45,9 @@ export function usePublicProfile(userId: Ref<string | number>) {
         error.value = null
         try {
             profile.value = await getPublicUser(userId.value)
-        } catch (caught) {
+        } catch {
             profile.value = null
-            error.value = caught instanceof Error ? caught.message : '公开主页加载失败'
+            error.value = '公开主页加载失败，请稍后重试'
         } finally {
             loading.value = false
         }
@@ -68,12 +68,12 @@ export function usePublicProfile(userId: Ref<string | number>) {
             size.value = result.size
             total.value = result.total
             hasNext.value = result.hasNext
-        } catch (caught) {
+        } catch {
             tutorials.value = []
             page.value = nextPage
             total.value = 0
             hasNext.value = false
-            error.value = caught instanceof Error ? caught.message : '已发布教程加载失败'
+            error.value = '已发布教程加载失败，请稍后重试'
         } finally {
             tutorialsLoading.value = false
         }
@@ -106,8 +106,8 @@ export function usePublicProfile(userId: Ref<string | number>) {
                     followers: result.followerCount,
                 },
             }
-        } catch (caught) {
-            error.value = caught instanceof Error ? caught.message : '关注状态更新失败'
+        } catch {
+            error.value = '关注状态更新失败，请稍后重试'
         } finally {
             followLoading.value = false
         }

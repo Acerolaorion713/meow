@@ -26,8 +26,8 @@ export function useCreatorTutorials() {
                 size: 10,
                 sort: 'UPDATED_DESC',
             })
-        } catch (caught) {
-            error.value = caught instanceof Error ? caught.message : '投稿列表加载失败'
+        } catch {
+            error.value = '投稿列表加载失败，请稍后重试'
         } finally {
             loading.value = false
         }

@@ -24,8 +24,8 @@ export function useAdminReviews() {
             ])
             overview.value = overviewData
             page.value = pageData
-        } catch (caught) {
-            error.value = caught instanceof Error ? caught.message : '审核列表加载失败'
+        } catch {
+            error.value = '审核列表加载失败，请稍后重试'
         } finally {
             loading.value = false
         }

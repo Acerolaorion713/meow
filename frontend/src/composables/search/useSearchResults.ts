@@ -34,10 +34,10 @@ export function useSearchResults() {
             const result = await searchRepository(query.value)
             page.value = result.response.page as PageResponse<unknown>
             view.value = result.view
-        } catch (caught) {
+        } catch {
             page.value = { items: [], page: 1, size: query.value.size, total: 0, hasNext: false }
             view.value = { tutorials: [], users: [], communities: [], raw: [] }
-            error.value = caught instanceof Error ? caught.message : '搜索失败'
+            error.value = '搜索失败，请稍后重试'
         } finally {
             loading.value = false
         }
