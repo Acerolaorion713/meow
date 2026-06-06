@@ -95,7 +95,7 @@ function closeDialog(): void {
                         density="compact"
                         class="mt-2"
                     >
-                        {{ fieldErrors.general }}
+                        当前暂时无法创建社区，请稍后再试。
                     </v-alert>
                 </v-form>
             </v-card-text>

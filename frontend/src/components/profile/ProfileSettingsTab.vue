@@ -53,7 +53,7 @@ function handleDeactivateSubmit(password: string, confirmText: string): void {
 
 <template>
     <div class="settings-stack">
-        <v-alert v-if="error" type="error" variant="tonal">{{ error }}</v-alert>
+        <v-alert v-if="error" type="error" variant="tonal">当前设置暂不可用，请稍后再试。</v-alert>
         <v-alert v-if="success" type="success" variant="tonal">{{ success }}</v-alert>
 
         <v-card class="settings-card settings-profile-card pa-5 pa-sm-7" variant="flat">

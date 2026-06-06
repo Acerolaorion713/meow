@@ -187,7 +187,7 @@ onMounted(() => {
     <div ref="rootRef" class="canvas-tutorial" @click="onActionClick">
         <div v-if="compileError" class="canvas-tutorial__state">
             <v-icon icon="mdi-alert-circle-outline" color="error" />
-            <span>Line {{ compileError.lineNumber }}: {{ compileError.message }}</span>
+            <span>当前教程内容暂不可用。</span>
         </div>
 
         <div v-else-if="steps.length === 0" class="canvas-tutorial__state">

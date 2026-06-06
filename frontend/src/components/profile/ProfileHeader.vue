@@ -63,7 +63,7 @@ function handleCoverUpload(event: Event): void {
                 density="compact"
                 class="profile-cover-alert"
             >
-                {{ coverError }}
+                当前封面暂不可用，请稍后再试。
             </v-alert>
         </div>
     </div>

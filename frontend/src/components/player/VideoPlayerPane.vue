@@ -189,7 +189,7 @@ onBeforeUnmount(() => {
             density="compact"
             class="video-player-pane__alert"
         >
-            {{ tutorialStore.loadError }}
+            当前视频内容暂不可用。
         </v-alert>
 
         <v-alert
@@ -199,7 +199,7 @@ onBeforeUnmount(() => {
             density="compact"
             class="video-player-pane__alert"
         >
-            {{ playerStore.playerError }}
+            当前播放器暂不可用。
         </v-alert>
 
         <div class="video-player-pane__player">
