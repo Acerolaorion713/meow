@@ -157,7 +157,11 @@ function startReply(comment: CanvasCommentItem): void {
                             </p>
                             <p class="canvas-comments__text">{{ comment.content }}</p>
                             <div class="canvas-comments__actions">
-                                <span class="canvas-comments__like" :class="{ 'is-active': comment.liked }">
+                                <span
+                                    class="canvas-comments__metric"
+                                    :class="{ 'is-active': comment.liked }"
+                                    :aria-label="comment.liked ? '已点赞评论' : '评论点赞数'"
+                                >
                                     <v-icon :icon="comment.liked ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="14" />
                                     <span>{{ comment.likeCount }}</span>
                                 </span>
@@ -185,7 +189,11 @@ function startReply(comment: CanvasCommentItem): void {
                                 </p>
                                 <p class="canvas-comments__text">{{ reply.content }}</p>
                                 <div class="canvas-comments__actions">
-                                    <span class="canvas-comments__like" :class="{ 'is-active': reply.liked }">
+                                    <span
+                                        class="canvas-comments__metric"
+                                        :class="{ 'is-active': reply.liked }"
+                                        :aria-label="reply.liked ? '已点赞回复' : '回复点赞数'"
+                                    >
                                         <v-icon :icon="reply.liked ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="14" />
                                         <span>{{ reply.likeCount }}</span>
                                     </span>
@@ -476,16 +484,17 @@ function startReply(comment: CanvasCommentItem): void {
     transition: color 0.16s ease, opacity 0.16s ease, background-color 0.16s ease;
 }
 
-.canvas-comments__like {
+.canvas-comments__metric {
     display: inline-flex;
     align-items: center;
     gap: 4px;
     min-width: 38px;
+    cursor: default;
     font-variant-numeric: tabular-nums;
 }
 
 .canvas-comments__actions button:hover,
-.canvas-comments__like.is-active {
+.canvas-comments__metric.is-active {
     color: rgb(var(--v-theme-primary));
 }
 
