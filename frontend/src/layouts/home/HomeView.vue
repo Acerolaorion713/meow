@@ -15,15 +15,11 @@ const {
     activeSort,
     filteredVideos,
     isLoading,
-    errorMessage,
     continueLearning,
     continueLearningLoading,
-    continueLearningError,
     followedCommunities,
     trendingCommunities,
     communitiesLoading,
-    communitiesError,
-    loadHomeTutorials,
     updateActiveSort,
     toggleTutorialLike,
     toggleTutorialSave,
@@ -55,13 +51,6 @@ function openCommunity(slug: string): void {
                     :sort-options="sortOptions"
                     @update:active-sort="updateActiveSort"
                 />
-
-                <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-4">
-                    <div class="d-flex align-center justify-space-between ga-4">
-                        <span>{{ errorMessage }}</span>
-                        <v-btn variant="text" color="error" @click="loadHomeTutorials">重试</v-btn>
-                    </div>
-                </v-alert>
 
                 <v-skeleton-loader v-if="isLoading" type="card@3" />
 
@@ -102,11 +91,9 @@ function openCommunity(slug: string): void {
             <HomeSidebar
                 :continue-learning="continueLearning"
                 :continue-learning-loading="continueLearningLoading"
-                :continue-learning-error="continueLearningError"
                 :followed-communities="followedCommunities"
                 :trending-communities="trendingCommunities"
                 :communities-loading="communitiesLoading"
-                :communities-error="communitiesError"
                 @open-community="openCommunity"
                 @toggle-community-follow="toggleCommunityFollow"
             />

@@ -67,20 +67,18 @@ function handleAvatarUpload(file: File): void {
 
 <template>
     <v-container fluid class="profile-page pa-0">
-        <v-alert v-if="center.error.value" type="error" variant="tonal" class="ma-6">
-            <div class="d-flex align-center justify-space-between ga-4">
-                <span>{{ center.error.value }}</span>
-                <v-btn variant="text" color="error" @click="center.refreshProfile">重试</v-btn>
-            </div>
-        </v-alert>
-
         <template v-if="center.loading.value || !center.profile.value">
             <div class="profile-cover-skeleton" />
             <div class="profile-content">
                 <v-card class="profile-summary-card pa-6" variant="flat">
                     <v-skeleton-loader type="avatar, heading, paragraph, actions" />
                 </v-card>
-                <v-skeleton-loader class="mt-6" type="table" />
+                <v-skeleton-loader v-if="center.loading.value" class="mt-6" type="table" />
+                <v-card v-else class="profile-empty-state pa-10 mt-6" variant="flat">
+                    <v-icon icon="mdi-account-circle-outline" size="42" />
+                    <p>暂时没有可展示的个人内容</p>
+                    <v-btn variant="tonal" color="primary" class="mt-4" @click="center.refreshProfile">刷新</v-btn>
+                </v-card>
             </div>
         </template>
 

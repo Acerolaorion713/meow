@@ -25,8 +25,6 @@ const {
     isLoading,
     hasLoadedOnce,
     isFollowLoading,
-    errorMessage,
-    loadCommunityFeed,
     toggleFollow,
     toggleSummary,
     isSummaryOpen,
@@ -57,15 +55,8 @@ async function handleToggleFollow(): Promise<void> {
             <section class="feed-column community-feed-column">
                 <CommunityFeedToolbar v-model:view-mode="viewMode" />
 
-                <v-alert v-if="errorMessage" type="error" variant="tonal" class="mt-4">
-                    <div class="d-flex align-center justify-space-between ga-4">
-                        <span>{{ errorMessage }}</span>
-                        <v-btn color="error" variant="text" @click="loadCommunityFeed">重新加载</v-btn>
-                    </div>
-                </v-alert>
-
                 <v-progress-linear
-                    v-else-if="isLoading && !hasLoadedOnce"
+                    v-if="isLoading && !hasLoadedOnce"
                     indeterminate
                     color="primary"
                     bg-color="surface-container"

@@ -5,11 +5,9 @@ import type { ContinueLearningViewModel, HomeCommunityViewModel } from '@/types/
 const props = defineProps<{
     continueLearning: ContinueLearningViewModel | null
     continueLearningLoading?: boolean
-    continueLearningError?: string | null
     followedCommunities: HomeCommunityViewModel[]
     trendingCommunities: HomeCommunityViewModel[]
     communitiesLoading?: boolean
-    communitiesError?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -39,14 +37,6 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
     <aside class="reference-side-column">
         <v-card v-if="continueLearningLoading" class="reference-widget pa-5" variant="flat">
             <v-skeleton-loader type="image, list-item-two-line" />
-        </v-card>
-
-        <v-card v-else-if="continueLearningError" class="reference-widget pa-5" variant="flat">
-            <div class="widget-heading">
-                <v-icon icon="mdi-clock-outline" color="primary" size="18" />
-                <span>继续学习</span>
-            </div>
-            <p class="reference-widget-state">{{ continueLearningError }}</p>
         </v-card>
 
         <v-card
@@ -91,9 +81,8 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
                 <span>关注的社区</span>
             </div>
 
-            <p v-if="communitiesError" class="reference-widget-state">{{ communitiesError }}</p>
             <v-skeleton-loader
-                v-else-if="communitiesLoading"
+                v-if="communitiesLoading"
                 type="list-item-avatar-two-line@3"
             />
 
@@ -140,9 +129,8 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
                 <span>热门社区</span>
             </div>
 
-            <p v-if="communitiesError" class="reference-widget-state">{{ communitiesError }}</p>
             <v-skeleton-loader
-                v-else-if="communitiesLoading"
+                v-if="communitiesLoading"
                 type="list-item-avatar-two-line@3"
             />
 
@@ -212,13 +200,6 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
     border-radius: 24px;
     background: rgb(var(--v-theme-surface-container-low));
     box-shadow: none;
-}
-
-.reference-widget-state {
-    margin: 0;
-    color: rgb(var(--v-theme-on-surface-variant));
-    font-size: 0.82rem;
-    line-height: 1.45;
 }
 
 .widget-heading {
