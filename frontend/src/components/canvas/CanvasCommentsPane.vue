@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import type { CanvasCommentItem, CanvasCommentPage } from '@/types/canvas'
 
@@ -14,6 +15,8 @@ const emit = defineEmits<{
     createComment: [content: string, parentId?: string | number | null, rootId?: string | number | null]
 }>()
 const authStore = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 
 const draft = ref('')
 const replyDraft = ref('')
@@ -45,7 +48,25 @@ function formatTime(value: string): string {
     }).format(new Date(value))
 }
 
+function requireLogin(): boolean {
+    if (authStore.isAuthenticated) {
+        return true
+    }
+
+    void router.push({
+        path: route.path,
+        query: {
+            ...route.query,
+            auth: '1',
+            redirect: route.fullPath,
+        },
+        hash: route.hash,
+    })
+    return false
+}
+
 function submitRoot(): void {
+    if (!requireLogin()) return
     const content = draft.value.trim()
     if (!content) return
     emit('createComment', content, null, null)
@@ -53,6 +74,7 @@ function submitRoot(): void {
 }
 
 function submitReply(): void {
+    if (!requireLogin()) return
     const target = replyingTo.value
     const content = replyDraft.value.trim()
     if (!target || !content) return
@@ -87,6 +109,11 @@ function isReplyingInThread(comment: CanvasCommentItem): boolean {
 function replyPlaceholder(): string {
     const target = replyingTo.value
     return `\u56de\u590d ${target ? target.author.nickname : ''}`.trim()
+}
+
+function startReply(comment: CanvasCommentItem): void {
+    if (!requireLogin()) return
+    replyingTo.value = comment
 }
 </script>
 
@@ -128,7 +155,7 @@ function replyPlaceholder(): string {
                                     <v-icon :icon="comment.liked ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="14" />
                                     <span>{{ comment.likeCount }}</span>
                                 </span>
-                                <button type="button" @click="replyingTo = comment">&#22238;&#22797;</button>
+                                <button type="button" @click="startReply(comment)">&#22238;&#22797;</button>
                             </div>
                         </div>
                     </div>
@@ -156,7 +183,7 @@ function replyPlaceholder(): string {
                                         <v-icon :icon="reply.liked ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="14" />
                                         <span>{{ reply.likeCount }}</span>
                                     </span>
-                                    <button type="button" @click="replyingTo = reply">&#22238;&#22797;</button>
+                                    <button type="button" @click="startReply(reply)">&#22238;&#22797;</button>
                                 </div>
                             </div>
                         </div>
@@ -202,31 +229,43 @@ function replyPlaceholder(): string {
 
         <div class="canvas-comments__input-row">
             <div class="canvas-comments__avatar canvas-comments__avatar--self">{{ currentUserLabel.slice(0, 1) }}</div>
-            <div class="canvas-comments__input-shell">
-                <input
-                    v-model="draft"
-                    class="canvas-comments__input"
-                    type="text"
-                    placeholder="&#28155;&#21152;&#35780;&#35770;..."
-                    @keyup.enter="submitRoot"
-                />
-                <button class="canvas-comments__input-tool" type="button" aria-label="添加表情">
-                    <v-icon icon="mdi-emoticon-outline" size="19" />
-                </button>
-                <button class="canvas-comments__input-tool" type="button" aria-label="添加图片">
-                    <v-icon icon="mdi-image-outline" size="19" />
-                </button>
-            </div>
+            <template v-if="authStore.isAuthenticated">
+                <div class="canvas-comments__input-shell">
+                    <input
+                        v-model="draft"
+                        class="canvas-comments__input"
+                        type="text"
+                        placeholder="&#28155;&#21152;&#35780;&#35770;..."
+                        @keyup.enter="submitRoot"
+                    />
+                    <button class="canvas-comments__input-tool" type="button" aria-label="添加表情">
+                        <v-icon icon="mdi-emoticon-outline" size="19" />
+                    </button>
+                    <button class="canvas-comments__input-tool" type="button" aria-label="添加图片">
+                        <v-icon icon="mdi-image-outline" size="19" />
+                    </button>
+                </div>
+                <v-btn
+                    class="canvas-comments__send"
+                    size="x-small"
+                    variant="flat"
+                    prepend-icon="mdi-send"
+                    :loading="posting"
+                    :disabled="!draft.trim()"
+                    @click="submitRoot"
+                >
+                    &#21457;&#36865;
+                </v-btn>
+            </template>
             <v-btn
-                class="canvas-comments__send"
-                size="x-small"
-                variant="flat"
-                prepend-icon="mdi-send"
-                :loading="posting"
-                :disabled="!draft.trim()"
-                @click="submitRoot"
+                v-else
+                class="canvas-comments__login"
+                size="small"
+                variant="tonal"
+                prepend-icon="mdi-login"
+                @click="requireLogin"
             >
-                &#21457;&#36865;
+                登录后评论
             </v-btn>
         </div>
     </div>
@@ -583,6 +622,13 @@ function replyPlaceholder(): string {
 
 .canvas-comments__send:disabled {
     opacity: 0.6;
+}
+
+.canvas-comments__login {
+    min-width: 124px !important;
+    border-radius: 18px !important;
+    font-weight: 600;
+    text-transform: none;
 }
 
 .canvas-comments__state {

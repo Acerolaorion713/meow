@@ -39,7 +39,6 @@ function submitSearch(): void {
 
 async function handleLogout(): Promise<void> {
     await authStore.logout()
-    openAuthModal()
 }
 
 function goToProfile(): void {
