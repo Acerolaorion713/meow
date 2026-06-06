@@ -13,6 +13,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     createComment: [content: string, parentId?: string | number | null, rootId?: string | number | null]
+    updatePage: [page: number]
 }>()
 const authStore = useAuthStore()
 const route = useRoute()
@@ -26,6 +27,11 @@ const expandedThreads = ref<Record<string, boolean>>({})
 
 const items = computed(() => props.comments?.items ?? [])
 const total = computed(() => props.comments?.total ?? 0)
+const currentPage = computed(() => props.comments?.page ?? 1)
+const pageCount = computed(() => {
+    const size = props.comments?.size ?? 20
+    return Math.max(1, Math.ceil(total.value / size))
+})
 const sortedItems = computed(() => {
     const list = [...items.value]
     if (sortMode.value === 'latest') {
@@ -227,6 +233,15 @@ function startReply(comment: CanvasCommentItem): void {
             </template>
         </div>
 
+        <div v-if="pageCount > 1" class="canvas-comments__pagination">
+            <v-pagination
+                :model-value="currentPage"
+                :length="pageCount"
+                rounded="circle"
+                @update:model-value="emit('updatePage', $event)"
+            />
+        </div>
+
         <div class="canvas-comments__input-row">
             <div class="canvas-comments__avatar canvas-comments__avatar--self">{{ currentUserLabel.slice(0, 1) }}</div>
             <template v-if="authStore.isAuthenticated">
@@ -342,6 +357,13 @@ function startReply(comment: CanvasCommentItem): void {
 
 .canvas-comments__list::-webkit-scrollbar {
     display: none;
+}
+
+.canvas-comments__pagination {
+    display: flex;
+    justify-content: center;
+    flex-shrink: 0;
+    padding-top: 12px;
 }
 
 .canvas-comments__thread {

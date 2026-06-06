@@ -101,5 +101,6 @@ const tutorialStore = useTutorialPlayerStore()
         :posting="canvasStore.postingComment"
         :error="canvasStore.commentsError"
         @create-comment="canvasStore.createComment"
+        @update-page="canvasStore.loadCanvasComments(undefined, $event)"
     />
 </template>
