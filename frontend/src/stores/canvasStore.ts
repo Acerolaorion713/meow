@@ -14,7 +14,7 @@ import type { CanvasCommentPage, CanvasNote, CanvasWorkspaceData } from '@/types
 
 export const useCanvasStore = defineStore('canvas', {
     state: () => ({
-        tutorialId: 'rag-course-intro' as string | number,
+        tutorialId: '' as string | number,
         loading: false,
         commentsLoading: false,
         noteLoading: false,

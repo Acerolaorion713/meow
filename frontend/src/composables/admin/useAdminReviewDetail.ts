@@ -5,13 +5,19 @@ import type { AdminReviewDetailDTO, StepAuditDraft, StepIssueType } from '@/type
 
 export function useAdminReviewDetail() {
     const route = useRoute()
-    const tutorialId = computed(() => String(route.params.tutorialId ?? '101'))
+    const tutorialId = computed(() => String(route.params.tutorialId ?? ''))
     const detail = ref<AdminReviewDetailDTO | null>(null)
     const drafts = ref<StepAuditDraft[]>([])
     const loading = ref(false)
     const error = ref<string | null>(null)
 
     async function load(): Promise<void> {
+        if (!tutorialId.value) {
+            detail.value = null
+            drafts.value = []
+            error.value = '审核详情加载失败'
+            return
+        }
         loading.value = true
         error.value = null
         try {
