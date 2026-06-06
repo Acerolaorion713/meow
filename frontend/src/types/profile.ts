@@ -294,6 +294,7 @@ export interface ProfileSubmissionItemViewModel {
     communityName: string
     status: TutorialStatus
     reviewStatus: TutorialReviewStatus
+    reviewStatusText: string
     statusText: string
     statusColor: string
     rejectedReason: string | null

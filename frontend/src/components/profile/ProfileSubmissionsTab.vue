@@ -99,7 +99,7 @@ function goPreview(id: number): void {
 
                     <div class="profile-meta">
                         <span>{{ submission.communityName }}</span>
-                        <span>审核：{{ submission.reviewStatus }}</span>
+                        <span>审核：{{ submission.reviewStatusText }}</span>
                         <span>主视频：{{ submission.primaryVideoText }}</span>
                         <span>创建：{{ submission.createdAtText }}</span>
                         <span>最后更新：{{ submission.updatedAtText }}</span>

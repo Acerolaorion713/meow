@@ -24,6 +24,7 @@ import type {
     TutorialStatus,
     UserRole,
     UserStatus,
+    VideoStatus,
 } from '@/types/profile'
 
 function roleText(role: UserRole): string {
@@ -47,6 +48,30 @@ function statusText(status: UserStatus): string {
 
 function learningStatusText(status: ProfileLearningDTO['status']): string {
     return status === 'COMPLETED' ? '已完成' : '进行中'
+}
+
+function reviewStatusText(status: TutorialReviewStatus): string {
+    const map: Record<TutorialReviewStatus, string> = {
+        DRAFT: '草稿',
+        PENDING_REVIEW: '待审核',
+        APPROVED: '已通过',
+        REJECTED: '未通过',
+        WITHDRAWN: '已撤回',
+    }
+    return map[status]
+}
+
+function videoStatusText(status: VideoStatus): string {
+    const map: Record<VideoStatus, string> = {
+        CREATED: '已创建',
+        UPLOADED: '已上传',
+        PROCESSING: '处理中',
+        READY: '已就绪',
+        FAILED: '处理失败',
+        REPLACED: '已替换',
+        DELETED: '已删除',
+    }
+    return map[status]
 }
 
 function safeSummary(value: string | null): string {
@@ -185,6 +210,7 @@ export function adaptProfileSubmissionsPage(page: PageResultDTO<ProfileSubmissio
             communityName: item.community.name,
             status: item.status,
             reviewStatus: item.reviewStatus,
+            reviewStatusText: reviewStatusText(item.reviewStatus),
             statusText: status.text,
             statusColor: status.color,
             rejectedReason: item.rejectedReason,
@@ -192,7 +218,7 @@ export function adaptProfileSubmissionsPage(page: PageResultDTO<ProfileSubmissio
             createdAtText: formatDate(item.createdAt),
             updatedAtText: formatRelativeTime(item.updatedAt),
             primaryVideoText: item.primaryVideo
-                ? `${item.primaryVideo.status} · ${item.primaryVideo.playbackType} · ${formatDuration(item.primaryVideo.durationMs)}`
+                ? `${videoStatusText(item.primaryVideo.status)} · ${item.primaryVideo.playbackType} · ${formatDuration(item.primaryVideo.durationMs)}`
                 : '无主视频',
         }
     })
