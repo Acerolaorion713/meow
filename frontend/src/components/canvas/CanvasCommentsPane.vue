@@ -253,12 +253,6 @@ function startReply(comment: CanvasCommentItem): void {
                         placeholder="&#28155;&#21152;&#35780;&#35770;..."
                         @keyup.enter="submitRoot"
                     />
-                    <button class="canvas-comments__input-tool" type="button" aria-label="添加表情">
-                        <v-icon icon="mdi-emoticon-outline" size="19" />
-                    </button>
-                    <button class="canvas-comments__input-tool" type="button" aria-label="添加图片">
-                        <v-icon icon="mdi-image-outline" size="19" />
-                    </button>
                 </div>
                 <v-btn
                     class="canvas-comments__send"
@@ -574,26 +568,6 @@ function startReply(comment: CanvasCommentItem): void {
     border-color: rgb(var(--v-theme-primary));
     background: rgb(var(--v-theme-surface));
     box-shadow: 0 0 0 3px rgba(var(--v-theme-primary), 0.1);
-}
-
-.canvas-comments__input-tool {
-    display: none;
-    width: 28px;
-    height: 28px;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 auto;
-    border: 0;
-    border-radius: 14px;
-    background: transparent;
-    color: rgba(var(--v-theme-on-surface), 0.58);
-    cursor: pointer;
-    transition: background-color 0.16s ease, color 0.16s ease;
-}
-
-.canvas-comments__input-tool:hover {
-    background: rgba(var(--v-theme-primary), 0.08);
-    color: rgb(var(--v-theme-primary));
 }
 
 .canvas-comments__input {
