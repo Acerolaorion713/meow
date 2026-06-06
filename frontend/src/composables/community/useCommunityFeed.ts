@@ -32,10 +32,23 @@ export function useCommunityFeed() {
     const communityIdOrSlug = computed(() => String(route.params.id ?? route.params.slug ?? ''))
     const pageCount = computed(() => Math.max(1, Math.ceil(total.value / pageSize.value)))
 
+    function resetCommunityState(options: { clearCommunity?: boolean; clearError?: boolean } = {}): void {
+        expandedSummaries.value = {}
+        communityTutorials.value = []
+        total.value = 0
+        hasNext.value = false
+        hasLoadedOnce.value = false
+        if (options.clearCommunity) {
+            currentCommunity.value = null
+        }
+        if (options.clearError) {
+            errorMessage.value = null
+        }
+    }
+
     async function loadCommunityFeed(): Promise<void> {
         if (!communityIdOrSlug.value) {
-            currentCommunity.value = null
-            communityTutorials.value = []
+            resetCommunityState({ clearCommunity: true, clearError: false })
             errorMessage.value = '社区不存在或已不可访问'
             return
         }
@@ -58,8 +71,7 @@ export function useCommunityFeed() {
             hasNext.value = tutorialsResult.hasNext
             hasLoadedOnce.value = true
         } catch (error) {
-            currentCommunity.value = null
-            communityTutorials.value = []
+            resetCommunityState({ clearCommunity: true, clearError: false })
             errorMessage.value = mapCommunityLoadError(error)
         } finally {
             isLoading.value = false
@@ -110,6 +122,7 @@ export function useCommunityFeed() {
 
     watch(communityIdOrSlug, () => {
         currentPage.value = 1
+        resetCommunityState({ clearCommunity: true, clearError: true })
         void loadCommunityFeed()
     })
 
