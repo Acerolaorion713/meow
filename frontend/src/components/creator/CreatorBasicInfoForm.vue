@@ -4,6 +4,7 @@ import type { CreatorUploadForm } from '@/types/creator'
 
 const props = defineProps<{
     form: CreatorUploadForm
+    communitiesLoading?: boolean
     communityItems?: { title: string; value: number }[]
 }>()
 
@@ -44,6 +45,7 @@ const communityId = computed({
         <v-select
             v-model="communityId"
             :items="communityItems ?? [{ title: 'Frontend', value: 3 }, { title: 'AI 应用实验室', value: 4 }]"
+            :loading="communitiesLoading"
             class="creator-md-field"
             hide-details
             variant="outlined"

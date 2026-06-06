@@ -1,6 +1,7 @@
 ﻿<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { getCommunityPageApi } from '@/api/community'
 import { creatorRepository } from '@/api/creator'
 import CreatorBasicInfoForm from '@/components/creator/CreatorBasicInfoForm.vue'
 import CreatorFlowFooter from '@/components/creator/CreatorFlowFooter.vue'
@@ -14,6 +15,8 @@ const route = useRoute()
 const { tutorialId, detail, loading, error: detailError, primaryVideoId, progress, status, uploadError, transcode, loadDetail, uploadFile, startTranscode, cancel } = useCreatorUpload()
 const initialCommunityId = Number.parseInt(String(route.query.communityId ?? ''), 10)
 const initialCommunityName = String(route.query.communityName ?? '')
+const communitiesLoading = ref(false)
+const communityItems = ref<{ title: string; value: number }[]>([])
 
 const form = reactive<CreatorUploadForm>({
     title: '',
@@ -28,11 +31,14 @@ const assetInputRef = ref<HTMLInputElement | null>(null)
 const pendingAssetPurpose = ref<CreatorUploadCardViewModel['purpose'] | null>(null)
 const uploadedVideoFileName = ref<string | null>(null)
 
-const communityItems = computed(() => {
+const resolvedCommunityItems = computed(() => {
     const fallback = [
         { title: 'Frontend', value: 3 },
         { title: 'AI 应用实验室', value: 4 },
     ]
+    if (communityItems.value.length > 0) {
+        return communityItems.value
+    }
     if (detail.value?.community && !fallback.some((item) => String(item.value) === String(detail.value?.community.id))) {
         return [{ title: detail.value.community.name, value: Number(detail.value.community.id) }, ...fallback]
     }
@@ -62,6 +68,25 @@ function applyDetailToForm(): void {
     form.communityId = Number(detail.value.community.id)
 }
 
+async function loadCommunities(): Promise<void> {
+    communitiesLoading.value = true
+    try {
+        const page = await getCommunityPageApi({ view: 'ALL', page: 1, size: 100 })
+        communityItems.value = page.items.map((community) => ({
+            title: community.name,
+            value: community.id,
+        }))
+        if (!communityItems.value.some((item) => item.value === form.communityId) && detail.value?.community) {
+            communityItems.value = [
+                { title: detail.value.community.name, value: Number(detail.value.community.id) },
+                ...communityItems.value,
+            ]
+        }
+    } finally {
+        communitiesLoading.value = false
+    }
+}
+
 async function reloadUploadDetail(): Promise<void> {
     await loadDetail()
     applyDetailToForm()
@@ -69,6 +94,7 @@ async function reloadUploadDetail(): Promise<void> {
 
 onMounted(async () => {
     await reloadUploadDetail()
+    await loadCommunities()
 
     const raw = window.localStorage.getItem(draftKey.value)
     if (!raw) return
@@ -162,7 +188,12 @@ function cancelVideo(): void {
     <v-container class="creator-page creator-page--flow" fluid>
         <v-row class="creator-step-grid">
             <v-col cols="12" md="6">
-                <CreatorBasicInfoForm :form="form" :community-items="communityItems" @update:form="Object.assign(form, $event)" />
+                <CreatorBasicInfoForm
+                    :form="form"
+                    :communities-loading="communitiesLoading"
+                    :community-items="resolvedCommunityItems"
+                    @update:form="Object.assign(form, $event)"
+                />
             </v-col>
 
             <v-col cols="12" md="6">
