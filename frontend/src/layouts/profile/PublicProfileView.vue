@@ -14,6 +14,10 @@ const publicProfile = usePublicProfile(userId)
 function openTutorial(id: number): void {
     void router.push(`/canvas/${String(id)}`)
 }
+
+function updateTutorialPage(nextPage: number): void {
+    void publicProfile.loadTutorials(nextPage)
+}
 </script>
 
 <template>
@@ -45,7 +49,10 @@ function openTutorial(id: number): void {
                 <PublicTutorialGrid
                     :tutorials="publicProfile.tutorials.value"
                     :loading="publicProfile.tutorialsLoading.value"
+                    :page="publicProfile.page.value"
+                    :page-count="publicProfile.pageCount.value"
                     @open-tutorial="openTutorial"
+                    @update-page="updateTutorialPage"
                 />
             </div>
         </template>

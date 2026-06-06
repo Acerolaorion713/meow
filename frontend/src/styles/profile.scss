@@ -1194,6 +1194,12 @@ button.profile-stat:hover {
     gap: 18px;
 }
 
+.public-pagination {
+    display: flex;
+    justify-content: center;
+    margin-top: 24px;
+}
+
 .public-tutorial-card {
     overflow: hidden;
     border: 1px solid rgba(var(--v-theme-on-surface), 0.07);

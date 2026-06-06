@@ -1,4 +1,4 @@
-﻿import { onMounted, ref, watch, type Ref } from 'vue'
+﻿import { computed, onMounted, ref, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
     followPublicUser,
@@ -25,6 +25,7 @@ export function usePublicProfile(userId: Ref<string | number>) {
     const tutorialsLoading = ref(false)
     const followLoading = ref(false)
     const error = ref<string | null>(null)
+    const pageCount = computed(() => Math.max(1, Math.ceil(total.value / size.value)))
 
     async function loadProfile(): Promise<void> {
         loading.value = true
@@ -109,6 +110,7 @@ export function usePublicProfile(userId: Ref<string | number>) {
         size,
         total,
         hasNext,
+        pageCount,
         sort,
         keyword,
         loading,

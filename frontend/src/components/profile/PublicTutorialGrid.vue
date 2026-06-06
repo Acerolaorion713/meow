@@ -4,10 +4,13 @@ import type { PublicTutorialItemViewModel } from '@/types/profile'
 defineProps<{
     tutorials: PublicTutorialItemViewModel[]
     loading: boolean
+    page: number
+    pageCount: number
 }>()
 
 const emit = defineEmits<{
     openTutorial: [id: number]
+    updatePage: [page: number]
 }>()
 
 function handleKeydown(event: KeyboardEvent, id: number): void {
@@ -48,6 +51,15 @@ function handleKeydown(event: KeyboardEvent, id: number): void {
                     </div>
                 </div>
             </v-card>
+        </div>
+
+        <div v-if="pageCount > 1" class="public-pagination">
+            <v-pagination
+                :model-value="page"
+                :length="pageCount"
+                rounded="circle"
+                @update:model-value="emit('updatePage', $event)"
+            />
         </div>
 
         <v-card v-else class="profile-empty-state pa-10" variant="flat">
