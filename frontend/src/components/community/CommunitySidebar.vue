@@ -104,7 +104,7 @@ function submitTutorial(): void {
             </div>
         </v-card>
 
-        <v-card class="community-widget community-submit-card pa-5" variant="flat">
+        <v-card v-if="authStore.isAuthenticated" class="community-widget community-submit-card pa-5" variant="flat">
             <div class="widget-heading">
                 <v-icon icon="mdi-send-outline" color="primary" size="18" />
                 <h3>投稿到这个社区</h3>
