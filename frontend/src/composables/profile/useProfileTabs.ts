@@ -64,6 +64,10 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
             savesTotal.value = result.total
             savesHasNext.value = result.hasNext
         } catch (caught) {
+            saves.value = []
+            savesPage.value = nextPage
+            savesTotal.value = 0
+            savesHasNext.value = false
             savesError.value = caught instanceof Error ? caught.message : '收藏教程加载失败'
         } finally {
             savesLoading.value = false
@@ -93,6 +97,10 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
             submissionsTotal.value = result.total
             submissionsHasNext.value = result.hasNext
         } catch (caught) {
+            submissions.value = []
+            submissionsPage.value = nextPage
+            submissionsTotal.value = 0
+            submissionsHasNext.value = false
             submissionsError.value = caught instanceof Error ? caught.message : '投稿列表加载失败'
         } finally {
             submissionsLoading.value = false
