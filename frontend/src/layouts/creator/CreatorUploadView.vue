@@ -11,16 +11,17 @@ import '@/styles/creator.scss'
 
 const router = useRouter()
 const route = useRoute()
-const { tutorialId, primaryVideoId, progress, status, uploadError, transcode, loadDetail, uploadFile, startTranscode, cancel } = useCreatorUpload()
-const initialCommunityId = Number.parseInt(String(route.query.communityId ?? '3'), 10)
-const initialCommunityName = String(route.query.communityName ?? 'Frontend')
+const { tutorialId, detail, primaryVideoId, progress, status, uploadError, transcode, loadDetail, uploadFile, startTranscode, cancel } = useCreatorUpload()
+const initialCommunityId = Number.parseInt(String(route.query.communityId ?? ''), 10)
+const initialCommunityName = String(route.query.communityName ?? '')
 
 const form = reactive<CreatorUploadForm>({
-    title: 'RAG 全栈技术从基础到精进',
-    summary: '从知识库到 AI 应用落地的完整教程草稿。',
-    communityId: Number.isFinite(initialCommunityId) ? initialCommunityId : 3,
+    title: '',
+    summary: '',
+    communityId: Number.isFinite(initialCommunityId) ? initialCommunityId : 0,
 })
 const draftSaved = ref(false)
+const restoredFormDraft = ref(false)
 const restoredVideoDraft = ref(false)
 const videoInputRef = ref<HTMLInputElement | null>(null)
 const assetInputRef = ref<HTMLInputElement | null>(null)
@@ -32,10 +33,13 @@ const communityItems = computed(() => {
         { title: 'Frontend', value: 3 },
         { title: 'AI 应用实验室', value: 4 },
     ]
+    if (detail.value?.community && !fallback.some((item) => String(item.value) === String(detail.value?.community.id))) {
+        return [{ title: detail.value.community.name, value: Number(detail.value.community.id) }, ...fallback]
+    }
     if (!Number.isFinite(initialCommunityId) || fallback.some((item) => item.value === initialCommunityId)) {
         return fallback
     }
-    return [{ title: initialCommunityName, value: initialCommunityId }, ...fallback]
+    return [{ title: initialCommunityName || `社区 ${String(initialCommunityId)}`, value: initialCommunityId }, ...fallback]
 })
 
 const uploadCards: CreatorUploadCardViewModel[] = [
@@ -50,8 +54,17 @@ const effectiveStatus = computed(() => (restoredVideoDraft.value && status.value
 const hasReadyVideo = computed(() => effectiveStatus.value === 'COMPLETED' || transcode.value?.status === 'READY')
 const canGoNext = computed(() => hasRequiredInfo.value && hasReadyVideo.value)
 
-onMounted(() => {
-    void loadDetail()
+function applyDetailToForm(): void {
+    if (!detail.value || restoredFormDraft.value) return
+    form.title = detail.value.title
+    form.summary = detail.value.summary
+    form.communityId = Number(detail.value.community.id)
+}
+
+onMounted(async () => {
+    await loadDetail()
+    applyDetailToForm()
+
     const raw = window.localStorage.getItem(draftKey.value)
     if (!raw) return
 
@@ -62,6 +75,7 @@ onMounted(() => {
             summary: typeof draft.summary === 'string' ? draft.summary : form.summary,
             communityId: typeof draft.communityId === 'number' ? draft.communityId : form.communityId,
         })
+        restoredFormDraft.value = typeof draft.title === 'string' || typeof draft.summary === 'string'
         restoredVideoDraft.value = draft.videoReady === true
     } catch {
         window.localStorage.removeItem(draftKey.value)
