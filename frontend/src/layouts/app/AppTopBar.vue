@@ -101,9 +101,24 @@ function openAuthModal(): void {
 
         <v-btn class="d-flex d-md-none" variant="text" icon="mdi-magnify" aria-label="搜索" @click="openSearchPage" />
 
-        <v-btn class="d-flex d-md-none" variant="text" icon="mdi-plus" aria-label="新建投稿" @click="router.push('/creator/new')" />
+        <v-btn
+            v-if="authStore.isAuthenticated"
+            class="d-flex d-md-none"
+            variant="text"
+            icon="mdi-plus"
+            aria-label="新建投稿"
+            @click="router.push('/creator/new')"
+        />
 
-        <v-btn class="d-none d-md-flex btn-create mr-3" color="primary" variant="flat" density="comfortable" prepend-icon="mdi-plus" @click="router.push('/creator/new')">
+        <v-btn
+            v-if="authStore.isAuthenticated"
+            class="d-none d-md-flex btn-create mr-3"
+            color="primary"
+            variant="flat"
+            density="comfortable"
+            prepend-icon="mdi-plus"
+            @click="router.push('/creator/new')"
+        >
             新建投稿
         </v-btn>
 

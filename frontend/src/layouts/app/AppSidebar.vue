@@ -49,7 +49,7 @@ const visibleLinks = computed(() =>
         if (item.match === 'admin') {
             return authStore.user?.role === 'ADMIN'
         }
-        if (item.match === 'creator') {
+        if (item.match === 'creator' || item.match === 'profile') {
             return authStore.isAuthenticated
         }
         return true
