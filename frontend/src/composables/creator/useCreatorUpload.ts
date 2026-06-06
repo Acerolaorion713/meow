@@ -8,13 +8,17 @@ import type { UploadPurpose } from '@/types/creator'
 
 export function useCreatorUpload() {
     const route = useRoute()
-    const tutorialId = computed(() => String(route.params.tutorialId ?? '101'))
+    const tutorialId = computed(() => String(route.params.tutorialId ?? ''))
     const detail = ref<AuthoringTutorialDetailDTO | null>(null)
-    const primaryVideoId = computed(() => detail.value?.primaryVideo?.id ?? 501)
+    const primaryVideoId = computed(() => detail.value?.primaryVideo?.id ?? null)
     const uploadSession = useUploadSession(() => tutorialId.value, () => primaryVideoId.value)
     const transcodeStatus = useTranscodeStatus(() => tutorialId.value)
 
     async function loadDetail(): Promise<void> {
+        if (!tutorialId.value) {
+            detail.value = null
+            return
+        }
         detail.value = await creatorRepository.getTutorial(tutorialId.value)
     }
 

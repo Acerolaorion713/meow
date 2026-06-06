@@ -6,13 +6,18 @@ import type { CanvasWorkspaceViewModel } from '@/types/canvas'
 
 export function useCreatorPreview() {
     const route = useRoute()
-    const tutorialId = computed(() => String(route.params.tutorialId ?? '101'))
+    const tutorialId = computed(() => String(route.params.tutorialId ?? ''))
     const workspace = ref<CanvasWorkspaceViewModel | null>(null)
     const blockers = ref<string[]>([])
     const loading = ref(false)
     const submitted = ref(false)
 
     async function load(): Promise<void> {
+        if (!tutorialId.value) {
+            blockers.value = ['教程不存在']
+            workspace.value = null
+            return
+        }
         loading.value = true
         try {
             const dto = await creatorRepository.getPreviewWorkspace(tutorialId.value)

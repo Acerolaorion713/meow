@@ -5,7 +5,7 @@ import type { AuthoringTutorialDetailDTO, SourceValidationDTO } from '@/types/cr
 
 export function useCreatorEditor() {
     const route = useRoute()
-    const tutorialId = computed(() => String(route.params.tutorialId ?? '101'))
+    const tutorialId = computed(() => String(route.params.tutorialId ?? ''))
     const detail = ref<AuthoringTutorialDetailDTO | null>(null)
     const source = ref('')
     const validation = ref<SourceValidationDTO | null>(null)
@@ -14,6 +14,12 @@ export function useCreatorEditor() {
     const error = ref<string | null>(null)
 
     async function load(): Promise<void> {
+        if (!tutorialId.value) {
+            error.value = '编辑数据加载失败'
+            detail.value = null
+            source.value = ''
+            return
+        }
         loading.value = true
         error.value = null
         try {
