@@ -1,5 +1,6 @@
 ﻿<script setup lang="ts">
 import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAdminReviews } from '@/composables/admin'
 import type { AdminReviewListItemDTO, AdminReviewStatusFilter } from '@/types/adminReview'
 import { PLACEHOLDER_COVER } from '@/config/assets'
@@ -8,6 +9,7 @@ import { useSearchHistory } from '@/composables/common'
 import '@/styles/admin-review.scss'
 
 const keywordDraft = ref('')
+const router = useRouter()
 const { overview, page, loading, error, status, updateFilters, load } = useAdminReviews()
 const {
     history: adminSearchHistory,
@@ -70,6 +72,16 @@ function submitKeyword(): void {
 function saveSearchHistory(): void {
     addAdminSearchHistory(keywordDraft.value)
 }
+
+function openReview(id: string | number): void {
+    void router.push(`/admin/reviews/${String(id)}`)
+}
+
+function handleReviewCardKeydown(event: KeyboardEvent, id: string | number): void {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    openReview(id)
+}
 </script>
 
 <template>
@@ -130,7 +142,17 @@ function saveSearchHistory(): void {
 
         <section v-else class="review-card-list">
             <v-empty-state v-if="page.items.length === 0" icon="mdi-file-search-outline" title="没有找到符合条件的审核记录" />
-            <v-card v-for="item in page.items" v-else :key="item.id" class="review-course-card" variant="flat" @click="$router.push(`/admin/reviews/${item.id}`)">
+            <v-card
+                v-for="item in page.items"
+                v-else
+                :key="item.id"
+                class="review-course-card"
+                variant="flat"
+                role="link"
+                tabindex="0"
+                @click="openReview(item.id)"
+                @keydown="handleReviewCardKeydown($event, item.id)"
+            >
                 <div class="review-cover">
                     <v-img cover :src="item.coverUrl ?? PLACEHOLDER_COVER" />
                     <div class="review-duration">
@@ -158,7 +180,7 @@ function saveSearchHistory(): void {
                         <v-icon :icon="statusIcon(item)" size="16" />
                         {{ statusLabel(item) }}
                     </span>
-                    <v-btn class="review-action-btn" variant="flat" @click.stop="$router.push(`/admin/reviews/${item.id}`)">查看审核</v-btn>
+                    <v-btn class="review-action-btn" variant="flat" @click.stop="openReview(item.id)">查看审核</v-btn>
                 </div>
             </v-card>
         </section>

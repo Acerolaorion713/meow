@@ -9,6 +9,12 @@ defineProps<{
 const emit = defineEmits<{
     openTutorial: [id: number]
 }>()
+
+function handleKeydown(event: KeyboardEvent, id: number): void {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    emit('openTutorial', id)
+}
 </script>
 
 <template>
@@ -26,8 +32,10 @@ const emit = defineEmits<{
                 :key="tutorial.id"
                 class="public-tutorial-card"
                 variant="flat"
-                link
+                role="link"
+                tabindex="0"
                 @click="emit('openTutorial', tutorial.id)"
+                @keydown="handleKeydown($event, tutorial.id)"
             >
                 <v-img :src="tutorial.coverUrl || undefined" cover aspect-ratio="16/9">
                     <v-chip class="ma-3" size="small" color="black">{{ tutorial.communityName }}</v-chip>

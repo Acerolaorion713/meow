@@ -12,6 +12,12 @@ const emit = defineEmits<{
     reload: []
     unsave: [id: number]
 }>()
+
+function handleKeydown(event: KeyboardEvent, id: number): void {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    emit('openTutorial', id)
+}
 </script>
 
 <template>
@@ -36,8 +42,10 @@ const emit = defineEmits<{
                 :key="save.tutorialId"
                 class="favorite-card"
                 variant="flat"
-                link
+                role="link"
+                tabindex="0"
                 @click="emit('openTutorial', save.tutorialId)"
+                @keydown="handleKeydown($event, save.tutorialId)"
             >
                 <v-img :src="save.coverUrl || undefined" cover aspect-ratio="16/9">
                     <div class="favorite-media-actions">
