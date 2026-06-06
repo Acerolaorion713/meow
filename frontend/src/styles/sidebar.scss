@@ -14,14 +14,10 @@
     margin-inline: 0;
 }
 
-.sidebar-item :is(.v-list-item-title, .v-list-item-subtitle) {
-    transform-origin: left center;
-    transition:
-        opacity 0.12s ease,
-        transform 0.12s ease;
-}
-
 .v-navigation-drawer--rail .sidebar-list .v-list-item__prepend {
+    display: flex;
+    width: 100%;
+    justify-content: center;
     margin-inline-end: 0;
 }
 
@@ -29,13 +25,20 @@
     display: none;
 }
 
+.v-navigation-drawer--rail .sidebar-item {
+    padding-inline: 0 !important;
+}
+
 .v-navigation-drawer--rail .sidebar-item :is(.v-list-item-title, .v-list-item-subtitle) {
-    opacity: 0;
-    transform: scaleX(0.92);
+    display: none;
 }
 
 .v-navigation-drawer--rail .sidebar-item .v-list-item__content {
-    min-width: 0;
+    display: none;
+}
+
+.v-navigation-drawer--rail .sidebar-item .v-list-item__append {
+    display: none;
 }
 
 .sidebar-footer {
