@@ -633,8 +633,18 @@ button.profile-stat:hover {
     gap: 18px;
 }
 
+.profile-grid-span {
+    grid-column: 1 / -1;
+}
+
 .favorites-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.profile-grid-pagination {
+    display: flex;
+    justify-content: center;
+    margin-top: 6px;
 }
 
 .note-card,

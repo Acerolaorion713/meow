@@ -1,4 +1,4 @@
-﻿import { onMounted, ref } from 'vue'
+﻿import { computed, onMounted, ref } from 'vue'
 import {
     changePassword as changePasswordRequest,
     clearProfileAvatar,
@@ -45,6 +45,8 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
     const settingsLoading = ref(false)
     const settingsError = ref<string | null>(null)
     const settingsSuccess = ref<string | null>(null)
+    const savesPageCount = computed(() => Math.max(1, Math.ceil(savesTotal.value / savesSize.value)))
+    const submissionsPageCount = computed(() => Math.max(1, Math.ceil(submissionsTotal.value / submissionsSize.value)))
 
     async function loadSaves(nextPage = savesPage.value): Promise<void> {
         savesLoading.value = true
@@ -143,6 +145,7 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
         savesSize,
         savesTotal,
         savesHasNext,
+        savesPageCount,
         savesSort,
         savesKeyword,
         savesLoading,
@@ -154,6 +157,7 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
         submissionsSize,
         submissionsTotal,
         submissionsHasNext,
+        submissionsPageCount,
         submissionsStatus,
         submissionsReviewStatus,
         submissionsSort,

@@ -5,12 +5,15 @@ defineProps<{
     saves: ProfileSaveItemViewModel[]
     loading: boolean
     error: string | null
+    page: number
+    pageCount: number
 }>()
 
 const emit = defineEmits<{
     openTutorial: [id: number]
     reload: []
     unsave: [id: number]
+    updatePage: [page: number]
 }>()
 
 function handleKeydown(event: KeyboardEvent, id: number): void {
@@ -93,5 +96,14 @@ function handleKeydown(event: KeyboardEvent, id: number): void {
                 </div>
             </v-card>
         </template>
+
+        <div v-if="pageCount > 1" class="profile-grid-pagination profile-grid-span">
+            <v-pagination
+                :model-value="page"
+                :length="pageCount"
+                rounded="circle"
+                @update:model-value="emit('updatePage', $event)"
+            />
+        </div>
     </div>
 </template>

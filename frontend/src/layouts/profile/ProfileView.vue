@@ -51,6 +51,14 @@ function updateLearningPage(nextPage: number): void {
     void learning.loadLearning(nextPage)
 }
 
+function updateSavesPage(nextPage: number): void {
+    void tabs.loadSaves(nextPage)
+}
+
+function updateSubmissionsPage(nextPage: number): void {
+    void tabs.loadSubmissions(nextPage)
+}
+
 function handleAvatarUpload(file: File): void {
     if (!center.profile.value) return
     void tabs.uploadAvatar(center.profile.value.id, file)
@@ -118,9 +126,12 @@ function handleAvatarUpload(file: File): void {
                             :saves="tabs.saves.value"
                             :loading="tabs.savesLoading.value"
                             :error="tabs.savesError.value"
+                            :page="tabs.savesPage.value"
+                            :page-count="tabs.savesPageCount.value"
                             @open-tutorial="openTutorial"
                             @reload="tabs.loadSaves"
                             @unsave="tabs.unsave"
+                            @update-page="updateSavesPage"
                         />
                     </v-window-item>
 
@@ -133,7 +144,10 @@ function handleAvatarUpload(file: File): void {
                             :submissions="tabs.submissions.value"
                             :loading="tabs.submissionsLoading.value"
                             :error="tabs.submissionsError.value"
+                            :page="tabs.submissionsPage.value"
+                            :page-count="tabs.submissionsPageCount.value"
                             @reload="tabs.loadSubmissions"
+                            @update-page="updateSubmissionsPage"
                         />
                     </v-window-item>
 
