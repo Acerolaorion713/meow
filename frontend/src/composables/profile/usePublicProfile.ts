@@ -1,13 +1,18 @@
 ﻿import { onMounted, ref, watch, type Ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
     followPublicUser,
     getPublicUser,
     getPublicUserTutorials,
     unfollowPublicUser,
 } from '@/api/profile'
+import { useAuthStore } from '@/stores/auth'
 import type { PublicProfileHeaderViewModel, PublicTutorialItemViewModel, PublicTutorialSort } from '@/types/profile'
 
 export function usePublicProfile(userId: Ref<string | number>) {
+    const route = useRoute()
+    const router = useRouter()
+    const authStore = useAuthStore()
     const profile = ref<PublicProfileHeaderViewModel | null>(null)
     const tutorials = ref<PublicTutorialItemViewModel[]>([])
     const page = ref(1)
@@ -59,8 +64,15 @@ export function usePublicProfile(userId: Ref<string | number>) {
         await Promise.all([loadProfile(), loadTutorials(1)])
     }
 
+    function requireLogin(): boolean {
+        if (authStore.isAuthenticated) return true
+        void router.push({ path: route.path, query: { ...route.query, auth: '1', redirect: route.fullPath }, hash: route.hash })
+        return false
+    }
+
     async function toggleFollow(): Promise<void> {
         if (!profile.value || profile.value.self) return
+        if (!requireLogin()) return
         followLoading.value = true
         error.value = null
         try {
