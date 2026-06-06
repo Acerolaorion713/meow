@@ -5,6 +5,7 @@ import type { CommunityListView } from '@/types/community'
 const props = defineProps<{
     view: CommunityListView
     authRequired?: boolean
+    searching?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -12,6 +13,7 @@ const emit = defineEmits<{
 }>()
 
 const isFollowingView = computed(() => props.view === 'FOLLOWED')
+const hasSearch = computed(() => Boolean(props.searching))
 </script>
 
 <template>
@@ -24,10 +26,12 @@ const isFollowingView = computed(() => props.view === 'FOLLOWED')
 
     <div v-else class="community-directory-empty">
         <v-icon icon="mdi-compass-off-outline" size="34" />
-        <h2>{{ isFollowingView ? '你还没有关注社区' : '暂无社区' }}</h2>
+        <h2>{{ hasSearch ? '没有找到匹配的社区' : isFollowingView ? '你还没有关注社区' : '暂无社区' }}</h2>
         <p>
             {{
-                isFollowingView
+                hasSearch
+                    ? '试试更短的关键词，或者切换到其他社区分类看看。'
+                    : isFollowingView
                     ? '进入社区详情页后可以关注感兴趣的社区。'
                     : '社区会用于组织教程主题，后续你可以从这里发现相关教程。'
             }}

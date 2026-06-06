@@ -47,6 +47,7 @@ const visibleCommunities = computed(() => {
     })
 })
 const showEmptyState = computed(() => !isLoading.value && visibleCommunities.value.length === 0)
+const isSearching = computed(() => searchKeyword.value.trim().length > 0)
 </script>
 
 <template>
@@ -81,6 +82,7 @@ const showEmptyState = computed(() => !isLoading.value && visibleCommunities.val
                 v-else-if="showEmptyState"
                 :view="activeView"
                 :auth-required="followedViewAuthRequired"
+                :searching="isSearching"
                 @login="goLogin"
             />
 
