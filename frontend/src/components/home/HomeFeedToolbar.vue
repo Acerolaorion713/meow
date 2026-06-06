@@ -45,15 +45,11 @@ const emit = defineEmits<{
 
 <style scoped>
 .feed-toolbar {
-    position: sticky;
-    top: calc(var(--v-layout-top, 0px) + 8px);
-    z-index: 12;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
     padding: 8px 0;
-    pointer-events: none;
 }
 
 .feed-sort-pills,
@@ -61,7 +57,6 @@ const emit = defineEmits<{
     border: 1px solid rgba(var(--v-theme-outline-variant), 1);
     background: rgb(var(--v-theme-surface-container-low));
     box-shadow: none;
-    pointer-events: auto;
 }
 
 .feed-sort-pills {

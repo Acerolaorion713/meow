@@ -40,16 +40,12 @@ const emit = defineEmits<{
 }
 
 .community-feed-toolbar {
-    position: sticky;
-    top: calc(var(--v-layout-top, 0px) + 8px);
-    z-index: 12;
     display: flex;
     align-items: center;
     justify-content: flex-end;
     gap: 16px;
     margin-bottom: 12px;
     padding: 8px 0;
-    pointer-events: none;
 }
 
 .community-view-toggle {
@@ -59,7 +55,6 @@ const emit = defineEmits<{
     border-radius: 16px !important;
     background: rgb(var(--v-theme-surface-container-low));
     box-shadow: none;
-    pointer-events: auto;
 }
 
 .community-view-toggle :deep(.v-btn) {
