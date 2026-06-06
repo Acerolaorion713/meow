@@ -21,33 +21,38 @@ data class CommunityLatestPublishedAtRow(
 
 data class SearchTutorialRow(
     val tutorialId: Long,
+    val authorUserId: Long,
     val title: String,
     val summary: String?,
     val coverUrl: String?,
-    val publishedAt: OffsetDateTime?,
-    val createdAt: OffsetDateTime?,
-    val authorUserId: Long,
+    val communityName: String,
     val communityId: Long,
     val communitySlug: String,
-    val communityName: String,
     val durationMs: Long?,
-)
-
-data class AuthorTutorialCountRow(
-    val authorUserId: Long,
-    val tutorialCount: Long,
-)
-
-data class AdminReviewOverviewRow(
-    val pendingCount: Long,
-    val approvedCount: Long,
-    val rejectedCount: Long,
+    val publishedAt: OffsetDateTime?,
+    val createdAt: OffsetDateTime,
 )
 
 @Mapper
 interface TutorialsMapper {
     @Select("SELECT id, community_id, author_user_id, title, summary, cover_url, cover_updated_at, source_url, source_updated_at, public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at, status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at FROM tutorials WHERE id = #{id} LIMIT 1")
     fun findById(id: Long): Tutorials?
+
+    @Select(
+        """
+        <script>
+        SELECT id, community_id, author_user_id, title, summary, cover_url, cover_updated_at, source_url, source_updated_at,
+               public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at,
+               status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at
+        FROM tutorials
+        WHERE id IN
+        <foreach item="id" collection="ids" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        </script>
+        """
+    )
+    fun findByIds(@Param("ids") ids: List<Long>): List<Tutorials>
 
     @Select(
         """
@@ -115,113 +120,6 @@ interface TutorialsMapper {
         @Param("status") status: String?,
         @Param("reviewStatus") reviewStatus: String?,
         @Param("keyword") keyword: String?,
-    ): Long
-
-    @Select(
-        """
-        SELECT
-          COALESCE(SUM(CASE WHEN review_status = 'PENDING_REVIEW' THEN 1 ELSE 0 END), 0) AS pendingCount,
-          COALESCE(SUM(CASE WHEN review_status = 'APPROVED' THEN 1 ELSE 0 END), 0) AS approvedCount,
-          COALESCE(SUM(CASE WHEN review_status = 'REJECTED' THEN 1 ELSE 0 END), 0) AS rejectedCount
-        FROM tutorials
-        WHERE deleted_at IS NULL
-        """
-    )
-    fun adminReviewOverview(): AdminReviewOverviewRow
-
-    @Select(
-        """
-        <script>
-        SELECT t.id, t.community_id, t.author_user_id, t.title, t.summary, t.cover_url, t.cover_updated_at, t.source_url, t.source_updated_at, t.public_source_url, t.public_source_updated_at, t.primary_video_id, t.primary_video_updated_at, t.status, t.review_status, t.reviewed_by, t.reviewed_at, t.rejected_reason, t.published_at, t.created_at, t.updated_at, t.deleted_at
-        FROM tutorials t
-        INNER JOIN videos v ON v.id = t.primary_video_id
-        INNER JOIN resources r ON r.url = t.source_url
-        WHERE t.deleted_at IS NULL
-          AND t.review_status IN ('PENDING_REVIEW', 'APPROVED', 'REJECTED')
-          AND t.status NOT IN ('ARCHIVED', 'DELETED')
-          AND v.status = 'READY'
-          AND v.deleted_at IS NULL
-          AND v.playback_url IS NOT NULL
-          AND v.playback_url &lt;&gt; ''
-          AND v.duration_ms IS NOT NULL
-          AND t.source_url IS NOT NULL
-          AND t.source_url &lt;&gt; ''
-          AND r.status = 'READY'
-          <if test="reviewStatus != null and reviewStatus != ''">
-            AND t.review_status = #{reviewStatus}
-          </if>
-          <if test="keyword != null and keyword != ''">
-            AND (
-              LOWER(t.title) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
-              OR LOWER(t.summary) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
-              <if test="authorUserIds != null and authorUserIds.size() > 0">
-                OR t.author_user_id IN
-                <foreach item="authorUserId" collection="authorUserIds" open="(" separator="," close=")">
-                  #{authorUserId}
-                </foreach>
-              </if>
-            )
-          </if>
-        ORDER BY
-          <choose>
-            <when test="sort == 'SUBMITTED_ASC'">(SELECT MAX(rr.created_at) FROM tutorial_review_records rr WHERE rr.tutorial_id = t.id AND rr.action = 'SUBMIT') ASC NULLS LAST, t.updated_at ASC NULLS LAST, t.id ASC</when>
-            <when test="sort == 'REVIEWED_DESC'">t.reviewed_at DESC NULLS LAST, (SELECT MAX(rr.created_at) FROM tutorial_review_records rr WHERE rr.tutorial_id = t.id AND rr.action IN ('APPROVE','REJECT')) DESC NULLS LAST, t.id DESC</when>
-            <when test="sort == 'UPDATED_DESC'">t.updated_at DESC NULLS LAST, t.id DESC</when>
-            <otherwise>(SELECT MAX(rr.created_at) FROM tutorial_review_records rr WHERE rr.tutorial_id = t.id AND rr.action = 'SUBMIT') DESC NULLS LAST, t.updated_at DESC NULLS LAST, t.id DESC</otherwise>
-          </choose>
-        LIMIT #{limit} OFFSET #{offset}
-        </script>
-        """
-    )
-    fun listAdminReviews(
-        @Param("reviewStatus") reviewStatus: String?,
-        @Param("keyword") keyword: String?,
-        @Param("authorUserIds") authorUserIds: List<Long>,
-        @Param("sort") sort: String,
-        @Param("limit") limit: Int,
-        @Param("offset") offset: Int,
-    ): List<Tutorials>
-
-    @Select(
-        """
-        <script>
-        SELECT COUNT(1)
-        FROM tutorials t
-        INNER JOIN videos v ON v.id = t.primary_video_id
-        INNER JOIN resources r ON r.url = t.source_url
-        WHERE t.deleted_at IS NULL
-          AND t.review_status IN ('PENDING_REVIEW', 'APPROVED', 'REJECTED')
-          AND t.status NOT IN ('ARCHIVED', 'DELETED')
-          AND v.status = 'READY'
-          AND v.deleted_at IS NULL
-          AND v.playback_url IS NOT NULL
-          AND v.playback_url &lt;&gt; ''
-          AND v.duration_ms IS NOT NULL
-          AND t.source_url IS NOT NULL
-          AND t.source_url &lt;&gt; ''
-          AND r.status = 'READY'
-          <if test="reviewStatus != null and reviewStatus != ''">
-            AND t.review_status = #{reviewStatus}
-          </if>
-          <if test="keyword != null and keyword != ''">
-            AND (
-              LOWER(t.title) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
-              OR LOWER(t.summary) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
-              <if test="authorUserIds != null and authorUserIds.size() > 0">
-                OR t.author_user_id IN
-                <foreach item="authorUserId" collection="authorUserIds" open="(" separator="," close=")">
-                  #{authorUserId}
-                </foreach>
-              </if>
-            )
-          </if>
-        </script>
-        """
-    )
-    fun countAdminReviews(
-        @Param("reviewStatus") reviewStatus: String?,
-        @Param("keyword") keyword: String?,
-        @Param("authorUserIds") authorUserIds: List<Long>,
     ): Long
 
     @Insert("INSERT INTO tutorials (community_id, author_user_id, title, summary, status, review_status) VALUES (#{communityId}, #{authorUserId}, #{title}, #{summary}, #{status}, #{reviewStatus})")
@@ -472,49 +370,92 @@ interface TutorialsMapper {
     @Select(
         """
         <script>
-        SELECT
-          t.id AS tutorialId,
-          t.title AS title,
-          t.summary AS summary,
-          t.cover_url AS coverUrl,
-          t.published_at AS publishedAt,
-          t.created_at AS createdAt,
-          t.author_user_id AS authorUserId,
-          c.id AS communityId,
-          c.slug AS communitySlug,
-          c.name AS communityName,
-          v.duration_ms AS durationMs
+        SELECT id, community_id, author_user_id, title, summary, cover_url, cover_updated_at, source_url, source_updated_at,
+               public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at,
+               status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at
+        FROM tutorials
+        WHERE author_user_id = #{authorUserId}
+          AND status = 'PUBLISHED'
+          AND review_status = 'APPROVED'
+          AND deleted_at IS NULL
+          <if test="keyword != null and keyword != ''">
+            AND (LOWER(title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
+          </if>
+        ORDER BY
+          <choose>
+            <when test="sort == 'UPDATED_DESC'">updated_at DESC, id DESC</when>
+            <otherwise>published_at DESC NULLS LAST, id DESC</otherwise>
+          </choose>
+        LIMIT #{limit} OFFSET #{offset}
+        </script>
+        """
+    )
+    fun listPublishedByAuthorUserId(
+        @Param("authorUserId") authorUserId: Long,
+        @Param("keyword") keyword: String?,
+        @Param("sort") sort: String,
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<Tutorials>
+
+    @Select(
+        """
+        <script>
+        SELECT COUNT(1)
+        FROM tutorials
+        WHERE author_user_id = #{authorUserId}
+          AND status = 'PUBLISHED'
+          AND review_status = 'APPROVED'
+          AND deleted_at IS NULL
+          <if test="keyword != null and keyword != ''">
+            AND (LOWER(title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
+          </if>
+        </script>
+        """
+    )
+    fun countPublishedByAuthorUserId(
+        @Param("authorUserId") authorUserId: Long,
+        @Param("keyword") keyword: String?,
+    ): Long
+
+    @Select(
+        """
+        SELECT id
+        FROM tutorials
+        WHERE deleted_at IS NULL
+          AND status != 'DELETED'
+          AND (LOWER(title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
+        """
+    )
+    fun findIdsByKeyword(keyword: String): List<Long>
+
+    @Select(
+        """
+        <script>
+        SELECT t.id AS tutorialId, t.author_user_id AS authorUserId, t.title, t.summary,
+               t.cover_url AS coverUrl,
+               c.name AS communityName, c.id AS communityId, c.slug AS communitySlug,
+               v.duration_ms AS durationMs,
+               t.published_at AS publishedAt, t.created_at AS createdAt
         FROM tutorials t
         INNER JOIN communities c ON c.id = t.community_id
-        INNER JOIN videos v ON v.id = t.primary_video_id
-          AND v.tutorial_id = t.id
-          AND v.role = 'PRIMARY'
-          AND v.status = 'READY'
-          AND v.deleted_at IS NULL
-        WHERE t.status = 'PUBLISHED'
-          AND t.review_status = 'APPROVED'
-          AND t.deleted_at IS NULL
-          AND c.status = 'ACTIVE'
-          AND c.deleted_at IS NULL
-          AND (
-            LOWER(t.title) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
-            OR LOWER(COALESCE(t.summary, '')) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
-            OR LOWER(c.name) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
-            <if test="authorUserIds != null and authorUserIds.size() > 0">
-              OR t.author_user_id IN
-              <foreach item="authorUserId" collection="authorUserIds" open="(" separator="," close=")">
-                #{authorUserId}
-              </foreach>
-            </if>
-          )
-        ORDER BY t.published_at DESC, t.id DESC
+        LEFT JOIN videos v ON v.id = t.primary_video_id AND v.deleted_at IS NULL
+        WHERE t.status = 'PUBLISHED' AND t.review_status = 'APPROVED' AND t.deleted_at IS NULL
+          AND (LOWER(t.title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(t.summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
+          <if test="authorUserIds != null and !authorUserIds.isEmpty()">
+            AND t.author_user_id IN
+            <foreach item="id" collection="authorUserIds" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+          </if>
+        ORDER BY t.published_at DESC NULLS LAST, t.id DESC
         LIMIT #{limit}
         </script>
         """
     )
     fun searchPublishedTutorialCandidates(
         @Param("keyword") keyword: String,
-        @Param("authorUserIds") authorUserIds: List<Long>,
+        @Param("authorUserIds") authorUserIds: List<Long>?,
         @Param("limit") limit: Int,
     ): List<SearchTutorialRow>
 
@@ -523,34 +464,20 @@ interface TutorialsMapper {
         <script>
         SELECT COUNT(1)
         FROM tutorials t
-        INNER JOIN communities c ON c.id = t.community_id
-        INNER JOIN videos v ON v.id = t.primary_video_id
-          AND v.tutorial_id = t.id
-          AND v.role = 'PRIMARY'
-          AND v.status = 'READY'
-          AND v.deleted_at IS NULL
-        WHERE t.status = 'PUBLISHED'
-          AND t.review_status = 'APPROVED'
-          AND t.deleted_at IS NULL
-          AND c.status = 'ACTIVE'
-          AND c.deleted_at IS NULL
-          AND (
-            LOWER(t.title) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
-            OR LOWER(COALESCE(t.summary, '')) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
-            OR LOWER(c.name) LIKE LOWER(CONCAT('%', #{keyword}, '%'))
-            <if test="authorUserIds != null and authorUserIds.size() > 0">
-              OR t.author_user_id IN
-              <foreach item="authorUserId" collection="authorUserIds" open="(" separator="," close=")">
-                #{authorUserId}
-              </foreach>
-            </if>
-          )
+        WHERE t.status = 'PUBLISHED' AND t.review_status = 'APPROVED' AND t.deleted_at IS NULL
+          AND (LOWER(t.title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(t.summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
+          <if test="authorUserIds != null and !authorUserIds.isEmpty()">
+            AND t.author_user_id IN
+            <foreach item="id" collection="authorUserIds" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+          </if>
         </script>
         """
     )
     fun countPublishedTutorialMatches(
         @Param("keyword") keyword: String,
-        @Param("authorUserIds") authorUserIds: List<Long>,
+        @Param("authorUserIds") authorUserIds: List<Long>?,
     ): Long
 
     @Select(
@@ -558,26 +485,105 @@ interface TutorialsMapper {
         <script>
         SELECT t.author_user_id AS authorUserId, COUNT(1) AS tutorialCount
         FROM tutorials t
-        INNER JOIN communities c ON c.id = t.community_id
-        INNER JOIN videos v ON v.id = t.primary_video_id
-          AND v.tutorial_id = t.id
-          AND v.role = 'PRIMARY'
-          AND v.status = 'READY'
-          AND v.deleted_at IS NULL
-        WHERE t.status = 'PUBLISHED'
-          AND t.review_status = 'APPROVED'
-          AND t.deleted_at IS NULL
-          AND c.status = 'ACTIVE'
-          AND c.deleted_at IS NULL
+        WHERE t.status = 'PUBLISHED' AND t.review_status = 'APPROVED' AND t.deleted_at IS NULL
           AND t.author_user_id IN
-          <foreach item="authorUserId" collection="authorUserIds" open="(" separator="," close=")">
-            #{authorUserId}
-          </foreach>
+        <foreach item="id" collection="authorUserIds" open="(" separator="," close=")">
+            #{id}
+        </foreach>
         GROUP BY t.author_user_id
         </script>
         """
     )
-    fun countPublishedTutorialsByAuthorIds(
+    fun countPublishedTutorialsByAuthorIds(@Param("authorUserIds") authorUserIds: List<Long>): List<AuthorTutorialCountRow>
+
+    @Select(
+        """
+        <script>
+        SELECT id, community_id, author_user_id, title, summary, cover_url, cover_updated_at, source_url, source_updated_at,
+               public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at,
+               status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at
+        FROM tutorials
+        WHERE deleted_at IS NULL
+          AND status != 'DELETED'
+          <if test="reviewStatus != null and reviewStatus != ''">
+            AND review_status = #{reviewStatus}
+          </if>
+          <if test="keyword != null and keyword != ''">
+            AND (LOWER(title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
+          </if>
+          <if test="authorUserIds != null and !authorUserIds.isEmpty()">
+            AND author_user_id IN
+            <foreach item="id" collection="authorUserIds" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+          </if>
+        ORDER BY
+          <choose>
+            <when test="sort == 'SUBMITTED_DESC'">created_at DESC, id DESC</when>
+            <when test="sort == 'UPDATED_DESC'">updated_at DESC, id DESC</when>
+            <otherwise>created_at DESC, id DESC</otherwise>
+          </choose>
+        LIMIT #{limit} OFFSET #{offset}
+        </script>
+        """
+    )
+    fun listAdminReviews(
+        @Param("reviewStatus") reviewStatus: String?,
+        @Param("keyword") keyword: String?,
         @Param("authorUserIds") authorUserIds: List<Long>,
-    ): List<AuthorTutorialCountRow>
+        @Param("sort") sort: String?,
+        @Param("limit") limit: Int,
+        @Param("offset") offset: Int,
+    ): List<Tutorials>
+
+    @Select(
+        """
+        <script>
+        SELECT COUNT(1)
+        FROM tutorials
+        WHERE deleted_at IS NULL
+          AND status != 'DELETED'
+          <if test="reviewStatus != null and reviewStatus != ''">
+            AND review_status = #{reviewStatus}
+          </if>
+          <if test="keyword != null and keyword != ''">
+            AND (LOWER(title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
+          </if>
+          <if test="authorUserIds != null and !authorUserIds.isEmpty()">
+            AND author_user_id IN
+            <foreach item="id" collection="authorUserIds" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+          </if>
+        </script>
+        """
+    )
+    fun countAdminReviews(
+        @Param("reviewStatus") reviewStatus: String?,
+        @Param("keyword") keyword: String?,
+        @Param("authorUserIds") authorUserIds: List<Long>,
+    ): Long
+
+    @Select(
+        """
+        SELECT
+          COALESCE(SUM(CASE WHEN review_status = 'PENDING_REVIEW' THEN 1 ELSE 0 END), 0) AS pendingCount,
+          COALESCE(SUM(CASE WHEN review_status = 'APPROVED' THEN 1 ELSE 0 END), 0) AS approvedCount,
+          COALESCE(SUM(CASE WHEN review_status = 'REJECTED' THEN 1 ELSE 0 END), 0) AS rejectedCount
+        FROM tutorials
+        WHERE deleted_at IS NULL AND status != 'DELETED'
+        """
+    )
+    fun adminReviewOverview(): AdminReviewOverviewRow
 }
+
+data class AuthorTutorialCountRow(
+    val authorUserId: Long,
+    val tutorialCount: Long,
+)
+
+data class AdminReviewOverviewRow(
+    val pendingCount: Long,
+    val approvedCount: Long,
+    val rejectedCount: Long,
+)

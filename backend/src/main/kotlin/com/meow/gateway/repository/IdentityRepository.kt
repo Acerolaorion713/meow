@@ -33,4 +33,8 @@ class IdentityRepository(
         sessionMapper.revokeActiveByUserId(userId, revokedAt)
 
     fun updateUserAvatar(userId: Long, avatarUrl: String): Int = userMapper.updateAvatar(userId, avatarUrl)
+
+    fun updateUserProfile(userId: Long, nickname: String, avatarUrl: String?): Int = userMapper.updateProfile(userId, nickname, avatarUrl)
+
+    fun updateUserStatus(userId: Long, status: String): Int = userMapper.updateStatus(userId, status)
 }

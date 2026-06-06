@@ -94,6 +94,25 @@ class AuthoringReader(
         )
     }
 
+    fun listProfileSubmissions(
+        authorUserId: Long,
+        status: String?,
+        reviewStatus: String?,
+        keyword: String?,
+        sort: String,
+        limit: Int,
+        offset: Int,
+    ): List<Tutorials> =
+        tutorialsMapper.listAuthoringTutorials(
+            authorUserId = authorUserId,
+            status = status,
+            reviewStatus = reviewStatus,
+            keyword = keyword,
+            sort = sort,
+            offset = offset,
+            limit = limit,
+        )
+
     private fun nullId(): Long = 0L
 
     private fun Videos.toPrimaryVideoSnapshot() = AuthoringPrimaryVideoSnapshot(

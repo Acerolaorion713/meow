@@ -4,6 +4,9 @@ import com.meow.gateway.internal.mapper.record.LikesMapper
 import com.meow.gateway.internal.mapper.record.SavesMapper
 import com.meow.gateway.internal.mapper.record.UserFollowsMapper
 import com.meow.gateway.internal.mapper.record.UserTutorialProgressMapper
+import com.meow.record.entity.Likes
+import com.meow.record.entity.Saves
+import com.meow.record.entity.UserFollows
 import com.meow.record.entity.UserTutorialProgress
 import org.springframework.stereotype.Component
 
@@ -40,4 +43,32 @@ class RecordReader(
 
     fun listRecentProgress(userId: Long, limit: Int): List<UserTutorialProgress> =
         progressMapper.listRecentByUser(userId, limit)
+
+    // --- Profile: saves ---
+    fun listSavesByUserId(userId: Long, sort: String, tutorialIds: List<Long>?, limit: Int, offset: Int): List<Saves> =
+        savesMapper.listByUserId(userId, sort, tutorialIds, limit, offset)
+
+    fun countSavesByUserId(userId: Long, tutorialIds: List<Long>?): Long =
+        savesMapper.countByUserId(userId, tutorialIds)
+
+    // --- Profile: likes ---
+    fun listLikesByUserId(userId: Long, tutorialIds: List<Long>?, limit: Int, offset: Int): List<Likes> =
+        likesMapper.listByUserId(userId, tutorialIds, limit, offset)
+
+    fun countLikesByUserId(userId: Long, tutorialIds: List<Long>?): Long =
+        likesMapper.countByUserId(userId, tutorialIds)
+
+    // --- Profile: following users ---
+    fun listFollowedUsersByFollowerUserId(followerUserId: Long, limit: Int, offset: Int): List<UserFollows> =
+        userFollowsMapper.listByFollowerUserId(followerUserId, limit, offset)
+
+    fun countFollowedUsersByFollowerUserId(followerUserId: Long): Long =
+        userFollowsMapper.countByFollowerUserId(followerUserId)
+
+    // --- Profile: learning progress ---
+    fun listProgressByUserId(userId: Long, status: String?, sort: String?, tutorialIds: List<Long>?, limit: Int, offset: Int): List<UserTutorialProgress> =
+        progressMapper.listByUserId(userId, status, sort, tutorialIds, limit, offset)
+
+    fun countProgressByUserId(userId: Long, status: String?, tutorialIds: List<Long>?): Long =
+        progressMapper.countByUserId(userId, status, tutorialIds)
 }

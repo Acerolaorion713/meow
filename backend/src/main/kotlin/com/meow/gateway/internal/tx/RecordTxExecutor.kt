@@ -4,6 +4,12 @@ import com.meow.gateway.internal.mapper.record.LikesMapper
 import com.meow.gateway.internal.mapper.record.SavesMapper
 import com.meow.gateway.internal.mapper.record.UserFollowsMapper
 import com.meow.gateway.internal.mapper.record.UserTutorialProgressMapper
+import com.meow.gateway.transaction.BatchDeleteLearningProgressCommand
+import com.meow.gateway.transaction.BatchDeleteLearningProgressResult
+import com.meow.gateway.transaction.ClearLearningProgressCommand
+import com.meow.gateway.transaction.ClearLearningProgressResult
+import com.meow.gateway.transaction.DeleteLearningProgressCommand
+import com.meow.gateway.transaction.DeleteLearningProgressResult
 import com.meow.gateway.transaction.SetTutorialLikeCommand
 import com.meow.gateway.transaction.SetTutorialSaveCommand
 import com.meow.gateway.transaction.SetUserFollowCommand
@@ -92,6 +98,21 @@ class RecordTxExecutor(
             userFollowsMapper.deleteByFollowerAndTarget(command.followerUserId, command.targetUserId)
         }
         ToggleRecordResult.Updated
+    }
+
+    fun deleteLearningProgress(command: DeleteLearningProgressCommand): DeleteLearningProgressResult = inTransaction {
+        val deleted = progressMapper.deleteByUserAndTutorial(command.userId, command.tutorialId)
+        DeleteLearningProgressResult.Deleted(deleted.toLong())
+    }
+
+    fun batchDeleteLearningProgress(command: BatchDeleteLearningProgressCommand): BatchDeleteLearningProgressResult = inTransaction {
+        val deleted = progressMapper.deleteByUserIdAndTutorialIds(command.userId, command.tutorialIds)
+        BatchDeleteLearningProgressResult.Deleted(deleted.toLong())
+    }
+
+    fun clearLearningProgress(command: ClearLearningProgressCommand): ClearLearningProgressResult = inTransaction {
+        val deleted = progressMapper.deleteByUserId(command.userId)
+        ClearLearningProgressResult.Deleted(deleted.toLong())
     }
 
     private fun runIdempotentInsert(block: () -> Int) {

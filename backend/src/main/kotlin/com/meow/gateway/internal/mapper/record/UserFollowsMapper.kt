@@ -52,6 +52,12 @@ interface UserFollowsMapper {
         """
     )
     fun findFollowedUserIds(@Param("viewerUserId") viewerUserId: Long, @Param("userIds") userIds: List<Long>): List<Long>
+
+    @Select("SELECT id, follower_user_id, target_user_id, created_at FROM user_follows WHERE follower_user_id = #{followerUserId} ORDER BY created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}")
+    fun listByFollowerUserId(@Param("followerUserId") followerUserId: Long, @Param("limit") limit: Int, @Param("offset") offset: Int): List<UserFollows>
+
+    @Select("SELECT COUNT(1) FROM user_follows WHERE follower_user_id = #{followerUserId}")
+    fun countByFollowerUserId(followerUserId: Long): Long
 }
 
 data class RecordUserCountRow(

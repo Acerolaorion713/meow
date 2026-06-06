@@ -61,6 +61,9 @@ interface CommunityFollowsMapper {
     @Select("SELECT community_id FROM community_follows WHERE user_id = #{userId} ORDER BY created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}")
     fun listFollowedCommunityIds(@Param("userId") userId: Long, @Param("limit") limit: Int, @Param("offset") offset: Int): List<Long>
 
+    @Select("SELECT id, user_id, community_id, created_at FROM community_follows WHERE user_id = #{userId} ORDER BY created_at DESC, id DESC LIMIT #{limit} OFFSET #{offset}")
+    fun listByUserId(@Param("userId") userId: Long, @Param("limit") limit: Int, @Param("offset") offset: Int): List<CommunityFollows>
+
     @Select("SELECT COUNT(1) FROM community_follows WHERE user_id = #{userId}")
     fun countFollowedCommunities(userId: Long): Long
 

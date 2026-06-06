@@ -24,6 +24,9 @@ data class UserAccountSnapshot(
     val avatarUrl: String?,
     val role: String,
     val status: String,
+    val level: Int,
+    val createdAt: java.time.LocalDateTime?,
+    val updatedAt: java.time.LocalDateTime?,
 )
 
 data class LoginCredentialSnapshot(

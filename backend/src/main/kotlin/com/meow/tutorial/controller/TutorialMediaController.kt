@@ -86,20 +86,6 @@ class TutorialMediaController(
 }
 
 @RestController
-@RequestMapping("/api/users")
-class UserFollowController(
-    private val service: TutorialMediaService,
-) {
-    @PostMapping("/{userId}/follow")
-    fun followUser(@PathVariable userId: Long): ApiResponse<UserFollowResponse> =
-        ApiResponse.success(service.followUser(userId))
-
-    @DeleteMapping("/{userId}/follow")
-    fun unfollowUser(@PathVariable userId: Long): ApiResponse<UserFollowResponse> =
-        ApiResponse.success(service.unfollowUser(userId))
-}
-
-@RestController
 @RequestMapping("/api/me")
 class MeTutorialController(
     private val service: TutorialMediaService,

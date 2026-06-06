@@ -20,6 +20,10 @@ import com.meow.gateway.transaction.MarkSessionUsedCommand
 import com.meow.gateway.transaction.MarkSessionUsedResult
 import com.meow.gateway.transaction.UpdateUserAvatarCommand
 import com.meow.gateway.transaction.UpdateUserAvatarResult
+import com.meow.gateway.transaction.UpdateUserProfileCommand
+import com.meow.gateway.transaction.UpdateUserProfileResult
+import com.meow.gateway.transaction.DisableUserCommand
+import com.meow.gateway.transaction.DisableUserResult
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
@@ -151,6 +155,21 @@ class IdentityTxExecutor(
             UpdateUserAvatarResult.UserNotFound
         } else {
             UpdateUserAvatarResult.Updated
+        }
+    }
+
+    fun updateUserProfile(command: UpdateUserProfileCommand): UpdateUserProfileResult = inTransaction {
+        val updated = identityRepository.updateUserProfile(command.userId, command.nickname, command.avatarUrl)
+        if (updated == 0) UpdateUserProfileResult.UserNotFound else UpdateUserProfileResult.Updated
+    }
+
+    fun disableUser(command: DisableUserCommand): DisableUserResult = inTransaction {
+        val updated = identityRepository.updateUserStatus(command.userId, "DISABLED")
+        if (updated == 0) {
+            DisableUserResult.UserNotFound
+        } else {
+            identityRepository.revokeActiveSessionsByUserId(command.userId, command.revokedAt)
+            DisableUserResult.Disabled
         }
     }
 
