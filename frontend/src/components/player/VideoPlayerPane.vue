@@ -38,6 +38,20 @@ const progress = useLocalPlaybackProgress(() => manifest.value?.id ?? '')
 
 progress.bindBeforeUnload(() => playerStore.currentTimeMs)
 
+watch(
+    () => manifest.value?.id ?? '',
+    () => {
+        hasRestored.value = false
+        restoredMessage.value = null
+        lastProgressReportAt = 0
+        playerStore.clearPendingSeek()
+        playerStore.setError(null)
+        playerStore.setPlaying(false)
+        playerStore.setDurationMs(0)
+        playerStore.setCurrentTimeMs(0)
+    },
+)
+
 function handleMarkerSelect(marker: PlayerStepMarker): void {
     playerStore.requestSeek(marker.startMs, 'timeline')
     tutorialStore.goToStepIndex(marker.index)
