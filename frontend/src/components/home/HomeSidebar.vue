@@ -35,8 +35,20 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
 
 <template>
     <aside class="reference-side-column">
-        <v-card v-if="continueLearningLoading" class="reference-widget pa-5" variant="flat">
-            <v-skeleton-loader type="image, list-item-two-line" />
+        <v-card v-if="continueLearningLoading" class="reference-widget reference-widget--loading pa-5" variant="flat">
+            <v-progress-linear
+                color="primary"
+                bg-color="surface-container"
+                height="6"
+                indeterminate
+                rounded
+                class="reference-loading-bar"
+            />
+            <div class="reference-loading-panel reference-loading-panel--media" />
+            <div class="reference-loading-copy">
+                <div class="reference-loading-line reference-loading-line--title" />
+                <div class="reference-loading-line reference-loading-line--meta" />
+            </div>
         </v-card>
 
         <v-card
@@ -81,10 +93,23 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
                 <span>关注的社区</span>
             </div>
 
-            <v-skeleton-loader
-                v-if="communitiesLoading"
-                type="list-item-avatar-two-line@3"
-            />
+            <div v-if="communitiesLoading" class="reference-loading-list">
+                <v-progress-linear
+                    color="primary"
+                    bg-color="surface-container"
+                    height="6"
+                    indeterminate
+                    rounded
+                    class="reference-loading-bar"
+                />
+                <div v-for="index in 3" :key="`followed-${index}`" class="reference-loading-row">
+                    <div class="reference-loading-avatar" />
+                    <div class="reference-loading-copy">
+                        <div class="reference-loading-line reference-loading-line--title" />
+                        <div class="reference-loading-line reference-loading-line--meta" />
+                    </div>
+                </div>
+            </div>
 
             <div v-else class="reference-community-list">
                 <div
@@ -129,10 +154,23 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
                 <span>热门社区</span>
             </div>
 
-            <v-skeleton-loader
-                v-if="communitiesLoading"
-                type="list-item-avatar-two-line@3"
-            />
+            <div v-if="communitiesLoading" class="reference-loading-list">
+                <v-progress-linear
+                    color="primary"
+                    bg-color="surface-container"
+                    height="6"
+                    indeterminate
+                    rounded
+                    class="reference-loading-bar"
+                />
+                <div v-for="index in 3" :key="`trending-${index}`" class="reference-loading-row">
+                    <div class="reference-loading-avatar" />
+                    <div class="reference-loading-copy">
+                        <div class="reference-loading-line reference-loading-line--title" />
+                        <div class="reference-loading-line reference-loading-line--meta" />
+                    </div>
+                </div>
+            </div>
 
             <div v-else class="reference-community-list">
                 <div
@@ -202,6 +240,12 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
     box-shadow: none;
 }
 
+.reference-widget--loading {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
 .widget-heading {
     display: flex;
     align-items: center;
@@ -258,6 +302,63 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
     color: rgb(var(--v-theme-on-surface-variant));
     font-size: 0.68rem;
     font-weight: 500;
+}
+
+.reference-loading-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.reference-loading-bar {
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.reference-loading-panel {
+    border-radius: 14px;
+    background: rgb(var(--v-theme-surface-container-high));
+}
+
+.reference-loading-panel--media {
+    height: 166px;
+}
+
+.reference-loading-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.reference-loading-avatar {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: 999px;
+    background: rgb(var(--v-theme-surface-container-high));
+}
+
+.reference-loading-copy {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.reference-loading-line {
+    border-radius: 999px;
+    background: rgb(var(--v-theme-surface-container-high));
+}
+
+.reference-loading-line--title {
+    width: 72%;
+    height: 14px;
+}
+
+.reference-loading-line--meta {
+    width: 46%;
+    height: 11px;
 }
 
 .reference-community-list {

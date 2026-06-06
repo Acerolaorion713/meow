@@ -52,7 +52,18 @@ function openCommunity(slug: string): void {
                     @update:active-sort="updateActiveSort"
                 />
 
-                <v-skeleton-loader v-if="isLoading" type="card@3" />
+                <div v-if="isLoading" class="home-feed-loading">
+                    <v-progress-linear
+                        v-for="index in 3"
+                        :key="index"
+                        color="primary"
+                        bg-color="surface-container"
+                        height="6"
+                        indeterminate
+                        rounded
+                        class="home-feed-loading-bar"
+                    />
+                </div>
 
                 <v-empty-state
                     v-else-if="filteredVideos.length === 0"
