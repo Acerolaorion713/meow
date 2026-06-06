@@ -27,7 +27,7 @@ function handleFollowClick(): void {
 function goLogin(): void {
     void router.push({
         path: route.path,
-        query: { ...route.query, auth: '1', redirect: `/community/${props.community.slug}` },
+        query: { ...route.query, auth: '1', redirect: route.fullPath },
         hash: route.hash,
     })
 }
