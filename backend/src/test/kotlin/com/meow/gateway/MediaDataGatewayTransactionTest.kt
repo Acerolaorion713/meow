@@ -68,13 +68,16 @@ class MediaDataGatewayTransactionTest {
     @Test
     fun createMediaPipelineShouldValidateVideoStateAndDuplicates() {
         val uploaded = seedMedia(videoStatus = "UPLOADED")
+        val failed = seedMedia(videoStatus = "FAILED")
         val created = seedMedia(videoStatus = "CREATED")
 
         val first = dataGateway.transaction.createMediaPipeline(createCommand(uploaded, "pipeline-create"))
+        val retry = dataGateway.transaction.createMediaPipeline(createCommand(failed, "pipeline-retry-failed"))
         val duplicate = dataGateway.transaction.createMediaPipeline(createCommand(uploaded, "pipeline-create"))
         val invalid = dataGateway.transaction.createMediaPipeline(createCommand(created, "pipeline-invalid"))
 
         assertThat(first).isEqualTo(CreateMediaPipelineResult.Created)
+        assertThat(retry).isEqualTo(CreateMediaPipelineResult.Created)
         assertThat(duplicate).isEqualTo(CreateMediaPipelineResult.AlreadyExists)
         assertThat(invalid).isEqualTo(CreateMediaPipelineResult.InvalidVideoState)
     }
@@ -157,6 +160,18 @@ class MediaDataGatewayTransactionTest {
         assertThat(videoTracksMapper.listByVideoId(ids.videoId).associate { it.language to it.status })
             .containsEntry("zh", "PROCESSING")
             .containsEntry("en", "READY")
+    }
+
+    @Test
+    fun mediaProcessingCommandShouldAllowFailedVideoRetry() {
+        val ids = seedMedia(videoStatus = "FAILED")
+
+        val result = dataGateway.transaction.markVideoMediaProcessing(
+            MarkVideoMediaProcessingCommand(ids.videoId, "pipeline-processing", emptyList())
+        )
+
+        assertThat(result).isEqualTo(MarkVideoMediaProcessingResult.Succeeded)
+        assertThat(videosMapper.findById(ids.videoId)?.status).isEqualTo("PROCESSING")
     }
 
     @Test

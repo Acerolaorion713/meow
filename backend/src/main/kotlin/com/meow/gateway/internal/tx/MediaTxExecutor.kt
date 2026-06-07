@@ -64,7 +64,7 @@ class MediaTxExecutor(
         }
         val video = videosMapper.findById(command.videoId)
             ?: return@inTransactionWithStatus CreateMediaPipelineResult.VideoNotFound
-        if (video.status != STATUS_UPLOADED) {
+        if (video.status !in SUBMITTABLE_VIDEO_STATUSES) {
             return@inTransactionWithStatus CreateMediaPipelineResult.InvalidVideoState
         }
         if (video.tutorialId != command.tutorialId || video.sourceUrl != command.sourceUrl) {
@@ -146,11 +146,11 @@ class MediaTxExecutor(
     fun markVideoMediaProcessing(command: MarkVideoMediaProcessingCommand): MarkVideoMediaProcessingResult = inTransaction {
         val video = videosMapper.findById(command.videoId)
             ?: return@inTransaction MarkVideoMediaProcessingResult.VideoNotFound
-        if (video.status !in setOf(STATUS_UPLOADED, STATUS_PROCESSING)) {
+        if (video.status !in setOf(STATUS_UPLOADED, STATUS_PROCESSING, STATUS_FAILED)) {
             return@inTransaction MarkVideoMediaProcessingResult.InvalidVideoState
         }
         val now = now()
-        videosMapper.markProcessingIfUploadedOrProcessing(command.videoId, now)
+        videosMapper.markProcessingIfUploadedFailedOrProcessing(command.videoId, now)
         MarkVideoMediaProcessingResult.Succeeded
     }
 
@@ -271,6 +271,19 @@ class MediaTxExecutor(
 
     private fun isUnderPrefix(url: String, prefix: String): Boolean = url.startsWith(prefix)
 
+    private companion object {
+        const val STATUS_CREATED = "CREATED"
+        const val STATUS_QUEUED = "QUEUED"
+        const val STATUS_RUNNING = "RUNNING"
+        const val STATUS_SUCCEEDED = "SUCCEEDED"
+        const val STATUS_FAILED = "FAILED"
+        const val STATUS_CANCELED = "CANCELED"
+        const val STATUS_UPLOADED = "UPLOADED"
+        const val STATUS_PROCESSING = "PROCESSING"
+
+        val SUBMITTABLE_VIDEO_STATUSES = setOf(STATUS_UPLOADED, STATUS_FAILED)
+    }
+
     private fun classifyCreatePipelineConflict(ex: DataIntegrityViolationException): CreateMediaPipelineResult {
         val messages = mutableListOf<String>()
         var current: Throwable? = ex
@@ -292,14 +305,4 @@ class MediaTxExecutor(
     private fun <T> inTransactionWithStatus(block: (TransactionStatus) -> T): T = template.execute { status -> block(status) }
         ?: throw IllegalStateException("content transaction returned null")
 
-    private companion object {
-        const val STATUS_CREATED = "CREATED"
-        const val STATUS_UPLOADED = "UPLOADED"
-        const val STATUS_PROCESSING = "PROCESSING"
-        const val STATUS_QUEUED = "QUEUED"
-        const val STATUS_RUNNING = "RUNNING"
-        const val STATUS_SUCCEEDED = "SUCCEEDED"
-        const val STATUS_FAILED = "FAILED"
-        const val STATUS_CANCELED = "CANCELED"
-    }
 }

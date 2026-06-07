@@ -24,6 +24,9 @@ interface VideosMapper {
         FROM videos
         WHERE role = 'PRIMARY'
           AND status = 'READY'
+          AND playback_url IS NOT NULL
+          AND TRIM(playback_url) != ''
+          AND duration_ms IS NOT NULL
           AND deleted_at IS NULL
           AND tutorial_id IN
         <foreach item="tutorialId" collection="tutorialIds" open="(" separator="," close=")">
@@ -42,10 +45,10 @@ interface VideosMapper {
         """
         UPDATE videos
         SET status = 'PROCESSING', media_submitted_at = #{now}, updated_at = #{now}
-        WHERE id = #{videoId} AND status IN ('UPLOADED', 'PROCESSING')
+        WHERE id = #{videoId} AND status IN ('UPLOADED', 'FAILED', 'PROCESSING')
         """
     )
-    fun markProcessingIfUploadedOrProcessing(
+    fun markProcessingIfUploadedFailedOrProcessing(
         @Param("videoId") videoId: Long,
         @Param("now") now: OffsetDateTime,
     ): Int

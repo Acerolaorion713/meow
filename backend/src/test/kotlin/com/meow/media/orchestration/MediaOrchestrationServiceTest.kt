@@ -54,12 +54,32 @@ class MediaOrchestrationServiceTest {
 
     @Test
     fun `submitForVideo rejects videos that are not uploaded`() {
-        listOf("CREATED", "PROCESSING", "READY", "FAILED", "REPLACED", "DELETED").forEach { status ->
+        listOf("CREATED", "PROCESSING", "READY", "REPLACED", "DELETED").forEach { status ->
             val fixture = Fixture(videoStatus = status)
 
             assertFailsWith<IllegalArgumentException> {
                 fixture.service.submitForVideo(501, submittedBy = 42)
             }
+        }
+    }
+
+    @Test
+    fun `submitForVideo allows failed video retry when source exists`() {
+        val fixture = Fixture(videoStatus = "FAILED")
+
+        val result = fixture.service.submitForVideo(501, submittedBy = 42)
+
+        assertEquals("QUEUED", result.status)
+        assertEquals(listOf("create:CREATED", "queued"), fixture.pipelinePort.operations)
+        assertEquals("PROCESSING", fixture.videoPort.videos.getValue(501).status)
+    }
+
+    @Test
+    fun `submitForVideo rejects failed video retry without source`() {
+        val fixture = Fixture(videoStatus = "FAILED", sourceUrl = "")
+
+        assertFailsWith<IllegalArgumentException> {
+            fixture.service.submitForVideo(501, submittedBy = 42)
         }
     }
 
@@ -202,8 +222,9 @@ class MediaOrchestrationServiceTest {
     private class Fixture(
         videoStatus: String = "UPLOADED",
         trackStatus: String = "UPLOADED",
+        sourceUrl: String = "/file/private/videos/501/raw/source.mp4",
     ) {
-        val videoPort = FakeVideoPort(videoStatus)
+        val videoPort = FakeVideoPort(videoStatus, sourceUrl)
         val trackPort = FakeTrackPort(trackStatus)
         val pipelinePort = FakePipelinePort()
         val resourcePort = FakeResourceRegistryPort()
@@ -229,13 +250,13 @@ class MediaOrchestrationServiceTest {
         )
     }
 
-    private class FakeVideoPort(status: String) : MediaVideoPort {
+    private class FakeVideoPort(status: String, sourceUrl: String) : MediaVideoPort {
         val operations = mutableListOf<String>()
         val videos = mutableMapOf(
             501L to MediaVideoSnapshot(
                 videoId = 501,
                 tutorialId = 9001,
-                sourceUrl = "/file/private/videos/501/raw/source.mp4",
+                sourceUrl = sourceUrl,
                 status = status,
             )
         )

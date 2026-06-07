@@ -38,8 +38,8 @@ class MediaOrchestrationServiceImpl(
         reviewRecordId: Long?,
     ): MediaPipelineSubmissionResult {
         val video = requireVideo(videoId)
-        require(video.status == STATUS_UPLOADED) {
-            "Video $videoId must be UPLOADED before media submission: current=${video.status}"
+        require(video.status in SUBMITTABLE_VIDEO_STATUSES) {
+            "Video $videoId must be UPLOADED or FAILED before media submission: current=${video.status}"
         }
         require(video.sourceUrl.isNotBlank()) { "Video $videoId sourceUrl must not be blank" }
 
@@ -244,6 +244,7 @@ class MediaOrchestrationServiceImpl(
         const val STATUS_UPLOADED = "UPLOADED"
         const val KIND_SUBTITLE = "SUBTITLE"
 
+        val SUBMITTABLE_VIDEO_STATUSES = setOf(STATUS_UPLOADED, STATUS_FAILED)
         val OUTPUT_TRACK_STATUSES = setOf(STATUS_UPLOADED, "PROCESSING")
     }
 }
