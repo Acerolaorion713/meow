@@ -1,4 +1,3 @@
-import type { PageResponse } from '@/types/api'
 import type { HomeTutorialViewModel } from '@/types/home'
 
 export type SearchType = 'ALL' | 'TUTORIAL' | 'USER' | 'COMMUNITY'

@@ -1,4 +1,4 @@
-﻿import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import {
     changePassword as changePasswordRequest,
     clearProfileAvatar,
@@ -10,7 +10,6 @@ import {
     uploadProfileAvatar,
 } from '@/api/profile'
 import type {
-    ProfileHeaderViewModel,
     ProfileSaveItemViewModel,
     ProfileSavesSort,
     ProfileSubmissionItemViewModel,
