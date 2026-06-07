@@ -40,7 +40,7 @@ fun DataQuery.listHomeTutorials(query: ListHomeTutorialsQuery): PageResult<HomeT
     val normalizedPage = query.page.coerceAtLeast(1)
     val normalizedSize = query.size.coerceIn(1, 100)
     val offset = (normalizedPage - 1) * normalizedSize
-    val tutorials = workspaceReader.listHomeTutorials(query.keyword?.takeIf { it.isNotBlank() }, offset, normalizedSize)
+    val tutorials = workspaceReader.listHomeTutorials(query.keyword?.takeIf { it.isNotBlank() }, query.sort, offset, normalizedSize)
     val total = workspaceReader.countHomeTutorials(query.keyword?.takeIf { it.isNotBlank() })
     return PageResult(
         page = normalizedPage,

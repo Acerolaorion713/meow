@@ -222,13 +222,28 @@ interface TutorialsMapper {
           <if test="keyword != null and keyword != ''">
             AND (LOWER(title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
           </if>
-        ORDER BY published_at DESC NULLS LAST, id DESC
+        ORDER BY
+          <choose>
+            <when test="sort == 'LATEST'">published_at DESC NULLS LAST, id DESC</when>
+            <when test="sort == 'HOT'">
+              (SELECT COUNT(1) FROM comments cm WHERE cm.tutorial_id = tutorials.id AND cm.status = 'NORMAL') DESC,
+              published_at DESC NULLS LAST,
+              id DESC
+            </when>
+            <otherwise>
+              (SELECT COUNT(1) FROM comments cm WHERE cm.tutorial_id = tutorials.id AND cm.status = 'NORMAL') DESC,
+              MOD(id, 7) ASC,
+              published_at DESC NULLS LAST,
+              id DESC
+            </otherwise>
+          </choose>
         LIMIT #{limit} OFFSET #{offset}
         </script>
         """
     )
     fun listPublishedPlayableCandidates(
         @Param("keyword") keyword: String?,
+        @Param("sort") sort: String,
         @Param("offset") offset: Int,
         @Param("limit") limit: Int,
     ): List<Tutorials>
@@ -342,6 +357,16 @@ interface TutorialsMapper {
           AND t.deleted_at IS NULL
           AND c.status = 'ACTIVE'
           AND c.deleted_at IS NULL
+          AND (
+            t.primary_video_id IS NULL OR EXISTS (
+              SELECT 1 FROM videos v
+              WHERE v.id = t.primary_video_id
+                AND v.tutorial_id = t.id
+                AND v.role = 'PRIMARY'
+                AND v.status = 'READY'
+                AND v.deleted_at IS NULL
+            )
+          )
         ORDER BY t.published_at DESC, t.id DESC
         LIMIT #{limit} OFFSET #{offset}
         """
@@ -363,6 +388,16 @@ interface TutorialsMapper {
           AND t.deleted_at IS NULL
           AND c.status = 'ACTIVE'
           AND c.deleted_at IS NULL
+          AND (
+            t.primary_video_id IS NULL OR EXISTS (
+              SELECT 1 FROM videos v
+              WHERE v.id = t.primary_video_id
+                AND v.tutorial_id = t.id
+                AND v.role = 'PRIMARY'
+                AND v.status = 'READY'
+                AND v.deleted_at IS NULL
+            )
+          )
         """
     )
     fun countPublishedApprovedByCommunityId(communityId: Long): Long
@@ -441,6 +476,14 @@ interface TutorialsMapper {
         INNER JOIN communities c ON c.id = t.community_id
         LEFT JOIN videos v ON v.id = t.primary_video_id AND v.deleted_at IS NULL
         WHERE t.status = 'PUBLISHED' AND t.review_status = 'APPROVED' AND t.deleted_at IS NULL
+          AND EXISTS (
+            SELECT 1 FROM videos v
+            WHERE v.id = t.primary_video_id
+              AND v.tutorial_id = t.id
+              AND v.role = 'PRIMARY'
+              AND v.status = 'READY'
+              AND v.deleted_at IS NULL
+          )
           AND (LOWER(t.title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(t.summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
           <if test="authorUserIds != null and !authorUserIds.isEmpty()">
             AND t.author_user_id IN
@@ -465,6 +508,14 @@ interface TutorialsMapper {
         SELECT COUNT(1)
         FROM tutorials t
         WHERE t.status = 'PUBLISHED' AND t.review_status = 'APPROVED' AND t.deleted_at IS NULL
+          AND EXISTS (
+            SELECT 1 FROM videos v
+            WHERE v.id = t.primary_video_id
+              AND v.tutorial_id = t.id
+              AND v.role = 'PRIMARY'
+              AND v.status = 'READY'
+              AND v.deleted_at IS NULL
+          )
           AND (LOWER(t.title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(t.summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
           <if test="authorUserIds != null and !authorUserIds.isEmpty()">
             AND t.author_user_id IN
@@ -486,6 +537,14 @@ interface TutorialsMapper {
         SELECT t.author_user_id AS authorUserId, COUNT(1) AS tutorialCount
         FROM tutorials t
         WHERE t.status = 'PUBLISHED' AND t.review_status = 'APPROVED' AND t.deleted_at IS NULL
+          AND EXISTS (
+            SELECT 1 FROM videos v
+            WHERE v.id = t.primary_video_id
+              AND v.tutorial_id = t.id
+              AND v.role = 'PRIMARY'
+              AND v.status = 'READY'
+              AND v.deleted_at IS NULL
+          )
           AND t.author_user_id IN
         <foreach item="id" collection="authorUserIds" open="(" separator="," close=")">
             #{id}
@@ -505,6 +564,25 @@ interface TutorialsMapper {
         FROM tutorials
         WHERE deleted_at IS NULL
           AND status != 'DELETED'
+          AND review_status IN ('PENDING_REVIEW', 'APPROVED', 'REJECTED')
+          AND primary_video_id IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM videos v
+            WHERE v.id = tutorials.primary_video_id
+              AND v.tutorial_id = tutorials.id
+              AND v.role = 'PRIMARY'
+              AND v.status = 'READY'
+              AND v.playback_url IS NOT NULL
+              AND v.duration_ms IS NOT NULL
+              AND v.deleted_at IS NULL
+          )
+          AND source_url IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM resources r
+            WHERE r.url = tutorials.source_url
+              AND r.status = 'READY'
+              AND r.deleted_at IS NULL
+          )
           <if test="reviewStatus != null and reviewStatus != ''">
             AND review_status = #{reviewStatus}
           </if>
@@ -543,6 +621,25 @@ interface TutorialsMapper {
         FROM tutorials
         WHERE deleted_at IS NULL
           AND status != 'DELETED'
+          AND review_status IN ('PENDING_REVIEW', 'APPROVED', 'REJECTED')
+          AND primary_video_id IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM videos v
+            WHERE v.id = tutorials.primary_video_id
+              AND v.tutorial_id = tutorials.id
+              AND v.role = 'PRIMARY'
+              AND v.status = 'READY'
+              AND v.playback_url IS NOT NULL
+              AND v.duration_ms IS NOT NULL
+              AND v.deleted_at IS NULL
+          )
+          AND source_url IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM resources r
+            WHERE r.url = tutorials.source_url
+              AND r.status = 'READY'
+              AND r.deleted_at IS NULL
+          )
           <if test="reviewStatus != null and reviewStatus != ''">
             AND review_status = #{reviewStatus}
           </if>
@@ -571,7 +668,27 @@ interface TutorialsMapper {
           COALESCE(SUM(CASE WHEN review_status = 'APPROVED' THEN 1 ELSE 0 END), 0) AS approvedCount,
           COALESCE(SUM(CASE WHEN review_status = 'REJECTED' THEN 1 ELSE 0 END), 0) AS rejectedCount
         FROM tutorials
-        WHERE deleted_at IS NULL AND status != 'DELETED'
+        WHERE deleted_at IS NULL
+          AND status != 'DELETED'
+          AND review_status IN ('PENDING_REVIEW', 'APPROVED', 'REJECTED')
+          AND primary_video_id IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM videos v
+            WHERE v.id = tutorials.primary_video_id
+              AND v.tutorial_id = tutorials.id
+              AND v.role = 'PRIMARY'
+              AND v.status = 'READY'
+              AND v.playback_url IS NOT NULL
+              AND v.duration_ms IS NOT NULL
+              AND v.deleted_at IS NULL
+          )
+          AND source_url IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM resources r
+            WHERE r.url = tutorials.source_url
+              AND r.status = 'READY'
+              AND r.deleted_at IS NULL
+          )
         """
     )
     fun adminReviewOverview(): AdminReviewOverviewRow

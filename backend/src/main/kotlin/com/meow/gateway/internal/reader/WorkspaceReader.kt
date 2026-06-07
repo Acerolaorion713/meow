@@ -61,8 +61,8 @@ class WorkspaceReader(
         )
     }
 
-    fun listHomeTutorials(keyword: String?, offset: Int, limit: Int): List<HomeTutorialSnapshot> {
-        val tutorials = tutorialsMapper.listPublishedPlayableCandidates(keyword, offset, limit)
+    fun listHomeTutorials(keyword: String?, sort: String?, offset: Int, limit: Int): List<HomeTutorialSnapshot> {
+        val tutorials = tutorialsMapper.listPublishedPlayableCandidates(keyword, sort ?: "RECOMMENDED", offset, limit)
         return toHomeTutorialSnapshots(tutorials)
     }
 

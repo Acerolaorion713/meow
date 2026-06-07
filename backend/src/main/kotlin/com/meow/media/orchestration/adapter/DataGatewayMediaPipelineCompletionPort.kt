@@ -9,13 +9,24 @@ import com.meow.gateway.transaction.completeMediaPipeline
 import com.meow.media.client.exception.MediaClientException
 import com.meow.media.orchestration.port.CompleteMediaPipelinePortCommand
 import com.meow.media.orchestration.port.MediaPipelineCompletionPort
+import com.meow.resource.service.StorageHeadClient
 
 class DataGatewayMediaPipelineCompletionPort(
     private val dataGateway: DataGateway,
+    private val storageHeadClient: StorageHeadClient,
 ) : MediaPipelineCompletionPort {
     override fun complete(command: CompleteMediaPipelinePortCommand) {
         val posterUrl = command.posterUrl
             ?: throw MediaClientException("Cannot complete media pipeline ${command.pipelineId} for video ${command.videoId}: posterUrl is null")
+        val requiredUrls = buildSet {
+            add(command.playbackUrl)
+            add(posterUrl)
+            command.tracks.forEach { add(it.vttUrl) }
+        }
+        val missing = requiredUrls.firstOrNull { storageHeadClient.head(it) == null }
+        if (missing != null) {
+            throw MediaClientException("Cannot complete media pipeline ${command.pipelineId} for video ${command.videoId}: output object is missing: $missing")
+        }
         val result = dataGateway.transaction.completeMediaPipeline(
             CompleteMediaPipelineCommand(
                 pipelineId = command.pipelineId,

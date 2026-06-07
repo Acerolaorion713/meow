@@ -16,6 +16,8 @@ import com.meow.media.orchestration.dto.MediaPipelineCreateCommand
 import com.meow.media.orchestration.dto.UpsertMediaResourceCommand
 import com.meow.media.orchestration.port.CompleteMediaPipelinePortCommand
 import com.meow.media.orchestration.port.CompleteMediaTrackPortOutput
+import com.meow.resource.dto.StorageObjectHead
+import com.meow.resource.service.StorageHeadClient
 import java.util.UUID
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -50,7 +52,7 @@ class MediaDataGatewayAdapterTest {
         val videoPort = DataGatewayMediaVideoPort(dataGateway)
         val trackPort = DataGatewayMediaTrackPort(dataGateway)
         val pipelinePort = DataGatewayMediaPipelinePort(dataGateway)
-        val completionPort = DataGatewayMediaPipelineCompletionPort(dataGateway)
+        val completionPort = DataGatewayMediaPipelineCompletionPort(dataGateway, ExistingObjectHeadClient)
         val resourcePort = DataGatewayMediaResourceRegistryPort(dataGateway)
 
         pipelinePort.create(
@@ -155,4 +157,8 @@ class MediaDataGatewayAdapterTest {
     }
 
     private data class SeedIds(val userId: Long, val tutorialId: Long, val videoId: Long, val sourceUrl: String)
+
+    private object ExistingObjectHeadClient : StorageHeadClient {
+        override fun head(url: String): StorageObjectHead = StorageObjectHead(1, "0".repeat(64), "application/octet-stream")
+    }
 }

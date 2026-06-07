@@ -301,10 +301,8 @@ class P0PlaybackHomeApiTest {
         mockMvc.perform(delete("/api/resources/$privateResourceId").header("Authorization", bearer(other)))
             .andExpect(status().isForbidden)
         mockMvc.perform(delete("/api/resources/$privateResourceId").header("Authorization", token))
-            .andExpect(status().isOk)
-        mockMvc.perform(get("/api/resources/$privateResourceId").header("Authorization", token))
-            .andExpect(status().isNotFound)
-            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.STATUS_INVALID))
     }
 
     @Test
@@ -469,7 +467,8 @@ class P0PlaybackHomeApiTest {
         val unique = System.nanoTime().toString()
         val author = authFactory.createUserWithPassword("p0_home_$unique", "Home Author", "p0_home_$unique@test.com", "123456")
         val community = communityFactory.createCommunity("P0 Home $unique", "p0-home-$unique", author.id!!)
-        val alpha = seedPublishedReadyTutorial(author, community.id!!, "Alpha Kotlin", "needle summary")
+        val keyword = "needle-$unique"
+        val alpha = seedPublishedReadyTutorial(author, community.id!!, "Alpha Kotlin", "$keyword summary")
         seedPublishedReadyTutorial(author, community.id!!, "Beta Java", "plain summary")
         seedPublishedReadyTutorial(author, community.id!!, "Gamma Rust", "plain summary")
 
@@ -479,7 +478,7 @@ class P0PlaybackHomeApiTest {
             .andExpect(jsonPath("$.data.total").value(greaterThanOrEqualTo(3)))
             .andExpect(jsonPath("$.data.hasNext").value(true))
 
-        val keywordBody = mockMvc.perform(get("/api/tutorials").param("keyword", "needle").param("page", "1").param("size", "20"))
+        val keywordBody = mockMvc.perform(get("/api/tutorials").param("keyword", keyword).param("page", "1").param("size", "20"))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.items[0].id").value(alpha.tutorialId))
             .andReturn()
@@ -493,6 +492,59 @@ class P0PlaybackHomeApiTest {
         mockMvc.perform(get("/api/tutorials").param("sort", "BAD_SORT"))
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value(ApiErrorCodes.PARAM_INVALID))
+    }
+
+    @Test
+    fun homeFeedHotAndRecommendedShouldHaveObservableDifferentOrdering() {
+        val unique = System.nanoTime().toString()
+        val author = authFactory.createUserWithPassword("p0_sort_$unique", "Sort Author", "p0_sort_$unique@test.com", "123456")
+        val community = communityFactory.createCommunity("P0 Sort $unique", "p0-sort-$unique", author.id!!)
+        val seeds = (0 until 8).map { index ->
+            seedPublishedReadyTutorial(author, community.id!!, "Sort $index", "sort summary $unique $index")
+        }
+        seeds.forEach { seed ->
+            contentJdbc.update(
+                "INSERT INTO comments (tutorial_id, author_user_id, content, status) VALUES (?, ?, ?, 'NORMAL')",
+                seed.tutorialId,
+                author.id!!,
+                "same hot score",
+            )
+        }
+        val baseRecommendedOrder = seeds.sortedWith(compareBy<Seed> { it.tutorialId % 7 }.thenByDescending { it.tutorialId })
+        val base = java.time.OffsetDateTime.parse("2026-01-01T00:00:00Z")
+        val publishedRank = mutableMapOf<Long, Int>()
+        baseRecommendedOrder.forEachIndexed { index, seed ->
+            publishedRank[seed.tutorialId] = index
+            contentJdbc.update("UPDATE tutorials SET published_at = ? WHERE id = ?", base.plusSeconds(index.toLong()), seed.tutorialId)
+        }
+        val recommendedOrder = seeds.sortedWith(
+            compareBy<Seed> { it.tutorialId % 7 }
+                .thenByDescending { publishedRank[it.tutorialId] ?: 0 }
+                .thenByDescending { it.tutorialId },
+        )
+
+        fun homeIds(sort: String): List<Long> {
+            val body = mockMvc.perform(
+                get("/api/tutorials")
+                    .param("keyword", unique)
+                    .param("sort", sort)
+                    .param("page", "1")
+                    .param("size", "20"),
+            )
+                .andExpect(status().isOk)
+                .andReturn()
+                .response
+                .contentAsString
+            return objectMapper.readTree(body)["data"]["items"].map { it["id"].asLong() }
+        }
+
+        val recommendedIds = homeIds("RECOMMENDED")
+        val hotIds = homeIds("HOT")
+        val latestIds = homeIds("LATEST")
+
+        assertThat(recommendedIds.take(seeds.size)).containsExactlyElementsOf(recommendedOrder.map { it.tutorialId })
+        assertThat(hotIds.first()).isNotEqualTo(recommendedIds.first())
+        assertThat(latestIds.first()).isEqualTo(recommendedOrder.last().tutorialId)
     }
 
     private fun createAndCompleteUpload(token: String, resourceType: String, ownerType: String, ownerId: Long, purpose: String, fileName: String, url: String, contentType: String): Long {

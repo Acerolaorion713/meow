@@ -2,6 +2,9 @@ package com.meow.security.jwt
 
 import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.exception.BusinessException
+import com.meow.gateway.DataGateway
+import com.meow.gateway.query.FindUserByIdQuery
+import com.meow.gateway.query.findUserById
 import com.meow.security.LoginUser
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
@@ -13,7 +16,10 @@ import org.springframework.stereotype.Component
 import org.springframework.web.filter.OncePerRequestFilter
 
 @Component
-class JwtAuthenticationFilter(private val jwtTokenProvider: JwtTokenProvider) : OncePerRequestFilter() {
+class JwtAuthenticationFilter(
+    private val jwtTokenProvider: JwtTokenProvider,
+    private val dataGateway: DataGateway,
+) : OncePerRequestFilter() {
 
     override fun doFilterInternal(
         request: HttpServletRequest,
@@ -39,7 +45,12 @@ class JwtAuthenticationFilter(private val jwtTokenProvider: JwtTokenProvider) : 
                     val role = claims["role", String::class.java]
 
                     if (userId != null && username != null && role != null) {
-                        val loginUser = LoginUser(userId, username, role)
+                        val user = dataGateway.query.findUserById(FindUserByIdQuery(userId))
+                        if (user == null || user.status != "ACTIVE") {
+                            rejectDisabledUser(response)
+                            return
+                        }
+                        val loginUser = LoginUser(userId, username, role, user.status)
                         val authentication = UsernamePasswordAuthenticationToken(
                             loginUser,
                             null,
@@ -69,5 +80,11 @@ class JwtAuthenticationFilter(private val jwtTokenProvider: JwtTokenProvider) : 
         response.status = HttpServletResponse.SC_UNAUTHORIZED
         response.contentType = "application/json;charset=UTF-8"
         response.writer.write("""{"code":$code,"message":"$message","data":null}""")
+    }
+
+    private fun rejectDisabledUser(response: HttpServletResponse) {
+        response.status = HttpServletResponse.SC_FORBIDDEN
+        response.contentType = "application/json;charset=UTF-8"
+        response.writer.write("""{"code":${ApiErrorCodes.STATUS_INVALID},"message":"user status is not active","data":null}""")
     }
 }

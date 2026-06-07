@@ -17,6 +17,7 @@ import com.meow.media.orchestration.port.MediaResourceRegistryPort
 import com.meow.media.orchestration.port.MediaTrackPort
 import com.meow.media.orchestration.port.MediaVideoPort
 import com.meow.media.pipeline.MediaPipelinePlanBuilder
+import com.meow.resource.service.StorageHeadClient
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -45,8 +46,8 @@ class MediaOrchestrationConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    fun mediaPipelineCompletionPort(dataGateway: DataGateway): MediaPipelineCompletionPort =
-        DataGatewayMediaPipelineCompletionPort(dataGateway)
+    fun mediaPipelineCompletionPort(dataGateway: DataGateway, storageHeadClient: StorageHeadClient): MediaPipelineCompletionPort =
+        DataGatewayMediaPipelineCompletionPort(dataGateway, storageHeadClient)
 
     @Bean
     @ConditionalOnMissingBean

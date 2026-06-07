@@ -227,6 +227,11 @@ class MediaTxExecutor(
             }
         }
         val now = now()
+        val markedSucceeded = mediaPipelinesMapper.markSucceeded(command.pipelineId, now)
+        if (markedSucceeded <= 0) {
+            transactionStatus.setRollbackOnly()
+            return@inTransactionWithStatus CompleteMediaPipelineResult.InvalidPipelineState
+        }
         command.outputResources.forEach { upsertResource(it.toEntity()) }
         videosMapper.markReady(command.videoId, command.playbackUrl, command.posterUrl, now)
         tutorialsMapper.publishIfApprovedPrimaryReady(pipeline.tutorialId, command.videoId, now)
@@ -237,7 +242,6 @@ class MediaTxExecutor(
                 return@inTransactionWithStatus CompleteMediaPipelineResult.InvalidPipelineState
             }
         }
-        mediaPipelinesMapper.markSucceeded(command.pipelineId, now)
         CompleteMediaPipelineResult.Succeeded
     }
 

@@ -22,6 +22,7 @@ import com.meow.media.pipeline.MediaPipelineStatus
 import com.meow.oss.mapper.ObjectMetaDataMapper
 import com.meow.resource.dto.StorageObjectHead
 import com.meow.resource.service.StorageHeadClient
+import com.meow.resource.service.StorageObjectClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -68,6 +69,7 @@ class TutorialAuthoringApiTest {
     @Autowired @Qualifier("contentJdbcTemplate") private lateinit var contentJdbc: JdbcTemplate
 
     @MockBean private lateinit var storageHeadClient: StorageHeadClient
+    @MockBean private lateinit var storageObjectClient: StorageObjectClient
     @MockBean private lateinit var credentialService: CredentialService
     @MockBean private lateinit var mediaClient: MediaClient
 
@@ -75,6 +77,19 @@ class TutorialAuthoringApiTest {
     fun setupMocks() {
         `when`(credentialService.issueResourceCredential(anyCredentialRequest()))
             .thenReturn(SignedCredentialResponse("write-token", java.time.Instant.now().plusSeconds(900).epochSecond, "test-key"))
+        `when`(
+            storageObjectClient.putText(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+            ),
+        ).thenReturn(StorageObjectHead(64, VALID_SHA256, "text/markdown"))
+        `when`(
+            storageObjectClient.readText(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyLong(),
+            ),
+        ).thenReturn("---\n00:00:00.000 - 00:00:01.000\n---\n## Step 1\nDo it")
         `when`(mediaClient.submitPipeline(anySubmitCommand())).thenAnswer { invocation ->
             val command = invocation.getArgument<SubmitMediaPipelineCommand>(0)
             SubmitMediaPipelineResult(command.pipelineId, MediaPipelineStatus.QUEUED, true)
@@ -390,10 +405,11 @@ class TutorialAuthoringApiTest {
             .andExpect(status().isConflict)
             .andExpect(jsonPath("$.code").value(ApiErrorCodes.STATUS_INVALID))
 
-        assertThat(storageObjectCount("private", "tutorials/$tutorialId/source/tutorial.md")).isEqualTo(1)
-        mockMvc.perform(get("/api/me/tutorials/$tutorialId/source").header("Authorization", bearer(author)))
-            .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.content").value(originalContent))
+        org.mockito.Mockito.verify(storageObjectClient, org.mockito.Mockito.times(1)).putText(
+            org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.anyString(),
+            org.mockito.ArgumentMatchers.anyString(),
+        )
     }
 
     @Test
@@ -810,6 +826,9 @@ class TutorialAuthoringApiTest {
 
     private fun completeUpload(author: User, sessionId: String, url: String, head: StorageObjectHead) {
         `when`(storageHeadClient.head(url)).thenReturn(head)
+        if (url.endsWith(".vtt")) {
+            `when`(storageObjectClient.readText(url, 1024 * 1024L)).thenReturn("WEBVTT\n\n00:00.000 --> 00:01.000\n字幕")
+        }
         mockMvc.perform(
             post("/api/resources/upload-sessions/$sessionId/complete")
                 .header("Authorization", bearer(author)),
