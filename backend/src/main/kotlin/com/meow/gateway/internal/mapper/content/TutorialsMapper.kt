@@ -210,13 +210,19 @@ interface TutorialsMapper {
         SELECT id, community_id, author_user_id, title, summary, cover_url, cover_updated_at, source_url, source_updated_at, public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at, status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at
         FROM tutorials
         WHERE status = 'PUBLISHED'
+          AND review_status = 'APPROVED'
           AND deleted_at IS NULL
+          AND primary_video_id IS NOT NULL
           AND EXISTS (
             SELECT 1 FROM videos v
             WHERE v.tutorial_id = tutorials.id
               AND v.id = tutorials.primary_video_id
               AND v.role = 'PRIMARY'
               AND v.status = 'READY'
+              AND v.playback_url IS NOT NULL
+              AND TRIM(v.playback_url) != ''
+              AND v.duration_ms IS NOT NULL
+              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
           <if test="keyword != null and keyword != ''">
@@ -254,6 +260,7 @@ interface TutorialsMapper {
         SELECT id, community_id, author_user_id, title, summary, cover_url, cover_updated_at, source_url, source_updated_at, public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at, status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at
         FROM tutorials
         WHERE status = 'PUBLISHED'
+          AND review_status = 'APPROVED'
           AND deleted_at IS NULL
           AND id IN
         <foreach item="tutorialId" collection="tutorialIds" open="(" separator="," close=")">
@@ -265,6 +272,10 @@ interface TutorialsMapper {
               AND v.id = tutorials.primary_video_id
               AND v.role = 'PRIMARY'
               AND v.status = 'READY'
+              AND v.playback_url IS NOT NULL
+              AND TRIM(v.playback_url) != ''
+              AND v.duration_ms IS NOT NULL
+              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
         </script>
@@ -278,13 +289,19 @@ interface TutorialsMapper {
         SELECT COUNT(1)
         FROM tutorials
         WHERE status = 'PUBLISHED'
+          AND review_status = 'APPROVED'
           AND deleted_at IS NULL
+          AND primary_video_id IS NOT NULL
           AND EXISTS (
             SELECT 1 FROM videos v
             WHERE v.tutorial_id = tutorials.id
               AND v.id = tutorials.primary_video_id
               AND v.role = 'PRIMARY'
               AND v.status = 'READY'
+              AND v.playback_url IS NOT NULL
+              AND TRIM(v.playback_url) != ''
+              AND v.duration_ms IS NOT NULL
+              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
           <if test="keyword != null and keyword != ''">
@@ -303,6 +320,19 @@ interface TutorialsMapper {
         WHERE status = 'PUBLISHED'
           AND review_status = 'APPROVED'
           AND deleted_at IS NULL
+          AND primary_video_id IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM videos v
+            WHERE v.tutorial_id = tutorials.id
+              AND v.id = tutorials.primary_video_id
+              AND v.role = 'PRIMARY'
+              AND v.status = 'READY'
+              AND v.playback_url IS NOT NULL
+              AND TRIM(v.playback_url) != ''
+              AND v.duration_ms IS NOT NULL
+              AND v.duration_ms > 0
+              AND v.deleted_at IS NULL
+          )
           AND community_id IN
         <foreach item="communityId" collection="communityIds" open="(" separator="," close=")">
             #{communityId}
@@ -322,6 +352,19 @@ interface TutorialsMapper {
           AND review_status = 'APPROVED'
           AND published_at IS NOT NULL
           AND deleted_at IS NULL
+          AND primary_video_id IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM videos v
+            WHERE v.tutorial_id = tutorials.id
+              AND v.id = tutorials.primary_video_id
+              AND v.role = 'PRIMARY'
+              AND v.status = 'READY'
+              AND v.playback_url IS NOT NULL
+              AND TRIM(v.playback_url) != ''
+              AND v.duration_ms IS NOT NULL
+              AND v.duration_ms > 0
+              AND v.deleted_at IS NULL
+          )
           AND community_id IN
         <foreach item="communityId" collection="communityIds" open="(" separator="," close=")">
             #{communityId}
@@ -342,6 +385,19 @@ interface TutorialsMapper {
           AND t.deleted_at IS NULL
           AND c.status = 'ACTIVE'
           AND c.deleted_at IS NULL
+          AND t.primary_video_id IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM videos v
+            WHERE v.tutorial_id = t.id
+              AND v.id = t.primary_video_id
+              AND v.role = 'PRIMARY'
+              AND v.status = 'READY'
+              AND v.playback_url IS NOT NULL
+              AND TRIM(v.playback_url) != ''
+              AND v.duration_ms IS NOT NULL
+              AND v.duration_ms > 0
+              AND v.deleted_at IS NULL
+          )
         """
     )
     fun countPublishedApprovedAllActiveCommunities(): Long
@@ -357,15 +413,18 @@ interface TutorialsMapper {
           AND t.deleted_at IS NULL
           AND c.status = 'ACTIVE'
           AND c.deleted_at IS NULL
-          AND (
-            t.primary_video_id IS NULL OR EXISTS (
-              SELECT 1 FROM videos v
-              WHERE v.id = t.primary_video_id
-                AND v.tutorial_id = t.id
-                AND v.role = 'PRIMARY'
-                AND v.status = 'READY'
-                AND v.deleted_at IS NULL
-            )
+          AND t.primary_video_id IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM videos v
+            WHERE v.id = t.primary_video_id
+              AND v.tutorial_id = t.id
+              AND v.role = 'PRIMARY'
+              AND v.status = 'READY'
+              AND v.playback_url IS NOT NULL
+              AND TRIM(v.playback_url) != ''
+              AND v.duration_ms IS NOT NULL
+              AND v.duration_ms > 0
+              AND v.deleted_at IS NULL
           )
         ORDER BY t.published_at DESC, t.id DESC
         LIMIT #{limit} OFFSET #{offset}
@@ -388,15 +447,18 @@ interface TutorialsMapper {
           AND t.deleted_at IS NULL
           AND c.status = 'ACTIVE'
           AND c.deleted_at IS NULL
-          AND (
-            t.primary_video_id IS NULL OR EXISTS (
-              SELECT 1 FROM videos v
-              WHERE v.id = t.primary_video_id
-                AND v.tutorial_id = t.id
-                AND v.role = 'PRIMARY'
-                AND v.status = 'READY'
-                AND v.deleted_at IS NULL
-            )
+          AND t.primary_video_id IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM videos v
+            WHERE v.id = t.primary_video_id
+              AND v.tutorial_id = t.id
+              AND v.role = 'PRIMARY'
+              AND v.status = 'READY'
+              AND v.playback_url IS NOT NULL
+              AND TRIM(v.playback_url) != ''
+              AND v.duration_ms IS NOT NULL
+              AND v.duration_ms > 0
+              AND v.deleted_at IS NULL
           )
         """
     )
@@ -413,6 +475,19 @@ interface TutorialsMapper {
           AND status = 'PUBLISHED'
           AND review_status = 'APPROVED'
           AND deleted_at IS NULL
+          AND primary_video_id IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM videos v
+            WHERE v.id = tutorials.primary_video_id
+              AND v.tutorial_id = tutorials.id
+              AND v.role = 'PRIMARY'
+              AND v.status = 'READY'
+              AND v.playback_url IS NOT NULL
+              AND TRIM(v.playback_url) != ''
+              AND v.duration_ms IS NOT NULL
+              AND v.duration_ms > 0
+              AND v.deleted_at IS NULL
+          )
           <if test="keyword != null and keyword != ''">
             AND (LOWER(title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
           </if>
@@ -442,6 +517,19 @@ interface TutorialsMapper {
           AND status = 'PUBLISHED'
           AND review_status = 'APPROVED'
           AND deleted_at IS NULL
+          AND primary_video_id IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM videos v
+            WHERE v.id = tutorials.primary_video_id
+              AND v.tutorial_id = tutorials.id
+              AND v.role = 'PRIMARY'
+              AND v.status = 'READY'
+              AND v.playback_url IS NOT NULL
+              AND TRIM(v.playback_url) != ''
+              AND v.duration_ms IS NOT NULL
+              AND v.duration_ms > 0
+              AND v.deleted_at IS NULL
+          )
           <if test="keyword != null and keyword != ''">
             AND (LOWER(title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
           </if>
@@ -476,12 +564,17 @@ interface TutorialsMapper {
         INNER JOIN communities c ON c.id = t.community_id
         LEFT JOIN videos v ON v.id = t.primary_video_id AND v.deleted_at IS NULL
         WHERE t.status = 'PUBLISHED' AND t.review_status = 'APPROVED' AND t.deleted_at IS NULL
+          AND t.primary_video_id IS NOT NULL
           AND EXISTS (
             SELECT 1 FROM videos v
             WHERE v.id = t.primary_video_id
               AND v.tutorial_id = t.id
               AND v.role = 'PRIMARY'
               AND v.status = 'READY'
+              AND v.playback_url IS NOT NULL
+              AND TRIM(v.playback_url) != ''
+              AND v.duration_ms IS NOT NULL
+              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
           AND (LOWER(t.title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(t.summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
@@ -508,12 +601,17 @@ interface TutorialsMapper {
         SELECT COUNT(1)
         FROM tutorials t
         WHERE t.status = 'PUBLISHED' AND t.review_status = 'APPROVED' AND t.deleted_at IS NULL
+          AND t.primary_video_id IS NOT NULL
           AND EXISTS (
             SELECT 1 FROM videos v
             WHERE v.id = t.primary_video_id
               AND v.tutorial_id = t.id
               AND v.role = 'PRIMARY'
               AND v.status = 'READY'
+              AND v.playback_url IS NOT NULL
+              AND TRIM(v.playback_url) != ''
+              AND v.duration_ms IS NOT NULL
+              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
           AND (LOWER(t.title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(t.summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
@@ -537,12 +635,17 @@ interface TutorialsMapper {
         SELECT t.author_user_id AS authorUserId, COUNT(1) AS tutorialCount
         FROM tutorials t
         WHERE t.status = 'PUBLISHED' AND t.review_status = 'APPROVED' AND t.deleted_at IS NULL
+          AND t.primary_video_id IS NOT NULL
           AND EXISTS (
             SELECT 1 FROM videos v
             WHERE v.id = t.primary_video_id
               AND v.tutorial_id = t.id
               AND v.role = 'PRIMARY'
               AND v.status = 'READY'
+              AND v.playback_url IS NOT NULL
+              AND TRIM(v.playback_url) != ''
+              AND v.duration_ms IS NOT NULL
+              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
           AND t.author_user_id IN
@@ -574,6 +677,7 @@ interface TutorialsMapper {
               AND v.status = 'READY'
               AND v.playback_url IS NOT NULL
               AND v.duration_ms IS NOT NULL
+              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
           AND source_url IS NOT NULL
@@ -631,6 +735,7 @@ interface TutorialsMapper {
               AND v.status = 'READY'
               AND v.playback_url IS NOT NULL
               AND v.duration_ms IS NOT NULL
+              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
           AND source_url IS NOT NULL
@@ -680,6 +785,7 @@ interface TutorialsMapper {
               AND v.status = 'READY'
               AND v.playback_url IS NOT NULL
               AND v.duration_ms IS NOT NULL
+              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
           AND source_url IS NOT NULL

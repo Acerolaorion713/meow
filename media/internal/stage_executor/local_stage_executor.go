@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 
 	"github.com/Aromatic05/Meow/media/internal/ffmpeg_executor"
 	"github.com/Aromatic05/Meow/media/internal/media_storage"
@@ -219,6 +220,9 @@ func (e *LocalStageExecutor) probeSource(ctx context.Context, stage pipeline_mod
 	info, err := e.ffprobe.Probe(ctx, e.paths.WorkspaceSourcePath, e.paths.ProbeOutputPath)
 	if err != nil {
 		return err
+	}
+	if int64(math.Round(info.Duration*1000)) <= 0 {
+		return fmt.Errorf("ffprobe duration missing or invalid")
 	}
 	return e.reporter.ReportStageMessage(stage.PipelineID, stage.StageID, fmt.Sprintf("source %dx%d %s", info.Width, info.Height, info.CodecName))
 }

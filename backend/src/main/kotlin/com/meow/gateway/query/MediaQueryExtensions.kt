@@ -27,6 +27,9 @@ data class MediaVideoSnapshot(
     val playbackUrl: String?,
     val posterUrl: String?,
     val playbackType: String,
+    val durationMs: Long?,
+    val width: Int?,
+    val height: Int?,
     val status: String,
 )
 

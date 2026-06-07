@@ -27,6 +27,9 @@ class DataGatewayMediaVideoPort(
                 playbackUrl = it.playbackUrl,
                 posterUrl = it.posterUrl,
                 playbackType = it.playbackType,
+                durationMs = it.durationMs,
+                width = it.width,
+                height = it.height,
                 status = it.status,
             )
         }
@@ -38,8 +41,8 @@ class DataGatewayMediaVideoPort(
         }
     }
 
-    override fun markReady(videoId: Long, playbackUrl: String, posterUrl: String?) {
-        when (val result = dataGateway.transaction.markVideoMediaReady(MarkVideoMediaReadyCommand(videoId, playbackUrl, posterUrl))) {
+    override fun markReady(videoId: Long, playbackUrl: String, posterUrl: String?, durationMs: Long, width: Int?, height: Int?) {
+        when (val result = dataGateway.transaction.markVideoMediaReady(MarkVideoMediaReadyCommand(videoId, playbackUrl, posterUrl, durationMs, width, height))) {
             MarkVideoMediaReadyResult.Succeeded -> Unit
             else -> error("Cannot mark video $videoId ready: $result")
         }

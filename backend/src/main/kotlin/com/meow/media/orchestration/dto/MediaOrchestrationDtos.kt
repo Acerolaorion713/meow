@@ -7,6 +7,9 @@ data class MediaVideoSnapshot(
     val playbackUrl: String? = null,
     val posterUrl: String? = null,
     val playbackType: String = "HLS",
+    val durationMs: Long? = null,
+    val width: Int? = null,
+    val height: Int? = null,
     val status: String,
 )
 

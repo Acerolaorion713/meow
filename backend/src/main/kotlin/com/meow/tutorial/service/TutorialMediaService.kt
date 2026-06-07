@@ -152,7 +152,7 @@ class TutorialMediaService(
         val tutorial = snapshot.tutorial
         val video = snapshot.video
         val viewerUserId = currentUserIdOrNull()
-        if (tutorial.status != "PUBLISHED" && viewerUserId != tutorial.authorUserId) {
+        if (viewerUserId != tutorial.authorUserId && !isPubliclyPlayable(tutorial, video)) {
             throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
         }
         val author = dataGateway.query.findUserById(FindUserByIdQuery(tutorial.authorUserId))
@@ -241,7 +241,7 @@ class TutorialMediaService(
         val userId = SecurityUtil.getCurrentUserId()
         val access = dataGateway.query.findTutorialAccess(FindTutorialAccessQuery(tutorialId))
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
-        if (access.deleted || access.status != "PUBLISHED") throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
+        if (access.deleted || access.status != "PUBLISHED" || !access.publiclyPlayable) throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
         val updated = dataGateway.transaction.upsertTutorialProgress(
             UpsertTutorialProgressCommand(
                 userId = userId,
@@ -394,7 +394,7 @@ class TutorialMediaService(
     private fun requirePublishedTutorial(tutorialId: Long) {
         val access = dataGateway.query.findTutorialAccess(FindTutorialAccessQuery(tutorialId))
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
-        if (access.deleted || access.status != "PUBLISHED") {
+        if (access.deleted || access.status != "PUBLISHED" || !access.publiclyPlayable) {
             throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
         }
     }
@@ -431,6 +431,16 @@ class TutorialMediaService(
         val principal = SecurityContextHolder.getContext().authentication?.principal
         return (principal as? com.meow.security.LoginUser)?.userId
     }
+
+    private fun isPubliclyPlayable(
+        tutorial: com.meow.gateway.query.WorkspaceTutorialSnapshot,
+        video: com.meow.gateway.query.WorkspaceVideoSnapshot?,
+    ): Boolean =
+        tutorial.status == "PUBLISHED" &&
+            tutorial.reviewStatus == "APPROVED" &&
+            video?.status == "READY" &&
+            !video.playbackUrl.isNullOrBlank() &&
+            video.durationMs?.let { it > 0 } == true
 
     private fun signPrivateReadUrl(url: String): String {
         val (bucket, key) = parseFileUrl(url)

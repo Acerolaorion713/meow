@@ -1,6 +1,6 @@
 import type { CanvasSubtitleTrack, CanvasWorkspaceViewModel } from '@/types/canvas'
 import type { WorkspaceDTO, WorkspaceSourceLoadResult } from '@/types/workspace'
-import { API_BASE_URL } from '@/api/env'
+import { resolveFileUrl } from '@/utils/fileUrl'
 
 const EMPTY_STATS = {
     viewCount: 0,
@@ -14,15 +14,7 @@ function fieldString(value: unknown): string | undefined {
 }
 
 function resolveMediaUrl(url?: string | null): string {
-    if (!url) return ''
-    if (url.startsWith('http://') || url.startsWith('https://')) return url
-
-    if (url.startsWith('/file/')) {
-        const apiBaseUrl = typeof API_BASE_URL === 'string' ? API_BASE_URL : ''
-        return apiBaseUrl + url
-    }
-
-    return url
+    return resolveFileUrl(url)
 }
 
 function toHtmlTrack(track: NonNullable<NonNullable<WorkspaceDTO['video']>['tracks']>[number], index: number): CanvasSubtitleTrack {
@@ -46,7 +38,7 @@ export async function loadWorkspaceSource(source: WorkspaceDTO['source']): Promi
         return { available: false, text: '', error: 'SOURCE_UNAVAILABLE' }
     }
 
-    const response = await fetch(source.url)
+    const response = await fetch(resolveFileUrl(source.url))
     if (!response.ok) {
         return { available: false, text: '', error: 'SOURCE_FETCH_FAILED' }
     }
@@ -77,9 +69,9 @@ export function adaptWorkspace(dto: WorkspaceDTO, sourceText: string): CanvasWor
             title: dto.tutorial.title,
             summary: dto.tutorial.summary ?? '',
             cover: dto.tutorial.cover?.url
-                ? { resourceId: dto.tutorial.cover.resourceId ?? dto.tutorial.cover.id ?? 0, url: dto.tutorial.cover.url }
+                ? { resourceId: dto.tutorial.cover.resourceId ?? dto.tutorial.cover.id ?? 0, url: resolveFileUrl(dto.tutorial.cover.url) }
                 : null,
-            coverUrl: dto.tutorial.cover?.url ?? null,
+            coverUrl: dto.tutorial.cover?.url ? resolveFileUrl(dto.tutorial.cover.url) : null,
             durationMs: dto.tutorial.durationMs ?? undefined,
             publishedAt: dto.tutorial.publishedAt ?? undefined,
             stats: {
@@ -90,7 +82,7 @@ export function adaptWorkspace(dto: WorkspaceDTO, sourceText: string): CanvasWor
         },
         author: {
             ...author,
-            avatarUrl: author.avatar?.url ?? null,
+            avatarUrl: author.avatar?.url ? resolveFileUrl(author.avatar.url) : null,
             followerCount: author.followerCount ?? 0,
             followed,
             subscriberCount: author.followerCount ?? 0,
@@ -121,7 +113,7 @@ export function adaptWorkspace(dto: WorkspaceDTO, sourceText: string): CanvasWor
         },
         source: {
             resourceId: dto.source?.resourceId ?? 0,
-            url: dto.source?.url ?? '',
+            url: dto.source?.url ? resolveFileUrl(dto.source.url) : '',
             contentType: dto.source?.contentType ?? 'text/markdown',
             sha256: dto.source?.sha256,
             updatedAt: dto.source?.updatedAt ?? '',

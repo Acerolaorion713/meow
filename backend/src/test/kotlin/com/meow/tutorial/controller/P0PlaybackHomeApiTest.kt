@@ -376,6 +376,31 @@ class P0PlaybackHomeApiTest {
     }
 
     @Test
+    fun publicEntrypointsShouldHideRejectedOrNonReadyTutorials() {
+        val rejected = seedPublishedReadyTutorial()
+        val processing = seedPublishedReadyTutorial()
+        val zeroDuration = seedPublishedReadyTutorial()
+        contentJdbc.update("UPDATE tutorials SET review_status = 'REJECTED' WHERE id = ?", rejected.tutorialId)
+        val processingVideoId = tutorialsMapper.findById(processing.tutorialId)?.primaryVideoId!!
+        contentJdbc.update("UPDATE videos SET status = 'PROCESSING' WHERE id = ?", processingVideoId)
+        val zeroDurationVideoId = tutorialsMapper.findById(zeroDuration.tutorialId)?.primaryVideoId!!
+        contentJdbc.update("UPDATE videos SET duration_ms = 0 WHERE id = ?", zeroDurationVideoId)
+
+        val body = mockMvc.perform(get("/api/tutorials").param("page", "1").param("size", "20"))
+            .andExpect(status().isOk)
+            .andReturn().response.contentAsString
+        val ids = objectMapper.readTree(body)["data"]["items"].map { it["id"].asLong() }
+
+        assertThat(ids).doesNotContain(rejected.tutorialId, processing.tutorialId, zeroDuration.tutorialId)
+        mockMvc.perform(get("/api/tutorials/${rejected.tutorialId}/workspace"))
+            .andExpect(status().isForbidden)
+        mockMvc.perform(get("/api/tutorials/${processing.tutorialId}/workspace"))
+            .andExpect(status().isForbidden)
+        mockMvc.perform(get("/api/tutorials/${zeroDuration.tutorialId}/workspace"))
+            .andExpect(status().isForbidden)
+    }
+
+    @Test
     fun progressValidationAndInvalidAuthorizationAreRejected() {
         val seed = seedPublishedReadyTutorial()
         val token = bearer(seed.author)
@@ -588,7 +613,7 @@ class P0PlaybackHomeApiTest {
         )
         val videoId = tutorialsMapper.findById(seed.tutorialId)?.primaryVideoId
         if (videoId != null) {
-            videosMapper.markReady(videoId, "/file/public/videos/$videoId/hls/master.m3u8", "/file/public/videos/$videoId/poster/cover.jpg", java.time.OffsetDateTime.now())
+            videosMapper.markReady(videoId, "/file/public/videos/$videoId/hls/master.m3u8", "/file/public/videos/$videoId/poster/cover.jpg", 28433, 1920, 1080, java.time.OffsetDateTime.now())
         }
     }
 
@@ -605,7 +630,7 @@ class P0PlaybackHomeApiTest {
         val video = Videos(tutorialId = tutorial.id!!, role = "PRIMARY", sortOrder = 0, playbackType = "HLS", status = "READY")
         videosMapper.insert(video)
         tutorialsMapper.updatePrimaryVideo(tutorial.id!!, video.id!!)
-        videosMapper.markReady(video.id!!, "/file/public/videos/${video.id}/hls/master.m3u8", "/file/public/videos/${video.id}/poster/cover.jpg", java.time.OffsetDateTime.now())
+        videosMapper.markReady(video.id!!, "/file/public/videos/${video.id}/hls/master.m3u8", "/file/public/videos/${video.id}/poster/cover.jpg", 28433, 1920, 1080, java.time.OffsetDateTime.now())
         contentJdbc.update("UPDATE tutorials SET status = 'PUBLISHED', review_status = 'APPROVED', published_at = CURRENT_TIMESTAMP WHERE id = ?", tutorial.id)
         return Seed(author, tutorial.id!!, title, summary)
     }

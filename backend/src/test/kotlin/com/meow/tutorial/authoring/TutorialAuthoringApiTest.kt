@@ -269,7 +269,7 @@ class TutorialAuthoringApiTest {
 
         val readyVideoId = uploadSourceVideo(author, tutorialId)
         contentJdbc.update(
-            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 1000, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 28433, width = 1920, height = 1080, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
             "/file/public/videos/$readyVideoId/hls/master.m3u8",
             "/file/public/videos/$readyVideoId/poster/cover.jpg",
             readyVideoId,
@@ -311,7 +311,7 @@ class TutorialAuthoringApiTest {
         uploadTutorialSource(author, tutorialId)
         val videoId = uploadSourceVideo(author, tutorialId)
         contentJdbc.update(
-            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 1000, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 28433, width = 1920, height = 1080, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
             "/file/public/videos/$videoId/hls/master.m3u8",
             "/file/public/videos/$videoId/poster/cover.jpg",
             videoId,
@@ -610,7 +610,7 @@ class TutorialAuthoringApiTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.author.id").value(author.id!!))
             .andExpect(jsonPath("$.data.author.nickname").value(author.nickname))
-            .andExpect(jsonPath("$.data.author.avatarUrl").value(avatarUrl))
+            .andExpect(jsonPath("$.data.author.avatar.url").value(avatarUrl))
             .andExpect(jsonPath("$.data.tutorial.stats.viewCount").value(0))
             .andExpect(jsonPath("$.data.video.status").value("READY"))
             .andExpect(jsonPath("$.data.video.tracks[1].kind").value("subtitles"))
@@ -621,9 +621,7 @@ class TutorialAuthoringApiTest {
             .andExpect(jsonPath("$.data.source.url").value(org.hamcrest.Matchers.containsString("&sign=")))
             .andExpect(jsonPath("$.data.source.content").doesNotExist())
             .andExpect(jsonPath("$.data.viewerState.liked").value(false))
-            .andExpect(jsonPath("$.data.tracks[0].vttUrl").value("/file/public/videos/$videoId/subtitles/en.vtt"))
-            .andExpect(jsonPath("$.data.tracks[1].vttUrl").value(org.hamcrest.Matchers.containsString("?expires=")))
-            .andExpect(jsonPath("$.data.tracks[1].vttUrl").value(org.hamcrest.Matchers.containsString("&sign=")))
+            .andExpect(jsonPath("$.data.tracks").doesNotExist())
     }
 
     @Test
@@ -650,9 +648,8 @@ class TutorialAuthoringApiTest {
             .andExpect(jsonPath("$.data.video.tracks[0].srclang").value("zh-CN"))
             .andExpect(jsonPath("$.data.video.tracks[0].url").value(org.hamcrest.Matchers.containsString("?expires=")))
             .andExpect(jsonPath("$.data.video.tracks[0].url").value(org.hamcrest.Matchers.containsString("&sign=")))
-            .andExpect(jsonPath("$.data.tracks[0].videoId").value(videoId))
-            .andExpect(jsonPath("$.data.tracks[0].isDefault").value(false))
-            .andExpect(jsonPath("$.data.tracks[0].status").value("READY"))
+            .andExpect(jsonPath("$.data.video.tracks[0].default").value(false))
+            .andExpect(jsonPath("$.data.tracks").doesNotExist())
     }
 
     @Test
@@ -757,7 +754,36 @@ class TutorialAuthoringApiTest {
             """.trimIndent(),
         )
         val videoId = uploadSourceVideo(author, tutorialId)
-        contentJdbc.update("UPDATE videos SET status = 'READY', duration_ms = 1000 WHERE id = ?", videoId)
+        contentJdbc.update("UPDATE videos SET status = 'READY', duration_ms = 28433 WHERE id = ?", videoId)
+
+        mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.reviewStatus").value("PENDING_REVIEW"))
+    }
+
+    @Test
+    fun submitReviewShouldUseActualVideoDurationForTimestampBounds() {
+        val author = user("duration_author")
+        val community = communityFactory.createCommunity("Authoring Duration", "authoring-duration", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        putTutorialSource(
+            author,
+            tutorialId,
+            """
+            ---
+            00:00:00.000 - 00:00:19.387
+            ---
+            ## Step 1
+            Do it
+            """.trimIndent(),
+        )
+        val videoId = uploadSourceVideo(author, tutorialId)
+        contentJdbc.update(
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 28433, width = 1920, height = 1080, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "/file/public/videos/$videoId/hls/master.m3u8",
+            "/file/public/videos/$videoId/poster/cover.jpg",
+            videoId,
+        )
 
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
             .andExpect(status().isOk)

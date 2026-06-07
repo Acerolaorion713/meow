@@ -7,6 +7,7 @@ import type {
     CanvasWorkspaceViewModel,
     PageResponse,
 } from '@/types/canvas'
+import { resolveFileUrl } from '@/utils/fileUrl'
 
 export function adaptCanvasWorkspace(
     dto: CanvasWorkspaceDTO,
@@ -16,7 +17,7 @@ export function adaptCanvasWorkspace(
         kind: track.kind,
         label: track.label,
         srclang: track.srclang,
-        src: track.url,
+        src: resolveFileUrl(track.url),
         format: track.format,
         default: track.default,
     }))
@@ -26,7 +27,7 @@ export function adaptCanvasWorkspace(
     return {
         tutorial: {
             ...dto.tutorial,
-            coverUrl: dto.tutorial.cover?.url ?? null,
+            coverUrl: dto.tutorial.cover?.url ? resolveFileUrl(dto.tutorial.cover.url) : null,
             stats: {
                 ...dto.tutorial.stats,
                 saveCount: dto.tutorial.stats.saveCount,
@@ -35,7 +36,7 @@ export function adaptCanvasWorkspace(
         },
         author: {
             ...dto.author,
-            avatarUrl: dto.author.avatar?.url ?? null,
+            avatarUrl: dto.author.avatar?.url ? resolveFileUrl(dto.author.avatar.url) : null,
             followerCount: dto.author.followerCount,
             followed,
             subscriberCount: dto.author.followerCount,
@@ -43,10 +44,12 @@ export function adaptCanvasWorkspace(
         },
         video: {
             ...dto.video,
-            tracks: dto.video.tracks,
+            playbackUrl: resolveFileUrl(dto.video.playbackUrl),
+            posterUrl: dto.video.posterUrl ? resolveFileUrl(dto.video.posterUrl) : null,
+            tracks: dto.video.tracks.map((track) => ({ ...track, url: resolveFileUrl(track.url) })),
             subtitles: playerTracks,
         },
-        source: dto.source,
+        source: dto.source ? { ...dto.source, url: resolveFileUrl(dto.source.url) } : dto.source,
         tutorialSource,
         playerTracks,
         viewerState: dto.viewerState
@@ -78,7 +81,7 @@ export function adaptCanvasComment(dto: CanvasCommentDTO, tutorialId: string | n
         content: dto.content,
         author: {
             ...dto.author,
-            avatarUrl: dto.author.avatar?.url ?? null,
+            avatarUrl: dto.author.avatar?.url ? resolveFileUrl(dto.author.avatar.url) : null,
         },
         createdAt: dto.createdAt,
         likeCount: 0,

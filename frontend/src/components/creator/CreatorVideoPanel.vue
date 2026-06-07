@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import PlyrPlayer from '@/components/player/PlyrPlayer.vue'
+import { resolveFileUrl } from '@/utils/fileUrl'
 import type { AuthoringTutorialDetailDTO } from '@/types/creator'
 
 defineProps<{
@@ -32,10 +33,10 @@ defineExpose({
             <PlyrPlayer
                 v-if="detail?.primaryVideo?.playbackUrl"
                 ref="playerRef"
-                :src="detail.primaryVideo.playbackUrl"
+                :src="resolveFileUrl(detail.primaryVideo.playbackUrl)"
                 :type="detail.primaryVideo.playbackType === 'HLS' ? 'application/vnd.apple.mpegurl' : 'video/mp4'"
-                :poster="detail.primaryVideo.posterUrl ?? undefined"
-                :tracks="detail.tracks.map((track) => ({ kind: 'subtitles', label: track.label, srclang: track.language, src: track.url, default: true }))"
+                :poster="detail.primaryVideo.posterUrl ? resolveFileUrl(detail.primaryVideo.posterUrl) : undefined"
+                :tracks="detail.tracks.map((track) => ({ kind: 'subtitles', label: track.label, srclang: track.language, src: resolveFileUrl(track.url), default: true }))"
                 :pending-seek-ms="pendingSeekMs"
                 @time-update="emit('timeUpdate', $event)"
                 @pending-seek-handled="emit('pendingSeekHandled')"

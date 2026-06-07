@@ -33,6 +33,9 @@ class DataGatewayMediaPipelineCompletionPort(
                 videoId = command.videoId,
                 playbackUrl = command.playbackUrl,
                 posterUrl = posterUrl,
+                durationMs = command.durationMs,
+                width = command.width,
+                height = command.height,
                 tracks = command.tracks.map { CompleteMediaTrackOutput(it.language, it.vttUrl) },
                 outputResources = command.outputResources.map {
                     UpsertMediaOutputResourceCommand(

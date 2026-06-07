@@ -1,4 +1,5 @@
 import { adaptHomeTutorial } from '@/api/home'
+import { resolveFileUrl } from '@/utils/fileUrl'
 import type { HomeTutorialDTO } from '@/types/home'
 import type { SearchResponseDTO, SearchViewModel, TutorialSearchDTO } from '@/types/search'
 
@@ -23,8 +24,12 @@ function toHomeTutorialDTO(dto: TutorialSearchDTO): HomeTutorialDTO {
 export function adaptSearchResponse(response: SearchResponseDTO): SearchViewModel {
     return {
         tutorials: response.items.flatMap((item) => (item.tutorial ? [adaptHomeTutorial(toHomeTutorialDTO(item.tutorial))] : [])),
-        users: response.items.flatMap((item) => (item.user ? [item.user] : [])),
-        communities: response.items.flatMap((item) => (item.community ? [item.community] : [])),
+        users: response.items.flatMap((item) => (item.user ? [{ ...item.user, avatarUrl: item.user.avatarUrl ? resolveFileUrl(item.user.avatarUrl) : null }] : [])),
+        communities: response.items.flatMap((item) => (
+            item.community
+                ? [{ ...item.community, avatarUrl: item.community.avatarUrl ? resolveFileUrl(item.community.avatarUrl) : null }]
+                : []
+        )),
         raw: response.items,
     }
 }

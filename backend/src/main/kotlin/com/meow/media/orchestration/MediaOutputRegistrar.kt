@@ -58,7 +58,9 @@ class MediaOutputRegistrar(
             trackPort.markReady(video.videoId, track.language, vttUrl)
         }
 
-        videoPort.markReady(video.videoId, playbackUrl, posterUrl)
+        val durationMs = requireNotNull(video.durationMs) { "video.durationMs is required to mark media ready" }
+        require(durationMs > 0) { "video.durationMs must be positive to mark media ready" }
+        videoPort.markReady(video.videoId, playbackUrl, posterUrl, durationMs, video.width, video.height)
     }
 
     companion object {

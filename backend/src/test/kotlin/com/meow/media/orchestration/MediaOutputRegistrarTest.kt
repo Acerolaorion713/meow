@@ -46,6 +46,7 @@ class MediaOutputRegistrarTest {
         assertFalse(resourcePort.upserts.any { it.url.endsWith(".ts") })
         assertEquals("/file/public/videos/501/hls/master.m3u8", videoPort.readyPlaybackUrl)
         assertEquals("/file/public/videos/501/poster/cover.jpg", videoPort.readyPosterUrl)
+        assertEquals(28433, videoPort.readyDurationMs)
         assertEquals(
             mapOf(
                 "zh" to "/file/public/videos/501/subtitles/zh.vtt",
@@ -76,6 +77,9 @@ class MediaOutputRegistrarTest {
         videoId = 501,
         tutorialId = 9001,
         sourceUrl = "/file/private/videos/501/raw/source.mp4",
+        durationMs = 28433,
+        width = 1920,
+        height = 1080,
         status = "PROCESSING",
     )
 
@@ -91,12 +95,14 @@ class MediaOutputRegistrarTest {
     private class FakeVideoPort : MediaVideoPort {
         var readyPlaybackUrl: String? = null
         var readyPosterUrl: String? = null
+        var readyDurationMs: Long? = null
 
         override fun findById(videoId: Long): MediaVideoSnapshot? = null
         override fun markProcessing(videoId: Long, pipelineId: String) = Unit
-        override fun markReady(videoId: Long, playbackUrl: String, posterUrl: String?) {
+        override fun markReady(videoId: Long, playbackUrl: String, posterUrl: String?, durationMs: Long, width: Int?, height: Int?) {
             readyPlaybackUrl = playbackUrl
             readyPosterUrl = posterUrl
+            readyDurationMs = durationMs
         }
         override fun markFailed(videoId: Long, reason: String?) = Unit
         override fun keepUploaded(videoId: Long) = Unit

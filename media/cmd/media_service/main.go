@@ -96,6 +96,7 @@ func run() error {
 
 	handler := media_rpc.NewHandler(media_rpc.HandlerConfig{
 		Store:                 store,
+		Storage:               storage,
 		Reporter:              reporter,
 		Submitter:             submitter,
 		Canceler:              canceler,

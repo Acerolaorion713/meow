@@ -164,7 +164,7 @@ class SearchApiTest {
         videosMapper.insert(video)
         tutorialsMapper.updatePrimaryVideo(tutorial.id!!, video.id!!)
         if (videoStatus == "READY") {
-            videosMapper.markReady(video.id!!, "/file/public/videos/${video.id}/hls/master.m3u8", "/file/public/videos/${video.id}/poster/cover.jpg", java.time.OffsetDateTime.now())
+            videosMapper.markReady(video.id!!, "/file/public/videos/${video.id}/hls/master.m3u8", "/file/public/videos/${video.id}/poster/cover.jpg", 28433, 1920, 1080, java.time.OffsetDateTime.now())
         }
         contentJdbc.update("UPDATE tutorials SET status = ?, review_status = ?, published_at = CURRENT_TIMESTAMP WHERE id = ?", status, reviewStatus, tutorial.id)
         return tutorial.id!!

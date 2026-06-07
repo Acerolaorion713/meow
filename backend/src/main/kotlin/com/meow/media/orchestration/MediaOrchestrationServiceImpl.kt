@@ -38,8 +38,8 @@ class MediaOrchestrationServiceImpl(
         reviewRecordId: Long?,
     ): MediaPipelineSubmissionResult {
         val video = requireVideo(videoId)
-        require(video.status == STATUS_UPLOADED) {
-            "Video $videoId must be UPLOADED before media submission: current=${video.status}"
+        require(video.status in SUBMITTABLE_VIDEO_STATUSES) {
+            "Video $videoId must be UPLOADED or FAILED before media submission: current=${video.status}"
         }
         require(video.sourceUrl.isNotBlank()) { "Video $videoId sourceUrl must not be blank" }
 
@@ -107,9 +107,25 @@ class MediaOrchestrationServiceImpl(
                 MediaPipelineSyncResult(pipelineId, STATUS_RUNNING, videoStatus = null)
             }
             MediaPipelineStatus.SUCCEEDED -> {
+                val durationMs = status.durationMs
+                if (durationMs == null || durationMs <= 0) {
+                    val reason = "media pipeline succeeded but durationMs missing or invalid"
+                    pipelinePort.markFailed(pipelineId, reason)
+                    videoPort.markFailed(pipeline.videoId, reason)
+                    trackPort.markFailed(pipeline.videoId, reason)
+                    return MediaPipelineSyncResult(pipelineId, STATUS_FAILED, videoStatus = STATUS_FAILED)
+                }
                 val video = requireVideo(pipeline.videoId)
                 val tracks = outputTracks(pipeline.videoId)
-                completeSucceededPipeline(pipelineId, pipeline.submittedBy, video, tracks)
+                completeSucceededPipeline(
+                    pipelineId = pipelineId,
+                    submittedBy = pipeline.submittedBy,
+                    video = video,
+                    tracks = tracks,
+                    durationMs = durationMs,
+                    width = status.width,
+                    height = status.height,
+                )
                 MediaPipelineSyncResult(pipelineId, STATUS_SUCCEEDED, videoStatus = STATUS_READY)
             }
             MediaPipelineStatus.FAILED -> {
@@ -169,6 +185,9 @@ class MediaOrchestrationServiceImpl(
         submittedBy: Long,
         video: MediaVideoSnapshot,
         tracks: List<MediaTrackSnapshot>,
+        durationMs: Long,
+        width: Int?,
+        height: Int?,
     ) {
         tracks.forEach { track ->
             require(track.videoId == video.videoId) { "track.videoId must match video.videoId" }
@@ -187,6 +206,9 @@ class MediaOrchestrationServiceImpl(
                 videoId = video.videoId,
                 playbackUrl = playbackUrl,
                 posterUrl = posterUrl,
+                durationMs = durationMs,
+                width = width,
+                height = height,
                 tracks = trackOutputs,
                 outputResources = buildOutputResources(video.videoId, playbackUrl, posterUrl, trackOutputs, submittedBy),
             )
@@ -244,6 +266,7 @@ class MediaOrchestrationServiceImpl(
         const val STATUS_UPLOADED = "UPLOADED"
         const val KIND_SUBTITLE = "SUBTITLE"
 
+        val SUBMITTABLE_VIDEO_STATUSES = setOf(STATUS_UPLOADED, STATUS_FAILED)
         val OUTPUT_TRACK_STATUSES = setOf(STATUS_UPLOADED, "PROCESSING")
     }
 }

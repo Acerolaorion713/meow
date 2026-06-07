@@ -28,6 +28,7 @@ import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import org.junit.jupiter.api.Test
 
 class MediaOrchestrationServiceTest {
@@ -54,12 +55,32 @@ class MediaOrchestrationServiceTest {
 
     @Test
     fun `submitForVideo rejects videos that are not uploaded`() {
-        listOf("CREATED", "PROCESSING", "READY", "FAILED", "REPLACED", "DELETED").forEach { status ->
+        listOf("CREATED", "PROCESSING", "READY", "REPLACED", "DELETED").forEach { status ->
             val fixture = Fixture(videoStatus = status)
 
             assertFailsWith<IllegalArgumentException> {
                 fixture.service.submitForVideo(501, submittedBy = 42)
             }
+        }
+    }
+
+    @Test
+    fun `submitForVideo allows failed video retry when source exists`() {
+        val fixture = Fixture(videoStatus = "FAILED")
+
+        val result = fixture.service.submitForVideo(501, submittedBy = 42)
+
+        assertEquals("QUEUED", result.status)
+        assertEquals(listOf("create:CREATED", "queued"), fixture.pipelinePort.operations)
+        assertEquals("PROCESSING", fixture.videoPort.videos.getValue(501).status)
+    }
+
+    @Test
+    fun `submitForVideo rejects failed video retry without source`() {
+        val fixture = Fixture(videoStatus = "FAILED", sourceUrl = "")
+
+        assertFailsWith<IllegalArgumentException> {
+            fixture.service.submitForVideo(501, submittedBy = 42)
         }
     }
 
@@ -133,7 +154,28 @@ class MediaOrchestrationServiceTest {
             fixture.resourcePort.upserts.map { it.url },
         )
         assertEquals("pipeline-501", fixture.completionPort.commands.single().pipelineId)
+        assertEquals(28433, fixture.completionPort.commands.single().durationMs)
+        assertEquals(1920, fixture.completionPort.commands.single().width)
+        assertEquals(1080, fixture.completionPort.commands.single().height)
         assertFalse(fixture.resourcePort.upserts.any { it.url.endsWith(".ts") })
+    }
+
+    @Test
+    fun `syncPipeline succeeded without duration marks failed and does not complete`() {
+        val fixture = Fixture(videoStatus = "PROCESSING", trackStatus = "PROCESSING")
+        fixture.pipelinePort.seed()
+        fixture.mediaClient.status = MediaPipelineStatus.SUCCEEDED
+        fixture.mediaClient.durationMs = null
+
+        val result = fixture.service.syncPipeline("pipeline-501")
+
+        assertEquals("FAILED", result.status)
+        assertEquals("FAILED", result.videoStatus)
+        assertEquals("FAILED", fixture.pipelinePort.pipeline().status)
+        assertEquals("FAILED", fixture.videoPort.videos.getValue(501).status)
+        assertEquals("FAILED", fixture.trackPort.tracks.first().status)
+        assertTrue(fixture.completionPort.commands.isEmpty())
+        assertTrue(fixture.resourcePort.upserts.isEmpty())
     }
 
     @Test
@@ -202,8 +244,9 @@ class MediaOrchestrationServiceTest {
     private class Fixture(
         videoStatus: String = "UPLOADED",
         trackStatus: String = "UPLOADED",
+        sourceUrl: String = "/file/private/videos/501/raw/source.mp4",
     ) {
-        val videoPort = FakeVideoPort(videoStatus)
+        val videoPort = FakeVideoPort(videoStatus, sourceUrl)
         val trackPort = FakeTrackPort(trackStatus)
         val pipelinePort = FakePipelinePort()
         val resourcePort = FakeResourceRegistryPort()
@@ -229,13 +272,13 @@ class MediaOrchestrationServiceTest {
         )
     }
 
-    private class FakeVideoPort(status: String) : MediaVideoPort {
+    private class FakeVideoPort(status: String, sourceUrl: String) : MediaVideoPort {
         val operations = mutableListOf<String>()
         val videos = mutableMapOf(
             501L to MediaVideoSnapshot(
                 videoId = 501,
                 tutorialId = 9001,
-                sourceUrl = "/file/private/videos/501/raw/source.mp4",
+                sourceUrl = sourceUrl,
                 status = status,
             )
         )
@@ -247,12 +290,15 @@ class MediaOrchestrationServiceTest {
             videos[videoId] = videos.getValue(videoId).copy(status = "PROCESSING")
         }
 
-        override fun markReady(videoId: Long, playbackUrl: String, posterUrl: String?) {
+        override fun markReady(videoId: Long, playbackUrl: String, posterUrl: String?, durationMs: Long, width: Int?, height: Int?) {
             operations += "markReady"
             videos[videoId] = videos.getValue(videoId).copy(
                 status = "READY",
                 playbackUrl = playbackUrl,
                 posterUrl = posterUrl,
+                durationMs = durationMs,
+                width = width,
+                height = height,
             )
         }
 
@@ -380,7 +426,7 @@ class MediaOrchestrationServiceTest {
             command.tracks.forEach { track ->
                 trackPort.markReady(command.videoId, track.language, track.vttUrl)
             }
-            videoPort.markReady(command.videoId, command.playbackUrl, command.posterUrl)
+            videoPort.markReady(command.videoId, command.playbackUrl, command.posterUrl, command.durationMs, command.width, command.height)
             pipelinePort.markSucceeded(command.pipelineId)
         }
     }
@@ -390,6 +436,9 @@ class MediaOrchestrationServiceTest {
         var submitException: RuntimeException? = null
         var status: MediaPipelineStatus = MediaPipelineStatus.QUEUED
         var errorMessage: String? = null
+        var durationMs: Long? = 28433
+        var width: Int? = 1920
+        var height: Int? = 1080
         var cancelMessage: String? = null
 
         override fun submitPipeline(command: SubmitMediaPipelineCommand): SubmitMediaPipelineResult {
@@ -403,6 +452,9 @@ class MediaOrchestrationServiceTest {
                 pipelineId = pipelineId,
                 status = status,
                 errorMessage = errorMessage,
+                durationMs = durationMs,
+                width = width,
+                height = height,
             )
         }
 

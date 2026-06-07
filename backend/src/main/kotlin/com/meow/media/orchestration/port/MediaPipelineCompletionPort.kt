@@ -11,6 +11,9 @@ data class CompleteMediaPipelinePortCommand(
     val videoId: Long,
     val playbackUrl: String,
     val posterUrl: String?,
+    val durationMs: Long,
+    val width: Int?,
+    val height: Int?,
     val tracks: List<CompleteMediaTrackPortOutput>,
     val outputResources: List<UpsertMediaResourceCommand>,
 )

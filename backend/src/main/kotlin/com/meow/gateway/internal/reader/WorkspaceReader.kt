@@ -148,10 +148,21 @@ class WorkspaceReader(
 
     fun findTutorialAccess(tutorialId: Long): TutorialAccessSnapshot? =
         tutorialsMapper.findById(tutorialId)?.let {
+            val video = it.primaryVideoId?.let(videosMapper::findById)
             TutorialAccessSnapshot(
                 id = requireNotNull(it.id),
                 status = it.status,
+                reviewStatus = it.reviewStatus,
                 deleted = it.deletedAt != null,
+                publiclyPlayable = it.deletedAt == null &&
+                    it.status == "PUBLISHED" &&
+                    it.reviewStatus == "APPROVED" &&
+                    video?.tutorialId == it.id &&
+                    video?.role == "PRIMARY" &&
+                    video?.status == "READY" &&
+                    !video?.playbackUrl.isNullOrBlank() &&
+                    video?.durationMs?.let { durationMs -> durationMs > 0 } == true &&
+                    video?.deletedAt == null,
             )
         }
 

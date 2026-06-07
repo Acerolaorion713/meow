@@ -35,7 +35,7 @@ async function shareVideo(): Promise<void> {
         <div class="compact-media">
             <v-img :src="video.thumbnail" height="96" width="160" cover eager class="compact-cover rounded-lg">
                 <div class="d-flex justify-end pa-2">
-                    <v-chip size="x-small" color="surface-container-high" variant="flat">{{ video.duration }}</v-chip>
+                    <v-chip v-if="video.duration" size="x-small" color="surface-container-high" variant="flat">{{ video.duration }}</v-chip>
                 </div>
             </v-img>
         </div>

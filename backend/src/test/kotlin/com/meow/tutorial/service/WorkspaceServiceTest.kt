@@ -1,6 +1,7 @@
 package com.meow.tutorial.service
 
 import com.meow.auth.fixture.AuthTestDataFactory
+import com.meow.common.exception.BusinessException
 import com.meow.common.util.TestSql
 import com.meow.community.fixture.CommunityTestDataFactory
 import com.meow.content.entity.Tutorials
@@ -10,6 +11,7 @@ import com.meow.gateway.internal.mapper.content.TutorialsMapper
 import com.meow.gateway.internal.mapper.content.VideoTracksMapper
 import com.meow.gateway.internal.mapper.content.VideosMapper
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -37,7 +39,7 @@ class WorkspaceServiceTest {
         val ids = seedVideo("READY", playbackUrl = null, posterUrl = null)
         val playbackUrl = "/file/public/videos/${ids.videoId}/hls/master.m3u8"
         val posterUrl = "/file/public/videos/${ids.videoId}/poster/cover.jpg"
-        videosMapper.markReady(ids.videoId, playbackUrl, posterUrl, java.time.OffsetDateTime.now())
+        videosMapper.markReady(ids.videoId, playbackUrl, posterUrl, 28433, 1920, 1080, java.time.OffsetDateTime.now())
         videoTracksMapper.insert(VideoTracks(videoId = ids.videoId, language = "zh", label = "Chinese", kind = "SUBTITLE", status = "UPLOADED", rawUrl = "/file/private/raw.srt"))
         videoTracksMapper.markSubtitleReady(ids.videoId, "zh", "/file/public/videos/${ids.videoId}/subtitles/zh.vtt", java.time.OffsetDateTime.now())
         videoTracksMapper.insert(VideoTracks(videoId = ids.videoId, language = "en", kind = "CAPTION", status = "READY", vttUrl = "/file/public/videos/${ids.videoId}/subtitles/en.vtt"))
@@ -59,12 +61,9 @@ class WorkspaceServiceTest {
         listOf("CREATED", "UPLOADED", "PROCESSING", "FAILED").forEach { status ->
             val ids = seedVideo(status, playbackUrl = "/file/public/videos/$status/hls/master.m3u8", posterUrl = "/file/public/videos/$status/poster/cover.jpg")
 
-            val workspace = service.getWorkspace(ids.tutorialId)
-
-            assertThat(workspace.video?.status).isEqualTo(status)
-            assertThat(workspace.video?.playbackUrl).isNull()
-            assertThat(workspace.video?.posterUrl).isNull()
-            assertThat(workspace.video?.tracks).isEmpty()
+            assertThrows<BusinessException> {
+                service.getWorkspace(ids.tutorialId)
+            }
         }
     }
 
