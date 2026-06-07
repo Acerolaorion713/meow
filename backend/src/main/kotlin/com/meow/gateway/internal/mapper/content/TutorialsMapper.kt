@@ -221,8 +221,6 @@ interface TutorialsMapper {
               AND v.status = 'READY'
               AND v.playback_url IS NOT NULL
               AND TRIM(v.playback_url) != ''
-              AND v.duration_ms IS NOT NULL
-              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
           <if test="keyword != null and keyword != ''">
@@ -274,8 +272,6 @@ interface TutorialsMapper {
               AND v.status = 'READY'
               AND v.playback_url IS NOT NULL
               AND TRIM(v.playback_url) != ''
-              AND v.duration_ms IS NOT NULL
-              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
         </script>
@@ -300,8 +296,6 @@ interface TutorialsMapper {
               AND v.status = 'READY'
               AND v.playback_url IS NOT NULL
               AND TRIM(v.playback_url) != ''
-              AND v.duration_ms IS NOT NULL
-              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
           <if test="keyword != null and keyword != ''">
@@ -329,8 +323,6 @@ interface TutorialsMapper {
               AND v.status = 'READY'
               AND v.playback_url IS NOT NULL
               AND TRIM(v.playback_url) != ''
-              AND v.duration_ms IS NOT NULL
-              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
           AND community_id IN
@@ -361,8 +353,6 @@ interface TutorialsMapper {
               AND v.status = 'READY'
               AND v.playback_url IS NOT NULL
               AND TRIM(v.playback_url) != ''
-              AND v.duration_ms IS NOT NULL
-              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
           AND community_id IN
@@ -394,8 +384,6 @@ interface TutorialsMapper {
               AND v.status = 'READY'
               AND v.playback_url IS NOT NULL
               AND TRIM(v.playback_url) != ''
-              AND v.duration_ms IS NOT NULL
-              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
         """
@@ -422,8 +410,6 @@ interface TutorialsMapper {
               AND v.status = 'READY'
               AND v.playback_url IS NOT NULL
               AND TRIM(v.playback_url) != ''
-              AND v.duration_ms IS NOT NULL
-              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
         ORDER BY t.published_at DESC, t.id DESC
@@ -456,8 +442,6 @@ interface TutorialsMapper {
               AND v.status = 'READY'
               AND v.playback_url IS NOT NULL
               AND TRIM(v.playback_url) != ''
-              AND v.duration_ms IS NOT NULL
-              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
         """
@@ -484,8 +468,6 @@ interface TutorialsMapper {
               AND v.status = 'READY'
               AND v.playback_url IS NOT NULL
               AND TRIM(v.playback_url) != ''
-              AND v.duration_ms IS NOT NULL
-              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
           <if test="keyword != null and keyword != ''">
@@ -526,8 +508,6 @@ interface TutorialsMapper {
               AND v.status = 'READY'
               AND v.playback_url IS NOT NULL
               AND TRIM(v.playback_url) != ''
-              AND v.duration_ms IS NOT NULL
-              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
           <if test="keyword != null and keyword != ''">
@@ -573,8 +553,6 @@ interface TutorialsMapper {
               AND v.status = 'READY'
               AND v.playback_url IS NOT NULL
               AND TRIM(v.playback_url) != ''
-              AND v.duration_ms IS NOT NULL
-              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
           AND (LOWER(t.title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(t.summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
@@ -610,8 +588,6 @@ interface TutorialsMapper {
               AND v.status = 'READY'
               AND v.playback_url IS NOT NULL
               AND TRIM(v.playback_url) != ''
-              AND v.duration_ms IS NOT NULL
-              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
           AND (LOWER(t.title) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(t.summary) LIKE LOWER(CONCAT('%', #{keyword}, '%')))
@@ -644,8 +620,6 @@ interface TutorialsMapper {
               AND v.status = 'READY'
               AND v.playback_url IS NOT NULL
               AND TRIM(v.playback_url) != ''
-              AND v.duration_ms IS NOT NULL
-              AND v.duration_ms > 0
               AND v.deleted_at IS NULL
           )
           AND t.author_user_id IN

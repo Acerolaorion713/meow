@@ -26,8 +26,6 @@ interface VideosMapper {
           AND status = 'READY'
           AND playback_url IS NOT NULL
           AND TRIM(playback_url) != ''
-          AND duration_ms IS NOT NULL
-          AND duration_ms > 0
           AND deleted_at IS NULL
           AND tutorial_id IN
         <foreach item="tutorialId" collection="tutorialIds" open="(" separator="," close=")">

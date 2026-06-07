@@ -439,8 +439,7 @@ class TutorialMediaService(
         tutorial.status == "PUBLISHED" &&
             tutorial.reviewStatus == "APPROVED" &&
             video?.status == "READY" &&
-            !video.playbackUrl.isNullOrBlank() &&
-            video.durationMs?.let { it > 0 } == true
+            !video.playbackUrl.isNullOrBlank()
 
     private fun signPrivateReadUrl(url: String): String {
         val (bucket, key) = parseFileUrl(url)
