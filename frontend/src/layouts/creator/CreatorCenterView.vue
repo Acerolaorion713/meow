@@ -5,7 +5,7 @@ import { creatorRepository } from '@/api/creator'
 import CreatorListToolbar from '@/components/creator/CreatorListToolbar.vue'
 import CreatorTutorialTable from '@/components/creator/CreatorTutorialTable.vue'
 import { useCreatorTutorials } from '@/composables/creator'
-import type { AuthoringListStatusFilter } from '@/types/creator'
+import type { AuthoringStatusFilter } from '@/types/creator'
 import '@/styles/creator.scss'
 
 const router = useRouter()
@@ -17,10 +17,10 @@ const notification = reactive({
     message: '',
 })
 
-const statuses: { value: AuthoringListStatusFilter; label: string }[] = [
+const statuses: { value: AuthoringStatusFilter; label: string }[] = [
     { value: 'ALL', label: '全部' },
     { value: 'DRAFT', label: '草稿' },
-    { value: 'PROCESSING', label: '视频处理中' },
+    { value: 'VIDEO_PROCESSING', label: '视频处理中' },
     { value: 'PENDING_REVIEW', label: '待审核' },
     { value: 'PUBLISHED', label: '已发布' },
     { value: 'REJECTED', label: '未通过' },

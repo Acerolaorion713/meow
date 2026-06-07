@@ -2,21 +2,27 @@ import type { PageResponse } from '@/types/api'
 import type { UploadSessionDTO as ResourceUploadSessionDTO } from '@/types/resource'
 import type { WorkspaceDTO } from '@/types/workspace'
 
-export type TutorialStatus = 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED' | 'PUBLISHED' | 'REJECTED' | 'WITHDRAWN' | 'ARCHIVED'
+export type TutorialStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' | 'DELETED'
 export type TutorialReviewStatus = 'DRAFT' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN'
-export type VideoStatus = 'EMPTY' | 'UPLOADED' | 'PROCESSING' | 'READY' | 'FAILED'
+export type VideoStatus = 'EMPTY' | 'CREATED' | 'UPLOADED' | 'PROCESSING' | 'READY' | 'FAILED' | 'REPLACED' | 'DELETED'
 export type VideoPlaybackType = 'MP4' | 'HLS'
 export type VideoTrackKind = 'SUBTITLE' | 'CAPTION'
 export type VideoTrackStatus = 'UPLOADED' | 'READY' | 'FAILED'
-export type MediaPipelineStatus = 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED'
+export type MediaPipelineStatus = 'CREATED' | 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELED'
 export type ResourceType = 'VIDEO' | 'MARKDOWN' | 'COVER' | 'VTT'
 export type UploadPurpose = 'PRIMARY_VIDEO' | 'SOURCE_MARKDOWN' | 'COVER' | 'SUBTITLE'
-export type AuthoringSort = 'UPDATED_DESC' | 'CREATED_DESC' | 'SUBMITTED_DESC'
-export type AuthoringListStatusFilter = TutorialStatus | 'ALL' | 'PROCESSING'
+export type AuthoringSort = 'UPDATED_DESC' | 'CREATED_DESC' | 'PUBLISHED_DESC'
+export type AuthoringListStatusFilter = TutorialStatus
+export type CreatorListFilter =
+    | 'ALL'
+    | TutorialStatus
+    | TutorialReviewStatus
+    | 'VIDEO_PROCESSING'
+export type AuthoringStatusFilter = CreatorListFilter
 
 export interface AuthoringTutorialQuery {
-    status?: AuthoringListStatusFilter
-    reviewStatus?: TutorialReviewStatus | 'ALL'
+    status?: TutorialStatus
+    reviewStatus?: TutorialReviewStatus
     keyword?: string
     page: number
     size: number
@@ -76,19 +82,31 @@ export interface SourceValidationDTO {
 }
 
 export interface TranscodeStatusDTO {
+    tutorialId: number | string
     videoId: number | string
+    videoStatus: VideoStatus
     status: VideoStatus
+    pipelineStatus: MediaPipelineStatus | null
+    pipelineId: string | null
+    playbackType: VideoPlaybackType | null
+    playbackUrl: string | null
+    posterUrl: string | null
+    durationMs: number | null
+    width: number | null
+    height: number | null
+    mediaSubmittedAt?: string | null
+    mediaCompletedAt?: string | null
+    errorMessage?: string | null
     pipeline: {
-        status: MediaPipelineStatus
-        progress: number
-        message: string
+        pipelineId: string | null
+        status: MediaPipelineStatus | null
+        errorMessage: string | null
+        submittedAt: string | null
+        completedAt: string | null
     } | null
 }
 
-export interface AuthoringPreviewWorkspaceDTO extends WorkspaceDTO {
-    ready: boolean
-    blockers: string[]
-}
+export type AuthoringPreviewWorkspaceDTO = WorkspaceDTO
 
 export interface CreateTutorialRequest {
     title: string

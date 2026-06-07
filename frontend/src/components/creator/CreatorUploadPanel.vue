@@ -1,13 +1,17 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { TranscodeStatusDTO, UploadPurpose } from '@/types/creator'
 
-defineProps<{
+const props = defineProps<{
     progress: number
     status: 'IDLE' | 'UPLOADING' | 'COMPLETED' | 'CANCELLED' | 'FAILED'
     disabled?: boolean
     uploadError?: string | null
     videoFileName?: string | null
     transcode: TranscodeStatusDTO | null
+    transcodeLoading?: boolean
+    transcodePolling?: boolean
+    transcodeError?: string | null
     uploadCards: { title: string; purpose: UploadPurpose; required: boolean; icon: string; hint: string }[]
 }>()
 
@@ -16,6 +20,27 @@ defineEmits<{
     uploadAsset: [purpose: UploadPurpose]
     cancel: []
 }>()
+
+const pipelineStatus = computed(() => props.transcode?.pipeline?.status ?? props.transcode?.pipelineStatus ?? null)
+const transcodeStatus = computed(() => props.transcode?.videoStatus ?? props.transcode?.status ?? null)
+const isTranscoding = computed(() => props.transcodeLoading || props.transcodePolling || transcodeStatus.value === 'PROCESSING' || ['CREATED', 'QUEUED', 'RUNNING'].includes(pipelineStatus.value ?? ''))
+const transcodeMessage = computed(() => {
+    if (!props.transcode) return props.transcodeError ?? ''
+    const failureMessage = props.transcode.pipeline?.errorMessage ?? props.transcode.errorMessage ?? props.transcodeError
+    if (transcodeStatus.value === 'READY' || pipelineStatus.value === 'SUCCEEDED') return '转码完成'
+    if (transcodeStatus.value === 'FAILED' || pipelineStatus.value === 'FAILED') return `转码失败：${failureMessage ?? '请稍后重试'}`
+    if (pipelineStatus.value === 'CANCELED') return '转码已取消'
+    if (transcodeStatus.value === 'PROCESSING' && pipelineStatus.value === 'RUNNING') return '视频转码中'
+    if (transcodeStatus.value === 'PROCESSING' && ['CREATED', 'QUEUED'].includes(pipelineStatus.value ?? '')) return '转码任务排队中'
+    if (transcodeStatus.value === 'PROCESSING') return '视频转码中'
+    if (transcodeStatus.value === 'CREATED' || transcodeStatus.value === 'UPLOADED') return '等待转码'
+    return props.transcodeError ?? '转码状态刷新中'
+})
+const transcodeAlertType = computed(() => {
+    if (transcodeStatus.value === 'READY' || pipelineStatus.value === 'SUCCEEDED') return 'success'
+    if (transcodeStatus.value === 'FAILED' || pipelineStatus.value === 'FAILED' || pipelineStatus.value === 'CANCELED') return 'warning'
+    return 'info'
+})
 </script>
 
 <template>
@@ -55,8 +80,11 @@ defineEmits<{
             </button>
         </div>
 
-        <v-alert v-if="transcode" class="mt-4" :type="transcode.status === 'READY' ? 'success' : 'info'" variant="tonal" density="compact">
-            {{ transcode.pipeline?.message }} · {{ transcode.pipeline?.progress }}%
+        <v-alert v-if="transcode || transcodeError" class="mt-4" :type="transcodeAlertType" variant="tonal" density="compact">
+            <div class="d-flex flex-column ga-2">
+                <span>{{ transcodeMessage }}</span>
+                <v-progress-linear v-if="isTranscoding" indeterminate height="6" rounded />
+            </div>
         </v-alert>
         <v-alert v-if="uploadError" class="mt-4" type="warning" variant="tonal" density="compact">
             当前素材暂时无法上传，请稍后再试。

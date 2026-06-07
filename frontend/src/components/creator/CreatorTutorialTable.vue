@@ -14,9 +14,9 @@ const emit = defineEmits<{
 
 function statusColor(item: AuthoringTutorialListItemDTO): string {
     if (item.primaryVideo?.status === 'PROCESSING') return 'info'
-    if (item.status === 'PENDING_REVIEW') return 'warning'
-    if (item.status === 'PUBLISHED' || item.status === 'APPROVED') return 'success'
-    if (item.status === 'REJECTED') return 'error'
+    if (item.reviewStatus === 'PENDING_REVIEW') return 'warning'
+    if (item.status === 'PUBLISHED' || item.reviewStatus === 'APPROVED') return 'success'
+    if (item.reviewStatus === 'REJECTED') return 'error'
     return 'default'
 }
 
@@ -31,11 +31,14 @@ function statusLabel(item: AuthoringTutorialListItemDTO): string {
         WITHDRAWN: '已撤回',
         ARCHIVED: '已归档',
     }
+    if (item.reviewStatus === 'PENDING_REVIEW') return labels.PENDING_REVIEW ?? '待审核'
+    if (item.reviewStatus === 'REJECTED') return labels.REJECTED ?? '未通过'
+    if (item.reviewStatus === 'WITHDRAWN') return labels.WITHDRAWN ?? '已撤回'
     return labels[item.status] ?? item.status
 }
 
 function canWithdraw(item: AuthoringTutorialListItemDTO): boolean {
-    return item.status === 'PENDING_REVIEW'
+    return item.reviewStatus === 'PENDING_REVIEW'
 }
 </script>
 
