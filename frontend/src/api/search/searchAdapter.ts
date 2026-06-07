@@ -7,7 +7,7 @@ function toHomeTutorialDTO(dto: TutorialSearchDTO): HomeTutorialDTO {
         id: dto.id,
         title: dto.title,
         summary: dto.summary,
-        cover: dto.coverUrl ? { resourceId: dto.id, url: dto.coverUrl } : null,
+        cover: dto.cover ? { resourceId: dto.cover.resourceId, url: dto.cover.url } : null,
         durationMs: dto.durationMs,
         publishedAt: dto.publishedAt,
         author: {
@@ -22,9 +22,9 @@ function toHomeTutorialDTO(dto: TutorialSearchDTO): HomeTutorialDTO {
 
 export function adaptSearchResponse(response: SearchResponseDTO): SearchViewModel {
     return {
-        tutorials: response.page.items.flatMap((item) => (item.tutorial ? [adaptHomeTutorial(toHomeTutorialDTO(item.tutorial))] : [])),
-        users: response.page.items.flatMap((item) => (item.user ? [item.user] : [])),
-        communities: response.page.items.flatMap((item) => (item.community ? [item.community] : [])),
-        raw: response.page.items,
+        tutorials: response.items.flatMap((item) => (item.tutorial ? [adaptHomeTutorial(toHomeTutorialDTO(item.tutorial))] : [])),
+        users: response.items.flatMap((item) => (item.user ? [item.user] : [])),
+        communities: response.items.flatMap((item) => (item.community ? [item.community] : [])),
+        raw: response.items,
     }
 }

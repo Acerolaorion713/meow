@@ -20,7 +20,7 @@ export interface LoginResponse {
     user: UserProfile
 }
 
-export type AuthTokenDTO = Omit<LoginResponse, 'user'>
+export type AuthTokenDTO = Omit<LoginResponse, 'user' | 'refreshToken'> & { refreshToken?: string }
 
 export interface RegisterRequest {
     username: string

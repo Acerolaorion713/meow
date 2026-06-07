@@ -1,6 +1,7 @@
 ﻿import { computed, onMounted, ref, watch } from 'vue'
 import { getCommunityList, getCommunityOverview } from '@/api/community'
 import { isAuthError, mapCommunityLoadError } from '@/api/community'
+import { useAuthStore } from '@/stores/auth'
 import type { PageResponse } from '@/types/api'
 import type {
     CommunityCardViewModel,
@@ -11,6 +12,7 @@ import type {
 const DEFAULT_PAGE_SIZE = 24
 
 export function useCommunityDirectory() {
+    const authStore = useAuthStore()
     const activeView = ref<CommunityListView>('ALL')
     const overview = ref<CommunityOverviewViewModel>({
         communityCount: 0,
@@ -56,6 +58,13 @@ export function useCommunityDirectory() {
 
     async function loadCommunities(): Promise<void> {
         followedViewAuthRequired.value = false
+        if (activeView.value === 'FOLLOWED' && !authStore.isAuthenticated) {
+            communities.value = []
+            total.value = 0
+            hasNext.value = false
+            followedViewAuthRequired.value = true
+            return
+        }
         const page = await getCommunityList({
             view: activeView.value,
             page: currentPage.value,
@@ -99,6 +108,15 @@ export function useCommunityDirectory() {
     watch([activeView, currentPage], () => {
         void reload()
     })
+
+    watch(
+        () => authStore.isAuthenticated,
+        (isAuthenticated) => {
+            if (isAuthenticated && activeView.value === 'FOLLOWED') {
+                void reload()
+            }
+        },
+    )
 
     onMounted(() => {
         void reload()

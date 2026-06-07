@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { UserSearchDTO } from '@/types/search'
 import { PLACEHOLDER_AVATAR } from '@/config/assets'
+import { resolveFileUrl } from '@/utils/fileUrl'
 
 defineProps<{
     user: UserSearchDTO
@@ -24,22 +25,22 @@ function handleKeydown(event: KeyboardEvent): void {
 
 <template>
     <v-card class="result-card" variant="flat" tabindex="0" role="link" @click="emit('open')" @keydown="handleKeydown">
-        <v-avatar size="58"><v-img :src="user.avatarUrl ?? PLACEHOLDER_AVATAR" /></v-avatar>
+        <v-avatar size="58"><v-img :src="user.avatarUrl ? resolveFileUrl(user.avatarUrl) : PLACEHOLDER_AVATAR" /></v-avatar>
         <div class="result-card__body">
             <h3>{{ user.nickname }}</h3>
-            <p class="meow-muted">@{{ user.username }} · {{ user.level }} · {{ user.tutorialCount }} 个教程 · {{ user.followerCount }} 粉丝</p>
+            <p class="meow-muted">@{{ user.username }} · {{ user.level }} · {{ user.stats.publishedTutorialCount }} 个教程 · {{ user.stats.followerCount }} 粉丝</p>
         </div>
         <v-btn
             class="result-action result-action--subscribe"
-            :class="{ 'result-action--active': user.followed }"
+            :class="{ 'result-action--active': user.viewerState?.followed }"
             variant="outlined"
             size="small"
             :loading="loading"
             :disabled="loading"
             @click.stop="emit('toggleSubscribe', user)"
         >
-            <v-icon :icon="user.followed ? 'mdi-check' : 'mdi-plus'" size="18" />
-            {{ user.followed ? '已订阅' : '订阅' }}
+            <v-icon :icon="user.viewerState?.followed ? 'mdi-check' : 'mdi-plus'" size="18" />
+            {{ user.viewerState?.followed ? '已订阅' : '订阅' }}
         </v-btn>
     </v-card>
 </template>

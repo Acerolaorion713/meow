@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CommunitySearchDTO } from '@/types/search'
 import { PLACEHOLDER_COMMUNITY } from '@/config/assets'
+import { resolveFileUrl } from '@/utils/fileUrl'
 
 defineProps<{
     community: CommunitySearchDTO
@@ -24,10 +25,10 @@ function handleKeydown(event: KeyboardEvent): void {
 
 <template>
     <v-card class="result-card" variant="flat" tabindex="0" role="link" @click="emit('open')" @keydown="handleKeydown">
-        <v-avatar size="56" rounded="lg"><v-img :src="community.avatarUrl ?? PLACEHOLDER_COMMUNITY" /></v-avatar>
+        <v-avatar size="56" rounded="lg"><v-img :src="community.avatarUrl ? resolveFileUrl(community.avatarUrl) : PLACEHOLDER_COMMUNITY" /></v-avatar>
         <div class="result-card__body">
             <h3>{{ community.name }}</h3>
-            <p class="meow-muted">{{ community.slug }} · {{ community.tutorialCount }} 个教程 · {{ community.followerCount }} 关注</p>
+            <p class="meow-muted">{{ community.slug }} · {{ community.stats.tutorialCount }} 个教程 · {{ community.stats.followerCount }} 关注</p>
             <p>{{ community.description }}</p>
         </div>
         <v-btn

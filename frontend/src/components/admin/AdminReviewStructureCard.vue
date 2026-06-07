@@ -29,7 +29,7 @@ defineProps<{
             </div>
             <div :class="['admin-check-item', missingTimestampSteps.length ? 'admin-check-item--warning' : 'admin-check-item--success']">
                 <v-icon :icon="missingTimestampSteps.length ? 'mdi-alert-outline' : 'mdi-check-circle-outline'" size="18" />
-                <span v-if="missingTimestampSteps.length">缺少时间戳：{{ missingTimestampSteps.map((step) => `步骤 ${step.stepIndex}`).join('、') }}</span>
+                <span v-if="missingTimestampSteps.length">缺少时间戳：{{ missingTimestampSteps.map((step) => `步骤 ${step.index}`).join('、') }}</span>
                 <span v-else>所有步骤均已设置时间戳</span>
             </div>
             <div :class="['admin-check-item', hasSubtitle ? 'admin-check-item--success' : 'admin-check-item--info']">

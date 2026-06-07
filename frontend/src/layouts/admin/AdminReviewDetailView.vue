@@ -16,11 +16,11 @@ import type { StepAuditDraft } from '@/types/adminReview'
 import '@/styles/admin-review.scss'
 
 interface SeekableStep {
-    timeStartMs: number | null
+    timestamp: { startMs: number | null }
 }
 
 const router = useRouter()
-const { detail, drafts, loading, error, load, approve, reject } = useAdminReviewDetail()
+const { detail, sourceMarkdown, drafts, loading, error, load, approve, reject } = useAdminReviewDetail()
 const structure = useAdminStructureCheck(detail)
 const stepAudit = useAdminStepAudit({
     drafts,
@@ -78,15 +78,15 @@ function goStep(delta: number): void {
 }
 
 function playStep(step: SeekableStep | null = stepAudit.activeStep.value): void {
-    if (typeof step?.timeStartMs !== 'number') return
-    pendingSeekMs.value = step.timeStartMs
-    playerRef.value?.seekToMs(step.timeStartMs)
+    if (typeof step?.timestamp.startMs !== 'number') return
+    pendingSeekMs.value = step.timestamp.startMs
+    playerRef.value?.seekToMs(step.timestamp.startMs)
     playerRef.value?.play()
 }
 
 function markActive(status: StepAuditDraft['status'], issueType?: StepAuditDraft['issueType']): void {
     if (!stepAudit.activeStep.value) return
-    stepAudit.markStep(stepAudit.activeStep.value.stepIndex, status, issueType)
+    stepAudit.markStep(stepAudit.activeStep.value.index, status, issueType)
 }
 
 async function confirmApprove(): Promise<void> {
@@ -113,7 +113,7 @@ onMounted(() => void load())
 <template>
     <div class="admin-review-detail-page">
         <AdminReviewHeader
-            :title="detail?.title ?? '教程审核'"
+            :title="detail?.tutorial.title ?? '教程审核'"
             :status="stepAudit.headerStatus.value"
             :reviewed-count="stepAudit.reviewedCount.value"
             :draft-count="drafts.length"
@@ -178,7 +178,7 @@ onMounted(() => void load())
                     :visible-step-pages="stepAudit.visibleStepPages.value"
                     :parsed-steps="detail.structureCheck.parsedSteps"
                     :drafts="drafts"
-                    :source-markdown="detail.sourceMarkdown"
+                    :source-markdown="sourceMarkdown"
                     :current-time="currentTime"
                     :tldr-mode="tldrMode"
                     :status-class-for-page="statusClassForPage"

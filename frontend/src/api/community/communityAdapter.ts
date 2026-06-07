@@ -11,6 +11,7 @@ import type {
     CommunityTutorialDTO,
 } from '@/types/community'
 import type { HomeTutorialDTO, HomeTutorialViewModel } from '@/types/home'
+import { resolveFileUrl } from '@/utils/fileUrl'
 
 const TONES: CommunityTone[] = [
     'blue',
@@ -75,7 +76,7 @@ export function adaptCommunityCard(dto: CommunitySummaryDTO): CommunityCardViewM
         name,
         description,
         iconText: name ? name.charAt(0).toUpperCase() : 'C',
-        iconUrl: dto.coverUrl,
+        iconUrl: resolveFileUrl(dto.coverUrl),
         tone: toneFor(dto.slug),
         followerCount: dto.followerCount,
         tutorialCount: dto.tutorialCount,

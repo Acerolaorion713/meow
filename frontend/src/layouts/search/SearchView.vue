@@ -60,9 +60,9 @@ async function toggleUserSubscribe(user: UserSearchDTO): Promise<void> {
     if (!requireLogin()) return
     setUserToggling(user.id, true)
     try {
-        const result = user.followed ? await unfollowPublicUser(user.id) : await followPublicUser(user.id)
-        user.followed = result.followed
-        user.followerCount = result.followerCount
+        const result = user.viewerState?.followed ? await unfollowPublicUser(user.id) : await followPublicUser(user.id)
+        user.viewerState = { followed: result.followed, self: String(authStore.user?.id ?? '') === String(user.id) }
+        user.stats.followerCount = result.followerCount
     } finally {
         setUserToggling(user.id, false)
     }
@@ -77,7 +77,7 @@ async function toggleCommunityFollow(community: CommunitySearchDTO): Promise<voi
             ? await unfollowCommunityApi(community.slug || community.id)
             : await followCommunityApi(community.slug || community.id)
         community.followed = result.followed
-        community.followerCount = result.followerCount
+        community.stats.followerCount = result.followerCount
     } finally {
         setCommunityToggling(key, false)
     }
