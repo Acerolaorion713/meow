@@ -124,7 +124,7 @@ export const useTutorialPlayerStore = defineStore('tutorialPlayer', {
                                 endMs: times.endMs,
                             },
                         ]
-                    } catch (error) {
+                    } catch {
                         this.stepTimeWarnings.push(`Step ${String(index + 1)} has an invalid time range.`)
                         return []
                     }

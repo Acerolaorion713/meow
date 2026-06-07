@@ -9,7 +9,7 @@ export function useAdminStepAudit(input: {
     const stepMenu = ref(false)
 
     const activeStep = computed(() => input.steps.value[activePage.value - 1] ?? null)
-    const activeDraft = computed(() => input.drafts.value.find((draft) => draft.stepIndex === activeStep.value?.stepIndex) ?? null)
+    const activeDraft = computed(() => input.drafts.value.find((draft) => draft.stepIndex === activeStep.value?.index) ?? null)
     const reviewedCount = computed(() => input.drafts.value.filter((draft) => draft.status !== 'UNREVIEWED').length)
     const issueDrafts = computed(() => input.drafts.value.filter((draft) => draft.status === 'ISSUE'))
     const issueCount = computed(() => issueDrafts.value.length)
@@ -60,7 +60,7 @@ export function useAdminStepAudit(input: {
     }
 
     function draftForPage(page: number): StepAuditDraft | undefined {
-        const stepIndex = input.steps.value[page - 1]?.stepIndex
+        const stepIndex = input.steps.value[page - 1]?.index
         return input.drafts.value.find((draft) => draft.stepIndex === stepIndex)
     }
 

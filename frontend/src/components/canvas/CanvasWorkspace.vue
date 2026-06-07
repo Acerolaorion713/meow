@@ -14,6 +14,10 @@ import '@/styles/canvas.scss'
 defineProps<{
     error: string | null
     hasWorkspace: boolean
+    mode?: 'learning' | 'preview'
+    readonly?: boolean
+    disableProgress?: boolean
+    disableInteractions?: boolean
     layout: CanvasLayoutNode | null
     activePane: CanvasWidgetKey
     commentsOpen: boolean
@@ -59,8 +63,12 @@ const emit = defineEmits<{
         </main>
 
         <CanvasStage
-            v-else-if="hasWorkspace && layout"
+            v-else
             :layout="layout"
+            :mode="mode"
+            :readonly="readonly"
+            :disable-progress="disableProgress"
+            :disable-interactions="disableInteractions"
             :active-pane="activePane"
             :comments-open="commentsOpen"
             :dragging-node-id="draggingNodeId"
@@ -90,9 +98,5 @@ const emit = defineEmits<{
             @seek-step="emit('seekStep', $event)"
             @back-to-current-step="emit('backToCurrentStep')"
         />
-
-        <main v-else class="canvas-stage">
-            <div class="canvas-empty">All panes are currently floating or hidden.</div>
-        </main>
     </div>
 </template>

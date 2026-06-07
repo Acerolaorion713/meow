@@ -32,7 +32,13 @@ export function useSearchResults() {
         error.value = null
         try {
             const result = await searchRepository(query.value)
-            page.value = result.response.page as PageResponse<unknown>
+            page.value = {
+                items: result.response.items,
+                page: result.response.page,
+                size: result.response.size,
+                total: result.response.total,
+                hasNext: result.response.hasNext,
+            } as PageResponse<unknown>
             view.value = result.view
         } catch {
             page.value = { items: [], page: 1, size: query.value.size, total: 0, hasNext: false }

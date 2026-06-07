@@ -16,6 +16,7 @@ import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -43,6 +44,7 @@ class StorageController(
     private val storageService: StorageService,
     private val writeTokenVerifier: OssWriteTokenVerifier,
     private val privateReadUrlSigner: PrivateReadUrlSigner,
+    @Value("\${meow.storage.public-base-url:}") private val publicBaseUrl: String,
 ) {
 
     @PutMapping(value = ["/file/{bucket}/**", "/internal/file/{bucket}/**"])
@@ -312,6 +314,10 @@ class StorageController(
     }
 
     private fun buildObjectUrl(bucket: String, key: String): String {
+        val configuredBase = publicBaseUrl.trim().trimEnd('/')
+        if (configuredBase.isNotBlank()) {
+            return "$configuredBase/file/$bucket/$key"
+        }
         return ServletUriComponentsBuilder.fromCurrentContextPath()
             .path("/file/{bucket}/{key}")
             .buildAndExpand(bucket, key)

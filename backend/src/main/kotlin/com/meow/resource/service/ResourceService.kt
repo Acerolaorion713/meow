@@ -57,6 +57,7 @@ class ResourceService(
     private val dataGateway: DataGateway,
     private val credentialService: CredentialService,
     private val storageHeadClient: StorageHeadClient,
+    private val storageObjectClient: StorageObjectClient,
     private val privateReadUrlSigner: PrivateReadUrlSigner,
 ) {
     fun createUploadSession(request: CreateUploadSessionRequest): UploadSessionResponse {
@@ -254,6 +255,12 @@ class ResourceService(
             if (!head.sha256.equals(expected, ignoreCase = true)) throw BusinessException(ApiErrorCodes.PARAM_INVALID, "sha256 does not match uploaded object")
         }
         verifyHead(session, head)
+        if (session.purpose == PURPOSE_SUBTITLE) {
+            val text = storageObjectClient.readText(session.url, MAX_VTT_BYTES)
+            if (!text.trimStart().startsWith("WEBVTT")) {
+                throw BusinessException(ApiErrorCodes.UPLOAD_VERIFY_FAILED, "invalid VTT subtitle")
+            }
+        }
         when (val result = dataGateway.transaction.completeUploadSession(
             CompleteUploadSessionCommand(
                 uploadSessionId = uploadSessionId,
@@ -311,6 +318,9 @@ class ResourceService(
         val resource = requireVisibleResource(resourceId, requireReady = false)
         if (resource.status == "PROCESSING") {
             throw BusinessException(ApiErrorCodes.RESOURCE_PROCESSING, "resource is processing")
+        }
+        if (resource.status == "READY" && resource.ownerType in setOf("USER", "TUTORIAL", "VIDEO")) {
+            throw BusinessException(ApiErrorCodes.STATUS_INVALID, "ready resource is still bound to business data")
         }
         requireResourceOwner(resource)
         when (dataGateway.transaction.deleteResource(DeleteResourceCommand(resourceId))) {
@@ -437,6 +447,7 @@ class ResourceService(
         const val PURPOSE_TUTORIAL_SOURCE = "upload_tutorial_source"
         const val PURPOSE_COVER = "upload_cover"
         const val PURPOSE_AVATAR = "upload_avatar"
+        const val MAX_VTT_BYTES = 1024 * 1024L
         val LANGUAGE_REGEX = Regex("[a-zA-Z0-9_-]+")
         val EXT_REGEX = Regex("[a-z0-9]{1,12}")
         val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp", "gif")

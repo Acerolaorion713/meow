@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import type { AuthoringListStatusFilter } from '@/types/creator'
+import type { AuthoringStatusFilter } from '@/types/creator'
 import SearchHistoryCombobox from '@/components/common/SearchHistoryCombobox.vue'
 import { useSearchHistory } from '@/composables/common'
 
 const props = defineProps<{
-    status: AuthoringListStatusFilter
+    status: AuthoringStatusFilter
     keywordDraft: string
-    statuses: { value: AuthoringListStatusFilter; label: string }[]
+    statuses: { value: AuthoringStatusFilter; label: string }[]
 }>()
 
 const emit = defineEmits<{
     'update:keywordDraft': [value: string]
-    filter: [patch: { status?: AuthoringListStatusFilter; keyword?: string; page?: number }]
+    filter: [patch: { status?: AuthoringStatusFilter; keyword?: string; page?: number }]
 }>()
 
 const {

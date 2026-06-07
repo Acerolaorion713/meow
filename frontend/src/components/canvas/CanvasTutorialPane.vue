@@ -192,7 +192,7 @@ onMounted(() => {
 
         <div v-else-if="steps.length === 0" class="canvas-tutorial__state">
             <v-icon icon="mdi-book-open-page-variant-outline" />
-            <span>教程正文为空</span>
+            <span>该教程暂无文本步骤，仅包含视频内容。</span>
         </div>
 
         <template v-else-if="currentStep">

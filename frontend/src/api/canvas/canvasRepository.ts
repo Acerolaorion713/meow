@@ -21,7 +21,7 @@ export async function reportCanvasProgress(
         progressPercent: number
         currentStepIndex?: number | null
     },
-): Promise<CanvasProgressDTO> {
+): Promise<CanvasProgressDTO | null> {
     return progressApi.updateProgress(tutorialId, {
         lastPositionMs: input.lastPositionMs,
         progressPercent: input.progressPercent,

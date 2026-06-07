@@ -23,6 +23,7 @@ import com.meow.gateway.transaction.CompleteUploadSessionResult
 import com.meow.gateway.transaction.completeUploadSession
 import com.meow.resource.dto.CreateUploadSessionRequest
 import com.meow.resource.dto.StorageObjectHead
+import com.meow.resource.service.StorageObjectClient
 import com.meow.security.LoginUser
 import java.time.OffsetDateTime
 import org.assertj.core.api.Assertions.assertThat
@@ -58,6 +59,7 @@ class ResourceServiceTest {
     @Autowired private lateinit var uploadSessionsMapper: ResourceUploadSessionsMapper
 
     @MockBean private lateinit var storageHeadClient: StorageHeadClient
+    @MockBean private lateinit var storageObjectClient: StorageObjectClient
     @MockBean private lateinit var credentialService: CredentialService
 
     @AfterEach
@@ -300,6 +302,7 @@ class ResourceServiceTest {
             )
         )
         `when`(storageHeadClient.head(session.uploadUrl)).thenReturn(StorageObjectHead(50, "def", "text/vtt"))
+        `when`(storageObjectClient.readText(session.uploadUrl, 1024 * 1024L)).thenReturn("WEBVTT\n\n00:00.000 --> 00:01.000\n字幕")
 
         resourceService.completeUploadSession(session.uploadSessionId)
 

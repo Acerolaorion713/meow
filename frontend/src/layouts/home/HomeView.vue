@@ -54,8 +54,6 @@ function openCommunity(slug: string): void {
 
                 <div v-if="isLoading" class="home-feed-loading">
                     <v-progress-linear
-                        v-for="index in 3"
-                        :key="index"
                         color="primary"
                         bg-color="surface-container"
                         height="6"

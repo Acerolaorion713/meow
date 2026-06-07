@@ -14,7 +14,7 @@ export function useCreatorUpload() {
     const error = ref<string | null>(null)
     const primaryVideoId = computed(() => detail.value?.primaryVideo?.id ?? null)
     const uploadSession = useUploadSession(() => tutorialId.value, () => primaryVideoId.value)
-    const transcodeStatus = useTranscodeStatus(() => tutorialId.value)
+    const transcodeStatus = useTranscodeStatus()
 
     async function loadDetail(): Promise<void> {
         if (!tutorialId.value) {
@@ -40,7 +40,7 @@ export function useCreatorUpload() {
     }
 
     async function startTranscode(videoId: string | number): Promise<void> {
-        await transcodeStatus.start(videoId)
+        await transcodeStatus.start(tutorialId.value, videoId)
     }
 
     function cancel(): void {
@@ -57,6 +57,9 @@ export function useCreatorUpload() {
         status: uploadSession.status,
         uploadError: uploadSession.error,
         transcode: transcodeStatus.transcode,
+        transcodeLoading: transcodeStatus.loading,
+        transcodePolling: transcodeStatus.polling,
+        transcodeError: transcodeStatus.error,
         loadDetail,
         uploadFile,
         startTranscode,

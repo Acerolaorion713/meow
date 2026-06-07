@@ -3,10 +3,10 @@ import type { AdminReviewDetailDTO } from '@/types/adminReview'
 
 export function useAdminStructureCheck(detail: Ref<AdminReviewDetailDTO | null>) {
     const totalSteps = computed(() => detail.value?.structureCheck.parsedSteps.length ?? 0)
-    const hasBlockingStructureError = computed(() => (detail.value?.structureCheck.errorCount ?? 0) > 0)
+    const hasBlockingStructureError = computed(() => detail.value?.structureCheck.issues.some((issue) => issue.level === 'ERROR') ?? false)
     const hasSubtitle = computed(() => (detail.value?.video.tracks.length ?? 0) > 0)
     const missingTimestampSteps = computed(() =>
-        detail.value?.structureCheck.parsedSteps.filter((step) => step.timeStartMs === null || step.timeEndMs === null) ?? [],
+        detail.value?.structureCheck.parsedSteps.filter((step) => step.timestamp.startMs === null || step.timestamp.endMs === null) ?? [],
     )
     const displayedStructureIssues = computed(
         () =>

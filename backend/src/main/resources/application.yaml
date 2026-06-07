@@ -113,3 +113,4 @@ meow:
       email: ${MEOW_BOOTSTRAP_ADMIN_EMAIL:Admin01@admin.com}
       nickname: ${MEOW_BOOTSTRAP_ADMIN_NICKNAME:admin01}
       password: ${MEOW_BOOTSTRAP_ADMIN_PASSWORD:AdminPassword123}
+      level: ${MEOW_BOOTSTRAP_ADMIN_LEVEL:100}

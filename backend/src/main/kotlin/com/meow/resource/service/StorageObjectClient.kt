@@ -6,6 +6,7 @@ import com.meow.oss.service.StorageService
 import com.meow.resource.dto.StorageObjectHead
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
 import java.nio.charset.StandardCharsets
 import org.springframework.stereotype.Component
 
@@ -32,8 +33,8 @@ class OssStorageObjectClient(
     override fun putText(url: String, contentType: String, content: String): StorageObjectHead {
         val (bucket, key) = parseFileUrl(url)
         val bytes = content.toByteArray(StandardCharsets.UTF_8)
-        val hash = storageService.putObject(bucket, key, ByteArrayInputStream(bytes), contentType, bytes.size.toLong())
-        return StorageObjectHead(bytes.size.toLong(), hash.takeIf { it.isNotBlank() }, contentType)
+        storageService.putObject(bucket, key, ByteArrayInputStream(bytes), contentType, bytes.size.toLong())
+        return StorageObjectHead(bytes.size.toLong(), sha256Hex(bytes), contentType)
     }
 
     private fun parseFileUrl(url: String): Pair<String, String> {
@@ -48,4 +49,9 @@ class OssStorageObjectClient(
         }
         return bucket to key
     }
+
+    private fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(bytes)
+            .joinToString("") { "%02x".format(it) }
 }

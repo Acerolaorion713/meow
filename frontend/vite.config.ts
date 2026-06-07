@@ -18,16 +18,26 @@ export function createViteConfig(mode: string): UserConfig {
       vuetify({ autoImport: true }),
     ],
     server: {
+      host: 'localhost',
+      port: 5173,
+      strictPort: true,
+
+      hmr: {
+        protocol: 'ws',
+        host: 'localhost',
+        port: 5173,
+      },
+
       proxy: {
         '/api': {
           target: proxyTarget,
           changeOrigin: true,
-          secure: proxyTarget.startsWith('https://'),
+          secure: false,
         },
         '/file': {
           target: proxyTarget,
           changeOrigin: true,
-          secure: proxyTarget.startsWith('https://'),
+          secure: false,
         },
       },
     },

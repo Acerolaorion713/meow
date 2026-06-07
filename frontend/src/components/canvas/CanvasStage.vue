@@ -14,7 +14,11 @@ import type {
 } from '@/types/canvasLayout'
 
 defineProps<{
-    layout: CanvasLayoutNode
+    layout: CanvasLayoutNode | null
+    mode?: 'learning' | 'preview'
+    readonly?: boolean
+    disableProgress?: boolean
+    disableInteractions?: boolean
     activePane: CanvasWidgetKey
     commentsOpen: boolean
     draggingNodeId: string | null
@@ -51,7 +55,7 @@ const emit = defineEmits<{
 
 <template>
     <main class="canvas-stage">
-        <div class="canvas-layout">
+        <div v-if="layout" class="canvas-layout">
             <CanvasTileNode
                 :node="layout"
                 :active-pane="activePane"
@@ -68,6 +72,10 @@ const emit = defineEmits<{
                 <template #player>
                     <CanvasPaneRenderer
                         pane="player"
+                        :mode="mode"
+                        :readonly="readonly"
+                        :disable-progress="disableProgress"
+                        :disable-interactions="disableInteractions"
                         :active-page="activePage"
                         :active-pane="activePane"
                         :comments-open="commentsOpen"
@@ -83,6 +91,10 @@ const emit = defineEmits<{
                 <template #tutorial>
                     <CanvasPaneRenderer
                         pane="tutorial"
+                        :mode="mode"
+                        :readonly="readonly"
+                        :disable-progress="disableProgress"
+                        :disable-interactions="disableInteractions"
                         :active-page="activePage"
                         :active-pane="activePane"
                         :comments-open="commentsOpen"
@@ -98,6 +110,10 @@ const emit = defineEmits<{
                 <template #info>
                     <CanvasPaneRenderer
                         pane="info"
+                        :mode="mode"
+                        :readonly="readonly"
+                        :disable-progress="disableProgress"
+                        :disable-interactions="disableInteractions"
                         :active-page="activePage"
                         :active-pane="activePane"
                         :comments-open="commentsOpen"
@@ -113,6 +129,10 @@ const emit = defineEmits<{
                 <template #notes>
                     <CanvasPaneRenderer
                         pane="notes"
+                        :mode="mode"
+                        :readonly="readonly"
+                        :disable-progress="disableProgress"
+                        :disable-interactions="disableInteractions"
                         :active-page="activePage"
                         :active-pane="activePane"
                         :comments-open="commentsOpen"
@@ -128,6 +148,10 @@ const emit = defineEmits<{
                 <template #comments>
                     <CanvasPaneRenderer
                         pane="comments"
+                        :mode="mode"
+                        :readonly="readonly"
+                        :disable-progress="disableProgress"
+                        :disable-interactions="disableInteractions"
                         :active-page="activePage"
                         :active-pane="activePane"
                         :comments-open="commentsOpen"
@@ -141,6 +165,7 @@ const emit = defineEmits<{
                 </template>
             </CanvasTileNode>
         </div>
+        <div v-else class="canvas-empty">All panes are currently floating or hidden.</div>
     </main>
 
     <FloatingLayer
@@ -155,6 +180,10 @@ const emit = defineEmits<{
         <template #player>
             <CanvasPaneRenderer
                 pane="player"
+                :mode="mode"
+                :readonly="readonly"
+                :disable-progress="disableProgress"
+                :disable-interactions="disableInteractions"
                 :active-page="activePage"
                 :active-pane="activePane"
                 :comments-open="commentsOpen"
@@ -170,6 +199,10 @@ const emit = defineEmits<{
         <template #tutorial>
             <CanvasPaneRenderer
                 pane="tutorial"
+                :mode="mode"
+                :readonly="readonly"
+                :disable-progress="disableProgress"
+                :disable-interactions="disableInteractions"
                 :active-page="activePage"
                 :active-pane="activePane"
                 :comments-open="commentsOpen"
@@ -185,6 +218,10 @@ const emit = defineEmits<{
         <template #info>
             <CanvasPaneRenderer
                 pane="info"
+                :mode="mode"
+                :readonly="readonly"
+                :disable-progress="disableProgress"
+                :disable-interactions="disableInteractions"
                 :active-page="activePage"
                 :active-pane="activePane"
                 :comments-open="commentsOpen"
@@ -200,6 +237,10 @@ const emit = defineEmits<{
         <template #notes>
             <CanvasPaneRenderer
                 pane="notes"
+                :mode="mode"
+                :readonly="readonly"
+                :disable-progress="disableProgress"
+                :disable-interactions="disableInteractions"
                 :active-page="activePage"
                 :active-pane="activePane"
                 :comments-open="commentsOpen"
@@ -215,6 +256,10 @@ const emit = defineEmits<{
         <template #comments>
             <CanvasPaneRenderer
                 pane="comments"
+                :mode="mode"
+                :readonly="readonly"
+                :disable-progress="disableProgress"
+                :disable-interactions="disableInteractions"
                 :active-page="activePage"
                 :active-pane="activePane"
                 :comments-open="commentsOpen"

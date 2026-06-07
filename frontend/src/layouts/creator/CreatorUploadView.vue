@@ -12,7 +12,24 @@ import '@/styles/creator.scss'
 
 const router = useRouter()
 const route = useRoute()
-const { tutorialId, detail, loading, error: detailError, primaryVideoId, progress, status, uploadError, transcode, loadDetail, uploadFile, startTranscode, cancel } = useCreatorUpload()
+const {
+    tutorialId,
+    detail,
+    loading,
+    error: detailError,
+    primaryVideoId,
+    progress,
+    status,
+    uploadError,
+    transcode,
+    transcodeLoading,
+    transcodePolling,
+    transcodeError,
+    loadDetail,
+    uploadFile,
+    startTranscode,
+    cancel,
+} = useCreatorUpload()
 const initialCommunityId = Number.parseInt(String(route.query.communityId ?? ''), 10)
 const initialCommunityName = String(route.query.communityName ?? '')
 const communitiesLoading = ref(false)
@@ -30,6 +47,7 @@ const videoInputRef = ref<HTMLInputElement | null>(null)
 const assetInputRef = ref<HTMLInputElement | null>(null)
 const pendingAssetPurpose = ref<CreatorUploadCardViewModel['purpose'] | null>(null)
 const uploadedVideoFileName = ref<string | null>(null)
+const actionError = ref<string | null>(null)
 
 const resolvedCommunityItems = computed(() => {
     const fallback = [
@@ -57,9 +75,10 @@ const uploadCards: CreatorUploadCardViewModel[] = [
 const hasRequiredInfo = computed(() => Boolean(form.title.trim() && form.summary.trim() && form.communityId))
 const draftKey = computed(() => `meow:creator:upload-draft:${tutorialId.value}`)
 const effectiveStatus = computed(() => (restoredVideoDraft.value && status.value === 'IDLE' ? 'COMPLETED' : status.value))
-const hasReadyVideo = computed(() => effectiveStatus.value === 'COMPLETED' || transcode.value?.status === 'READY')
+const isTranscoding = computed(() => transcodeLoading.value || transcodePolling.value)
+const hasReadyVideo = computed(() => restoredVideoDraft.value || detail.value?.primaryVideo?.status === 'READY' || transcode.value?.videoStatus === 'READY' || transcode.value?.status === 'READY')
 const canGoNext = computed(() => hasRequiredInfo.value && hasReadyVideo.value)
-const uploadDisabled = computed(() => loading.value || !tutorialId.value || !detail.value || primaryVideoId.value == null)
+const uploadDisabled = computed(() => loading.value || isTranscoding.value || !tutorialId.value || !detail.value || primaryVideoId.value == null)
 
 function applyDetailToForm(): void {
     if (!detail.value || restoredFormDraft.value) return
@@ -131,10 +150,15 @@ async function handleVideoSelected(event: Event): Promise<void> {
     input.value = ''
     if (!file) return
     restoredVideoDraft.value = false
-    await uploadFile('PRIMARY_VIDEO', file)
-    uploadedVideoFileName.value = file.name
-    if (primaryVideoId.value == null) return
-    await startTranscode(primaryVideoId.value)
+    actionError.value = null
+    try {
+        await uploadFile('PRIMARY_VIDEO', file)
+        uploadedVideoFileName.value = file.name
+        if (primaryVideoId.value == null) return
+        await startTranscode(primaryVideoId.value)
+    } catch {
+        actionError.value = '视频上传或转码启动失败，请稍后重试'
+    }
 }
 
 async function handleAssetSelected(event: Event): Promise<void> {
@@ -144,7 +168,12 @@ async function handleAssetSelected(event: Event): Promise<void> {
     input.value = ''
     pendingAssetPurpose.value = null
     if (!file || !purpose) return
-    await uploadFile(purpose, file)
+    actionError.value = null
+    try {
+        await uploadFile(purpose, file)
+    } catch {
+        actionError.value = '素材上传失败，请稍后重试'
+    }
 }
 
 async function saveDraft(): Promise<void> {
@@ -206,6 +235,9 @@ function cancelVideo(): void {
                     :upload-error="uploadError"
                     :video-file-name="uploadedVideoFileName"
                     :transcode="transcode"
+                    :transcode-loading="transcodeLoading"
+                    :transcode-polling="transcodePolling"
+                    :transcode-error="transcodeError"
                     :upload-cards="uploadCards"
                     @upload-video="uploadVideo"
                     @upload-asset="uploadAsset"
@@ -219,6 +251,10 @@ function cancelVideo(): void {
                 <span>当前投稿信息暂时无法完整加载。</span>
                 <v-btn variant="text" color="warning" @click="reloadUploadDetail">重试</v-btn>
             </div>
+        </v-alert>
+
+        <v-alert v-if="actionError" type="warning" variant="tonal" class="mt-4">
+            {{ actionError }}
         </v-alert>
 
         <v-alert v-if="draftSaved" class="creator-draft-toast" type="success" variant="tonal" density="compact">

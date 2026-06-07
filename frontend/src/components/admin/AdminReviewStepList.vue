@@ -20,7 +20,7 @@ const emit = defineEmits<{
     'update:stepMenu': [value: boolean]
     'update:tldrMode': [value: boolean]
     goStep: [delta: number]
-    seekStep: [step: { timeStartMs: number | null }]
+    seekStep: [step: { timestamp: { startMs: number | null } }]
     backToCurrentStep: []
     markIssue: []
     markApproved: []
@@ -49,7 +49,7 @@ const emit = defineEmits<{
                     <div class="admin-step-menu__grid">
                         <button
                             v-for="(step, index) in parsedSteps"
-                            :key="step.stepIndex"
+                            :key="step.index"
                             type="button"
                             :class="[statusClassForPage(index + 1), { 'admin-preview-dot--active': activePage === index + 1 }]"
                             @click="emit('update:activePage', index + 1)"
@@ -69,7 +69,7 @@ const emit = defineEmits<{
                 :tldr-mode="tldrMode"
                 @update:active-page="emit('update:activePage', $event)"
                 @update:tldr-mode="emit('update:tldrMode', $event)"
-                @seek-step="emit('seekStep', $event)"
+                @seek-step="emit('seekStep', { timestamp: { startMs: $event.timeStartMs } })"
                 @back-to-current-step="emit('backToCurrentStep')"
             />
         </div>

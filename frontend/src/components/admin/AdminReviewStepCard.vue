@@ -31,13 +31,13 @@ function timeRange(start?: number | null, end?: number | null): string {
         </div>
         <div class="admin-current-step-time">
             <v-icon icon="mdi-clock-outline" size="16" />
-            <code>{{ timeRange(activeStep?.timeStartMs, activeStep?.timeEndMs) }}</code>
+            <code>{{ timeRange(activeStep?.timestamp.startMs, activeStep?.timestamp.endMs) }}</code>
         </div>
         <v-btn
             class="admin-play-step-btn"
             variant="tonal"
             prepend-icon="mdi-play-circle-outline"
-            :disabled="typeof activeStep?.timeStartMs !== 'number'"
+            :disabled="typeof activeStep?.timestamp.startMs !== 'number'"
             @click="emit('play')"
         >
             播放本段

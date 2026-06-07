@@ -17,6 +17,7 @@ import {
     formatPublishedLabel,
     formatViewLabel,
 } from '@/utils/format'
+import { resolveFileUrl } from '@/utils/fileUrl'
 
 const FALLBACK_COVER_URL = '/assets/placeholders/cover.svg'
 const FALLBACK_AVATAR_URL = '/assets/placeholders/avatar.svg'
@@ -40,7 +41,7 @@ function inferCategory(dto: HomeTutorialDTO): string {
 }
 
 export function adaptHomeTutorial(dto: HomeTutorialDTO): HomeTutorialViewModel {
-    const thumbnailUrl = dto.cover?.url ?? FALLBACK_COVER_URL
+    const thumbnailUrl = dto.cover?.url ? resolveFileUrl(dto.cover.url) : FALLBACK_COVER_URL
     const durationLabel = formatDuration(dto.durationMs)
     const publishedLabel = formatPublishedLabel(dto.publishedAt)
     const viewLabel = formatViewLabel(dto.stats.viewCount)
@@ -56,7 +57,7 @@ export function adaptHomeTutorial(dto: HomeTutorialDTO): HomeTutorialViewModel {
         publishedLabel,
         authorId: dto.author.id,
         authorName: dto.author.nickname,
-        authorAvatarUrl: dto.author.avatar?.url ?? FALLBACK_AVATAR_URL,
+        authorAvatarUrl: dto.author.avatar?.url ? resolveFileUrl(dto.author.avatar.url) : FALLBACK_AVATAR_URL,
         viewCount: dto.stats.viewCount,
         likeCount: dto.stats.likeCount,
         commentCount: dto.stats.commentCount,
@@ -68,7 +69,7 @@ export function adaptHomeTutorial(dto: HomeTutorialDTO): HomeTutorialViewModel {
         thumbnail: thumbnailUrl,
         duration: durationLabel,
         channel: dto.author.nickname,
-        channelAvatar: dto.author.avatar?.url ?? FALLBACK_AVATAR_URL,
+        channelAvatar: dto.author.avatar?.url ? resolveFileUrl(dto.author.avatar.url) : FALLBACK_AVATAR_URL,
         views: viewLabel,
         likes: formatCompactNumber(dto.stats.likeCount),
         comments: formatCompactNumber(dto.stats.commentCount),
@@ -92,7 +93,7 @@ export function adaptContinueLearning(dto: ContinueLearningDTO | null): Continue
         tutorialId: dto.tutorialId,
         title: dto.title,
         summary: dto.summary,
-        thumbnailUrl: dto.cover?.url ?? FALLBACK_COVER_URL,
+        thumbnailUrl: dto.cover?.url ? resolveFileUrl(dto.cover.url) : FALLBACK_COVER_URL,
         durationMs: dto.durationMs,
         durationLabel: formatDuration(dto.durationMs),
         lastPositionMs: dto.lastPositionMs,
@@ -105,7 +106,7 @@ export function adaptContinueLearning(dto: ContinueLearningDTO | null): Continue
         updatedLabel: formatPublishedLabel(dto.updatedAt),
         authorId: dto.author.id,
         authorName: dto.author.nickname,
-        authorAvatarUrl: dto.author.avatar?.url ?? FALLBACK_AVATAR_URL,
+        authorAvatarUrl: dto.author.avatar?.url ? resolveFileUrl(dto.author.avatar.url) : FALLBACK_AVATAR_URL,
     }
 }
 
@@ -120,7 +121,7 @@ export function adaptHomeCommunity(dto: HomeCommunityDTO): HomeCommunityViewMode
         id: dto.id,
         slug: dto.slug ?? String(dto.id),
         name: dto.name,
-        avatarUrl: dto.avatar?.url ?? FALLBACK_COMMUNITY_URL,
+        avatarUrl: dto.avatar?.url ? resolveFileUrl(dto.avatar.url) : FALLBACK_COMMUNITY_URL,
         memberCount: dto.memberCount,
         memberLabel: formatMemberLabel(dto.memberCount),
         description: dto.description,

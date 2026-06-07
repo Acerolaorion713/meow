@@ -16,18 +16,45 @@ export interface AdminReviewOverviewDTO {
 export interface AdminReviewListItemDTO {
     id: number | string
     title: string
-    summary: string
-    reviewStatus: Exclude<AdminReviewStatusFilter, 'ALL'>
-    author: { id: number | string; nickname: string; avatarUrl: string | null }
-    community: { id: number | string; name: string; slug: string }
-    durationMs: number
-    submittedAt: string
+    summary: string | null
     coverUrl: string | null
+    status: string
+    reviewStatus: Exclude<AdminReviewStatusFilter, 'ALL'>
+    submittedAt: string | null
+    reviewedAt: string | null
+    rejectedReason: string | null
+    publishedAt: string | null
+    updatedAt: string
+    creator: { id: number | string; username?: string; nickname: string; avatarUrl: string | null }
+    community: { id: number | string; name: string; slug: string }
+    primaryVideo: {
+        id: number | string
+        playbackType: VideoPlaybackType
+        durationMs: number
+    }
+    hasSource: boolean
+    hasSubtitle: boolean
 }
 
-export interface AdminReviewDetailDTO extends AdminReviewListItemDTO {
+export interface AdminReviewDetailDTO {
+    tutorial: {
+        id: number | string
+        title: string
+        summary: string | null
+        coverUrl: string | null
+        status: string
+        reviewStatus: Exclude<AdminReviewStatusFilter, 'ALL'>
+        submittedAt: string | null
+        reviewedAt: string | null
+        rejectedReason: string | null
+        publishedAt: string | null
+        createdAt: string
+        updatedAt: string
+    }
+    creator: { id: number | string; username?: string; nickname: string; avatarUrl: string | null }
+    community: { id: number | string; name: string; slug: string }
+    source: { url: string }
     video: AdminReviewVideoDTO
-    sourceMarkdown: string
     structureCheck: AdminStructureCheckDTO
     reviewRecords: AdminReviewRecordDTO[]
 }
@@ -43,7 +70,7 @@ export interface AdminReviewVideoDTO {
 
 export interface AdminVideoTrackDTO {
     kind: VideoTrackKind
-    language: string
+    srclang: string
     label: string
     url: string
 }
@@ -64,10 +91,12 @@ export interface AdminStructureIssueDTO {
 }
 
 export interface AdminParsedStepDTO {
-    stepIndex: number
+    index: number
     title: string
-    timeStartMs: number | null
-    timeEndMs: number | null
+    timestamp: {
+        startMs: number | null
+        endMs: number | null
+    }
     brief: string | null
     issues: AdminStructureIssueDTO[]
 }
@@ -75,7 +104,7 @@ export interface AdminParsedStepDTO {
 export interface AdminReviewRecordDTO {
     id: number | string
     action: 'SUBMIT' | 'APPROVE' | 'REJECT' | 'WITHDRAW'
-    operatorName: string
+    actor: { id: number | string; username?: string; nickname: string; avatarUrl: string | null }
     reason?: string | null
     createdAt: string
 }

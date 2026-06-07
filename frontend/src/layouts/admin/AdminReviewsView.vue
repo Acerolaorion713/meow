@@ -57,6 +57,11 @@ function statusIcon(item: AdminReviewListItemDTO): string {
     return icons[item.reviewStatus]
 }
 
+function creatorName(item: AdminReviewListItemDTO): string {
+    const creator = item.creator as AdminReviewListItemDTO['creator'] | undefined
+    return creator?.nickname ?? creator?.username ?? '未知创作者'
+}
+
 function formatDuration(ms: number): string {
     const totalSeconds = Math.max(0, Math.round(ms / 1000))
     const minutes = Math.floor(totalSeconds / 60)
@@ -140,8 +145,6 @@ function handleReviewCardKeydown(event: KeyboardEvent, id: string | number): voi
         <v-alert v-if="error" type="error" variant="tonal" class="mb-4" :text="error"><template #append><v-btn variant="text" @click="load">重试</v-btn></template></v-alert>
         <div v-if="loading" class="admin-review-loading">
             <v-progress-linear
-                v-for="index in 3"
-                :key="index"
                 color="primary"
                 bg-color="surface-container"
                 height="6"
@@ -168,15 +171,15 @@ function handleReviewCardKeydown(event: KeyboardEvent, id: string | number): voi
                     <v-img cover :src="item.coverUrl ?? PLACEHOLDER_COVER" />
                     <div class="review-duration">
                         <v-icon icon="mdi-play-circle-outline" size="13" />
-                        {{ formatDuration(item.durationMs) }}
+                        {{ formatDuration(item.primaryVideo.durationMs) }}
                     </div>
                 </div>
 
                 <div class="review-course-main">
                     <h2>{{ item.title }}</h2>
-                    <p>{{ item.summary }}</p>
+                    <p>{{ item.summary ?? '暂无简介' }}</p>
                     <div class="review-meta">
-                        <span>{{ item.author.nickname }}</span>
+                        <span>{{ creatorName(item) }}</span>
                         <i />
                         <span class="review-community">{{ item.community.name }}</span>
                         <i />

@@ -14,7 +14,7 @@ defineProps<{
             <dl>
                 <div>
                     <dt>创作者</dt>
-                    <dd>{{ detail.author.nickname }}</dd>
+                    <dd>{{ detail.creator.nickname }}</dd>
                 </div>
                 <div>
                     <dt>社区</dt>
@@ -22,17 +22,17 @@ defineProps<{
                 </div>
                 <div>
                     <dt>时长</dt>
-                    <dd>{{ formatMs(detail.durationMs) }}</dd>
+                    <dd>{{ formatMs(detail.video.durationMs) }}</dd>
                 </div>
                 <div>
                     <dt>提交时间</dt>
-                    <dd>{{ detail.submittedAt }}</dd>
+                    <dd>{{ detail.tutorial.submittedAt }}</dd>
                 </div>
             </dl>
         </v-card>
         <v-card class="admin-detail-info-card" variant="flat">
             <h3>简介</h3>
-            <p>{{ detail.summary }}</p>
+            <p>{{ detail.tutorial.summary }}</p>
         </v-card>
     </div>
 </template>

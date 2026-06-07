@@ -1,4 +1,4 @@
-﻿import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createCommunity } from '@/api/community'
 import { mapCreateCommunityFieldErrors } from '@/api/community'

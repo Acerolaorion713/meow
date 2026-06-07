@@ -312,8 +312,18 @@ class TutorialAuthoringService(
             ?: throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video duration is not ready")
         val author = dataGateway.query.findUserById(FindUserByIdQuery(detail.authorUserId))
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "author not found")
-        val sourceUrl = detail.sourceUrl ?: throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "source not found")
-        val signedSourceUrl = signPrivateReadUrlIfNeeded(sourceUrl) ?: sourceUrl
+        val sourceDto = detail.sourceUrl?.let { sourceUrl ->
+            val source = detail.source
+            if (source == null || source.resourceId == null || source.resourceId <= 0 || source.resourceType != "TUTORIAL_SOURCE" || source.status != "READY") {
+                throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "source is not ready")
+            }
+            val signedSourceUrl = signPrivateReadUrlIfNeeded(sourceUrl) ?: sourceUrl
+            PreviewSourceDTO(
+                url = signedSourceUrl,
+                contentType = source.contentType ?: "text/markdown",
+                updatedAt = source.updatedAt ?: detail.updatedAt,
+            )
+        }
         val signedTracks = detail.tracks.map { it.copy(vttUrl = signPrivateReadUrlIfNeeded(it.vttUrl)) }
         return PreviewWorkspaceDTO(
             tutorial = PreviewTutorialDTO(
@@ -348,11 +358,7 @@ class TutorialAuthoringService(
                         )
                     },
             ),
-            source = PreviewSourceDTO(
-                url = signedSourceUrl,
-                contentType = detail.source?.contentType ?: "text/markdown",
-                updatedAt = detail.source?.updatedAt ?: detail.updatedAt,
-            ),
+            source = sourceDto,
             viewerState = PreviewViewerStateDTO(),
             tracks = signedTracks,
         )
@@ -486,6 +492,7 @@ class TutorialAuthoringService(
     private fun ResourceSnapshot.toRef() = AuthoringResourceRef(
         resourceId = id.takeIf { it > 0 },
         url = url,
+        resourceType = resourceType,
         status = status,
         contentType = contentType,
         sha256 = sha256,
@@ -503,7 +510,7 @@ class TutorialAuthoringService(
 
     private fun validateSourceForSubmit(tutorialId: Long) {
         val detail = detail(tutorialId)
-        val sourceUrl = detail.sourceUrl ?: throw BusinessException(ApiErrorCodes.UPLOAD_NOT_COMPLETED, "source upload not completed")
+        val sourceUrl = detail.sourceUrl ?: return
         val text = storageObjectClient.readText(sourceUrl, MAX_SOURCE_BYTES)
         val result = validateMarkdown(text, detail.validationContext(enforceReadyVideo = true))
         if (result.errors.isNotEmpty()) {

@@ -21,6 +21,7 @@ export async function logoutApi(refreshToken: string): Promise<void> {
     await requestVoid('/api/auth/logout', {
         method: 'POST',
         data: { refreshToken },
+        skipAuth: true,
     })
 }
 

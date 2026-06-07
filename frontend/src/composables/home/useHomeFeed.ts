@@ -1,4 +1,4 @@
-﻿import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { followCommunityApi, unfollowCommunityApi } from '@/api/community'
 import { getContinueLearning, getHomeCommunities, getHomeTutorials } from '@/api/home'

@@ -1,4 +1,4 @@
-﻿import { defineStore } from 'pinia'
+import { defineStore } from 'pinia'
 import {
     createCanvasComment,
     getCanvasComments,
@@ -15,6 +15,10 @@ import type { CanvasCommentPage, CanvasNote, CanvasWorkspaceData } from '@/types
 export const useCanvasStore = defineStore('canvas', {
     state: () => ({
         tutorialId: '' as string | number,
+        mode: 'learning' as 'learning' | 'preview',
+        readonly: false,
+        disableProgress: false,
+        disableInteractions: false,
         loading: false,
         commentsLoading: false,
         noteLoading: false,
@@ -29,13 +33,42 @@ export const useCanvasStore = defineStore('canvas', {
         myNote: null as CanvasNote | null,
     }),
     actions: {
+        setContext(input: {
+            tutorialId?: string | number
+            mode?: 'learning' | 'preview'
+            readonly?: boolean
+            disableProgress?: boolean
+            disableInteractions?: boolean
+        }) {
+            if (typeof input.tutorialId !== 'undefined') {
+                this.tutorialId = input.tutorialId
+            }
+            this.mode = input.mode ?? 'learning'
+            this.readonly = input.readonly ?? false
+            this.disableProgress = input.disableProgress ?? false
+            this.disableInteractions = input.disableInteractions ?? false
+        },
+        resetPreviewContext() {
+            if (this.mode !== 'preview') return
+            this.tutorialId = ''
+            this.mode = 'learning'
+            this.readonly = false
+            this.disableProgress = false
+            this.disableInteractions = false
+            this.workspace = null
+            this.comments = null
+            this.myNote = null
+            this.error = null
+            this.commentsError = null
+            this.noteError = null
+        },
         async loadWorkspace(tutorialId: string | number) {
-            this.tutorialId = tutorialId
+            this.setContext({ tutorialId, mode: 'learning' })
             this.loading = true
             this.error = null
             try {
                 this.workspace = await getCanvasWorkspace(tutorialId)
-            } catch (error) {
+            } catch {
                 this.workspace = null
                 this.error = '播放页数据加载失败，请稍后重试'
             } finally {
@@ -50,9 +83,12 @@ export const useCanvasStore = defineStore('canvas', {
             progressPercent: number
             currentStepIndex?: number | null
         }) {
+            if (!this.tutorialId || String(this.tutorialId).trim() === '') return
+            if (this.mode === 'preview' || this.readonly || this.disableProgress) return
             this.reportingProgress = true
             try {
                 const progress = await reportCanvasProgress(this.tutorialId, input)
+                if (!progress) return
                 if (this.workspace?.viewerState) {
                     this.workspace.viewerState.lastPositionMs = progress.lastPositionMs
                     this.workspace.viewerState.progressPercent = progress.progressPercent
@@ -80,7 +116,7 @@ export const useCanvasStore = defineStore('canvas', {
             this.commentsError = null
             try {
                 this.comments = await getCanvasComments(targetTutorialId, page, size)
-            } catch (error) {
+            } catch {
                 this.commentsError = '评论加载失败，请稍后重试'
             } finally {
                 this.commentsLoading = false
@@ -92,7 +128,7 @@ export const useCanvasStore = defineStore('canvas', {
             this.noteError = null
             try {
                 this.myNote = await getCanvasMyNote(targetTutorialId)
-            } catch (error) {
+            } catch {
                 this.myNote = null
                 this.noteError = '笔记加载失败，请稍后重试'
             } finally {
@@ -100,6 +136,10 @@ export const useCanvasStore = defineStore('canvas', {
             }
         },
         async saveMyNote(content: string) {
+            if (this.readonly || this.disableInteractions || !this.tutorialId || String(this.tutorialId).trim() === '') {
+                this.noteError = '预览模式不可操作'
+                return
+            }
             this.savingNote = true
             this.noteError = null
             try {
@@ -115,6 +155,10 @@ export const useCanvasStore = defineStore('canvas', {
             }
         },
         async createComment(content: string, parentId?: string | number | null, rootId?: string | number | null) {
+            if (this.readonly || this.disableInteractions || !this.tutorialId || String(this.tutorialId).trim() === '') {
+                this.commentsError = '预览模式不可操作'
+                return
+            }
             this.postingComment = true
             this.commentsError = null
             try {
@@ -128,6 +172,7 @@ export const useCanvasStore = defineStore('canvas', {
             }
         },
         async toggleLike() {
+            if (this.readonly || this.disableInteractions || !this.tutorialId || String(this.tutorialId).trim() === '') return
             if (!this.workspace?.viewerState) return
             const nextLiked = !this.workspace.viewerState.liked
             const result = await toggleCanvasLike(this.tutorialId, nextLiked)
@@ -135,6 +180,7 @@ export const useCanvasStore = defineStore('canvas', {
             this.workspace.tutorial.stats.likeCount = result.likeCount
         },
         async toggleSave() {
+            if (this.readonly || this.disableInteractions || !this.tutorialId || String(this.tutorialId).trim() === '') return
             if (!this.workspace?.viewerState) return
             const nextSaved = !this.workspace.viewerState.saved
             const result = await toggleCanvasSave(this.tutorialId, nextSaved)
@@ -142,6 +188,7 @@ export const useCanvasStore = defineStore('canvas', {
             this.workspace.tutorial.stats.saveCount = result.saveCount
         },
         async toggleSubscribe() {
+            if (this.readonly || this.disableInteractions) return
             if (!this.workspace) return
             const current = this.workspace.author.subscribed ?? this.workspace.viewerState?.subscribed ?? false
             const next = !current

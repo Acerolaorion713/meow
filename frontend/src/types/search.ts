@@ -1,4 +1,3 @@
-import type { PageResponse } from '@/types/api'
 import type { HomeTutorialViewModel } from '@/types/home'
 
 export type SearchType = 'ALL' | 'TUTORIAL' | 'USER' | 'COMMUNITY'
@@ -18,7 +17,11 @@ export interface SearchResponseDTO {
     keyword: string
     type: SearchType
     sort: SearchSort
-    page: PageResponse<SearchResultItemDTO>
+    items: SearchResultItemDTO[]
+    page: number
+    size: number
+    total: number
+    hasNext: boolean
 }
 
 export interface SearchResultItemDTO {
@@ -35,7 +38,7 @@ export interface TutorialSearchDTO {
     id: number | string
     title: string
     summary: string
-    coverUrl: string | null
+    cover: { resourceId: number | string; url: string } | null
     durationMs: number
     publishedAt: string
     author: {
@@ -61,9 +64,14 @@ export interface UserSearchDTO {
     username: string
     avatarUrl: string | null
     level: string
-    tutorialCount: number
-    followerCount: number
-    followed: boolean
+    stats: {
+        publishedTutorialCount: number
+        followerCount: number
+    }
+    viewerState: {
+        followed: boolean
+        self: boolean
+    } | null
 }
 
 export interface CommunitySearchDTO {
@@ -72,8 +80,10 @@ export interface CommunitySearchDTO {
     slug: string
     description: string
     avatarUrl: string | null
-    tutorialCount: number
-    followerCount: number
+    stats: {
+        tutorialCount: number
+        followerCount: number
+    }
     followed: boolean
 }
 
