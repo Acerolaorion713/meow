@@ -7,6 +7,12 @@ import { usePlayerStore } from '@/stores/player'
 import { useTutorialPlayerStore } from '@/stores/tutorialPlayer'
 import { formatMs } from '@/utils/time'
 
+const props = defineProps<{
+    mode?: 'learning' | 'preview'
+    readonly?: boolean
+    disableProgress?: boolean
+}>()
+
 const canvasStore = useCanvasStore()
 const playerStore = usePlayerStore()
 const tutorialStore = useTutorialPlayerStore()
@@ -19,6 +25,7 @@ let lastProgressReportAt = 0
 
 const manifest = computed(() => tutorialStore.manifest)
 const playerReady = computed(() => Boolean(manifest.value?.video.src) && tutorialStore.tutorialReady)
+const shouldReportProgress = computed(() => !props.readonly && !props.disableProgress && props.mode !== 'preview')
 const videoStatusMessage = computed(() => {
     if (playerReady.value) return null
     if (canvasStore.loading) return '正在加载播放器资源'
@@ -133,6 +140,7 @@ watch(
             const now = Date.now()
             if (now - lastProgressReportAt >= 10000) {
                 lastProgressReportAt = now
+                if (!shouldReportProgress.value) return
                 void canvasStore.reportProgress({
                     lastPositionMs: currentTimeMs,
                     progressPercent: playerStore.durationMs > 0 ? currentTimeMs / playerStore.durationMs : 0,
@@ -172,6 +180,7 @@ onBeforeUnmount(() => {
     if (restoredMessageTimer) {
         window.clearTimeout(restoredMessageTimer)
     }
+    if (!shouldReportProgress.value) return
     void canvasStore.reportProgress({
         lastPositionMs: playerStore.currentTimeMs,
         progressPercent: playerStore.durationMs > 0 ? playerStore.currentTimeMs / playerStore.durationMs : 0,
@@ -221,6 +230,7 @@ onBeforeUnmount(() => {
                 @pause="() => {
                     playerStore.setPlaying(false)
                     progress.save(playerStore.currentTimeMs)
+                    if (!shouldReportProgress) return
                     void canvasStore.reportProgress({
                         lastPositionMs: playerStore.currentTimeMs,
                         progressPercent: playerStore.durationMs > 0 ? playerStore.currentTimeMs / playerStore.durationMs : 0,

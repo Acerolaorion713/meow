@@ -1,4 +1,4 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useCanvasLayout } from '@/composables/canvas'
 import { loadPaneStates, useCanvasPersistence } from '@/composables/canvas'
 import { useFloatingPanes } from '@/composables/canvas'
@@ -96,7 +96,13 @@ export function useCreatorPreviewCanvas(workspace: Ref<CanvasWorkspaceViewModel 
     watch(previewWorkspace, (value) => {
         if (!value) return
         const nextWorkspace = withPreviewCounts(value)
-        canvasStore.tutorialId = tutorialId.value
+        canvasStore.setContext({
+            tutorialId: tutorialId.value,
+            mode: 'preview',
+            readonly: true,
+            disableProgress: true,
+            disableInteractions: true,
+        })
         canvasStore.workspace = nextWorkspace
         canvasStore.comments = {
             items: [],
@@ -110,6 +116,10 @@ export function useCreatorPreviewCanvas(workspace: Ref<CanvasWorkspaceViewModel 
         canvasStore.commentsError = null
         tutorialStore.loadWorkspace(nextWorkspace)
         applyPreset('follow')
+    })
+
+    onBeforeUnmount(() => {
+        canvasStore.resetPreviewContext()
     })
 
     return {

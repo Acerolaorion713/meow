@@ -9,7 +9,7 @@ import { useCreatorPreview } from '@/composables/creator'
 import '@/styles/canvas.scss'
 import '@/styles/creator.scss'
 
-const { tutorialId, workspace, blockers, loading, submitted, load, submitReview } = useCreatorPreview()
+const { tutorialId, workspace, blockers, primaryErrorMessage, loading, submitted, load, submitReview } = useCreatorPreview()
 const router = useRouter()
 const successDialog = ref(false)
 let redirectTimer: ReturnType<typeof window.setTimeout> | null = null
@@ -66,15 +66,35 @@ onBeforeUnmount(() => {
 
 <template>
     <div class="creator-preview-canvas-page">
-        <v-alert v-if="blockers.length" type="warning" variant="tonal" class="creator-preview-alert">
+        <v-alert v-if="blockers.length && workspace" type="warning" variant="tonal" class="creator-preview-alert">
             <div v-for="blocker in blockers" :key="blocker">{{ blocker }}</div>
         </v-alert>
         <v-skeleton-loader v-if="loading" class="creator-preview-loader" type="article, article" />
+
+        <v-card v-else-if="!workspace" class="creator-flow-card creator-preview-alert" variant="flat">
+            <div class="d-flex flex-column ga-4">
+                <div>
+                    <h2>预览暂不可用</h2>
+                    <p class="text-medium-emphasis mt-2">{{ primaryErrorMessage ?? '预览信息加载失败，请稍后重试。' }}</p>
+                </div>
+                <v-alert v-if="blockers.length" type="warning" variant="tonal" density="compact">
+                    <div v-for="blocker in blockers" :key="blocker">{{ blocker }}</div>
+                </v-alert>
+                <div class="d-flex ga-3">
+                    <v-btn color="primary" variant="flat" @click="load">重试</v-btn>
+                    <v-btn variant="text" @click="router.push(`/creator/${tutorialId}/edit`)">返回编辑</v-btn>
+                </div>
+            </div>
+        </v-card>
 
         <CanvasWorkspace
             v-else
             :error="canvasStore.error"
             :has-workspace="hasWorkspace"
+            mode="preview"
+            readonly
+            disable-progress
+            disable-interactions
             :layout="layout"
             :active-pane="activePane"
             :comments-open="openWidgetList.includes('comments')"

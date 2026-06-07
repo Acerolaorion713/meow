@@ -22,7 +22,10 @@ export async function getWorkspace(tutorialId: string | number): Promise<CanvasW
 export function updateProgress(
     tutorialId: string | number,
     payload: UpdateProgressRequest,
-): Promise<ProgressDTO> {
+): Promise<ProgressDTO | null> {
+    if (String(tutorialId).trim() === '') {
+        return Promise.resolve(null)
+    }
     return request<ProgressDTO>(`/api/tutorials/${String(tutorialId)}/progress`, {
         method: 'PATCH',
         data: payload,
