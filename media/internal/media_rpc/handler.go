@@ -201,15 +201,24 @@ func (h *Handler) handleGetPipelineStatus(response *media_proto.MediaRpcResponse
 	if pipeline.Status == pipeline_model.PIPELINE_STATUS_SUCCEEDED && h.storage != nil {
 		plan, err := h.store.GetPipelinePlan(pipelineID)
 		if err != nil {
-			return fail(response, fmt.Sprintf("pipeline %s plan not found: %v", pipelineID, err))
+			statusResponse.ErrorMessage = fmt.Sprintf("pipeline %s plan not found: %v", pipelineID, err)
+			response.Ok = true
+			response.GetPipelineStatus = statusResponse
+			return response
 		}
 		probeInfo, err := h.storage.ReadProbeInfo(context.Background(), plan)
 		if err != nil {
-			return fail(response, fmt.Sprintf("pipeline %s probe metadata not found: %v", pipelineID, err))
+			statusResponse.ErrorMessage = fmt.Sprintf("pipeline %s probe metadata not found: %v", pipelineID, err)
+			response.Ok = true
+			response.GetPipelineStatus = statusResponse
+			return response
 		}
 		durationMs := int64(math.Round(probeInfo.Duration * 1000))
 		if durationMs <= 0 {
-			return fail(response, fmt.Sprintf("pipeline %s probe duration invalid", pipelineID))
+			statusResponse.ErrorMessage = fmt.Sprintf("pipeline %s probe duration invalid", pipelineID)
+			response.Ok = true
+			response.GetPipelineStatus = statusResponse
+			return response
 		}
 		statusResponse.DurationMs = durationMs
 		statusResponse.Width = int32(probeInfo.Width)

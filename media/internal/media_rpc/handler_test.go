@@ -180,6 +180,41 @@ func TestGetPipelineStatusReturnsProbeMetadataForSucceededPipeline(t *testing.T)
 	}
 }
 
+func TestGetPipelineStatusKeepsSucceededResponseWhenProbeMetadataMissing(t *testing.T) {
+	handler := newTestHandler(t)
+	pipelineID := "pipeline-status-missing-metadata"
+	plan := pipeline_model.NewLocalHlsPipelinePlan(pipelineID, "1111")
+	savePlan(t, handler.store, plan)
+	if err := handler.store.UpdatePipelineStatus(pipelineID, pipeline_model.PIPELINE_STATUS_QUEUED); err != nil {
+		t.Fatal(err)
+	}
+	if err := handler.store.UpdatePipelineStatus(pipelineID, pipeline_model.PIPELINE_STATUS_RUNNING); err != nil {
+		t.Fatal(err)
+	}
+	if err := handler.store.UpdatePipelineStatus(pipelineID, pipeline_model.PIPELINE_STATUS_SUCCEEDED); err != nil {
+		t.Fatal(err)
+	}
+
+	response := handler.Handle(&media_proto.MediaRpcRequest{
+		RequestId:         "request-missing-metadata",
+		Operation:         OperationGetPipelineStatus,
+		GetPipelineStatus: &media_proto.GetPipelineStatusRequest{PipelineId: pipelineID},
+	})
+	if !response.GetOk() {
+		t.Fatalf("status should remain an ok RPC response: %s", response.GetErrorMessage())
+	}
+	status := response.GetGetPipelineStatus()
+	if status.GetStatus() != string(pipeline_model.PIPELINE_STATUS_SUCCEEDED) {
+		t.Fatalf("status = %q", status.GetStatus())
+	}
+	if status.GetDurationMs() != 0 {
+		t.Fatalf("durationMs = %d, want 0", status.GetDurationMs())
+	}
+	if status.GetErrorMessage() == "" {
+		t.Fatal("expected metadata error message on status response")
+	}
+}
+
 func TestCancelQueuedPipeline(t *testing.T) {
 	handler := newTestHandler(t)
 	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-cancel-queued", "1111")
