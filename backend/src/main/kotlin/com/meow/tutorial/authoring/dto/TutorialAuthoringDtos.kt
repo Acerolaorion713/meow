@@ -91,6 +91,7 @@ data class AuthoringTutorialDetailResponse(
 data class AuthoringResourceRef(
     val resourceId: Long?,
     val url: String,
+    val resourceType: String? = null,
     val status: String?,
     val contentType: String?,
     val sha256: String?,
@@ -193,7 +194,7 @@ data class PreviewWorkspaceDTO(
     val tutorial: PreviewTutorialDTO,
     val author: PreviewAuthorDTO,
     val video: PreviewVideoDTO,
-    val source: PreviewSourceDTO,
+    val source: PreviewSourceDTO?,
     val viewerState: PreviewViewerStateDTO,
     val tracks: List<AuthoringTrack> = emptyList(),
     val stats: Map<String, Any?> = emptyMap(),

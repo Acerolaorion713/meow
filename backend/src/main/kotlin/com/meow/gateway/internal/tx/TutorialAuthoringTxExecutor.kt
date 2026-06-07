@@ -102,11 +102,12 @@ class TutorialAuthoringTxExecutor(
             return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
         }
         val sourceUrl = tutorial.sourceUrl?.takeIf { it.isNotBlank() }
-            ?: return@inTransaction TutorialDraftMutationResult.ResourceNotReady
-        val source = resourcesMapper.findByUrl(sourceUrl)
-            ?: return@inTransaction TutorialDraftMutationResult.ResourceNotReady
-        if (source.status != "READY") {
-            return@inTransaction TutorialDraftMutationResult.ResourceNotReady
+        if (sourceUrl != null) {
+            val source = resourcesMapper.findByUrl(sourceUrl)
+                ?: return@inTransaction TutorialDraftMutationResult.ResourceNotReady
+            if (source.status != "READY") {
+                return@inTransaction TutorialDraftMutationResult.ResourceNotReady
+            }
         }
         val videoId = tutorial.primaryVideoId
             ?: return@inTransaction TutorialDraftMutationResult.ResourceNotReady

@@ -247,7 +247,7 @@ class TutorialAuthoringApiTest {
 
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
             .andExpect(status().isConflict)
-            .andExpect(jsonPath("$.code").value(ApiErrorCodes.UPLOAD_NOT_COMPLETED))
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_NOT_READY))
 
         uploadTutorialSource(author, tutorialId)
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
