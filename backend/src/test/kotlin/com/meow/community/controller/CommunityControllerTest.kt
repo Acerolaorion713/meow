@@ -172,6 +172,25 @@ class CommunityControllerTest {
             "Feed Tutorial",
             "Feed summary",
         )
+        val tutorialId = contentJdbcTemplate.queryForObject(
+            "SELECT id FROM tutorials WHERE title = ?",
+            Long::class.java,
+            "Feed Tutorial",
+        )!!
+        contentJdbcTemplate.update(
+            """
+            INSERT INTO videos (tutorial_id, role, sort_order, playback_url, playback_type, duration_ms, status)
+            VALUES (?, 'PRIMARY', 0, ?, 'HLS', NULL, 'READY')
+            """.trimIndent(),
+            tutorialId,
+            "/file/public/videos/$tutorialId/hls/master.m3u8",
+        )
+        val videoId = contentJdbcTemplate.queryForObject(
+            "SELECT id FROM videos WHERE tutorial_id = ? AND role = 'PRIMARY'",
+            Long::class.java,
+            tutorialId,
+        )!!
+        contentJdbcTemplate.update("UPDATE tutorials SET primary_video_id = ? WHERE id = ?", videoId, tutorialId)
 
         mockMvc.perform(get("/api/communities/overview"))
             .andExpect(status().isOk)
