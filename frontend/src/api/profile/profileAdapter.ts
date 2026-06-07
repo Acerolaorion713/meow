@@ -1,4 +1,5 @@
 import { formatDate, formatDuration, formatRelativeTime } from '@/utils/format'
+import { resolveFileUrl } from '@/utils/fileUrl'
 import type {
     PageResultDTO,
     ProfileFollowingCommunitiesPageViewModel,
@@ -115,7 +116,7 @@ export function adaptProfileHeader(dto: ProfileResponseDTO): ProfileHeaderViewMo
         username: dto.user.username,
         displayName: dto.user.nickname,
         email: dto.user.email,
-        avatarUrl: dto.user.avatarUrl,
+        avatarUrl: dto.user.avatarUrl ? resolveFileUrl(dto.user.avatarUrl) : null,
         role: dto.user.role,
         roleText: roleText(dto.user.role),
         level: dto.user.level,
@@ -141,7 +142,7 @@ export function adaptProfileLearningPage(page: PageResultDTO<ProfileLearningDTO>
         title: item.tutorial.title,
         authorName: item.tutorial.author.nickname,
         communityName: item.tutorial.community.name,
-        coverUrl: item.tutorial.coverUrl,
+        coverUrl: item.tutorial.coverUrl ? resolveFileUrl(item.tutorial.coverUrl) : null,
         lastViewedText: formatRelativeTime(item.lastViewedAt),
         firstViewedText: formatDate(item.firstViewedAt),
         lastPositionText: formatDuration(item.lastPositionMs),
@@ -158,7 +159,7 @@ export function adaptProfileSavesPage(page: PageResultDTO<ProfileSaveDTO>): Prof
         title: item.tutorial.title,
         authorName: item.tutorial.author.nickname,
         communityName: item.tutorial.community.name,
-        coverUrl: item.tutorial.coverUrl,
+        coverUrl: item.tutorial.coverUrl ? resolveFileUrl(item.tutorial.coverUrl) : null,
         savedAtText: formatRelativeTime(item.savedAt),
     }))
 }
@@ -168,7 +169,7 @@ export function adaptProfileLikesPage(page: PageResultDTO<ProfileLikeDTO>): Prof
         tutorialId: item.tutorialId,
         title: item.tutorial.title,
         authorName: item.tutorial.author.nickname,
-        coverUrl: item.tutorial.coverUrl,
+        coverUrl: item.tutorial.coverUrl ? resolveFileUrl(item.tutorial.coverUrl) : null,
         likedAtText: formatRelativeTime(item.likedAt),
     }))
 }
@@ -180,7 +181,7 @@ export function adaptProfileFollowingUsersPage(
         id: item.user.id,
         username: item.user.username,
         displayName: item.user.nickname,
-        avatarUrl: item.user.avatarUrl,
+        avatarUrl: item.user.avatarUrl ? resolveFileUrl(item.user.avatarUrl) : null,
         levelText: `Lv.${String(item.user.level)}`,
         followedAtText: formatRelativeTime(item.followedAt),
     }))
@@ -194,7 +195,7 @@ export function adaptProfileFollowingCommunitiesPage(
         name: item.community.name,
         slug: item.community.slug,
         description: item.community.description ?? '暂无简介',
-        coverUrl: item.community.coverUrl ?? null,
+        coverUrl: item.community.coverUrl ? resolveFileUrl(item.community.coverUrl) : null,
         followedAtText: formatRelativeTime(item.followedAt),
     }))
 }
@@ -206,7 +207,7 @@ export function adaptProfileSubmissionsPage(page: PageResultDTO<ProfileSubmissio
             id: item.id,
             title: item.title,
             summary: safeSummary(item.summary),
-            coverUrl: item.coverUrl,
+            coverUrl: item.coverUrl ? resolveFileUrl(item.coverUrl) : null,
             communityName: item.community.name,
             status: item.status,
             reviewStatus: item.reviewStatus,
@@ -229,7 +230,7 @@ export function adaptPublicUserProfile(dto: PublicUserProfileResponseDTO): Publi
         id: dto.user.id,
         username: dto.user.username,
         displayName: dto.user.nickname,
-        avatarUrl: dto.user.avatarUrl,
+        avatarUrl: dto.user.avatarUrl ? resolveFileUrl(dto.user.avatarUrl) : null,
         levelText: `Lv.${String(dto.user.level)}`,
         joinedText: formatDate(dto.user.createdAt),
         followed: dto.viewerState.followed,
@@ -249,7 +250,7 @@ function adaptPublicTutorial(item: PublishedTutorialBriefDTO): PublicTutorialIte
         id: item.id,
         title: item.title,
         summary: safeSummary(item.summary),
-        coverUrl: item.coverUrl,
+        coverUrl: item.coverUrl ? resolveFileUrl(item.coverUrl) : null,
         communityName: item.community.name,
         publishedAtText: formatOptionalDate(item.publishedAt),
     }

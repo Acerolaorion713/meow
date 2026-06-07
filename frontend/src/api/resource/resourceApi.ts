@@ -1,13 +1,8 @@
 import { apiClient } from '@/api/client'
 import { uploadSessionToResource } from '@/api/resource'
-import { env } from '@/config/env'
+import { resolveFileUrl } from '@/utils/fileUrl'
 import type { ApiResponse } from '@/types/api'
 import type { CompleteUploadSessionRequest, ResourceDTO, UploadResourceInput, UploadSessionDTO } from '@/types/resource'
-
-function resolveFileUrl(url: string): string {
-    if (url.startsWith('http://') || url.startsWith('https://')) return url
-    return `${String(env.apiBaseUrl)}${url}`
-}
 
 export const resourceApi = {
     async uploadResource(file: File, input: UploadResourceInput): Promise<ResourceDTO> {

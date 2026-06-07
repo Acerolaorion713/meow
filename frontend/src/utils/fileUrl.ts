@@ -1,9 +1,13 @@
 import { API_BASE_URL } from '@/api/env'
 
 export function resolveFileUrl(url: string | null | undefined): string {
-    if (!url) return ''
-    if (/^https?:\/\//i.test(url)) return url
+    const normalizedUrl = url?.trim()
+    if (!normalizedUrl) return ''
+    if (/^https?:\/\//i.test(normalizedUrl)) return normalizedUrl
 
-    const base = /^https?:\/\//i.test(API_BASE_URL) ? API_BASE_URL : new URL(API_BASE_URL || '/', window.location.origin).toString()
-    return new URL(url, base).toString()
+    const browserOrigin = globalThis.location?.origin ?? 'http://localhost'
+    const apiBase = API_BASE_URL?.trim() || '/'
+    const apiOrigin = new URL(apiBase, browserOrigin).origin
+    const filePath = normalizedUrl.startsWith('/') ? normalizedUrl : `/${normalizedUrl}`
+    return new URL(filePath, apiOrigin).toString()
 }

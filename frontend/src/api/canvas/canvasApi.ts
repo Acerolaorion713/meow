@@ -1,5 +1,6 @@
 import { adaptCanvasCommentPage, adaptCanvasWorkspace } from './canvasAdapter'
 import { request } from '@/utils/api'
+import { resolveFileUrl } from '@/utils/fileUrl'
 import type {
     CanvasCommentDTO,
     CanvasCommentItem,
@@ -11,7 +12,7 @@ import type {
 } from '@/types/canvas'
 
 async function fetchText(url: string): Promise<string> {
-    const response = await fetch(url)
+    const response = await fetch(resolveFileUrl(url))
     if (!response.ok) {
         throw new Error(`${url} load failed (${String(response.status)})`)
     }

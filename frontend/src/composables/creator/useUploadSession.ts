@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { creatorRepository } from '@/api/creator'
-import { env } from '@/config/env'
+import { resolveFileUrl } from '@/utils/fileUrl'
 import type { UploadPurpose } from '@/types/creator'
 import type { CreateUploadSessionRequest, UploadSessionDTO } from '@/types/resource'
 
@@ -72,11 +72,6 @@ export function useUploadSession(tutorialId: () => string | number, primaryVideo
             contentType: contentTypeFor(purpose, file),
             sizeBytes: file.size,
         }
-    }
-
-    function resolveFileUrl(url: string): string {
-        if (url.startsWith('http://') || url.startsWith('https://')) return url
-        return `${String(env.apiBaseUrl)}${url}`
     }
 
     async function uploadFileToObjectStorage(session: UploadSessionDTO, file: File, contentType: string): Promise<void> {
