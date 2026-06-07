@@ -7,11 +7,13 @@ import com.meow.gateway.DataGateway
 import com.meow.gateway.query.AuthoringTutorialDetailSnapshot
 import com.meow.gateway.query.FindAuthoringTutorialDetailQuery
 import com.meow.gateway.query.FindAuthoringTutorialDetailResult
+import com.meow.gateway.query.FindResourceByUrlQuery
 import com.meow.gateway.query.FindUserByIdQuery
 import com.meow.gateway.query.FindLatestMediaPipelineByVideoQuery
 import com.meow.gateway.query.ListMyTutorialsQuery
 import com.meow.gateway.query.ResourceSnapshot
 import com.meow.gateway.query.findAuthoringTutorialDetail
+import com.meow.gateway.query.findResourceByUrl
 import com.meow.gateway.query.findUserById
 import com.meow.gateway.query.findLatestMediaPipelineByVideo
 import com.meow.gateway.query.listMyTutorials
@@ -54,14 +56,6 @@ import com.meow.tutorial.authoring.dto.AuthoringTutorialListItemDTO
 import com.meow.tutorial.authoring.dto.AuthoringTutorialListResponse
 import com.meow.tutorial.authoring.dto.AuthoringVideoSummaryDTO
 import com.meow.tutorial.authoring.dto.CreateTutorialDraftRequest
-import com.meow.tutorial.authoring.dto.PreviewAuthorDTO
-import com.meow.tutorial.authoring.dto.PreviewSourceDTO
-import com.meow.tutorial.authoring.dto.PreviewTutorialDTO
-import com.meow.tutorial.authoring.dto.PreviewTutorialStatsDTO
-import com.meow.tutorial.authoring.dto.PreviewTrackDTO
-import com.meow.tutorial.authoring.dto.PreviewVideoDTO
-import com.meow.tutorial.authoring.dto.PreviewViewerStateDTO
-import com.meow.tutorial.authoring.dto.PreviewWorkspaceDTO
 import com.meow.tutorial.authoring.dto.RejectTutorialReviewRequest
 import com.meow.tutorial.authoring.dto.SourceResponse
 import com.meow.tutorial.authoring.dto.SourceValidationResultDTO
@@ -69,6 +63,15 @@ import com.meow.tutorial.authoring.dto.SubmitReviewResponse
 import com.meow.tutorial.authoring.dto.TranscodeStatusDTO
 import com.meow.tutorial.authoring.dto.UpdateTutorialDraftRequest
 import com.meow.tutorial.authoring.dto.ValidationIssueDTO
+import com.meow.tutorial.dto.ResourceRefDto
+import com.meow.tutorial.dto.TutorialStatsDto
+import com.meow.tutorial.dto.TutorialWorkspaceResponse
+import com.meow.tutorial.dto.WorkspaceAuthorDto
+import com.meow.tutorial.dto.WorkspaceSourceDto
+import com.meow.tutorial.dto.WorkspaceTrackDto
+import com.meow.tutorial.dto.WorkspaceTutorialDto
+import com.meow.tutorial.dto.WorkspaceVideoDto
+import com.meow.tutorial.dto.WorkspaceViewerStateDto
 import com.meow.resource.service.StorageObjectClient
 import java.security.MessageDigest
 import org.springframework.stereotype.Service
@@ -302,7 +305,7 @@ class TutorialAuthoringService(
         )
     }
 
-    fun previewWorkspace(tutorialId: Long): PreviewWorkspaceDTO {
+    fun previewWorkspace(tutorialId: Long): TutorialWorkspaceResponse {
         val detail = detail(tutorialId)
         val video = detail.primaryVideo ?: throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video not found")
         if (video.status != "READY") throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video must be READY")
@@ -318,49 +321,69 @@ class TutorialAuthoringService(
                 throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "source is not ready")
             }
             val signedSourceUrl = signPrivateReadUrlIfNeeded(sourceUrl) ?: sourceUrl
-            PreviewSourceDTO(
+            WorkspaceSourceDto(
+                resourceId = source.resourceId,
                 url = signedSourceUrl,
                 contentType = source.contentType ?: "text/markdown",
+                sha256 = source.sha256,
                 updatedAt = source.updatedAt ?: detail.updatedAt,
             )
         }
         val signedTracks = detail.tracks.map { it.copy(vttUrl = signPrivateReadUrlIfNeeded(it.vttUrl)) }
-        return PreviewWorkspaceDTO(
-            tutorial = PreviewTutorialDTO(
+        val avatarResource = author.avatarUrl?.let { dataGateway.query.findResourceByUrl(FindResourceByUrlQuery(it)) }
+        val playbackResource = dataGateway.query.findResourceByUrl(FindResourceByUrlQuery(playbackUrl))
+        return TutorialWorkspaceResponse(
+            tutorial = WorkspaceTutorialDto(
                 id = detail.id,
                 title = detail.title,
                 summary = detail.summary,
-                coverUrl = detail.coverUrl,
+                cover = detail.coverUrl?.let { ResourceRefDto(detail.cover?.resourceId, it) },
+                durationMs = durationMs,
+                publishedAt = detail.publishedAt,
+                stats = TutorialStatsDto(
+                    viewCount = 0,
+                    likeCount = 0,
+                    commentCount = 0,
+                    saveCount = 0,
+                ),
                 status = detail.status,
                 reviewStatus = detail.reviewStatus,
-                stats = PreviewTutorialStatsDTO(),
             ),
-            author = PreviewAuthorDTO(
+            author = WorkspaceAuthorDto(
                 id = author.userId,
                 nickname = author.nickname,
-                avatarUrl = author.avatarUrl,
+                avatar = author.avatarUrl?.let { ResourceRefDto(avatarResource?.id, it) },
+                followerCount = 0,
+                followed = false,
             ),
-            video = PreviewVideoDTO(
+            video = WorkspaceVideoDto(
                 id = video.id,
-                playbackType = video.playbackType,
+                resourceId = playbackResource?.id,
+                status = video.status,
+                playbackType = video.playbackType ?: "HLS",
                 playbackUrl = playbackUrl,
                 posterUrl = video.posterUrl,
                 durationMs = durationMs,
-                status = video.status,
                 tracks = signedTracks
                     .filter { it.kind == "SUBTITLE" && !it.vttUrl.isNullOrBlank() }
                     .map {
-                        PreviewTrackDTO(
+                        WorkspaceTrackDto(
                             label = it.label,
                             srclang = it.language,
-                            url = it.vttUrl,
+                            kind = "subtitles",
+                            url = requireNotNull(it.vttUrl),
                             default = it.isDefault,
                         )
                     },
             ),
             source = sourceDto,
-            viewerState = PreviewViewerStateDTO(),
-            tracks = signedTracks,
+            viewerState = WorkspaceViewerStateDto(
+                liked = false,
+                saved = false,
+                lastPositionMs = 0,
+                progressPercent = 0.0,
+                currentStepIndex = null,
+            ),
         )
     }
 

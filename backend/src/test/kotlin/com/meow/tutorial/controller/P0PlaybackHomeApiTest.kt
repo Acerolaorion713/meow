@@ -376,6 +376,26 @@ class P0PlaybackHomeApiTest {
     }
 
     @Test
+    fun publicEntrypointsShouldHideRejectedOrNonReadyTutorials() {
+        val rejected = seedPublishedReadyTutorial()
+        val processing = seedPublishedReadyTutorial()
+        contentJdbc.update("UPDATE tutorials SET review_status = 'REJECTED' WHERE id = ?", rejected.tutorialId)
+        val processingVideoId = tutorialsMapper.findById(processing.tutorialId)?.primaryVideoId!!
+        contentJdbc.update("UPDATE videos SET status = 'PROCESSING' WHERE id = ?", processingVideoId)
+
+        val body = mockMvc.perform(get("/api/tutorials").param("page", "1").param("size", "20"))
+            .andExpect(status().isOk)
+            .andReturn().response.contentAsString
+        val ids = objectMapper.readTree(body)["data"]["items"].map { it["id"].asLong() }
+
+        assertThat(ids).doesNotContain(rejected.tutorialId, processing.tutorialId)
+        mockMvc.perform(get("/api/tutorials/${rejected.tutorialId}/workspace"))
+            .andExpect(status().isForbidden)
+        mockMvc.perform(get("/api/tutorials/${processing.tutorialId}/workspace"))
+            .andExpect(status().isForbidden)
+    }
+
+    @Test
     fun progressValidationAndInvalidAuthorizationAreRejected() {
         val seed = seedPublishedReadyTutorial()
         val token = bearer(seed.author)

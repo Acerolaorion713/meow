@@ -1,6 +1,7 @@
 package com.meow.tutorial.service
 
 import com.meow.auth.fixture.AuthTestDataFactory
+import com.meow.common.exception.BusinessException
 import com.meow.common.util.TestSql
 import com.meow.community.fixture.CommunityTestDataFactory
 import com.meow.content.entity.Tutorials
@@ -10,6 +11,7 @@ import com.meow.gateway.internal.mapper.content.TutorialsMapper
 import com.meow.gateway.internal.mapper.content.VideoTracksMapper
 import com.meow.gateway.internal.mapper.content.VideosMapper
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -59,12 +61,9 @@ class WorkspaceServiceTest {
         listOf("CREATED", "UPLOADED", "PROCESSING", "FAILED").forEach { status ->
             val ids = seedVideo(status, playbackUrl = "/file/public/videos/$status/hls/master.m3u8", posterUrl = "/file/public/videos/$status/poster/cover.jpg")
 
-            val workspace = service.getWorkspace(ids.tutorialId)
-
-            assertThat(workspace.video?.status).isEqualTo(status)
-            assertThat(workspace.video?.playbackUrl).isNull()
-            assertThat(workspace.video?.posterUrl).isNull()
-            assertThat(workspace.video?.tracks).isEmpty()
+            assertThrows<BusinessException> {
+                service.getWorkspace(ids.tutorialId)
+            }
         }
     }
 

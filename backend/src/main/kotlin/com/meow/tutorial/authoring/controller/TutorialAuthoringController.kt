@@ -5,7 +5,6 @@ import com.meow.tutorial.authoring.dto.AuthoringTutorialDetailResponse
 import com.meow.tutorial.authoring.dto.AuthoringTutorialListResponse
 import com.meow.tutorial.authoring.dto.CreateTutorialDraftRequest
 import com.meow.tutorial.authoring.dto.RejectTutorialReviewRequest
-import com.meow.tutorial.authoring.dto.PreviewWorkspaceDTO
 import com.meow.tutorial.authoring.dto.SourceResponse
 import com.meow.tutorial.authoring.dto.SourceUpsertRequest
 import com.meow.tutorial.authoring.dto.SourceValidateRequest
@@ -14,6 +13,7 @@ import com.meow.tutorial.authoring.dto.SubmitReviewResponse
 import com.meow.tutorial.authoring.dto.TranscodeStatusDTO
 import com.meow.tutorial.authoring.dto.UpdateTutorialDraftRequest
 import com.meow.tutorial.authoring.service.TutorialAuthoringService
+import com.meow.tutorial.dto.TutorialWorkspaceResponse
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -96,7 +96,7 @@ class TutorialAuthoringController(
         ApiResponse.success(service.retryTranscode(tutorialId, videoId))
 
     @GetMapping("/me/tutorials/{tutorialId}/preview-workspace")
-    fun previewWorkspace(@PathVariable tutorialId: Long): ApiResponse<PreviewWorkspaceDTO> =
+    fun previewWorkspace(@PathVariable tutorialId: Long): ApiResponse<TutorialWorkspaceResponse> =
         ApiResponse.success(service.previewWorkspace(tutorialId))
 
     @PostMapping("/tutorials/{tutorialId}/submit-review")

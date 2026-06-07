@@ -33,7 +33,9 @@ data class FindTutorialAccessQuery(
 data class TutorialAccessSnapshot(
     val id: Long,
     val status: String,
+    val reviewStatus: String,
     val deleted: Boolean,
+    val publiclyPlayable: Boolean,
 )
 
 fun DataQuery.listHomeTutorials(query: ListHomeTutorialsQuery): PageResult<HomeTutorialSnapshot> {
