@@ -42,7 +42,7 @@ function inferCategory(dto: HomeTutorialDTO): string {
 
 export function adaptHomeTutorial(dto: HomeTutorialDTO): HomeTutorialViewModel {
     const thumbnailUrl = dto.cover?.url ? resolveFileUrl(dto.cover.url) : FALLBACK_COVER_URL
-    const durationLabel = formatDuration(dto.durationMs)
+    const durationLabel = dto.durationMs > 0 ? formatDuration(dto.durationMs) : ''
     const publishedLabel = formatPublishedLabel(dto.publishedAt)
     const viewLabel = formatViewLabel(dto.stats.viewCount)
 
