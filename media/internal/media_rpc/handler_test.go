@@ -1,6 +1,7 @@
 package media_rpc
 
 import (
+	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -143,6 +144,42 @@ func TestGetPipelineStatusAndEvents(t *testing.T) {
 	}
 }
 
+func TestGetPipelineStatusReturnsProbeMetadataForSucceededPipeline(t *testing.T) {
+	handler := newTestHandler(t)
+	pipelineID := "pipeline-status-metadata"
+	plan := pipeline_model.NewLocalHlsPipelinePlan(pipelineID, "1111")
+	savePlan(t, handler.store, plan)
+	if err := handler.store.UpdatePipelineStatus(pipelineID, pipeline_model.PIPELINE_STATUS_QUEUED); err != nil {
+		t.Fatal(err)
+	}
+	if err := handler.store.UpdatePipelineStatus(pipelineID, pipeline_model.PIPELINE_STATUS_RUNNING); err != nil {
+		t.Fatal(err)
+	}
+	if err := handler.store.UpdatePipelineStatus(pipelineID, pipeline_model.PIPELINE_STATUS_SUCCEEDED); err != nil {
+		t.Fatal(err)
+	}
+	paths := handler.storage.GetWorkspacePaths(plan)
+	if err := os.MkdirAll(paths.WorkspacePath, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(paths.ProbeOutputPath, []byte(`{"format":{"duration":"28.433"},"streams":[{"codec_type":"video","codec_name":"h264","width":1920,"height":1080}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	response := handler.Handle(&media_proto.MediaRpcRequest{
+		RequestId:         "request-metadata",
+		Operation:         OperationGetPipelineStatus,
+		GetPipelineStatus: &media_proto.GetPipelineStatusRequest{PipelineId: pipelineID},
+	})
+	if !response.GetOk() {
+		t.Fatalf("status failed: %s", response.GetErrorMessage())
+	}
+	status := response.GetGetPipelineStatus()
+	if status.GetDurationMs() != 28433 || status.GetWidth() != 1920 || status.GetHeight() != 1080 {
+		t.Fatalf("metadata = duration=%d width=%d height=%d", status.GetDurationMs(), status.GetWidth(), status.GetHeight())
+	}
+}
+
 func TestCancelQueuedPipeline(t *testing.T) {
 	handler := newTestHandler(t)
 	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-cancel-queued", "1111")
@@ -230,7 +267,8 @@ func newTestHandler(t *testing.T) *Handler {
 	t.Helper()
 	mediaHome := t.TempDir()
 	storageConfig := config.StorageConfig{MediaHome: mediaHome, InputsPath: filepath.Join(mediaHome, "inputs"), WorkspacesPath: filepath.Join(mediaHome, "workspaces"), ObjectsPath: filepath.Join(mediaHome, "objects"), StatePath: filepath.Join(mediaHome, "state"), SocketsPath: filepath.Join(mediaHome, "sockets")}
-	if _, err := media_storage.Initialize(storageConfig); err != nil {
+	storage, err := media_storage.Initialize(storageConfig)
+	if err != nil {
 		t.Fatalf("Initialize() error = %v", err)
 	}
 	store, err := pipeline_store.OpenPipelineStore(filepath.Join(storageConfig.StatePath, "media.db"))
@@ -243,7 +281,7 @@ func newTestHandler(t *testing.T) *Handler {
 	reporter := progress_reporter.NewProgressReporter(store)
 	registry := NewPipelineCancelRegistry()
 	canceler := NewPipelineCanceler(store, reporter, registry)
-	return NewHandler(HandlerConfig{Store: store, Reporter: reporter, Submitter: NewPipelineSubmitter(store, reporter, queue), Canceler: canceler})
+	return NewHandler(HandlerConfig{Store: store, Storage: storage, Reporter: reporter, Submitter: NewPipelineSubmitter(store, reporter, queue), Canceler: canceler})
 }
 
 func savePlan(t *testing.T, store pipeline_store.PipelineStore, plan pipeline_model.PipelinePlan) {

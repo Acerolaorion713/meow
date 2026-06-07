@@ -53,6 +53,15 @@ func (f *fakeLocalFfmpeg) ExtractTimelineFrames(_ context.Context, _ string, _ s
 	return f.err
 }
 
+type fakeLocalFfprobe struct {
+	probeInfo ffmpeg_executor.ProbeInfo
+	err       error
+}
+
+func (f *fakeLocalFfprobe) Probe(_ context.Context, _ string, _ string) (ffmpeg_executor.ProbeInfo, error) {
+	return f.probeInfo, f.err
+}
+
 type fakeMediaStorage struct {
 	probeInfo           ffmpeg_executor.ProbeInfo
 	prepareCalled       bool
@@ -259,6 +268,29 @@ func TestLocalStageExecutorTranscodeReadsProbeFromStorage(t *testing.T) {
 	}
 	if ffmpeg.request.DurationSeconds != 9.5 {
 		t.Fatalf("DurationSeconds = %v", ffmpeg.request.DurationSeconds)
+	}
+}
+
+func TestLocalStageExecutorProbeRejectsInvalidDuration(t *testing.T) {
+	plan := pipeline_model.NewLocalHlsPipelinePlan("pipeline-invalid-duration", "1111")
+	store := &memoryStageStore{statusByStageID: map[string]pipeline_model.StageStatus{}}
+	executor := NewLocalStageExecutor(store, &memoryStageReporter{}, LocalStageExecutorConfig{
+		Plan:    plan,
+		Ffprobe: &fakeLocalFfprobe{probeInfo: ffmpeg_executor.ProbeInfo{Duration: 0, Width: 1280, Height: 720}},
+	})
+	stage := pipeline_model.PipelineStage{
+		StageID:    plan.PipelineID + "-probe_source",
+		PipelineID: plan.PipelineID,
+		Type:       pipeline_model.STAGE_TYPE_PROBE_SOURCE,
+		Status:     pipeline_model.STAGE_STATUS_PENDING,
+	}
+
+	err := executor.RunStage(context.Background(), stage)
+	if err == nil {
+		t.Fatal("expected invalid duration error")
+	}
+	if store.statusByStageID[stage.StageID] != pipeline_model.STAGE_STATUS_FAILED {
+		t.Fatalf("status = %s", store.statusByStageID[stage.StageID])
 	}
 }
 

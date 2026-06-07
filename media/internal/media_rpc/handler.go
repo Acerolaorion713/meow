@@ -1,10 +1,13 @@
 package media_rpc
 
 import (
+	"context"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/Aromatic05/Meow/media/internal/media_proto"
+	"github.com/Aromatic05/Meow/media/internal/media_storage"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_model"
 	"github.com/Aromatic05/Meow/media/internal/pipeline_store"
 	"github.com/Aromatic05/Meow/media/internal/progress_reporter"
@@ -24,6 +27,7 @@ type PipelineSubmitter interface {
 
 type Handler struct {
 	store               pipeline_store.PipelineStore
+	storage             media_storage.MediaStorage
 	reporter            progress_reporter.ProgressReporter
 	submitter           PipelineSubmitter
 	canceler            *PipelineCanceler
@@ -33,6 +37,7 @@ type Handler struct {
 
 type HandlerConfig struct {
 	Store                 pipeline_store.PipelineStore
+	Storage               media_storage.MediaStorage
 	Reporter              progress_reporter.ProgressReporter
 	Submitter             PipelineSubmitter
 	Canceler              *PipelineCanceler
@@ -43,6 +48,7 @@ type HandlerConfig struct {
 func NewHandler(handlerConfig HandlerConfig) *Handler {
 	handler := &Handler{
 		store:     handlerConfig.Store,
+		storage:   handlerConfig.Storage,
 		reporter:  handlerConfig.Reporter,
 		submitter: handlerConfig.Submitter,
 		canceler:  handlerConfig.Canceler,
@@ -191,8 +197,27 @@ func (h *Handler) handleGetPipelineStatus(response *media_proto.MediaRpcResponse
 		return fail(response, err.Error())
 	}
 
+	statusResponse := pipelineStatusResponse(pipeline, stages)
+	if pipeline.Status == pipeline_model.PIPELINE_STATUS_SUCCEEDED && h.storage != nil {
+		plan, err := h.store.GetPipelinePlan(pipelineID)
+		if err != nil {
+			return fail(response, fmt.Sprintf("pipeline %s plan not found: %v", pipelineID, err))
+		}
+		probeInfo, err := h.storage.ReadProbeInfo(context.Background(), plan)
+		if err != nil {
+			return fail(response, fmt.Sprintf("pipeline %s probe metadata not found: %v", pipelineID, err))
+		}
+		durationMs := int64(math.Round(probeInfo.Duration * 1000))
+		if durationMs <= 0 {
+			return fail(response, fmt.Sprintf("pipeline %s probe duration invalid", pipelineID))
+		}
+		statusResponse.DurationMs = durationMs
+		statusResponse.Width = int32(probeInfo.Width)
+		statusResponse.Height = int32(probeInfo.Height)
+	}
+
 	response.Ok = true
-	response.GetPipelineStatus = pipelineStatusResponse(pipeline, stages)
+	response.GetPipelineStatus = statusResponse
 	return response
 }
 
