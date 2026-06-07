@@ -216,6 +216,9 @@ class MediaDataGatewayTransactionTest {
                 videoId = ids.videoId,
                 playbackUrl = "/file/public/videos/${ids.videoId}/hls/master.m3u8",
                 posterUrl = "/file/public/videos/${ids.videoId}/poster/cover.jpg",
+                durationMs = 28433,
+                width = 1920,
+                height = 1080,
                 tracks = listOf(CompleteMediaTrackOutput("zh", "/file/public/videos/${ids.videoId}/subtitles/zh.vtt")),
                 outputResources = listOf(
                     UpsertMediaOutputResourceCommand("/file/public/videos/${ids.videoId}/hls/master.m3u8", "HLS_PLAYLIST", ownerId = ids.videoId, contentType = "application/vnd.apple.mpegurl", createdBy = ids.userId),
@@ -226,12 +229,52 @@ class MediaDataGatewayTransactionTest {
         )
 
         assertThat(result).isEqualTo(CompleteMediaPipelineResult.Succeeded)
-        assertThat(videosMapper.findById(ids.videoId)?.status).isEqualTo("READY")
-        assertThat(videosMapper.findById(ids.videoId)?.playbackUrl).endsWith("master.m3u8")
+        val video = videosMapper.findById(ids.videoId)
+        assertThat(video?.status).isEqualTo("READY")
+        assertThat(video?.playbackUrl).endsWith("master.m3u8")
+        assertThat(video?.durationMs).isEqualTo(28433)
+        assertThat(video?.width).isEqualTo(1920)
+        assertThat(video?.height).isEqualTo(1080)
         assertThat(videoTracksMapper.listByVideoId(ids.videoId).single().status).isEqualTo("READY")
         assertThat(mediaPipelinesMapper.findByPipelineId("pipeline-complete")?.status).isEqualTo("SUCCEEDED")
         assertThat(resourcesMapper.findByUrl("/file/public/videos/${ids.videoId}/hls/master.m3u8")?.createdBy).isEqualTo(ids.userId)
         assertThat(resourcesMapper.findByUrl("/file/public/videos/${ids.videoId}/hls/00001.ts")).isNull()
+    }
+
+    @Test
+    fun completeMediaPipelineShouldRejectInvalidDurationWithoutSideEffects() {
+        val ids = seedMedia(videoStatus = "UPLOADED")
+        dataGateway.transaction.createMediaPipeline(createCommand(ids, "pipeline-invalid-duration"))
+        dataGateway.transaction.markMediaPipelineQueued(MarkMediaPipelineQueuedCommand("pipeline-invalid-duration"))
+
+        val result = dataGateway.transaction.completeMediaPipeline(
+            completeCommand(ids, "pipeline-invalid-duration").copy(durationMs = 0)
+        )
+
+        assertThat(result).isEqualTo(CompleteMediaPipelineResult.InvalidPipelineState)
+        assertThat(videosMapper.findById(ids.videoId)?.status).isEqualTo("UPLOADED")
+        assertThat(videosMapper.findById(ids.videoId)?.durationMs).isNull()
+        assertThat(mediaPipelinesMapper.findByPipelineId("pipeline-invalid-duration")?.status).isEqualTo("QUEUED")
+        assertThat(resourcesMapper.findByUrl("/file/public/videos/${ids.videoId}/hls/master.m3u8")).isNull()
+    }
+
+    @Test
+    fun markSourceUploadedShouldClearPreviousTranscodeOutputs() {
+        val ids = seedMedia(videoStatus = "UPLOADED")
+        completeQueuedPipeline(ids, "pipeline-clear-output-${ids.videoId}")
+        assertThat(videosMapper.findById(ids.videoId)?.status).isEqualTo("READY")
+
+        videosMapper.markSourceUploaded(ids.videoId, "${ids.sourceUrl}?replacement=1", OffsetDateTime.now())
+
+        val video = videosMapper.findById(ids.videoId)
+        assertThat(video?.status).isEqualTo("UPLOADED")
+        assertThat(video?.sourceUrl).isEqualTo("${ids.sourceUrl}?replacement=1")
+        assertThat(video?.playbackUrl).isNull()
+        assertThat(video?.posterUrl).isNull()
+        assertThat(video?.durationMs).isNull()
+        assertThat(video?.width).isNull()
+        assertThat(video?.height).isNull()
+        assertThat(video?.mediaCompletedAt).isNull()
     }
 
     @Test
@@ -304,6 +347,9 @@ class MediaDataGatewayTransactionTest {
                 videoId = otherIds.videoId,
                 playbackUrl = "/file/public/videos/${otherIds.videoId}/hls/master.m3u8",
                 posterUrl = "/file/public/videos/${otherIds.videoId}/poster/cover.jpg",
+                durationMs = 28433,
+                width = 1920,
+                height = 1080,
                 tracks = emptyList(),
                 outputResources = emptyList(),
             )
@@ -477,6 +523,9 @@ class MediaDataGatewayTransactionTest {
                 videoId = ids.videoId,
                 playbackUrl = resourceUrl,
                 posterUrl = posterUrl,
+                durationMs = 28433,
+                width = 1920,
+                height = 1080,
                 tracks = emptyList(),
                 outputResources = listOf(
                     UpsertMediaOutputResourceCommand(resourceUrl, "HLS_PLAYLIST", ownerId = ids.videoId, contentType = "application/vnd.apple.mpegurl", createdBy = ids.userId),
@@ -490,6 +539,9 @@ class MediaDataGatewayTransactionTest {
                 videoId = ids.videoId,
                 playbackUrl = resourceUrl,
                 posterUrl = posterUrl,
+                durationMs = 28433,
+                width = 1920,
+                height = 1080,
                 tracks = emptyList(),
                 outputResources = listOf(
                     UpsertMediaOutputResourceCommand(resourceUrl, "HLS_PLAYLIST", ownerId = ids.videoId, contentType = "application/x-mpegURL", createdBy = ids.userId + 1),
@@ -543,6 +595,9 @@ class MediaDataGatewayTransactionTest {
         videoId = ids.videoId,
         playbackUrl = "/file/public/videos/${ids.videoId}/hls/master.m3u8",
         posterUrl = "/file/public/videos/${ids.videoId}/poster/cover.jpg",
+                durationMs = 28433,
+                width = 1920,
+                height = 1080,
         tracks = emptyList(),
         outputResources = listOf(
             UpsertMediaOutputResourceCommand("/file/public/videos/${ids.videoId}/hls/master.m3u8", "HLS_PLAYLIST", ownerId = ids.videoId, contentType = "application/vnd.apple.mpegurl", createdBy = ids.userId),

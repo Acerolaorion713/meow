@@ -269,7 +269,7 @@ class TutorialAuthoringApiTest {
 
         val readyVideoId = uploadSourceVideo(author, tutorialId)
         contentJdbc.update(
-            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 1000, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 28433, width = 1920, height = 1080, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
             "/file/public/videos/$readyVideoId/hls/master.m3u8",
             "/file/public/videos/$readyVideoId/poster/cover.jpg",
             readyVideoId,
@@ -311,7 +311,7 @@ class TutorialAuthoringApiTest {
         uploadTutorialSource(author, tutorialId)
         val videoId = uploadSourceVideo(author, tutorialId)
         contentJdbc.update(
-            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 1000, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 28433, width = 1920, height = 1080, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
             "/file/public/videos/$videoId/hls/master.m3u8",
             "/file/public/videos/$videoId/poster/cover.jpg",
             videoId,
@@ -754,7 +754,36 @@ class TutorialAuthoringApiTest {
             """.trimIndent(),
         )
         val videoId = uploadSourceVideo(author, tutorialId)
-        contentJdbc.update("UPDATE videos SET status = 'READY', duration_ms = 1000 WHERE id = ?", videoId)
+        contentJdbc.update("UPDATE videos SET status = 'READY', duration_ms = 28433 WHERE id = ?", videoId)
+
+        mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.reviewStatus").value("PENDING_REVIEW"))
+    }
+
+    @Test
+    fun submitReviewShouldUseActualVideoDurationForTimestampBounds() {
+        val author = user("duration_author")
+        val community = communityFactory.createCommunity("Authoring Duration", "authoring-duration", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        putTutorialSource(
+            author,
+            tutorialId,
+            """
+            ---
+            00:00:00.000 - 00:00:19.387
+            ---
+            ## Step 1
+            Do it
+            """.trimIndent(),
+        )
+        val videoId = uploadSourceVideo(author, tutorialId)
+        contentJdbc.update(
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 28433, width = 1920, height = 1080, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "/file/public/videos/$videoId/hls/master.m3u8",
+            "/file/public/videos/$videoId/poster/cover.jpg",
+            videoId,
+        )
 
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
             .andExpect(status().isOk)

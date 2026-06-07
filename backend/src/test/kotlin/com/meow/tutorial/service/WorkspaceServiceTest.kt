@@ -39,7 +39,7 @@ class WorkspaceServiceTest {
         val ids = seedVideo("READY", playbackUrl = null, posterUrl = null)
         val playbackUrl = "/file/public/videos/${ids.videoId}/hls/master.m3u8"
         val posterUrl = "/file/public/videos/${ids.videoId}/poster/cover.jpg"
-        videosMapper.markReady(ids.videoId, playbackUrl, posterUrl, java.time.OffsetDateTime.now())
+        videosMapper.markReady(ids.videoId, playbackUrl, posterUrl, 28433, 1920, 1080, java.time.OffsetDateTime.now())
         videoTracksMapper.insert(VideoTracks(videoId = ids.videoId, language = "zh", label = "Chinese", kind = "SUBTITLE", status = "UPLOADED", rawUrl = "/file/private/raw.srt"))
         videoTracksMapper.markSubtitleReady(ids.videoId, "zh", "/file/public/videos/${ids.videoId}/subtitles/zh.vtt", java.time.OffsetDateTime.now())
         videoTracksMapper.insert(VideoTracks(videoId = ids.videoId, language = "en", kind = "CAPTION", status = "READY", vttUrl = "/file/public/videos/${ids.videoId}/subtitles/en.vtt"))

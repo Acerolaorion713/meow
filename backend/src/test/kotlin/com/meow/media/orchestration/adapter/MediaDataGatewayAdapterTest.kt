@@ -84,6 +84,9 @@ class MediaDataGatewayAdapterTest {
                 videoId = ids.videoId,
                 playbackUrl = "/file/public/videos/${ids.videoId}/hls/master.m3u8",
                 posterUrl = "/file/public/videos/${ids.videoId}/poster/cover.jpg",
+                durationMs = 28433,
+                width = 1920,
+                height = 1080,
                 tracks = listOf(CompleteMediaTrackPortOutput("zh", "/file/public/videos/${ids.videoId}/subtitles/zh.vtt")),
                 outputResources = listOf(
                     UpsertMediaResourceCommand(

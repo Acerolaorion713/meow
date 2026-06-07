@@ -86,11 +86,15 @@ data class MarkVideoMediaReadyCommand(
     val videoId: Long,
     val playbackUrl: String,
     val posterUrl: String?,
+    val durationMs: Long,
+    val width: Int?,
+    val height: Int?,
 )
 
 sealed interface MarkVideoMediaReadyResult {
     data object Succeeded : MarkVideoMediaReadyResult
     data object VideoNotFound : MarkVideoMediaReadyResult
+    data object InvalidDuration : MarkVideoMediaReadyResult
 }
 
 data class MarkVideoMediaFailedCommand(
@@ -129,6 +133,9 @@ data class CompleteMediaPipelineCommand(
     val videoId: Long,
     val playbackUrl: String,
     val posterUrl: String,
+    val durationMs: Long,
+    val width: Int?,
+    val height: Int?,
     val tracks: List<CompleteMediaTrackOutput>,
     val outputResources: List<UpsertMediaOutputResourceCommand>,
 )

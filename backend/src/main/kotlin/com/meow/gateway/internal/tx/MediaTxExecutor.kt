@@ -164,7 +164,10 @@ class MediaTxExecutor(
     fun markVideoMediaReady(command: MarkVideoMediaReadyCommand): MarkVideoMediaReadyResult = inTransaction {
         videosMapper.findById(command.videoId)
             ?: return@inTransaction MarkVideoMediaReadyResult.VideoNotFound
-        videosMapper.markReady(command.videoId, command.playbackUrl, command.posterUrl, now())
+        if (command.durationMs <= 0) {
+            return@inTransaction MarkVideoMediaReadyResult.InvalidDuration
+        }
+        videosMapper.markReady(command.videoId, command.playbackUrl, command.posterUrl, command.durationMs, command.width, command.height, now())
         MarkVideoMediaReadyResult.Succeeded
     }
 
@@ -189,6 +192,9 @@ class MediaTxExecutor(
     }
 
     fun completeMediaPipeline(command: CompleteMediaPipelineCommand): CompleteMediaPipelineResult = inTransactionWithStatus { transactionStatus ->
+        if (command.durationMs <= 0) {
+            return@inTransactionWithStatus CompleteMediaPipelineResult.InvalidPipelineState
+        }
         val pipeline = mediaPipelinesMapper.findByPipelineId(command.pipelineId)
             ?: return@inTransactionWithStatus CompleteMediaPipelineResult.PipelineNotFound
         val video = videosMapper.findById(command.videoId)
@@ -233,7 +239,7 @@ class MediaTxExecutor(
             return@inTransactionWithStatus CompleteMediaPipelineResult.InvalidPipelineState
         }
         command.outputResources.forEach { upsertResource(it.toEntity()) }
-        videosMapper.markReady(command.videoId, command.playbackUrl, command.posterUrl, now)
+        videosMapper.markReady(command.videoId, command.playbackUrl, command.posterUrl, command.durationMs, command.width, command.height, now)
         tutorialsMapper.publishIfApprovedPrimaryReady(pipeline.tutorialId, command.videoId, now)
         command.tracks.forEach { track ->
             val updated = videoTracksMapper.markSubtitleReady(command.videoId, track.language, track.vttUrl, now)

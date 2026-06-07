@@ -107,9 +107,25 @@ class MediaOrchestrationServiceImpl(
                 MediaPipelineSyncResult(pipelineId, STATUS_RUNNING, videoStatus = null)
             }
             MediaPipelineStatus.SUCCEEDED -> {
+                val durationMs = status.durationMs
+                if (durationMs == null || durationMs <= 0) {
+                    val reason = "media pipeline succeeded but durationMs missing or invalid"
+                    pipelinePort.markFailed(pipelineId, reason)
+                    videoPort.markFailed(pipeline.videoId, reason)
+                    trackPort.markFailed(pipeline.videoId, reason)
+                    return MediaPipelineSyncResult(pipelineId, STATUS_FAILED, videoStatus = STATUS_FAILED)
+                }
                 val video = requireVideo(pipeline.videoId)
                 val tracks = outputTracks(pipeline.videoId)
-                completeSucceededPipeline(pipelineId, pipeline.submittedBy, video, tracks)
+                completeSucceededPipeline(
+                    pipelineId = pipelineId,
+                    submittedBy = pipeline.submittedBy,
+                    video = video,
+                    tracks = tracks,
+                    durationMs = durationMs,
+                    width = status.width,
+                    height = status.height,
+                )
                 MediaPipelineSyncResult(pipelineId, STATUS_SUCCEEDED, videoStatus = STATUS_READY)
             }
             MediaPipelineStatus.FAILED -> {
@@ -169,6 +185,9 @@ class MediaOrchestrationServiceImpl(
         submittedBy: Long,
         video: MediaVideoSnapshot,
         tracks: List<MediaTrackSnapshot>,
+        durationMs: Long,
+        width: Int?,
+        height: Int?,
     ) {
         tracks.forEach { track ->
             require(track.videoId == video.videoId) { "track.videoId must match video.videoId" }
@@ -187,6 +206,9 @@ class MediaOrchestrationServiceImpl(
                 videoId = video.videoId,
                 playbackUrl = playbackUrl,
                 posterUrl = posterUrl,
+                durationMs = durationMs,
+                width = width,
+                height = height,
                 tracks = trackOutputs,
                 outputResources = buildOutputResources(video.videoId, playbackUrl, posterUrl, trackOutputs, submittedBy),
             )

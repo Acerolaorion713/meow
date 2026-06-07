@@ -17,26 +17,25 @@ import com.meow.gateway.query.findResourceByUrl
 import com.meow.gateway.query.findUserById
 import com.meow.gateway.query.findLatestMediaPipelineByVideo
 import com.meow.gateway.query.listMyTutorials
-import com.meow.gateway.transaction.CompleteMediaPipelineCommand
-import com.meow.gateway.transaction.CompleteMediaPipelineResult
-import com.meow.gateway.transaction.CompleteMediaTrackOutput
 import com.meow.gateway.transaction.CreateMediaPipelineCommand
 import com.meow.gateway.transaction.CreateMediaPipelineResult
 import com.meow.gateway.transaction.CreateTutorialDraftCommand
 import com.meow.gateway.transaction.DeleteTutorialDraftCommand
+import com.meow.gateway.transaction.MarkMediaPipelineFailedCommand
 import com.meow.gateway.transaction.MarkMediaPipelineQueuedCommand
+import com.meow.gateway.transaction.MarkVideoMediaFailedCommand
 import com.meow.gateway.transaction.RejectTutorialReviewCommand
 import com.meow.gateway.transaction.SubmitTutorialReviewCommand
 import com.meow.gateway.transaction.TutorialDraftMutationResult
 import com.meow.gateway.transaction.UpdateTutorialDraftCommand
-import com.meow.gateway.transaction.UpsertMediaOutputResourceCommand
 import com.meow.gateway.transaction.UpsertTutorialSourceCommand
 import com.meow.gateway.transaction.WithdrawTutorialReviewCommand
-import com.meow.gateway.transaction.completeMediaPipeline
 import com.meow.gateway.transaction.createMediaPipeline
 import com.meow.gateway.transaction.createTutorialDraft
 import com.meow.gateway.transaction.deleteTutorialDraft
+import com.meow.gateway.transaction.markMediaPipelineFailed
 import com.meow.gateway.transaction.markMediaPipelineQueued
+import com.meow.gateway.transaction.markVideoMediaFailed
 import com.meow.gateway.transaction.rejectTutorialReview
 import com.meow.gateway.transaction.submitTutorialReview
 import com.meow.gateway.transaction.updateTutorialDraft
@@ -721,24 +720,10 @@ class TutorialAuthoringService(
             CreateMediaPipelineResult.AlreadyExists -> throw BusinessException(ApiErrorCodes.RESOURCE_PROCESSING, "media pipeline already exists")
         }
         dataGateway.transaction.markMediaPipelineQueued(MarkMediaPipelineQueuedCommand(pipelineId))
-        val playbackUrl = "${prefix}hls/master.m3u8"
-        val posterUrl = "${prefix}poster/cover.jpg"
-        val completed = dataGateway.transaction.completeMediaPipeline(
-            CompleteMediaPipelineCommand(
-                pipelineId = pipelineId,
-                videoId = videoId,
-                playbackUrl = playbackUrl,
-                posterUrl = posterUrl,
-                tracks = emptyList<CompleteMediaTrackOutput>(),
-                outputResources = listOf(
-                    UpsertMediaOutputResourceCommand(playbackUrl, "HLS_PLAYLIST", ownerId = videoId, contentType = "application/vnd.apple.mpegurl", createdBy = actorUserId),
-                    UpsertMediaOutputResourceCommand(posterUrl, "IMAGE", ownerId = videoId, contentType = "image/jpeg", createdBy = actorUserId),
-                ),
-            )
-        )
-        if (completed != CompleteMediaPipelineResult.Succeeded) {
-            throw BusinessException(ApiErrorCodes.RESOURCE_PROCESSING, "media fallback failed")
-        }
+        val reason = "media disabled cannot determine video duration"
+        dataGateway.transaction.markMediaPipelineFailed(MarkMediaPipelineFailedCommand(pipelineId, reason))
+        dataGateway.transaction.markVideoMediaFailed(MarkVideoMediaFailedCommand(videoId, reason))
+        throw BusinessException(ApiErrorCodes.RESOURCE_PROCESSING, reason)
     }
 
     private fun latestKnownPipeline(videoId: Long) =

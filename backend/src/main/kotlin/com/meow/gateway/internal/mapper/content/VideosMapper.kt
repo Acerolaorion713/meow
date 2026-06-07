@@ -27,6 +27,7 @@ interface VideosMapper {
           AND playback_url IS NOT NULL
           AND TRIM(playback_url) != ''
           AND duration_ms IS NOT NULL
+          AND duration_ms > 0
           AND deleted_at IS NULL
           AND tutorial_id IN
         <foreach item="tutorialId" collection="tutorialIds" open="(" separator="," close=")">
@@ -56,7 +57,14 @@ interface VideosMapper {
     @Update(
         """
         UPDATE videos
-        SET playback_url = #{playbackUrl}, poster_url = #{posterUrl}, duration_ms = COALESCE(duration_ms, 2000), status = 'READY', media_completed_at = #{now}, updated_at = #{now}
+        SET playback_url = #{playbackUrl},
+            poster_url = #{posterUrl},
+            duration_ms = #{durationMs},
+            width = #{width},
+            height = #{height},
+            status = 'READY',
+            media_completed_at = #{now},
+            updated_at = #{now}
         WHERE id = #{videoId}
         """
     )
@@ -64,6 +72,9 @@ interface VideosMapper {
         @Param("videoId") videoId: Long,
         @Param("playbackUrl") playbackUrl: String,
         @Param("posterUrl") posterUrl: String?,
+        @Param("durationMs") durationMs: Long,
+        @Param("width") width: Int?,
+        @Param("height") height: Int?,
         @Param("now") now: OffsetDateTime,
     ): Int
 
@@ -80,7 +91,22 @@ interface VideosMapper {
         @Param("now") now: OffsetDateTime,
     ): Int
 
-    @Update("UPDATE videos SET source_url = #{sourceUrl}, source_uploaded_at = #{now}, status = 'UPLOADED', updated_at = #{now} WHERE id = #{videoId}")
+    @Update(
+        """
+        UPDATE videos
+        SET source_url = #{sourceUrl},
+            source_uploaded_at = #{now},
+            playback_url = NULL,
+            poster_url = NULL,
+            duration_ms = NULL,
+            width = NULL,
+            height = NULL,
+            media_completed_at = NULL,
+            status = 'UPLOADED',
+            updated_at = #{now}
+        WHERE id = #{videoId}
+        """
+    )
     fun markSourceUploaded(
         @Param("videoId") videoId: Long,
         @Param("sourceUrl") sourceUrl: String,

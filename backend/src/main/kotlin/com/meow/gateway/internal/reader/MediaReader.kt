@@ -46,6 +46,9 @@ class MediaReader(
         playbackUrl = playbackUrl,
         posterUrl = posterUrl,
         playbackType = playbackType,
+        durationMs = durationMs,
+        width = width,
+        height = height,
         status = status,
     )
 

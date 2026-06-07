@@ -7,7 +7,7 @@ interface MediaVideoPort {
 
     fun markProcessing(videoId: Long, pipelineId: String)
 
-    fun markReady(videoId: Long, playbackUrl: String, posterUrl: String?)
+    fun markReady(videoId: Long, playbackUrl: String, posterUrl: String?, durationMs: Long, width: Int?, height: Int?)
 
     fun markFailed(videoId: Long, reason: String?)
 

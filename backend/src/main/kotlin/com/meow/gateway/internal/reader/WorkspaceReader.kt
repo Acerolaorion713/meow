@@ -161,7 +161,7 @@ class WorkspaceReader(
                     video?.role == "PRIMARY" &&
                     video?.status == "READY" &&
                     !video?.playbackUrl.isNullOrBlank() &&
-                    video?.durationMs != null &&
+                    video?.durationMs?.let { durationMs -> durationMs > 0 } == true &&
                     video?.deletedAt == null,
             )
         }
