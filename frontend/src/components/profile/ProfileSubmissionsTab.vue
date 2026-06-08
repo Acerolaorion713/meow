@@ -32,6 +32,14 @@ function goEdit(id: number): void {
 function goPreview(id: number): void {
     void router.push(`/creator/${String(id)}/preview`)
 }
+
+function goPublic(id: number): void {
+    void router.push(`/canvas/${String(id)}`)
+}
+
+function isPublished(submission: ProfileSubmissionItemViewModel): boolean {
+    return submission.status === 'PUBLISHED' && submission.reviewStatus === 'APPROVED'
+}
 </script>
 
 <template>
@@ -107,8 +115,21 @@ function goPreview(id: number): void {
                     </div>
                 </div>
                 <div class="submission-actions">
-                    <v-btn color="on-surface" variant="text" class="submission-edit-button" @click="goEdit(submission.id)">继续编辑</v-btn>
                     <v-btn
+                        v-if="isPublished(submission)"
+                        variant="tonal"
+                        color="primary"
+                        prepend-icon="mdi-eye-outline"
+                        class="submission-preview-button"
+                        @click="goPublic(submission.id)"
+                    >
+                        查看教程
+                    </v-btn>
+                    <v-btn color="on-surface" variant="text" class="submission-edit-button" @click="goEdit(submission.id)">
+                        {{ isPublished(submission) ? '编辑并重新审核' : '继续编辑' }}
+                    </v-btn>
+                    <v-btn
+                        v-if="!isPublished(submission)"
                         variant="tonal"
                         color="primary"
                         prepend-icon="mdi-eye-outline"

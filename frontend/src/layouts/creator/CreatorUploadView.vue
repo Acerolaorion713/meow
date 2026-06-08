@@ -7,6 +7,7 @@ import CreatorBasicInfoForm from '@/components/creator/CreatorBasicInfoForm.vue'
 import CreatorFlowFooter from '@/components/creator/CreatorFlowFooter.vue'
 import CreatorUploadPanel from '@/components/creator/CreatorUploadPanel.vue'
 import { useCreatorUpload } from '@/composables/creator'
+import { ApiRequestError } from '@/utils/api'
 import type { CreatorUploadCardViewModel, CreatorUploadForm } from '@/types/creator'
 import '@/styles/creator.scss'
 
@@ -78,7 +79,13 @@ const effectiveStatus = computed(() => (restoredVideoDraft.value && status.value
 const isTranscoding = computed(() => transcodeLoading.value || transcodePolling.value)
 const hasReadyVideo = computed(() => restoredVideoDraft.value || detail.value?.primaryVideo?.status === 'READY' || transcode.value?.videoStatus === 'READY' || transcode.value?.status === 'READY')
 const canGoNext = computed(() => hasRequiredInfo.value && hasReadyVideo.value)
-const uploadDisabled = computed(() => loading.value || isTranscoding.value || !tutorialId.value || !detail.value || primaryVideoId.value == null)
+const isPublishedApproved = computed(() => detail.value?.status === 'PUBLISHED' && detail.value?.reviewStatus === 'APPROVED')
+const canEnterEditMode = computed(() => !detail.value || (detail.value.status === 'DRAFT' && ['DRAFT', 'REJECTED', 'WITHDRAWN'].includes(detail.value.reviewStatus)) || isPublishedApproved.value)
+const uploadDisabled = computed(() => loading.value || isTranscoding.value || !tutorialId.value || !detail.value || primaryVideoId.value == null || !canEnterEditMode.value)
+
+function displayError(caught: unknown, fallback: string): string {
+    return caught instanceof ApiRequestError || caught instanceof Error ? caught.message : fallback
+}
 
 function applyDetailToForm(): void {
     if (!detail.value || restoredFormDraft.value) return
@@ -156,8 +163,8 @@ async function handleVideoSelected(event: Event): Promise<void> {
         uploadedVideoFileName.value = file.name
         if (primaryVideoId.value == null) return
         await startTranscode(primaryVideoId.value)
-    } catch {
-        actionError.value = '视频上传或转码启动失败，请稍后重试'
+    } catch (caught) {
+        actionError.value = displayError(caught, '视频上传或转码启动失败，请稍后重试')
     }
 }
 
@@ -171,17 +178,23 @@ async function handleAssetSelected(event: Event): Promise<void> {
     actionError.value = null
     try {
         await uploadFile(purpose, file)
-    } catch {
-        actionError.value = '素材上传失败，请稍后重试'
+    } catch (caught) {
+        actionError.value = displayError(caught, '素材上传失败，请稍后重试')
     }
 }
 
 async function saveDraft(): Promise<void> {
-    await creatorRepository.updateTutorial(tutorialId.value, {
-        title: form.title,
-        summary: form.summary,
-        communityId: form.communityId,
-    })
+    actionError.value = null
+    try {
+        detail.value = await creatorRepository.updateTutorial(tutorialId.value, {
+            title: form.title,
+            summary: form.summary,
+            communityId: form.communityId,
+        })
+    } catch (caught) {
+        actionError.value = displayError(caught, '草稿保存失败，请稍后重试')
+        return
+    }
     window.localStorage.setItem(
         draftKey.value,
         JSON.stringify({
@@ -215,6 +228,12 @@ function cancelVideo(): void {
 
 <template>
     <v-container class="creator-page creator-page--flow" fluid>
+        <v-alert v-if="isPublishedApproved" type="warning" variant="tonal" class="mb-4">
+            该教程已发布。保存修改后，教程会暂时从公开页面下架，并需要重新提交审核。
+        </v-alert>
+        <v-alert v-else-if="detail && !canEnterEditMode" type="warning" variant="tonal" class="mb-4">
+            当前状态不可编辑：{{ detail.status }} / {{ detail.reviewStatus }}
+        </v-alert>
         <v-row class="creator-step-grid">
             <v-col cols="12" md="6">
                 <CreatorBasicInfoForm
@@ -263,6 +282,7 @@ function cancelVideo(): void {
 
         <CreatorFlowFooter
             :can-go-next="canGoNext"
+            :save-disabled="!canEnterEditMode"
             @back="router.push('/creator')"
             @save="saveDraft"
             @next="router.push(`/creator/${tutorialId}/edit`)"

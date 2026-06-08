@@ -40,6 +40,10 @@ function statusLabel(item: AuthoringTutorialListItemDTO): string {
 function canWithdraw(item: AuthoringTutorialListItemDTO): boolean {
     return item.reviewStatus === 'PENDING_REVIEW'
 }
+
+function editLabel(item: AuthoringTutorialListItemDTO): string {
+    return item.status === 'PUBLISHED' && item.reviewStatus === 'APPROVED' ? '编辑并重新审核' : '继续编辑'
+}
 </script>
 
 <template>
@@ -80,7 +84,7 @@ function canWithdraw(item: AuthoringTutorialListItemDTO): boolean {
                             </div>
                         </td>
                         <td class="creator-row-actions">
-                            <v-btn class="creator-action-btn creator-action-btn--edit" size="small" variant="flat" @click="emit('edit', item.id)">继续编辑</v-btn>
+                            <v-btn class="creator-action-btn creator-action-btn--edit" size="small" variant="flat" @click="emit('edit', item.id)">{{ editLabel(item) }}</v-btn>
                             <v-btn
                                 class="creator-action-icon creator-action-icon--muted"
                                 size="small"

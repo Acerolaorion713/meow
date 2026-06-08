@@ -37,6 +37,7 @@ export function useCreatorEditor() {
         saving.value = true
         try {
             await creatorRepository.saveSource(tutorialId.value, source.value)
+            detail.value = await creatorRepository.getTutorial(tutorialId.value)
         } finally {
             saving.value = false
         }
