@@ -360,6 +360,132 @@ class TutorialAuthoringApiTest {
     }
 
     @Test
+    fun publishedApprovedTutorialShouldBecomeWithdrawnDraftWhenTitleIsSaved() {
+        val author = user("published_edit_author")
+        val admin = user("published_edit_admin").apply { role = "ADMIN" }
+        val ids = publishReadyTutorial(author, admin, "Published Title Save")
+        val publishedAt = tutorialsMapper.findById(ids.tutorialId)?.publishedAt
+
+        mockMvc.perform(
+            patch("/api/tutorials/${ids.tutorialId}")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"title":"Edited Published Title","summary":"Edited summary"}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.title").value("Edited Published Title"))
+            .andExpect(jsonPath("$.data.status").value("DRAFT"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("WITHDRAWN"))
+
+        val updated = tutorialsMapper.findById(ids.tutorialId)
+        assertThat(updated?.publishedAt).isEqualTo(publishedAt)
+        assertThat(tutorialsMapper.countPublishedCandidates("Edited Published Title")).isZero()
+    }
+
+    @Test
+    fun publishedApprovedTutorialShouldBecomeWithdrawnDraftWhenSourceIsSaved() {
+        val author = user("published_source_author")
+        val admin = user("published_source_admin").apply { role = "ADMIN" }
+        val ids = publishReadyTutorial(author, admin, "Published Source Save")
+
+        mockMvc.perform(
+            put("/api/me/tutorials/${ids.tutorialId}/source")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"## Step 1\n[00:00 - 00:01]\nUpdated"}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.sourceUrl").value("/file/private/tutorials/${ids.tutorialId}/source/tutorial.md"))
+
+        val updated = tutorialsMapper.findById(ids.tutorialId)
+        assertThat(updated?.status).isEqualTo("DRAFT")
+        assertThat(updated?.reviewStatus).isEqualTo("WITHDRAWN")
+    }
+
+    @Test
+    fun publishedApprovedTutorialShouldBecomeWithdrawnDraftWhenVideoOrCoverUploadCompletes() {
+        val author = user("published_upload_author")
+        val admin = user("published_upload_admin").apply { role = "ADMIN" }
+        val ids = publishReadyTutorial(author, admin, "Published Upload Save")
+
+        val replacement = createUploadSession(author, sourceVideoPayload(ids.tutorialId, "replacement.mp4"))
+        completeUpload(author, replacement["uploadSessionId"].asText(), replacement["uploadUrl"].asText(), StorageObjectHead(123, VALID_SHA256, "video/mp4"))
+
+        val video = videosMapper.findById(ids.videoId)
+        val tutorialAfterVideo = tutorialsMapper.findById(ids.tutorialId)
+        assertThat(tutorialAfterVideo?.status).isEqualTo("DRAFT")
+        assertThat(tutorialAfterVideo?.reviewStatus).isEqualTo("WITHDRAWN")
+        assertThat(video?.status).isEqualTo("UPLOADED")
+        assertThat(video?.playbackUrl).isNull()
+        assertThat(video?.posterUrl).isNull()
+        assertThat(video?.durationMs).isNull()
+        assertThat(video?.width).isNull()
+        assertThat(video?.height).isNull()
+        assertThat(video?.mediaCompletedAt).isNull()
+
+        contentJdbc.update("UPDATE tutorials SET status = 'PUBLISHED', review_status = 'APPROVED' WHERE id = ?", ids.tutorialId)
+        val cover = createUploadSession(author, coverPayload(ids.tutorialId))
+        completeUpload(author, cover["uploadSessionId"].asText(), cover["uploadUrl"].asText(), StorageObjectHead(12, VALID_SHA256, "image/png"))
+        val tutorialAfterCover = tutorialsMapper.findById(ids.tutorialId)
+        assertThat(tutorialAfterCover?.coverUrl).isEqualTo(cover["uploadUrl"].asText())
+        assertThat(tutorialAfterCover?.status).isEqualTo("DRAFT")
+        assertThat(tutorialAfterCover?.reviewStatus).isEqualTo("WITHDRAWN")
+    }
+
+    @Test
+    fun publishedApprovedTutorialShouldRequireSaveBeforeSubmitAndAllowSubmitAfterSave() {
+        val author = user("published_submit_author")
+        val admin = user("published_submit_admin").apply { role = "ADMIN" }
+        val ids = publishReadyTutorial(author, admin, "Published Submit Save")
+
+        mockMvc.perform(post("/api/tutorials/${ids.tutorialId}/submit-review").header("Authorization", bearer(author)))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.STATUS_INVALID))
+
+        mockMvc.perform(
+            patch("/api/tutorials/${ids.tutorialId}")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"summary":"Ready to resubmit"}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DRAFT"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("WITHDRAWN"))
+
+        mockMvc.perform(post("/api/tutorials/${ids.tutorialId}/submit-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DRAFT"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("PENDING_REVIEW"))
+    }
+
+    @Test
+    fun publishedApprovedTutorialShouldStillRejectNonAuthorButAllowAdminEdit() {
+        val author = user("published_owner")
+        val other = user("published_other")
+        val admin = user("published_admin").apply { role = "ADMIN" }
+        val ids = publishReadyTutorial(author, admin, "Published Admin Edit")
+
+        mockMvc.perform(
+            patch("/api/tutorials/${ids.tutorialId}")
+                .header("Authorization", bearer(other))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"title":"Forbidden edit"}"""),
+        )
+            .andExpect(status().isForbidden)
+
+        mockMvc.perform(
+            patch("/api/tutorials/${ids.tutorialId}")
+                .header("Authorization", bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"title":"Admin edited"}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DRAFT"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("WITHDRAWN"))
+            .andExpect(jsonPath("$.data.title").value("Admin edited"))
+    }
+
+    @Test
     fun putSourceShouldPrecheckAuthorBeforeWritingStorageObject() {
         val author = user("source_author")
         val other = user("source_other")
@@ -789,6 +915,36 @@ class TutorialAuthoringApiTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.reviewStatus").value("PENDING_REVIEW"))
     }
+
+    private fun publishReadyTutorial(author: User, admin: User, titlePrefix: String): PublishedTutorialIds {
+        val unique = System.nanoTime().toString()
+        val community = communityFactory.createCommunity("$titlePrefix $unique", "published-$unique", author.id!!)
+        val tutorialId = createDraft(author, community.id!!)
+        mockMvc.perform(
+            patch("/api/tutorials/$tutorialId")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"title":"$titlePrefix $unique"}"""),
+        )
+            .andExpect(status().isOk)
+        uploadTutorialSource(author, tutorialId)
+        val videoId = uploadSourceVideo(author, tutorialId)
+        contentJdbc.update(
+            "UPDATE videos SET status = 'READY', playback_url = ?, poster_url = ?, duration_ms = 28433, width = 1920, height = 1080, media_completed_at = CURRENT_TIMESTAMP WHERE id = ?",
+            "/file/public/videos/$videoId/hls/master.m3u8",
+            "/file/public/videos/$videoId/poster/cover.jpg",
+            videoId,
+        )
+        mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+        mockMvc.perform(post("/api/tutorials/$tutorialId/review/approve").header("Authorization", bearer(admin)))
+            .andExpect(status().isOk)
+        assertThat(tutorialsMapper.findById(tutorialId)?.status).isEqualTo("PUBLISHED")
+        assertThat(tutorialsMapper.findById(tutorialId)?.reviewStatus).isEqualTo("APPROVED")
+        return PublishedTutorialIds(tutorialId, videoId)
+    }
+
+    private data class PublishedTutorialIds(val tutorialId: Long, val videoId: Long)
 
     private fun createDraft(author: User, communityId: Long): Long {
         val json = mockMvc.perform(

@@ -8,6 +8,7 @@ import CreatorValidationPanel from '@/components/creator/CreatorValidationPanel.
 import CreatorVideoPanel from '@/components/creator/CreatorVideoPanel.vue'
 import { useCreatorTimestamp } from '@/composables/creator'
 import { useCreatorEditor } from '@/composables/creator'
+import { ApiRequestError } from '@/utils/api'
 import '@/styles/creator.scss'
 
 type EditorMode = 'source' | 'preview' | 'split'
@@ -19,6 +20,7 @@ const pendingSeekMs = ref<number | null>(null)
 const editorMode = ref<EditorMode>('preview')
 const tldrMode = ref(false)
 const dirty = ref(false)
+const actionError = ref<string | null>(null)
 const playerRef = ref<{ seekToMs: (ms: number) => void; play: () => void } | null>(null)
 let loadedOnce = false
 
@@ -26,6 +28,12 @@ const timestamp = useCreatorTimestamp({ source, activePage, currentTime })
 const currentStep = timestamp.currentStep
 const videoStatus = computed(() => detail.value?.primaryVideo?.status ?? 'EMPTY')
 const canContinue = computed(() => videoStatus.value === 'READY' && validation.value?.valid !== false)
+const isPublishedApproved = computed(() => detail.value?.status === 'PUBLISHED' && detail.value?.reviewStatus === 'APPROVED')
+const canEnterEditMode = computed(() => !detail.value || (detail.value.status === 'DRAFT' && ['DRAFT', 'REJECTED', 'WITHDRAWN'].includes(detail.value.reviewStatus)) || isPublishedApproved.value)
+
+function displayError(caught: unknown, fallback: string): string {
+    return caught instanceof ApiRequestError || caught instanceof Error ? caught.message : fallback
+}
 
 function playAt(msText: string): void {
     const ms = timestamp.parseTimestampToMs(msText)
@@ -46,8 +54,13 @@ function backToCurrentPlaybackStep(): void {
 }
 
 async function saveDraft(): Promise<void> {
-    await save()
-    dirty.value = false
+    actionError.value = null
+    try {
+        await save()
+        dirty.value = false
+    } catch (caught) {
+        actionError.value = displayError(caught, '草稿保存失败，请稍后重试')
+    }
 }
 
 function setStepTime(kind: 'start' | 'end'): void {
@@ -68,6 +81,13 @@ onMounted(async () => {
 <template>
     <v-container class="creator-page creator-editor-page" fluid>
         <v-alert v-if="error" type="error" variant="tonal" class="mb-3" :text="error" />
+        <v-alert v-if="isPublishedApproved" type="warning" variant="tonal" class="mb-3">
+            该教程已发布。保存修改后，教程会暂时从公开页面下架，并需要重新提交审核。
+        </v-alert>
+        <v-alert v-else-if="detail && !canEnterEditMode" type="warning" variant="tonal" class="mb-3">
+            当前状态不可编辑：{{ detail.status }} / {{ detail.reviewStatus }}
+        </v-alert>
+        <v-alert v-if="actionError" type="error" variant="tonal" class="mb-3" :text="actionError" />
         <v-skeleton-loader v-if="loading" type="article, article" />
 
         <section v-else class="creator-editor-grid">
@@ -93,7 +113,7 @@ onMounted(async () => {
             </div>
 
             <v-card class="creator-editor-right" variant="flat">
-                <CreatorEditorToolbar v-model:editor-mode="editorMode" :dirty="dirty" :saving="saving" @save="saveDraft" />
+                <CreatorEditorToolbar v-model:editor-mode="editorMode" :dirty="dirty" :saving="saving" :save-disabled="!canEnterEditMode" @save="saveDraft" />
 
                 <div v-if="validation" class="creator-parse-line">
                     {{ validation.valid ? `解析成功 · 共 ${validation.stepCount} 个步骤` : '当前内容需要检查' }}

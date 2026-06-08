@@ -39,7 +39,7 @@ export interface TutorialSearchDTO {
     title: string
     summary: string
     cover: { resourceId: number | string; url: string } | null
-    durationMs: number
+    durationMs: number | null
     publishedAt: string
     author: {
         id: number | string

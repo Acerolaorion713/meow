@@ -55,7 +55,7 @@ class ResourceTxExecutor(
     fun createSourceVideoUploadSession(command: CreateSourceVideoUploadSessionCommand): CreateUploadSessionResult = inTransaction {
         val tutorial = tutorialsMapper.findById(command.tutorialId)
             ?: return@inTransaction CreateUploadSessionResult.TutorialNotFound
-        if (!tutorial.isAuthoringEditable()) {
+        if (!tutorial.canEnterAuthoringEditMode()) {
             return@inTransaction CreateUploadSessionResult.StatusInvalid
         }
         val video = if (command.videoId != null) {
@@ -118,7 +118,7 @@ class ResourceTxExecutor(
             ?: return@inTransaction CreateUploadSessionResult.VideoNotFound
         val tutorial = video.tutorialId?.let { tutorialsMapper.findById(it) }
             ?: return@inTransaction CreateUploadSessionResult.TutorialNotFound
-        if (!tutorial.isAuthoringEditable()) {
+        if (!tutorial.canEnterAuthoringEditMode()) {
             return@inTransaction CreateUploadSessionResult.StatusInvalid
         }
         val existingTrack = videoTracksMapper.findByVideoLanguageKind(command.videoId, command.language, "SUBTITLE")
@@ -169,7 +169,7 @@ class ResourceTxExecutor(
     fun createTutorialAssetUploadSession(command: CreateTutorialAssetUploadSessionCommand): CreateUploadSessionResult = inTransaction {
         val tutorial = tutorialsMapper.findById(command.tutorialId)
             ?: return@inTransaction CreateUploadSessionResult.TutorialNotFound
-        if (!tutorial.isAuthoringEditable()) {
+        if (!tutorial.canEnterAuthoringEditMode()) {
             return@inTransaction CreateUploadSessionResult.StatusInvalid
         }
         val resource = findOrCreateResource(
@@ -246,10 +246,10 @@ class ResourceTxExecutor(
             return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
         }
         val resourceId = session.resourceId ?: return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
-        if (!isUploadSessionAuthoringEditable(session)) {
+        val now = OffsetDateTime.now()
+        if (!ensureUploadSessionAuthoringEditable(session, now, tx)) {
             return@inTransactionWithStatus CompleteUploadSessionResult.StatusInvalid
         }
-        val now = OffsetDateTime.now()
         if (resourcesMapper.markReadyFromUpload(resourceId, command.contentType, command.sizeBytes, command.sha256) == 0) {
             tx.setRollbackOnly()
             return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
@@ -427,21 +427,35 @@ class ResourceTxExecutor(
             session.fileName?.endsWith(".vtt", ignoreCase = true) == true
     }
 
-    private fun isUploadSessionAuthoringEditable(session: ResourceUploadSessions): Boolean =
+    private fun ensureUploadSessionAuthoringEditable(session: ResourceUploadSessions, now: OffsetDateTime, tx: TransactionStatus): Boolean =
         when (session.purpose) {
             "upload_source_video", "upload_subtitle" -> {
                 val video = videosMapper.findById(session.ownerId) ?: return false
                 val tutorial = video.tutorialId?.let { tutorialsMapper.findById(it) } ?: return false
-                tutorial.isAuthoringEditable()
+                enterEditModeIfPublished(tutorial, now, tx)
             }
             "upload_tutorial_source", "upload_cover" -> {
                 val tutorial = tutorialsMapper.findById(session.ownerId) ?: return false
-                tutorial.isAuthoringEditable()
+                enterEditModeIfPublished(tutorial, now, tx)
             }
             else -> true
         }
 
-    private fun com.meow.content.entity.Tutorials.isAuthoringEditable(): Boolean =
+    private fun enterEditModeIfPublished(tutorial: com.meow.content.entity.Tutorials, now: OffsetDateTime, tx: TransactionStatus): Boolean {
+        if (!tutorial.canEnterAuthoringEditMode()) return false
+        if (tutorial.status != "PUBLISHED" || tutorial.reviewStatus != "APPROVED") return true
+        val updated = tutorialsMapper.markPublishedAsDraftForEdit(requireNotNull(tutorial.id), now)
+        if (updated == 0) {
+            tx.setRollbackOnly()
+            return false
+        }
+        return true
+    }
+
+    private fun com.meow.content.entity.Tutorials.canEnterAuthoringEditMode(): Boolean =
+        isAuthoringEditableDraft() || (status == "PUBLISHED" && reviewStatus == "APPROVED")
+
+    private fun com.meow.content.entity.Tutorials.isAuthoringEditableDraft(): Boolean =
         status == "DRAFT" && reviewStatus in setOf("DRAFT", "REJECTED", "WITHDRAWN")
 
     private companion object {

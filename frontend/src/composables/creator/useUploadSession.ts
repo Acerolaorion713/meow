@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { creatorRepository } from '@/api/creator'
+import { ApiRequestError } from '@/utils/api'
 import { resolveFileUrl } from '@/utils/fileUrl'
 import type { UploadPurpose } from '@/types/creator'
 import type { CreateUploadSessionRequest, UploadSessionDTO } from '@/types/resource'
@@ -110,7 +111,7 @@ export function useUploadSession(tutorialId: () => string | number, primaryVideo
             return completed
         } catch (caught) {
             status.value = 'FAILED'
-            error.value = '上传失败，请稍后重试'
+            error.value = caught instanceof ApiRequestError || caught instanceof Error ? caught.message : '上传失败，请稍后重试'
             throw caught
         }
     }

@@ -13,6 +13,8 @@ function readinessBlockers(dto: Partial<AuthoringPreviewWorkspaceDTO>): string[]
     const next: string[] = []
     if (!dto.tutorial) {
         next.push('教程信息不存在')
+    } else if (dto.tutorial.status === 'PUBLISHED' && dto.tutorial.reviewStatus === 'APPROVED') {
+        next.push('该教程已发布。请先保存修改后再提交审核。')
     }
     if (!dto.author) {
         next.push('创作者信息不存在')
@@ -101,6 +103,7 @@ export function useCreatorPreview() {
     }
 
     async function submitReview(): Promise<void> {
+        if (blockers.value.length > 0) return
         await creatorRepository.submitReview(tutorialId.value)
         submitted.value = true
     }

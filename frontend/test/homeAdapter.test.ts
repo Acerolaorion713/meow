@@ -5,7 +5,7 @@ import { adaptHomeTutorial } from '../src/api/home/homeAdapter'
 import HomeVideoCard from '../src/components/home/HomeVideoCard.vue'
 import type { HomeTutorialDTO } from '../src/types/home'
 
-function tutorial(durationMs: number): HomeTutorialDTO {
+function tutorial(durationMs: number | null): HomeTutorialDTO {
     return {
         id: 101,
         title: 'Real duration tutorial',
@@ -71,5 +71,15 @@ describe('home duration display', () => {
         })
 
         expect(zeroDuration.text()).not.toContain('0:00')
+
+        const nullDuration = shallowMount(HomeVideoCard, {
+            props: { video: adaptHomeTutorial(tutorial(null)) },
+            global: {
+                stubs,
+            },
+        })
+
+        expect(nullDuration.text()).not.toContain('0:00')
+        expect(nullDuration.text()).not.toContain('0:02')
     })
 })

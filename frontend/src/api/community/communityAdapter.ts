@@ -43,7 +43,7 @@ function normalizeCommunityTutorial(dto: CommunityTutorialDTO): HomeTutorialDTO 
     return {
         ...dto,
         summary: dto.summary ?? '',
-        durationMs: dto.durationMs ?? 0,
+        durationMs: dto.durationMs,
         publishedAt: dto.publishedAt ?? '',
         cover: dto.cover
             ? {

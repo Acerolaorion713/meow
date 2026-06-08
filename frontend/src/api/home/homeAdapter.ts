@@ -40,9 +40,13 @@ function inferCategory(dto: HomeTutorialDTO): string {
     return 'Tutorial'
 }
 
+function formatOptionalDuration(durationMs: number | null | undefined): string {
+    return typeof durationMs === 'number' && durationMs > 0 ? formatDuration(durationMs) : ''
+}
+
 export function adaptHomeTutorial(dto: HomeTutorialDTO): HomeTutorialViewModel {
     const thumbnailUrl = dto.cover?.url ? resolveFileUrl(dto.cover.url) : FALLBACK_COVER_URL
-    const durationLabel = dto.durationMs > 0 ? formatDuration(dto.durationMs) : ''
+    const durationLabel = formatOptionalDuration(dto.durationMs)
     const publishedLabel = formatPublishedLabel(dto.publishedAt)
     const viewLabel = formatViewLabel(dto.stats.viewCount)
 
@@ -95,7 +99,7 @@ export function adaptContinueLearning(dto: ContinueLearningDTO | null): Continue
         summary: dto.summary,
         thumbnailUrl: dto.cover?.url ? resolveFileUrl(dto.cover.url) : FALLBACK_COVER_URL,
         durationMs: dto.durationMs,
-        durationLabel: formatDuration(dto.durationMs),
+        durationLabel: formatOptionalDuration(dto.durationMs),
         lastPositionMs: dto.lastPositionMs,
         lastPositionLabel: formatDuration(dto.lastPositionMs),
         progressPercent: dto.progressPercent,

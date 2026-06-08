@@ -14,7 +14,7 @@ export interface HomeTutorialDTO {
     title: string
     summary: string
     cover: HomeResourceRefDTO | null
-    durationMs: number
+    durationMs: number | null
     publishedAt: string
     author: {
         id: number | string
@@ -43,7 +43,7 @@ export interface ContinueLearningDTO {
         nickname: string
         avatar: HomeResourceRefDTO | null
     }
-    durationMs: number
+    durationMs: number | null
     lastPositionMs: number
     progressPercent: number
     currentStepIndex: number | null
@@ -80,7 +80,7 @@ export interface HomeTutorialViewModel {
     title: string
     summary: string
     thumbnailUrl: string
-    durationMs: number
+    durationMs: number | null
     durationLabel: string
     publishedAt: string
     publishedLabel: string
@@ -109,7 +109,7 @@ export interface ContinueLearningViewModel {
     title: string
     summary: string
     thumbnailUrl: string
-    durationMs: number
+    durationMs: number | null
     durationLabel: string
     lastPositionMs: number
     lastPositionLabel: string
