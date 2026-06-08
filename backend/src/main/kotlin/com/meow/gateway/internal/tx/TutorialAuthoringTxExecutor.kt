@@ -73,7 +73,7 @@ class TutorialAuthoringTxExecutor(
         if (!canAct(command.actorUserId, command.actorIsAdmin, tutorial)) {
             return@inTransaction TutorialDraftMutationResult.Forbidden
         }
-        if (!isEditableDraft(tutorial)) {
+        if (!canEnterEditMode(tutorial)) {
             return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
         }
         command.communityId?.let { communityId ->
@@ -87,6 +87,9 @@ class TutorialAuthoringTxExecutor(
             }
         }
         val now = OffsetDateTime.now()
+        if (!enterEditModeIfPublished(tutorial, now)) {
+            return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
+        }
         tutorialsMapper.updateDraftFields(command.tutorialId, command.communityId, command.title, command.summary, command.summaryPresent, now)
         val updated = requireNotNull(tutorialsMapper.findById(command.tutorialId))
         success(requireNotNull(updated.id), updated.primaryVideoId, updated.status, updated.reviewStatus)
@@ -201,7 +204,11 @@ class TutorialAuthoringTxExecutor(
         if (!canAct(command.actorUserId, command.actorIsAdmin, tutorial)) {
             return@inTransaction TutorialDraftMutationResult.Forbidden
         }
-        if (!isEditableDraft(tutorial)) {
+        if (!canEnterEditMode(tutorial)) {
+            return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
+        }
+        val now = OffsetDateTime.now()
+        if (!enterEditModeIfPublished(tutorial, now)) {
             return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
         }
         resourcesMapper.upsertReadyMediaOutputResource(
@@ -219,9 +226,9 @@ class TutorialAuthoringTxExecutor(
                 createdBy = command.actorUserId,
             )
         )
-        val now = OffsetDateTime.now()
         tutorialsMapper.updateSource(command.tutorialId, command.sourceUrl, null, now)
-        success(command.tutorialId, tutorial.primaryVideoId, tutorial.status, tutorial.reviewStatus)
+        val updated = requireNotNull(tutorialsMapper.findById(command.tutorialId))
+        success(command.tutorialId, updated.primaryVideoId, updated.status, updated.reviewStatus)
     }
 
     private fun findActiveTutorial(tutorialId: Long): Tutorials? =
@@ -232,6 +239,15 @@ class TutorialAuthoringTxExecutor(
 
     private fun isEditableDraft(tutorial: Tutorials): Boolean =
         tutorial.status == "DRAFT" && tutorial.reviewStatus in EDITABLE_REVIEW_STATUS
+
+    private fun isPublishedApproved(tutorial: Tutorials): Boolean =
+        tutorial.status == "PUBLISHED" && tutorial.reviewStatus == "APPROVED"
+
+    private fun canEnterEditMode(tutorial: Tutorials): Boolean =
+        isEditableDraft(tutorial) || isPublishedApproved(tutorial)
+
+    private fun enterEditModeIfPublished(tutorial: Tutorials, now: OffsetDateTime): Boolean =
+        !isPublishedApproved(tutorial) || tutorialsMapper.markPublishedAsDraftForEdit(requireNotNull(tutorial.id), now) > 0
 
     private fun success(tutorialId: Long, primaryVideoId: Long?, status: String, reviewStatus: String): TutorialDraftMutationResult.Succeeded =
         TutorialDraftMutationResult.Succeeded(TutorialDraftMutationSnapshot(tutorialId, primaryVideoId, status, reviewStatus))

@@ -212,7 +212,7 @@ class TutorialAuthoringService(
             FindAuthoringTutorialDetailResult.NotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
             FindAuthoringTutorialDetailResult.Forbidden -> throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
         }
-        if (detail.status != "DRAFT" || detail.reviewStatus !in EDITABLE_REVIEW_STATUS) {
+        if (!detail.canEnterEditMode()) {
             throw BusinessException(ApiErrorCodes.STATUS_INVALID, "tutorial is not editable")
         }
         val sourceUrl = "/file/private/tutorials/$tutorialId/source/tutorial.md"
@@ -243,7 +243,7 @@ class TutorialAuthoringService(
         val actor = currentActor()
         val detail = detail(tutorialId)
         val video = requireVideo(detail, videoId)
-        if (detail.status != "DRAFT" || detail.reviewStatus !in EDITABLE_REVIEW_STATUS) {
+        if (!detail.canEnterEditMode()) {
             throw BusinessException(ApiErrorCodes.STATUS_INVALID, "tutorial is not editable")
         }
         if (video.status == "PROCESSING") throw BusinessException(ApiErrorCodes.RESOURCE_PROCESSING, "resource processing")
@@ -523,6 +523,12 @@ class TutorialAuthoringService(
 
     private fun requireVideo(detail: AuthoringTutorialDetailResponse, videoId: Long): AuthoringPrimaryVideo =
         detail.primaryVideo?.takeIf { it.id == videoId } ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "video not found")
+
+    private fun AuthoringTutorialDetailSnapshot.canEnterEditMode(): Boolean =
+        (status == "DRAFT" && reviewStatus in EDITABLE_REVIEW_STATUS) || (status == "PUBLISHED" && reviewStatus == "APPROVED")
+
+    private fun AuthoringTutorialDetailResponse.canEnterEditMode(): Boolean =
+        (status == "DRAFT" && reviewStatus in EDITABLE_REVIEW_STATUS) || (status == "PUBLISHED" && reviewStatus == "APPROVED")
 
     private fun validateSourceContent(value: String?): String {
         val text = value ?: throw invalid("content is required")

@@ -70,6 +70,14 @@ class MediaTxExecutor(
         if (video.tutorialId != command.tutorialId || video.sourceUrl != command.sourceUrl) {
             return@inTransactionWithStatus CreateMediaPipelineResult.InvalidVideoState
         }
+        val tutorial = tutorialsMapper.findById(command.tutorialId)
+            ?: return@inTransactionWithStatus CreateMediaPipelineResult.InvalidVideoState
+        if (tutorial.status == "PUBLISHED" && tutorial.reviewStatus == "APPROVED") {
+            if (tutorialsMapper.markPublishedAsDraftForEdit(command.tutorialId, now()) == 0) {
+                transactionStatus.setRollbackOnly()
+                return@inTransactionWithStatus CreateMediaPipelineResult.InvalidVideoState
+            }
+        }
         try {
             mediaPipelinesMapper.insert(
                 MediaPipelines(

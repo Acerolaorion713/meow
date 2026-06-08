@@ -157,6 +157,20 @@ interface TutorialsMapper {
     @Update("UPDATE tutorials SET review_status = 'PENDING_REVIEW', rejected_reason = NULL, updated_at = #{now} WHERE id = #{tutorialId}")
     fun markPendingReview(@Param("tutorialId") tutorialId: Long, @Param("now") now: OffsetDateTime): Int
 
+    @Update(
+        """
+        UPDATE tutorials
+        SET status = 'DRAFT',
+            review_status = 'WITHDRAWN',
+            updated_at = #{now}
+        WHERE id = #{tutorialId}
+          AND deleted_at IS NULL
+          AND status = 'PUBLISHED'
+          AND review_status = 'APPROVED'
+        """
+    )
+    fun markPublishedAsDraftForEdit(@Param("tutorialId") tutorialId: Long, @Param("now") now: OffsetDateTime): Int
+
     @Update("UPDATE tutorials SET review_status = 'WITHDRAWN', updated_at = #{now} WHERE id = #{tutorialId}")
     fun markReviewWithdrawn(@Param("tutorialId") tutorialId: Long, @Param("now") now: OffsetDateTime): Int
 
