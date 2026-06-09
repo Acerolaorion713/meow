@@ -57,6 +57,9 @@ export const creatorRepository = {
     withdrawReview(id: string | number): Promise<void> {
         return requestVoid(`/api/tutorials/${String(id)}/withdraw-review`, { method: 'POST' })
     },
+    withdrawToDraft(id: string | number): Promise<AuthoringTutorialDetailDTO> {
+        return request<AuthoringTutorialDetailDTO>(`/api/me/tutorials/${String(id)}/withdraw-to-draft`, { method: 'POST' })
+    },
 }
 
 export const creatorApi = creatorRepository

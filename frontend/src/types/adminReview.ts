@@ -1,7 +1,8 @@
 import type { PageResponse } from '@/types/api'
-import type { VideoPlaybackType, VideoTrackKind } from '@/types/creator'
+import type { TutorialReviewStatus, TutorialStatus, VideoPlaybackType, VideoTrackKind } from '@/types/creator'
 
-export type AdminReviewStatusFilter = 'ALL' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED'
+export type AdminReviewView = 'ALL' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'DELISTED'
+export type AdminReviewStatusFilter = AdminReviewView
 export type AdminReviewSort = 'SUBMITTED_DESC' | 'SUBMITTED_ASC'
 export type StructureIssueLevel = 'ERROR' | 'WARNING'
 export type StepAuditStatus = 'UNREVIEWED' | 'APPROVED' | 'ISSUE'
@@ -11,6 +12,7 @@ export interface AdminReviewOverviewDTO {
     pendingCount: number
     approvedCount: number
     rejectedCount: number
+    delistedCount?: number
 }
 
 export interface AdminReviewListItemDTO {
@@ -18,12 +20,14 @@ export interface AdminReviewListItemDTO {
     title: string
     summary: string | null
     coverUrl: string | null
-    status: string
-    reviewStatus: Exclude<AdminReviewStatusFilter, 'ALL'>
+    status: TutorialStatus
+    reviewStatus: Exclude<TutorialReviewStatus, 'DRAFT' | 'WITHDRAWN'>
     submittedAt: string | null
     reviewedAt: string | null
     rejectedReason: string | null
     publishedAt: string | null
+    deletedAt?: string | null
+    canRestore?: boolean
     updatedAt: string
     creator: { id: number | string; username?: string; nickname: string; avatarUrl: string | null }
     community: { id: number | string; name: string; slug: string }
@@ -42,12 +46,14 @@ export interface AdminReviewDetailDTO {
         title: string
         summary: string | null
         coverUrl: string | null
-        status: string
-        reviewStatus: Exclude<AdminReviewStatusFilter, 'ALL'>
+        status: TutorialStatus
+        reviewStatus: Exclude<TutorialReviewStatus, 'DRAFT' | 'WITHDRAWN'>
         submittedAt: string | null
         reviewedAt: string | null
         rejectedReason: string | null
         publishedAt: string | null
+        deletedAt?: string | null
+        canRestore?: boolean
         createdAt: string
         updatedAt: string
     }
@@ -118,7 +124,7 @@ export interface StepAuditDraft {
 }
 
 export interface AdminReviewQuery {
-    reviewStatus: AdminReviewStatusFilter
+    view: AdminReviewView
     keyword?: string
     page: number
     size: number

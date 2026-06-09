@@ -236,6 +236,7 @@ export function adaptPublicUserProfile(dto: PublicUserProfileResponseDTO): Publi
         followed: dto.viewerState.followed,
         self: dto.viewerState.self,
         authenticated: dto.viewerState.authenticated,
+        adminState: dto.adminState ?? null,
         stats: {
             publishedTutorials: dto.stats.publishedTutorialCount,
             followers: dto.stats.followerCount,

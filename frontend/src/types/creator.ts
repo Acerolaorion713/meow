@@ -42,6 +42,9 @@ export interface AuthoringTutorialListItemDTO {
     hasSubtitle: boolean
     updatedAt: string
     submittedAt?: string | null
+    deletedAt?: string | null
+    publishedAt?: string | null
+    authorOwned?: boolean
 }
 
 export interface AuthoringTutorialDetailDTO extends AuthoringTutorialListItemDTO {
