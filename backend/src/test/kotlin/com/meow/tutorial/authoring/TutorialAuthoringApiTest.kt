@@ -383,6 +383,56 @@ class TutorialAuthoringApiTest {
     }
 
     @Test
+    fun withdrawToDraftShouldResetPublishedTutorialAndHidePublicWorkspace() {
+        val author = user("withdraw_author")
+        val admin = user("withdraw_admin").apply { role = "ADMIN" }
+        val ids = publishReadyTutorial(author, admin, "Withdraw Explicit")
+
+        mockMvc.perform(post("/api/me/tutorials/${ids.tutorialId}/withdraw-to-draft").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DRAFT"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("DRAFT"))
+            .andExpect(jsonPath("$.data.publishedAt").isEmpty)
+
+        val updated = tutorialsMapper.findById(ids.tutorialId)
+        assertThat(updated?.status).isEqualTo("DRAFT")
+        assertThat(updated?.reviewStatus).isEqualTo("DRAFT")
+        assertThat(updated?.publishedAt).isNull()
+
+        mockMvc.perform(get("/api/tutorials/${ids.tutorialId}/workspace"))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
+
+        mockMvc.perform(get("/api/me/tutorials?status=DRAFT").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items[?(@.id == ${ids.tutorialId})]").exists())
+    }
+
+    @Test
+    fun delistAliasShouldWithdrawToDraftAndBannedAuthorShouldBeBlocked() {
+        val author = user("withdraw_alias_author")
+        val admin = user("withdraw_alias_admin").apply { role = "ADMIN" }
+        val ids = publishReadyTutorial(author, admin, "Withdraw Alias")
+
+        mockMvc.perform(post("/api/me/tutorials/${ids.tutorialId}/delist").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DRAFT"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("DRAFT"))
+
+        val banned = authFactory.createUserWithPassword("banned_author_${System.nanoTime()}", "Banned", "banned${System.nanoTime()}@test.com", "123456", status = "BANNED")
+        val community = communityFactory.createCommunity("Banned Authoring", "banned-authoring-${System.nanoTime()}", banned.id!!)
+
+        mockMvc.perform(
+            post("/api/tutorials")
+                .header("Authorization", bearer(banned))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"communityId":${community.id},"title":"Blocked","summary":"Blocked"}"""),
+        )
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.USER_STATUS_INVALID))
+    }
+
+    @Test
     fun publishedApprovedTutorialShouldBecomeWithdrawnDraftWhenSourceIsSaved() {
         val author = user("published_source_author")
         val admin = user("published_source_admin").apply { role = "ADMIN" }

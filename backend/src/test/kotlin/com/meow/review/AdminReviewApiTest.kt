@@ -17,6 +17,7 @@ import com.meow.gateway.internal.mapper.content.TutorialsMapper
 import com.meow.gateway.internal.mapper.content.VideoTracksMapper
 import com.meow.gateway.internal.mapper.content.VideosMapper
 import com.meow.resource.service.StorageObjectClient
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.hamcrest.Matchers.greaterThanOrEqualTo
 import org.springframework.beans.factory.annotation.Autowired
@@ -24,12 +25,14 @@ import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
@@ -156,6 +159,75 @@ class AdminReviewApiTest {
             .andExpect(jsonPath("$.data.steps.overlapped").value(1))
             .andExpect(jsonPath("$.data.issues[?(@.code=='STEP_TIMESTAMP_OVERLAP')]").exists())
             .andExpect(jsonPath("$.data.parsedSteps[1].timestamp.status").value("PARSED"))
+    }
+
+    @Test
+    fun adminCanDelistAndRestorePublishedTutorialWithoutReviewRecords() {
+        val admin = user("admin", UserRole.ADMIN)
+        val creator = user("creator", UserRole.CREATOR)
+        val published = seedReviewTutorial(admin, creator, "APPROVED", "Delist Me")
+        val recordsBefore = reviewRecordsMapper.listByTutorialId(published.tutorialId).size
+
+        mockMvc.perform(
+            post("/api/admin/tutorials/${published.tutorialId}/delist")
+                .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"reason":"policy"}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DELETED"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("APPROVED"))
+            .andExpect(jsonPath("$.data.deletedAt").isNotEmpty)
+            .andExpect(jsonPath("$.data.canRestore").value(true))
+
+        assertThat(tutorialsMapper.findById(published.tutorialId)?.status).isEqualTo("DELETED")
+        assertThat(reviewRecordsMapper.listByTutorialId(published.tutorialId)).hasSize(recordsBefore)
+
+        mockMvc.perform(get("/api/admin/reviews/overview").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.delistedCount").value(greaterThanOrEqualTo(1)))
+
+        mockMvc.perform(get("/api/admin/reviews?view=DELISTED").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items[?(@.id == ${published.tutorialId})]").exists())
+
+        mockMvc.perform(get("/api/tutorials/${published.tutorialId}/workspace"))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
+
+        mockMvc.perform(post("/api/admin/tutorials/${published.tutorialId}/restore").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("PUBLISHED"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("APPROVED"))
+            .andExpect(jsonPath("$.data.deletedAt").isEmpty)
+            .andExpect(jsonPath("$.data.canRestore").value(false))
+
+        assertThat(tutorialsMapper.findById(published.tutorialId)?.status).isEqualTo("PUBLISHED")
+        assertThat(reviewRecordsMapper.listByTutorialId(published.tutorialId)).hasSize(recordsBefore)
+    }
+
+    @Test
+    fun adminDelistAndRestoreShouldValidatePermissionAndState() {
+        val admin = user("admin", UserRole.ADMIN)
+        val normal = user("normal", UserRole.USER)
+        val creator = user("creator", UserRole.CREATOR)
+        val published = seedReviewTutorial(admin, creator, "APPROVED", "Delist Guard")
+        val pending = seedReviewTutorial(admin, creator, "PENDING_REVIEW", "Pending Guard")
+
+        mockMvc.perform(post("/api/admin/tutorials/${published.tutorialId}/delist").header(HttpHeaders.AUTHORIZATION, bearer(normal)))
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
+
+        mockMvc.perform(post("/api/admin/tutorials/${pending.tutorialId}/delist").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.STATUS_INVALID))
+
+        contentJdbc.update("UPDATE videos SET playback_url = NULL WHERE id = ?", published.videoId)
+        contentJdbc.update("UPDATE tutorials SET status = 'DELETED', review_status = 'APPROVED', deleted_at = CURRENT_TIMESTAMP WHERE id = ?", published.tutorialId)
+
+        mockMvc.perform(post("/api/admin/tutorials/${published.tutorialId}/restore").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_NOT_READY))
     }
 
     private fun seedReviewTutorial(
