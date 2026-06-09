@@ -1,5 +1,6 @@
 import { computed, ref, type Ref } from 'vue'
 import type { AdminParsedStepDTO, StepAuditDraft, StepIssueType } from '@/types/adminReview'
+import { formatDisplayStep } from '@/utils/steps'
 
 export function useAdminStepAudit(input: {
     drafts: Ref<StepAuditDraft[]>
@@ -75,7 +76,9 @@ export function useAdminStepAudit(input: {
     }
 
     function buildRejectReason(): string {
-        return issueDrafts.value.map((draft) => `步骤 ${String(draft.stepIndex)} ${draft.stepTitle}：${draft.issueType ?? '其他'} ${draft.note ?? ''}`.trim()).join('\n')
+        return issueDrafts.value
+            .map((draft) => `步骤 ${formatDisplayStep(draft.stepIndex)} ${draft.stepTitle}：${draft.issueType ?? '其他'} ${draft.note ?? ''}`.trim())
+            .join('\n')
     }
 
     function markStep(stepIndex: number, status: StepAuditDraft['status'], issueType?: StepIssueType, note?: string): void {

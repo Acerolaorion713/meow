@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { StepAuditDraft } from '@/types/adminReview'
+import { formatDisplayStep } from '@/utils/steps'
 
 defineProps<{
     modelValue: boolean
@@ -45,7 +46,7 @@ const emit = defineEmits<{
                 <div v-if="issueDrafts.length > 0" class="admin-rejected-steps">
                     <strong>已标记问题的步骤：</strong>
                     <div>
-                        <span v-for="draft in issueDrafts" :key="draft.stepIndex">步骤 {{ draft.stepIndex }}</span>
+                        <span v-for="draft in issueDrafts" :key="draft.stepIndex">步骤 {{ formatDisplayStep(draft.stepIndex) }}</span>
                     </div>
                 </div>
 
@@ -63,7 +64,7 @@ const emit = defineEmits<{
             </div>
             <div class="admin-modal-actions">
                 <v-btn class="admin-modal-cancel" variant="flat" @click="emit('update:modelValue', false)">取消</v-btn>
-                <v-btn class="admin-modal-confirm admin-modal-confirm--error" variant="flat" @click="emit('confirm')">确认拒绝</v-btn>
+                <v-btn class="admin-modal-confirm admin-modal-confirm--error" variant="flat" @click="emit('confirm')">确认驳回</v-btn>
             </div>
         </v-card>
     </v-dialog>

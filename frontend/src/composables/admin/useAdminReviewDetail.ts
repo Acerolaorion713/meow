@@ -3,6 +3,7 @@ import { useRoute } from 'vue-router'
 import { adminReviewRepository } from '@/api/admin'
 import type { AdminReviewDetailDTO, StepAuditDraft, StepIssueType } from '@/types/adminReview'
 import { resolveFileUrl } from '@/utils/fileUrl'
+import { formatDisplayStep } from '@/utils/steps'
 
 export function useAdminReviewDetail() {
     const route = useRoute()
@@ -45,7 +46,7 @@ export function useAdminReviewDetail() {
     function buildRejectReason(): string {
         const issueLines = drafts.value
             .filter((item) => item.status === 'ISSUE')
-            .map((item) => `Step ${String(item.stepIndex)} ${item.stepTitle}: ${item.issueType ?? 'OTHER'} ${item.note ?? ''}`.trim())
+            .map((item) => `步骤 ${formatDisplayStep(item.stepIndex)} ${item.stepTitle}: ${item.issueType ?? 'OTHER'} ${item.note ?? ''}`.trim())
         const structureLines = detail.value?.structureCheck.issues.map((issue) => `${issue.level}: ${issue.message}`) ?? []
         return [...structureLines, ...issueLines].join('\n').slice(0, 2000)
     }

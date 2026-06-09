@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { AdminParsedStepDTO, AdminStructureIssueDTO } from '@/types/adminReview'
+import type { GroupedStructureIssue } from '@/composables/admin/useAdminStructureCheck'
+import { formatDisplayStep } from '@/utils/steps'
 
 defineProps<{
     parsedStepCount: number
@@ -7,6 +9,7 @@ defineProps<{
     hasSubtitle: boolean
     missingTimestampSteps: AdminParsedStepDTO[]
     displayedStructureIssues: AdminStructureIssueDTO[]
+    groupedStructureIssues: GroupedStructureIssue[]
     unreviewedCount: number
     issueCount: number
 }>()
@@ -29,7 +32,9 @@ defineProps<{
             </div>
             <div :class="['admin-check-item', missingTimestampSteps.length ? 'admin-check-item--warning' : 'admin-check-item--success']">
                 <v-icon :icon="missingTimestampSteps.length ? 'mdi-alert-outline' : 'mdi-check-circle-outline'" size="18" />
-                <span v-if="missingTimestampSteps.length">缺少时间戳：{{ missingTimestampSteps.map((step) => `步骤 ${step.index}`).join('、') }}</span>
+                <span v-if="missingTimestampSteps.length">
+                    缺少时间戳：{{ missingTimestampSteps.map((step) => `步骤 ${formatDisplayStep(step.index)}`).join('、') }}
+                </span>
                 <span v-else>所有步骤均已设置时间戳</span>
             </div>
             <div :class="['admin-check-item', hasSubtitle ? 'admin-check-item--success' : 'admin-check-item--info']">
@@ -37,12 +42,12 @@ defineProps<{
                 <span>{{ hasSubtitle ? '字幕已上传并可用' : '未上传字幕，但不阻塞发布' }}</span>
             </div>
             <div
-                v-for="issue in displayedStructureIssues"
-                :key="issue.code + issue.message"
+                v-for="issue in groupedStructureIssues"
+                :key="issue.code"
                 :class="['admin-check-item', issue.level === 'ERROR' ? 'admin-check-item--error' : 'admin-check-item--warning']"
             >
                 <v-icon :icon="issue.level === 'ERROR' ? 'mdi-close-circle-outline' : 'mdi-alert-outline'" size="18" />
-                <span>{{ issue.message }}</span>
+                <span>{{ issue.displayText }}</span>
             </div>
         </div>
         <div class="admin-check-summary">
