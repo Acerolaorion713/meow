@@ -174,7 +174,7 @@ function seekCurrentStep(): void {
 }
 
 function requestBackToCurrentStep(): void {
-    highlightMode.value = 'page'
+    highlightMode.value = 'none'
     activePara.value = null
     emit('back-to-current-step')
     window.setTimeout(() => {

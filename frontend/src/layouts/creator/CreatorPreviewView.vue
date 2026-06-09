@@ -12,7 +12,6 @@ import AppTopBar from '@/layouts/app/AppTopBar.vue'
 import '@/styles/canvas.scss'
 import '@/styles/creator.scss'
 
-const SIDEBAR_RAIL_KEY = 'meow-sidebar-rail'
 const { mdAndDown } = useDisplay()
 const { tutorialId, workspace, blockers, primaryErrorMessage, loading, submitted, load, submitReview } = useCreatorPreview()
 const router = useRouter()
@@ -59,12 +58,6 @@ watch(
     { immediate: true },
 )
 
-watch(isRail, (value) => {
-    if (typeof window !== 'undefined') {
-        window.localStorage.setItem(SIDEBAR_RAIL_KEY, value ? '1' : '0')
-    }
-})
-
 function toggleDrawer(): void {
     if (mdAndDown.value) {
         drawer.value = !drawer.value
@@ -87,7 +80,6 @@ async function handleSubmitReview(): Promise<void> {
 
 onMounted(() => {
     isRail.value = true
-    window.localStorage.setItem(SIDEBAR_RAIL_KEY, '1')
     void load()
 })
 

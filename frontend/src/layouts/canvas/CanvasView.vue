@@ -12,7 +12,6 @@ import AppSidebar from '@/layouts/app/AppSidebar.vue'
 import AppTopBar from '@/layouts/app/AppTopBar.vue'
 import type { CanvasPaneState, CanvasWidgetKey } from '@/types/canvasLayout'
 
-const SIDEBAR_RAIL_KEY = 'meow-sidebar-rail'
 const { mdAndDown } = useDisplay()
 const drawer = ref(false)
 const isRail = ref(true)
@@ -26,12 +25,6 @@ watch(
     },
     { immediate: true },
 )
-
-watch(isRail, (value) => {
-    if (typeof window !== 'undefined') {
-        window.localStorage.setItem(SIDEBAR_RAIL_KEY, value ? '1' : '0')
-    }
-})
 
 function toggleDrawer(): void {
     if (mdAndDown.value) {
@@ -120,7 +113,6 @@ watch(
 
 onMounted(() => {
     isRail.value = true
-    window.localStorage.setItem(SIDEBAR_RAIL_KEY, '1')
     window.addEventListener('meow:canvas-open-comments', handleOpenCommentsEvent)
     window.addEventListener('meow:canvas-toggle-comments', handleToggleCommentsEvent)
 })
