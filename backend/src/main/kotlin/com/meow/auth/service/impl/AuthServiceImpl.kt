@@ -75,6 +75,7 @@ class AuthServiceImpl(
             throw BusinessException(ApiErrorCodes.EMAIL_ALREADY_EXISTS, "邮箱已存在")
         }
 
+        validatePasswordComplexity(request.password)
         val passwordHash = passwordUtil.encode(request.password)
         when (
             val result = dataGateway.transaction.createUserWithAuth(
@@ -220,6 +221,25 @@ class AuthServiceImpl(
             RevokeSessionResult.SessionNotFound -> Unit
         }
     }
+
+    private fun validatePasswordComplexity(password: String) {
+        val hasDigit = password.any { isAsciiDigit(it) }
+        val hasLetter = password.any { isAsciiLetter(it) }
+        val hasSpecial = password.any { !isAsciiDigit(it) && !isAsciiLetter(it) }
+
+        if (listOf(hasDigit, hasLetter, hasSpecial).count { it } < 2) {
+            throw BusinessException(
+                ApiErrorCodes.PARAM_INVALID,
+                "密码需包含数字、字母、特殊字符中的至少两类",
+            )
+        }
+    }
+
+    private fun isAsciiLetter(ch: Char): Boolean =
+        ch in 'a'..'z' || ch in 'A'..'Z'
+
+    private fun isAsciiDigit(ch: Char): Boolean =
+        ch in '0'..'9'
 
     private fun validateUserStatus(user: UserAccountSnapshot) {
         if (user.status != UserStatus.ACTIVE.name) {

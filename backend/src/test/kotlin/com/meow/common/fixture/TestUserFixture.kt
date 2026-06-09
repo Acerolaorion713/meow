@@ -1,7 +1,7 @@
 package com.meow.common.fixture
 
 object TestUserFixture {
-    const val DEFAULT_PASSWORD = "123456"
+    const val DEFAULT_PASSWORD = "abc123"
     const val ACTIVE_USERNAME = "active_user"
     const val ACTIVE_EMAIL = "active_user@example.com"
     const val DISABLED_USERNAME = "disabled_user"

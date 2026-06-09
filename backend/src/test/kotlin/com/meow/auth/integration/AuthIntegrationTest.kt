@@ -1,6 +1,7 @@
 package com.meow.auth.integration
 
 import com.meow.auth.fixture.AuthTestDataFactory
+import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.support.JsonTestUtil
 import com.meow.common.support.TestTokenHelper
 import com.meow.common.util.TestSql
@@ -44,7 +45,7 @@ class AuthIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     jsonTestUtil.toJson(
-                        authTestDataFactory.registerRequest("flow_user", "Flow User", "flow_user@example.com", "123456"),
+                        authTestDataFactory.registerRequest("flow_user", "Flow User", "flow_user@example.com", "abc123"),
                     ),
                 ),
         ).andExpect(status().isOk)
@@ -55,7 +56,7 @@ class AuthIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     jsonTestUtil.toJson(
-                        authTestDataFactory.loginRequest("flow_user", "123456"),
+                        authTestDataFactory.loginRequest("flow_user", "abc123"),
                     ),
                 ),
         ).andExpect(status().isOk)
@@ -71,5 +72,75 @@ class AuthIntegrationTest {
                 .header("Authorization", testTokenHelper.bearer(accessToken)),
         ).andExpect(status().isOk)
             .andExpect(jsonPath("$.data.username").value("flow_user"))
+    }
+
+    @Test
+    fun shouldValidateRegisterPasswordComplexity() {
+        listOf("123456", "abcdef").forEachIndexed { index, password ->
+            mockMvc.perform(
+                post("/api/auth/register")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        jsonTestUtil.toJson(
+                            authTestDataFactory.registerRequest(
+                                "weak_user_$index",
+                                "Weak User",
+                                "weak_user_$index@example.com",
+                                password,
+                            ),
+                        ),
+                    ),
+            ).andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.code").value(ApiErrorCodes.PARAM_INVALID))
+                .andExpect(jsonPath("$.message").value("密码需包含数字、字母、特殊字符中的至少两类"))
+        }
+
+        listOf("abc123", "abc@12", "123@45").forEachIndexed { index, password ->
+            mockMvc.perform(
+                post("/api/auth/register")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        jsonTestUtil.toJson(
+                            authTestDataFactory.registerRequest(
+                                "strong_user_$index",
+                                "strong_user_$index",
+                                "strong_user_$index@example.com",
+                                password,
+                            ),
+                        ),
+                    ),
+            ).andExpect(status().isOk)
+                .andExpect(jsonPath("$.code").value(0))
+        }
+    }
+
+    @Test
+    fun duplicateUserChecksAndLoginRemainUnchanged() {
+        mockMvc.perform(
+            post("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonTestUtil.toJson(authTestDataFactory.registerRequest("dup_user", "dup_user", "dup_user@example.com", "abc123"))),
+        ).andExpect(status().isOk)
+
+        mockMvc.perform(
+            post("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonTestUtil.toJson(authTestDataFactory.registerRequest("dup_user", "Dup Other", "dup_other@example.com", "abc123"))),
+        ).andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.USERNAME_ALREADY_EXISTS))
+
+        mockMvc.perform(
+            post("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonTestUtil.toJson(authTestDataFactory.registerRequest("dup_other", "Dup Other", "dup_user@example.com", "abc123"))),
+        ).andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.EMAIL_ALREADY_EXISTS))
+
+        mockMvc.perform(
+            post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonTestUtil.toJson(authTestDataFactory.loginRequest("dup_user", "abc123"))),
+        ).andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.accessToken").isNotEmpty)
     }
 }
