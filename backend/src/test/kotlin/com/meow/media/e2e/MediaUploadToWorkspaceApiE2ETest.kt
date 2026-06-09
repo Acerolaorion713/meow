@@ -35,6 +35,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.TestPropertySource
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase
 import org.springframework.test.web.servlet.MockMvc
@@ -47,6 +48,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@TestPropertySource(properties = ["meow.media.enabled=true"])
 @Sql(
     scripts = [TestSql.IDENTITY_SCHEMA, TestSql.CONTENT_SCHEMA, TestSql.RECORD_SCHEMA, TestSql.STORAGE_SCHEMA, TestSql.IDENTITY_CLEANUP, TestSql.CONTENT_CLEANUP, TestSql.RECORD_CLEANUP, TestSql.STORAGE_CLEANUP],
     executionPhase = ExecutionPhase.BEFORE_TEST_METHOD,
@@ -74,7 +76,13 @@ class MediaUploadToWorkspaceApiE2ETest {
             SubmitMediaPipelineResult(command.pipelineId, MediaPipelineStatus.QUEUED, true)
         }
         `when`(mediaClient.getPipelineStatus(anyString())).thenAnswer { invocation ->
-            MediaPipelineStatusResult(invocation.getArgument(0), MediaPipelineStatus.SUCCEEDED)
+            MediaPipelineStatusResult(
+                pipelineId = invocation.getArgument(0),
+                status = MediaPipelineStatus.SUCCEEDED,
+                durationMs = 28433,
+                width = 1920,
+                height = 1080,
+            )
         }
     }
 
@@ -124,7 +132,8 @@ class MediaUploadToWorkspaceApiE2ETest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.status").value("COMPLETED"))
 
-        transcodeVideo(ids, authorToken, videoId)
+        val pipelineId = transcodeVideo(ids, authorToken, videoId)
+        syncPipeline(adminToken, pipelineId, videoId)
         submitReview(ids, authorToken)
 
         mockMvc.perform(
@@ -206,7 +215,8 @@ class MediaUploadToWorkspaceApiE2ETest {
         val adminToken = bearer(ids.admin.apply { role = "ADMIN" })
         uploadTutorialSource(ids, authorToken)
         val videoId = uploadSourceVideo(ids, authorToken)
-        transcodeVideo(ids, authorToken, videoId)
+        val pipelineId = transcodeVideo(ids, authorToken, videoId)
+        syncPipeline(adminToken, pipelineId, videoId)
         submitReview(ids, authorToken)
         `when`(mediaClient.submitPipeline(anySubmitCommand())).thenThrow(MediaClientException("media unavailable"))
 
@@ -226,6 +236,7 @@ class MediaUploadToWorkspaceApiE2ETest {
         uploadTutorialSource(ids, authorToken)
         val videoId = uploadSourceVideo(ids, authorToken)
         val pipelineId = transcodeVideo(ids, authorToken, videoId)
+        syncPipeline(adminToken, pipelineId, videoId)
         submitReview(ids, authorToken)
 
         mockMvc.perform(
@@ -377,11 +388,29 @@ class MediaUploadToWorkspaceApiE2ETest {
                 .header("Authorization", authorToken),
         )
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.status").value("READY"))
+            .andExpect(jsonPath("$.data.status").value("PROCESSING"))
             .andReturn()
             .response
             .contentAsString
         return objectMapper.readTree(transcodeJson)["data"]["pipelineId"].asText()
+    }
+
+    private fun syncPipeline(adminToken: String, pipelineId: String, videoId: Long) {
+        mockMediaOutputs(videoId)
+        mockMvc.perform(
+            post("/api/media/pipelines/$pipelineId/sync")
+                .header("Authorization", adminToken),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("SUCCEEDED"))
+            .andExpect(jsonPath("$.data.videoStatus").value("READY"))
+    }
+
+    private fun mockMediaOutputs(videoId: Long) {
+        `when`(storageHeadClient.head("/file/public/videos/$videoId/hls/master.m3u8"))
+            .thenReturn(StorageObjectHead(123, null, "application/vnd.apple.mpegurl"))
+        `when`(storageHeadClient.head("/file/public/videos/$videoId/poster/cover.jpg"))
+            .thenReturn(StorageObjectHead(123, null, "image/jpeg"))
     }
 
     private fun submitReview(ids: SeedIds, authorToken: String) {

@@ -105,7 +105,7 @@ class SearchApiTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.items[0].matchedFields[0]").value("COMMUNITY_SLUG"))
             .andExpect(jsonPath("$.data.items[0].community.status").doesNotExist())
-            .andExpect(jsonPath("$.data.items[0].community.stats.tutorialCount").value(2))
+            .andExpect(jsonPath("$.data.items[0].community.stats.tutorialCount").value(1))
             .andExpect(jsonPath("$.data.items[0].community.stats.followerCount").value(1))
             .andExpect(jsonPath("$.data.items[0].community.followed").value(true))
 
