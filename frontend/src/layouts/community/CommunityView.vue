@@ -26,12 +26,21 @@ const {
     hasLoadedOnce,
     isFollowLoading,
     toggleFollow,
+    toggleTutorialLike,
+    toggleTutorialSave,
     toggleSummary,
     isSummaryOpen,
 } = useCommunityFeed()
 
 function openVideo(id: string | number): void {
     void router.push(`/canvas/${String(id)}`)
+}
+
+function openTutorialComments(id: string | number): void {
+    void router.push({
+        path: `/canvas/${String(id)}`,
+        query: { panel: 'comments', focus: 'comments' },
+    })
 }
 
 async function handleToggleFollow(): Promise<void> {
@@ -85,6 +94,9 @@ async function handleToggleFollow(): Promise<void> {
                         :is-summary-open="isSummaryOpen"
                         @open-video="openVideo"
                         @toggle-summary="toggleSummary"
+                        @toggle-like="toggleTutorialLike"
+                        @toggle-save="toggleTutorialSave"
+                        @open-comments="openTutorialComments"
                     />
 
                     <div v-if="pageCount > 1" class="community-pagination">

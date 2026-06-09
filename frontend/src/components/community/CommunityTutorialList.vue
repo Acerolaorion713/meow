@@ -13,6 +13,9 @@ defineProps<{
 const emit = defineEmits<{
     openVideo: [id: string | number]
     toggleSummary: [id: string | number]
+    toggleLike: [id: string | number]
+    toggleSave: [id: string | number]
+    openComments: [id: string | number]
 }>()
 </script>
 
@@ -23,6 +26,9 @@ const emit = defineEmits<{
             :key="video.id"
             :video="video"
             @open-video="emit('openVideo', $event)"
+            @toggle-like="emit('toggleLike', $event)"
+            @toggle-save="emit('toggleSave', $event)"
+            @open-comments="emit('openComments', $event)"
         />
     </div>
 
@@ -34,6 +40,9 @@ const emit = defineEmits<{
             :expanded="isSummaryOpen(video.id)"
             @open-video="emit('openVideo', $event)"
             @toggle-summary="emit('toggleSummary', $event)"
+            @toggle-like="emit('toggleLike', $event)"
+            @toggle-save="emit('toggleSave', $event)"
+            @open-comments="emit('openComments', $event)"
         />
     </div>
 </template>

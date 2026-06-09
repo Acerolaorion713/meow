@@ -1,13 +1,15 @@
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { interactionApi } from '@/api/canvas'
 import {
     followCommunity,
     getCommunityDetail,
     getCommunityTutorials,
+    mapCommunityLoadError,
     unfollowCommunity,
 } from '@/api/community'
-import { mapCommunityLoadError } from '@/api/community'
 import type { HomeViewMode } from '@/composables/home'
+import { useAuthStore } from '@/stores/auth'
 import type { CommunitySidebarViewModel } from '@/types/community'
 import type { HomeTutorialViewModel } from '@/types/home'
 import { formatCompactNumber } from '@/utils/format'
@@ -16,6 +18,8 @@ const DEFAULT_PAGE_SIZE = 20
 
 export function useCommunityFeed() {
     const route = useRoute()
+    const router = useRouter()
+    const authStore = useAuthStore()
     const viewMode = ref<HomeViewMode>('card')
     const expandedSummaries = ref<Record<string, boolean>>({})
     const currentCommunity = ref<CommunitySidebarViewModel | null>(null)
@@ -112,6 +116,44 @@ export function useCommunityFeed() {
         }
     }
 
+    async function requireAuthForInteraction(): Promise<boolean> {
+        if (authStore.isAuthenticated) return true
+
+        await router.push({
+            path: route.path,
+            query: { ...route.query, auth: '1', redirect: route.fullPath },
+            hash: route.hash,
+        })
+        return false
+    }
+
+    async function toggleTutorialLike(tutorialId: string | number): Promise<void> {
+        if (!(await requireAuthForInteraction())) return
+
+        const tutorial = communityTutorials.value.find((item) => String(item.id) === String(tutorialId))
+        if (!tutorial) return
+
+        const result = tutorial.liked
+            ? await interactionApi.unlikeTutorial(tutorialId)
+            : await interactionApi.likeTutorial(tutorialId)
+        tutorial.liked = result.liked
+        tutorial.likeCount = result.likeCount
+        tutorial.likes = formatCompactNumber(result.likeCount)
+    }
+
+    async function toggleTutorialSave(tutorialId: string | number): Promise<void> {
+        if (!(await requireAuthForInteraction())) return
+
+        const tutorial = communityTutorials.value.find((item) => String(item.id) === String(tutorialId))
+        if (!tutorial) return
+
+        const result = tutorial.saved
+            ? await interactionApi.unsaveTutorial(tutorialId)
+            : await interactionApi.saveTutorial(tutorialId)
+        tutorial.saved = result.saved
+        tutorial.saveCount = result.saveCount
+    }
+
     function setPage(page: number): void {
         currentPage.value = page
     }
@@ -146,6 +188,8 @@ export function useCommunityFeed() {
         errorMessage,
         loadCommunityFeed,
         toggleFollow,
+        toggleTutorialLike,
+        toggleTutorialSave,
         setPage,
         toggleSummary,
         isSummaryOpen,
