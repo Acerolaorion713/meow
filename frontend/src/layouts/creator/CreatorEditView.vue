@@ -28,7 +28,10 @@ const timestamp = useCreatorTimestamp({ source, activePage, currentTime })
 const currentStep = timestamp.currentStep
 const videoStatus = computed(() => detail.value?.primaryVideo?.status ?? 'EMPTY')
 const canContinue = computed(() => videoStatus.value === 'READY' && validation.value?.valid !== false)
-const isPublishedApproved = computed(() => detail.value?.status === 'PUBLISHED' && detail.value?.reviewStatus === 'APPROVED')
+const isPublishedApproved = computed(() => {
+    const current = detail.value
+    return current !== null && current.status === 'PUBLISHED' && current.reviewStatus === 'APPROVED'
+})
 const canEnterEditMode = computed(() => !detail.value || (detail.value.status === 'DRAFT' && ['DRAFT', 'REJECTED', 'WITHDRAWN'].includes(detail.value.reviewStatus)) || isPublishedApproved.value)
 
 function displayError(caught: unknown, fallback: string): string {

@@ -1,4 +1,5 @@
 import { computed, type Ref } from 'vue'
+import { normalizeCreatorMarkdownSource } from '@/utils/creatorMarkdownMeta'
 import { parseTimestampToMs } from '@/utils/time'
 
 export interface CreatorEditorStep {
@@ -40,6 +41,7 @@ export function useCreatorTimestamp(input: {
     const currentStep = computed(() => steps.value[input.activePage.value - 1] ?? null)
 
     function replaceStepTime(kind: 'start' | 'end'): void {
+        input.source.value = normalizeCreatorMarkdownSource(input.source.value)
         let seen = 0
         const next = input.source.value.replace(/---\s*\n([\s\S]*?)\n---/g, (block, meta: string) => {
             seen += 1

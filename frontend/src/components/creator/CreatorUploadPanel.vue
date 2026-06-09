@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { TranscodeStatusDTO, UploadPurpose } from '@/types/creator'
+import type { CreatorUploadCardViewModel, TranscodeStatusDTO, UploadPurpose } from '@/types/creator'
+
+type VideoUploadState = 'EMPTY' | 'UPLOADING' | 'UPLOADED' | 'PROCESSING' | 'READY' | 'FAILED' | 'CANCELED'
+type SlotUploadState = NonNullable<CreatorUploadCardViewModel['state']>
 
 const props = defineProps<{
     progress: number
@@ -12,7 +15,7 @@ const props = defineProps<{
     transcodeLoading?: boolean
     transcodePolling?: boolean
     transcodeError?: string | null
-    uploadCards: { title: string; purpose: UploadPurpose; required: boolean; icon: string; hint: string }[]
+    uploadCards: CreatorUploadCardViewModel[]
 }>()
 
 defineEmits<{
@@ -24,6 +27,16 @@ defineEmits<{
 const pipelineStatus = computed(() => props.transcode?.pipeline?.status ?? props.transcode?.pipelineStatus ?? null)
 const transcodeStatus = computed(() => props.transcode?.videoStatus ?? props.transcode?.status ?? null)
 const isTranscoding = computed(() => props.transcodeLoading || props.transcodePolling || transcodeStatus.value === 'PROCESSING' || ['CREATED', 'QUEUED', 'RUNNING'].includes(pipelineStatus.value ?? ''))
+const videoState = computed<VideoUploadState>(() => {
+    if (props.status === 'UPLOADING') return 'UPLOADING'
+    if (props.status === 'FAILED') return 'FAILED'
+    if (props.status === 'CANCELLED') return 'CANCELED'
+    if (transcodeStatus.value === 'READY' || pipelineStatus.value === 'SUCCEEDED') return 'READY'
+    if (isTranscoding.value) return 'PROCESSING'
+    if (props.status === 'COMPLETED' || transcodeStatus.value === 'UPLOADED' || transcodeStatus.value === 'CREATED') return 'UPLOADED'
+    return 'EMPTY'
+})
+const canCancelVideo = computed(() => ['UPLOADING', 'UPLOADED', 'READY', 'FAILED', 'CANCELED'].includes(videoState.value))
 const transcodeMessage = computed(() => {
     if (!props.transcode) return props.transcodeError ?? ''
     const failureMessage = props.transcode.pipeline?.errorMessage ?? props.transcode.errorMessage ?? props.transcodeError
@@ -41,6 +54,22 @@ const transcodeAlertType = computed(() => {
     if (transcodeStatus.value === 'FAILED' || pipelineStatus.value === 'FAILED' || pipelineStatus.value === 'CANCELED') return 'warning'
     return 'info'
 })
+
+function slotIcon(state: SlotUploadState | undefined): string {
+    if (state === 'UPLOADING') return 'mdi-loading'
+    if (state === 'FAILED') return 'mdi-alert-circle-outline'
+    if (state === 'READY') return 'mdi-check-circle-outline'
+    if (state === 'CANCELED') return 'mdi-close-circle-outline'
+    return 'mdi-alert-circle-outline'
+}
+
+function slotClass(state: SlotUploadState | undefined): string {
+    if (state === 'UPLOADING') return 'creator-mini-upload--uploading'
+    if (state === 'FAILED') return 'creator-mini-upload--failed'
+    if (state === 'READY') return 'creator-mini-upload--ready'
+    if (state === 'CANCELED') return 'creator-mini-upload--canceled'
+    return 'creator-mini-upload--empty'
+}
 </script>
 
 <template>
@@ -48,32 +77,42 @@ const transcodeAlertType = computed(() => {
         <h2>素材上传</h2>
         <label>视频文件 <span>*</span></label>
         <button class="creator-video-drop" type="button" :disabled="disabled" @click="$emit('uploadVideo')">
-            <v-icon icon="mdi-video-outline" size="34" />
-            <strong>{{ status === 'COMPLETED' ? `视频已上传（${videoFileName ?? '已完成'}）` : '点击或拖拽上传视频' }}</strong>
-            <small>{{ disabled ? '正在加载教程上传信息...' : '支持 mp4 / mov / webm，上传后会转码' }}</small>
+            <v-btn
+                v-if="canCancelVideo && videoState !== 'PROCESSING'"
+                class="creator-upload-cancel-icon"
+                icon="mdi-close"
+                variant="text"
+                density="compact"
+                color="error"
+                aria-label="取消视频上传"
+                @click.stop="$emit('cancel')"
+            />
+            <v-icon :icon="videoState === 'READY' ? 'mdi-check-circle-outline' : videoState === 'FAILED' ? 'mdi-alert-circle-outline' : 'mdi-video-outline'" size="34" />
+            <strong>{{ videoState === 'EMPTY' ? '点击或拖拽上传视频' : `视频状态：${videoState}` }}</strong>
+            <small>{{ disabled ? '正在加载教程上传信息...' : videoFileName ?? '支持 mp4 / mov / webm，上传后会转码' }}</small>
             <v-progress-linear v-if="status === 'UPLOADING'" :model-value="progress" height="6" rounded />
+            <v-progress-linear v-else-if="videoState === 'PROCESSING'" indeterminate height="6" rounded />
         </button>
-        <v-btn
-            v-if="status === 'COMPLETED'"
-            class="creator-video-cancel-btn"
-            variant="outlined"
-            color="error"
-            prepend-icon="mdi-close-circle-outline"
-            @click="$emit('cancel')"
-        >
-            取消视频上传
-        </v-btn>
 
         <div class="creator-upload-mini-grid">
             <button
                 v-for="item in uploadCards"
                 :key="item.purpose"
-                class="creator-mini-upload"
+                :class="['creator-mini-upload', slotClass(item.state)]"
                 type="button"
                 :disabled="disabled"
                 @click="$emit('uploadAsset', item.purpose)"
             >
-                <v-icon :icon="item.icon" size="26" />
+                <v-btn
+                    v-if="item.state === 'READY' || item.state === 'FAILED' || item.state === 'CANCELED'"
+                    class="creator-upload-cancel-icon"
+                    icon="mdi-close"
+                    variant="text"
+                    density="compact"
+                    aria-label="重新选择素材"
+                    @click.stop="$emit('uploadAsset', item.purpose)"
+                />
+                <v-icon :icon="slotIcon(item.state)" size="24" :class="{ 'mdi-spin': item.state === 'UPLOADING' }" />
                 <strong>{{ item.title }}</strong>
                 <span v-if="!item.required">（可选）</span>
                 <small>{{ item.hint }}</small>
@@ -89,6 +128,5 @@ const transcodeAlertType = computed(() => {
         <v-alert v-if="uploadError" class="mt-4" type="warning" variant="tonal" density="compact">
             当前素材暂时无法上传，请稍后再试。
         </v-alert>
-        <v-btn v-if="status === 'UPLOADING'" class="mt-2" variant="text" color="error" @click="$emit('cancel')">取消上传</v-btn>
     </v-card>
 </template>

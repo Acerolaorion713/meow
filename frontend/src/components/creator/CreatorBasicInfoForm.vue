@@ -40,7 +40,7 @@ const communityId = computed({
         <label>标题 <span>*</span></label>
         <v-text-field v-model="title" class="creator-md-field" hide-details variant="outlined" density="comfortable" />
         <label>简介 <span>*</span></label>
-        <v-textarea v-model="summary" class="creator-md-field" variant="outlined" rows="7" maxlength="500" counter />
+        <v-textarea v-model="summary" class="creator-md-field creator-summary-field" variant="outlined" rows="7" no-resize maxlength="500" counter />
         <label>所属社区 <span>*</span></label>
         <v-select
             v-model="communityId"

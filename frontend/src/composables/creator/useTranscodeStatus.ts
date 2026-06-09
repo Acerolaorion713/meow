@@ -61,7 +61,7 @@ export function useTranscodeStatus() {
     const loading = ref(false)
     const polling = ref(false)
     const error = ref<string | null>(null)
-    let pollTimer: ReturnType<typeof window.setInterval> | null = null
+    let pollTimer: number | null = null
 
     function stopPolling(): void {
         if (pollTimer) {

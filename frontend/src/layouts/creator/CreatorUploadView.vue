@@ -49,6 +49,7 @@ const assetInputRef = ref<HTMLInputElement | null>(null)
 const pendingAssetPurpose = ref<CreatorUploadCardViewModel['purpose'] | null>(null)
 const uploadedVideoFileName = ref<string | null>(null)
 const actionError = ref<string | null>(null)
+const assetSlotStates = reactive<Partial<Record<CreatorUploadCardViewModel['purpose'], NonNullable<CreatorUploadCardViewModel['state']>>>>({})
 
 const resolvedCommunityItems = computed(() => {
     const fallback = [
@@ -67,19 +68,52 @@ const resolvedCommunityItems = computed(() => {
     return [{ title: initialCommunityName || `社区 ${String(initialCommunityId)}`, value: initialCommunityId }, ...fallback]
 })
 
-const uploadCards: CreatorUploadCardViewModel[] = [
-    { title: 'Markdown 教程', purpose: 'SOURCE_MARKDOWN', required: false, icon: 'mdi-file-document-outline', hint: '上传 .md' },
-    { title: '封面图', purpose: 'COVER', required: false, icon: 'mdi-image-outline', hint: '已上传' },
-    { title: 'VTT 字幕', purpose: 'SUBTITLE', required: false, icon: 'mdi-subtitles-outline', hint: '上传 .vtt' },
-]
+const uploadCards = computed<CreatorUploadCardViewModel[]>(() => [
+    {
+        title: 'Markdown 教程',
+        purpose: 'SOURCE_MARKDOWN',
+        required: false,
+        icon: 'mdi-file-document-outline',
+        hint: detail.value?.hasSource || assetSlotStates.SOURCE_MARKDOWN === 'READY' ? '已上传，可替换' : '上传 .md',
+        state: assetSlotStates.SOURCE_MARKDOWN ?? (detail.value?.hasSource ? 'READY' : 'EMPTY'),
+    },
+    {
+        title: '封面图',
+        purpose: 'COVER',
+        required: false,
+        icon: 'mdi-image-outline',
+        hint: detail.value?.coverUrl || assetSlotStates.COVER === 'READY' ? '已上传，可替换' : '上传封面',
+        state: assetSlotStates.COVER ?? (detail.value?.coverUrl ? 'READY' : 'EMPTY'),
+    },
+    {
+        title: 'VTT 字幕',
+        purpose: 'SUBTITLE',
+        required: false,
+        icon: 'mdi-subtitles-outline',
+        hint: detail.value?.hasSubtitle || assetSlotStates.SUBTITLE === 'READY' ? '已上传，可替换' : '上传 .vtt',
+        state: assetSlotStates.SUBTITLE ?? (detail.value?.hasSubtitle ? 'READY' : 'EMPTY'),
+    },
+])
 
 const hasRequiredInfo = computed(() => Boolean(form.title.trim() && form.summary.trim() && form.communityId))
 const draftKey = computed(() => `meow:creator:upload-draft:${tutorialId.value}`)
 const effectiveStatus = computed(() => (restoredVideoDraft.value && status.value === 'IDLE' ? 'COMPLETED' : status.value))
 const isTranscoding = computed(() => transcodeLoading.value || transcodePolling.value)
-const hasReadyVideo = computed(() => restoredVideoDraft.value || detail.value?.primaryVideo?.status === 'READY' || transcode.value?.videoStatus === 'READY' || transcode.value?.status === 'READY')
+const hasReadyVideo = computed(() => {
+    const currentDetail = detail.value
+    const currentTranscode = transcode.value
+    return (
+        restoredVideoDraft.value ||
+        currentDetail?.primaryVideo?.status === 'READY' ||
+        currentTranscode?.videoStatus === 'READY' ||
+        currentTranscode?.status === 'READY'
+    )
+})
 const canGoNext = computed(() => hasRequiredInfo.value && hasReadyVideo.value)
-const isPublishedApproved = computed(() => detail.value?.status === 'PUBLISHED' && detail.value?.reviewStatus === 'APPROVED')
+const isPublishedApproved = computed(() => {
+    const current = detail.value
+    return current !== null && current.status === 'PUBLISHED' && current.reviewStatus === 'APPROVED'
+})
 const canEnterEditMode = computed(() => !detail.value || (detail.value.status === 'DRAFT' && ['DRAFT', 'REJECTED', 'WITHDRAWN'].includes(detail.value.reviewStatus)) || isPublishedApproved.value)
 const uploadDisabled = computed(() => loading.value || isTranscoding.value || !tutorialId.value || !detail.value || primaryVideoId.value == null || !canEnterEditMode.value)
 
@@ -176,9 +210,12 @@ async function handleAssetSelected(event: Event): Promise<void> {
     pendingAssetPurpose.value = null
     if (!file || !purpose) return
     actionError.value = null
+    assetSlotStates[purpose] = 'UPLOADING'
     try {
         await uploadFile(purpose, file)
+        assetSlotStates[purpose] = 'READY'
     } catch (caught) {
+        assetSlotStates[purpose] = 'FAILED'
         actionError.value = displayError(caught, '素材上传失败，请稍后重试')
     }
 }

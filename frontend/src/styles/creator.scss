@@ -319,6 +319,7 @@
 }
 
 .creator-video-drop {
+    position: relative;
     display: grid;
     min-height: 214px;
     place-items: center;
@@ -347,6 +348,7 @@
 }
 
 .creator-mini-upload {
+    position: relative;
     display: grid;
     min-height: 146px;
     place-items: center;
@@ -354,6 +356,40 @@
     border-color: rgba(var(--v-theme-on-surface), 0.1);
     border-radius: 18px;
     background: rgba(var(--v-theme-on-surface), 0.012);
+}
+
+.creator-upload-cancel-icon {
+    position: absolute !important;
+    top: 8px;
+    right: 8px;
+    z-index: 1;
+}
+
+.creator-mini-upload--ready {
+    border-color: rgba(var(--v-theme-success), 0.34);
+    background: rgba(var(--v-theme-success), 0.055);
+}
+
+.creator-mini-upload--failed {
+    border-color: rgba(var(--v-theme-error), 0.36);
+    background: rgba(var(--v-theme-error), 0.05);
+}
+
+.creator-mini-upload--uploading {
+    border-color: rgba(var(--v-theme-primary), 0.4);
+    background: rgba(var(--v-theme-primary), 0.055);
+}
+
+.creator-mini-upload--canceled,
+.creator-mini-upload--empty {
+    border-color: rgba(var(--v-theme-on-surface), 0.1);
+}
+
+.creator-summary-field textarea {
+    min-height: 168px;
+    max-height: 168px;
+    overflow-y: auto;
+    resize: none;
 }
 
 .creator-mini-upload strong {

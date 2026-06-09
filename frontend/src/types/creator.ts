@@ -147,4 +147,5 @@ export interface CreatorUploadCardViewModel {
     required: boolean
     icon: string
     hint: string
+    state?: 'EMPTY' | 'UPLOADING' | 'READY' | 'FAILED' | 'CANCELED'
 }
