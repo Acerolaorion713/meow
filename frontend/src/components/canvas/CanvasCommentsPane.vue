@@ -35,7 +35,7 @@ const pageCount = computed(() => {
 const sortedItems = computed(() => {
     const list = [...items.value]
     if (sortMode.value === 'latest') {
-        return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        return list.sort((a, b) => timestampOf(b.createdAt) - timestampOf(a.createdAt))
     }
     return list.sort((a, b) => b.replyCount - a.replyCount)
 })
@@ -45,7 +45,14 @@ function authorInitial(comment: CanvasCommentItem): string {
     return comment.author.nickname[0] ?? '?'
 }
 
-function formatTime(value: string): string {
+function timestampOf(value: string | null): number {
+    if (!value) return 0
+    const timestamp = new Date(value).getTime()
+    return Number.isFinite(timestamp) ? timestamp : 0
+}
+
+function formatTime(value: string | null): string {
+    if (!value) return '时间未知'
     return new Intl.DateTimeFormat('zh-CN', {
         month: 'short',
         day: 'numeric',
