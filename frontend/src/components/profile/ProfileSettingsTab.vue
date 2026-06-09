@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import DeactivateAccountDialog from '@/components/profile/DeactivateAccountDialog.vue'
 import PasswordDialog from '@/components/profile/PasswordDialog.vue'
 import type { ProfileHeaderViewModel } from '@/types/profile'
@@ -9,10 +9,11 @@ const props = defineProps<{
     loading: boolean
     error: string | null
     success: string | null
+    avatarUrlDraft?: string | null
 }>()
 
 const emit = defineEmits<{
-    saveNickname: [nickname: string]
+    saveProfile: [nickname: string]
     uploadAvatar: [file: File]
     clearAvatar: []
     changePassword: [currentPassword: string, newPassword: string]
@@ -23,6 +24,7 @@ const nickname = ref(props.profile.displayName)
 const avatarInput = ref<HTMLInputElement | null>(null)
 const passwordDialogOpen = ref(false)
 const deactivateDialogOpen = ref(false)
+const avatarPreviewUrl = computed(() => props.avatarUrlDraft ?? props.profile.avatarUrl)
 
 watch(
     () => props.profile.displayName,
@@ -62,7 +64,7 @@ function handleDeactivateSubmit(password: string, confirmText: string): void {
                 <p>完善个人信息，展示更好的自己</p>
             </div>
             <div class="settings-avatar-row">
-                <v-avatar size="96" class="settings-avatar"><v-img :src="profile.avatarUrl || undefined" /></v-avatar>
+                <v-avatar size="96" class="settings-avatar"><v-img :src="avatarPreviewUrl || undefined" /></v-avatar>
                 <div>
                     <input ref="avatarInput" type="file" accept="image/*" hidden @change="handleAvatarUpload" />
                     <div class="d-flex flex-wrap ga-2">
@@ -81,13 +83,13 @@ function handleDeactivateSubmit(password: string, confirmText: string): void {
                             color="error"
                             prepend-icon="mdi-trash-can-outline"
                             class="settings-action-button settings-action-button--danger"
-                            :disabled="loading || !profile.avatarUrl"
+                            :disabled="loading || !avatarPreviewUrl"
                             @click="emit('clearAvatar')"
                         >
                             清空头像
                         </v-btn>
                     </div>
-                    <p>上传成功后将刷新个人资料。支持 JPG、PNG 格式。</p>
+                    <p>上传后先在本页预览，点击保存资料后生效。支持 JPG、PNG 格式。</p>
                 </div>
             </div>
             <div class="settings-grid">
@@ -103,7 +105,7 @@ function handleDeactivateSubmit(password: string, confirmText: string): void {
                 prepend-icon="mdi-content-save-outline"
                 class="settings-save-button"
                 :loading="loading"
-                @click="emit('saveNickname', nickname)"
+                @click="emit('saveProfile', nickname)"
             >
                 保存资料
             </v-btn>

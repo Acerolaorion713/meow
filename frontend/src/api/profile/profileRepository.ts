@@ -32,6 +32,7 @@ import type {
     PublicUserTutorialsQuery,
     UpdateProfileInput,
 } from '@/types/profile'
+import type { ResourceDTO } from '@/types/resource'
 
 export async function getProfileHeader(): Promise<ProfileHeaderViewModel> {
     return adaptProfileHeader(await profileApiRepository.getProfile())
@@ -50,19 +51,13 @@ export function deactivateAccount(input: DeactivateAccountInput): Promise<void> 
     return profileApiRepository.deactivateAccount(input)
 }
 
-export async function uploadProfileAvatar(userId: number, file: File): Promise<ProfileHeaderViewModel> {
-    await resourceRepository.uploadResource(file, {
+export async function uploadProfileAvatar(userId: number, file: File): Promise<ResourceDTO> {
+    return resourceRepository.uploadResource(file, {
         resourceType: 'AVATAR',
         ownerType: 'USER',
         ownerId: userId,
         purpose: 'upload_avatar',
     })
-    return getProfileHeader()
-}
-
-export async function clearProfileAvatar(): Promise<ProfileHeaderViewModel> {
-    await profileApiRepository.updateProfile({ avatarUrl: null })
-    return getProfileHeader()
 }
 
 export async function getProfileLearning(params: ProfileLearningQuery = {}): Promise<ProfileLearningPageViewModel> {

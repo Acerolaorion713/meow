@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ProfileLearningTab from '@/components/profile/ProfileLearningTab.vue'
 import ProfileDetailDialog from '@/components/profile/ProfileDetailDialog.vue'
@@ -21,6 +21,16 @@ const activeTab = ref<ProfileTab>('learning')
 const center = useProfileCenter()
 const learning = useProfileLearning()
 const tabs = useProfileTabs(center.refreshProfile)
+
+watch(
+    () => center.profile.value?.avatarUrl,
+    (avatarUrl) => {
+        if (typeof avatarUrl !== 'undefined') {
+            tabs.resetAvatarDraft(avatarUrl)
+        }
+    },
+    { immediate: true },
+)
 
 function openTutorial(id: number): void {
     void router.push(`/canvas/${String(id)}`)
@@ -173,7 +183,8 @@ function handleAvatarUpload(file: File): void {
                             :loading="tabs.settingsLoading.value"
                             :error="tabs.settingsError.value"
                             :success="tabs.settingsSuccess.value"
-                            @save-nickname="tabs.updateNickname"
+                            :avatar-url-draft="tabs.avatarUrlDraft.value"
+                            @save-profile="tabs.saveProfile"
                             @upload-avatar="handleAvatarUpload"
                             @clear-avatar="tabs.clearAvatar"
                             @change-password="tabs.changePassword"

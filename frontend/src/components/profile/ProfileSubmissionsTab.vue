@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { ProfileSubmissionItemViewModel } from '@/types/profile'
 
@@ -16,6 +17,8 @@ const emit = defineEmits<{
 }>()
 
 const router = useRouter()
+const rejectReasonDialog = ref(false)
+const selectedRejectReason = ref('')
 
 function goCreator(): void {
     void router.push('/creator')
@@ -35,6 +38,11 @@ function goPreview(id: number): void {
 
 function goPublic(id: number): void {
     void router.push(`/canvas/${String(id)}`)
+}
+
+function openRejectReason(reason: string): void {
+    selectedRejectReason.value = reason
+    rejectReasonDialog.value = true
 }
 
 function isPublished(submission: ProfileSubmissionItemViewModel): boolean {
@@ -95,15 +103,17 @@ function isPublished(submission: ProfileSubmissionItemViewModel): boolean {
                     </div>
                     <p>{{ submission.summary }}</p>
 
-                    <v-alert
+                    <v-btn
                         v-if="submission.rejectedReason"
-                        type="error"
                         variant="tonal"
-                        density="compact"
+                        color="error"
+                        density="comfortable"
+                        prepend-icon="mdi-alert-circle-outline"
                         class="submission-reject"
+                        @click="openRejectReason(submission.rejectedReason)"
                     >
-                        {{ submission.rejectedReason }}
-                    </v-alert>
+                        查看驳回原因
+                    </v-btn>
 
                     <div class="profile-meta">
                         <span>{{ submission.communityName }}</span>
@@ -150,5 +160,18 @@ function isPublished(submission: ProfileSubmissionItemViewModel): boolean {
                 @update:model-value="emit('updatePage', $event)"
             />
         </div>
+
+        <v-dialog v-model="rejectReasonDialog" max-width="520">
+            <v-card class="pa-4" variant="flat">
+                <v-card-title class="px-0">驳回原因</v-card-title>
+                <v-card-text class="px-0 text-body-2 whitespace-pre-wrap">
+                    {{ selectedRejectReason }}
+                </v-card-text>
+                <v-card-actions class="px-0">
+                    <v-spacer />
+                    <v-btn color="primary" variant="flat" @click="rejectReasonDialog = false">知道了</v-btn>
+                </v-card-actions>
+            </v-card>
+        </v-dialog>
     </div>
 </template>
