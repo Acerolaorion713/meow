@@ -123,6 +123,12 @@ class P0PlaybackHomeApiTest {
         val token = bearer(seed.author)
         createAndCompleteUpload(token, "AVATAR", "USER", seed.author.id!!, "upload_avatar", "avatar.png", "/file/public/avatars/${seed.author.id}/avatar.png", "image/png")
         mockMvc.perform(
+            patch("/api/profile")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"avatarUrl":"/file/public/avatars/${seed.author.id}/avatar.png"}"""),
+        ).andExpect(status().isOk)
+        mockMvc.perform(
             patch("/api/tutorials/${seed.tutorialId}/progress")
                 .header("Authorization", token)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -184,10 +190,13 @@ class P0PlaybackHomeApiTest {
                 .content("""{"content":"first comment"}"""),
         )
             .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.parentId").doesNotExist())
+            .andExpect(jsonPath("$.data.rootId").isNumber)
             .andExpect(jsonPath("$.data.replies.length()").value(0))
             .andReturn().response.contentAsString
         val topId = objectMapper.readTree(topJson)["data"]["id"].asLong()
-        mockMvc.perform(
+        assertThat(objectMapper.readTree(topJson)["data"]["rootId"].asLong()).isEqualTo(topId)
+        val replyJson = mockMvc.perform(
             post("/api/tutorials/${seed.tutorialId}/comments")
                 .header("Authorization", viewerToken)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -195,6 +204,19 @@ class P0PlaybackHomeApiTest {
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.parentId").value(topId))
+            .andExpect(jsonPath("$.data.rootId").value(topId))
+            .andExpect(jsonPath("$.data.replies.length()").value(0))
+            .andReturn().response.contentAsString
+        val replyId = objectMapper.readTree(replyJson)["data"]["id"].asLong()
+        mockMvc.perform(
+            post("/api/tutorials/${seed.tutorialId}/comments")
+                .header("Authorization", viewerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"nested reply","parentId":$replyId,"rootId":999999}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.parentId").value(replyId))
+            .andExpect(jsonPath("$.data.rootId").value(topId))
             .andExpect(jsonPath("$.data.replies.length()").value(0))
         mockMvc.perform(
             post("/api/tutorials/${seed.tutorialId}/comments")
@@ -212,12 +234,36 @@ class P0PlaybackHomeApiTest {
         )
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value(ApiErrorCodes.COMMENT_PARENT_INVALID))
+        val otherSeed = seedPublishedReadyTutorial()
+        val otherTopJson = mockMvc.perform(
+            post("/api/tutorials/${otherSeed.tutorialId}/comments")
+                .header("Authorization", viewerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"other top"}"""),
+        )
+            .andExpect(status().isOk)
+            .andReturn().response.contentAsString
+        val otherTopId = objectMapper.readTree(otherTopJson)["data"]["id"].asLong()
+        mockMvc.perform(
+            post("/api/tutorials/${seed.tutorialId}/comments")
+                .header("Authorization", viewerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"cross tutorial parent","parentId":$otherTopId}"""),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.COMMENT_PARENT_INVALID))
 
         mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/comments"))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.items[0].id").value(topId))
-            .andExpect(jsonPath("$.data.items[0].replyCount").value(1))
-            .andExpect(jsonPath("$.data.items[0].replies.length()").value(1))
+            .andExpect(jsonPath("$.data.items[0].parentId").doesNotExist())
+            .andExpect(jsonPath("$.data.items[0].rootId").value(topId))
+            .andExpect(jsonPath("$.data.items[0].replyCount").value(2))
+            .andExpect(jsonPath("$.data.items[0].replies.length()").value(2))
+            .andExpect(jsonPath("$.data.items[0].replies[0].parentId").value(topId))
+            .andExpect(jsonPath("$.data.items[0].replies[0].rootId").value(topId))
+            .andExpect(jsonPath("$.data.items[0].replies[1].parentId").value(replyId))
+            .andExpect(jsonPath("$.data.items[0].replies[1].rootId").value(topId))
         mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/comments").header("Authorization", "Bearer bad"))
             .andExpect(status().isUnauthorized)
 
@@ -225,7 +271,7 @@ class P0PlaybackHomeApiTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.items[0].stats.likeCount").value(1))
             .andExpect(jsonPath("$.data.items[0].stats.saveCount").value(1))
-            .andExpect(jsonPath("$.data.items[0].stats.commentCount").value(2))
+            .andExpect(jsonPath("$.data.items[0].stats.commentCount").value(3))
             .andExpect(jsonPath("$.data.items[0].viewerState.liked").value(true))
             .andExpect(jsonPath("$.data.items[0].viewerState.saved").value(true))
 
@@ -233,7 +279,7 @@ class P0PlaybackHomeApiTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.tutorial.stats.likeCount").value(1))
             .andExpect(jsonPath("$.data.tutorial.stats.saveCount").value(1))
-            .andExpect(jsonPath("$.data.tutorial.stats.commentCount").value(2))
+            .andExpect(jsonPath("$.data.tutorial.stats.commentCount").value(3))
             .andExpect(jsonPath("$.data.viewerState.liked").value(true))
             .andExpect(jsonPath("$.data.viewerState.saved").value(true))
             .andExpect(jsonPath("$.data.author.followed").value(true))
@@ -492,6 +538,12 @@ class P0PlaybackHomeApiTest {
             createAndCompleteUpload(token, "IMAGE", "TUTORIAL", seed.tutorialId, "upload_cover", "cover.png", "/file/public/tutorials/${seed.tutorialId}/cover.png", "image/png")
         }
         createAndCompleteUpload(token, "AVATAR", "USER", seed.author.id!!, "upload_avatar", "avatar.png", "/file/public/avatars/${seed.author.id}/avatar.png", "image/png")
+        mockMvc.perform(
+            patch("/api/profile")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"avatarUrl":"/file/public/avatars/${seed.author.id}/avatar.png"}"""),
+        ).andExpect(status().isOk)
 
         mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/workspace").header("Authorization", token))
             .andExpect(status().isOk)

@@ -29,8 +29,6 @@ import com.meow.gateway.transaction.CreateTutorialAssetUploadSessionCommand
 import com.meow.gateway.transaction.CreateUploadSessionResult
 import com.meow.gateway.transaction.DeleteResourceCommand
 import com.meow.gateway.transaction.DeleteResourceResult
-import com.meow.gateway.transaction.UpdateUserAvatarCommand
-import com.meow.gateway.transaction.UpdateUserAvatarResult
 import com.meow.gateway.transaction.cancelUploadSession
 import com.meow.gateway.transaction.completeUploadSession
 import com.meow.gateway.transaction.createAvatarUploadSession
@@ -38,7 +36,6 @@ import com.meow.gateway.transaction.createSourceVideoUploadSession
 import com.meow.gateway.transaction.createSubtitleUploadSession
 import com.meow.gateway.transaction.createTutorialAssetUploadSession
 import com.meow.gateway.transaction.deleteResource
-import com.meow.gateway.transaction.updateUserAvatar
 import com.meow.resource.dto.CreateUploadSessionRequest
 import com.meow.resource.dto.CompleteUploadSessionRequest
 import com.meow.resource.dto.ResourceAccessUrlResponse
@@ -276,12 +273,6 @@ class ResourceService(
             CompleteUploadSessionResult.StatusInvalid -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "tutorial is not editable")
         }
         val completed = requireOwnedSession(uploadSessionId)
-        if (completed.purpose == PURPOSE_AVATAR) {
-            when (dataGateway.transaction.updateUserAvatar(UpdateUserAvatarCommand(completed.ownerId, completed.url))) {
-                UpdateUserAvatarResult.Updated -> Unit
-                UpdateUserAvatarResult.UserNotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
-            }
-        }
         return completed.toResponse()
     }
 

@@ -136,6 +136,7 @@ data class CanvasCommentDto(
     val content: String,
     val createdAt: String?,
     val parentId: Long?,
+    val rootId: Long?,
     val replyCount: Long,
     val author: CommentAuthorDto,
     val replies: List<CanvasCommentDto>,

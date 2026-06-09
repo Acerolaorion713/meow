@@ -412,11 +412,13 @@ class TutorialMediaService(
         replies: List<com.meow.content.entity.Comments>,
     ): CanvasCommentDto {
         val author = authors[authorUserId]
+        val commentId = requireNotNull(id)
         return CanvasCommentDto(
-            id = requireNotNull(id),
+            id = commentId,
             content = content,
             createdAt = createdAt?.toString(),
             parentId = parentId,
+            rootId = rootId ?: commentId,
             replyCount = replyCount,
             author = CommentAuthorDto(
                 id = authorUserId,

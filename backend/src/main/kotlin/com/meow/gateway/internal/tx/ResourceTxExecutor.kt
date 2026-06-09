@@ -13,7 +13,6 @@ import com.meow.gateway.internal.mapper.content.TutorialReviewRecordsMapper
 import com.meow.gateway.internal.mapper.content.TutorialsMapper
 import com.meow.gateway.internal.mapper.content.VideoTracksMapper
 import com.meow.gateway.internal.mapper.content.VideosMapper
-import com.meow.gateway.internal.mapper.identity.UserMapper
 import com.meow.gateway.transaction.ApproveTutorialReviewCommand
 import com.meow.gateway.transaction.ApproveTutorialReviewResult
 import com.meow.gateway.transaction.CancelUploadSessionCommand
@@ -48,7 +47,6 @@ class ResourceTxExecutor(
     private val uploadSessionsMapper: ResourceUploadSessionsMapper,
     private val reviewRecordsMapper: TutorialReviewRecordsMapper,
     private val commentsMapper: CommentsMapper,
-    private val userMapper: UserMapper,
 ) {
     private val template = TransactionTemplate(transactionManager)
 
@@ -294,7 +292,7 @@ class ResourceTxExecutor(
                 }
             }
             "upload_avatar" -> {
-                if (session.ownerType != "USER" || userMapper.updateAvatar(session.ownerId, session.url) == 0) {
+                if (session.ownerType != "USER") {
                     tx.setRollbackOnly()
                     return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
                 }
