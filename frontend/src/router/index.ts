@@ -2,6 +2,19 @@ import { createRouter, createWebHistory } from 'vue-router'
 import AppShell from '@/layouts/app/AppShell.vue'
 import { useAuthStore } from '@/stores/auth'
 
+interface AuthRouteLike {
+    matched: { meta: { requiresAuth?: unknown; requiresAdmin?: unknown } }[]
+    fullPath: string
+}
+
+export function isProtectedRoute(route: AuthRouteLike): boolean {
+    return route.matched.some((record) => record.meta.requiresAuth)
+}
+
+function isAdminRoute(route: AuthRouteLike): boolean {
+    return route.matched.some((record) => record.meta.requiresAdmin)
+}
+
 const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
     routes: [
@@ -129,19 +142,31 @@ const router = createRouter({
     ],
 })
 
-router.beforeEach((to, from) => {
+export function resolvePostLoginRedirect(rawRedirect: unknown, role?: string | null): string {
+    if (typeof rawRedirect !== 'string' || !rawRedirect.startsWith('/')) return '/'
+    if (rawRedirect.startsWith('//')) return '/'
+
+    const resolved = router.resolve(rawRedirect)
+    if (!resolved.matched.length) return '/'
+    if (isAdminRoute(resolved) && role !== 'ADMIN') return '/'
+    return resolved.fullPath
+}
+
+function authRedirectFrom(route: AuthRouteLike) {
+    return {
+        path: '/',
+        query: {
+            auth: '1',
+            redirect: route.fullPath,
+        },
+    }
+}
+
+router.beforeEach((to) => {
     if (to.meta.requiresAuth) {
         const authStore = useAuthStore()
         if (!authStore.isAuthenticated) {
-            const fallbackPath = from.name ? from.path : '/'
-            return {
-                path: fallbackPath,
-                query: {
-                    ...(from.name ? from.query : {}),
-                    auth: '1',
-                    redirect: to.fullPath,
-                },
-            }
+            return authRedirectFrom(to)
         }
 
         if (to.meta.requiresAdmin && authStore.user?.role !== 'ADMIN') {
@@ -151,5 +176,20 @@ router.beforeEach((to, from) => {
 
     return true
 })
+
+if (typeof window !== 'undefined') {
+    let handlingAuthExpired = false
+    window.addEventListener('meow:auth-expired', () => {
+        if (handlingAuthExpired) return
+        handlingAuthExpired = true
+        const current = router.currentRoute.value
+        const redirect = isProtectedRoute(current) ? authRedirectFrom(current) : true
+        void Promise.resolve(redirect === true ? undefined : router.replace(redirect)).finally(() => {
+            window.setTimeout(() => {
+                handlingAuthExpired = false
+            }, 0)
+        })
+    })
+}
 
 export default router

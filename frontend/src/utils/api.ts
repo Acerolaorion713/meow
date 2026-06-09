@@ -14,6 +14,23 @@ export class ApiRequestError extends Error {
     }
 }
 
+export function getApiErrorMessage(error: unknown, fallback = '操作失败，请稍后重试'): string {
+    if (error instanceof Error && error.message) {
+        return error.message
+    }
+
+    if (
+        typeof error === 'object' &&
+        error !== null &&
+        'message' in error &&
+        typeof (error as { message?: unknown }).message === 'string'
+    ) {
+        return (error as { message: string }).message
+    }
+
+    return fallback
+}
+
 export async function request<T>(path: string, config: AxiosRequestConfig = {}): Promise<T> {
     try {
         const response = await apiClient.request<ApiResponse<T>>({

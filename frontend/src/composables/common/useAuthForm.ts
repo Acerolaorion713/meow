@@ -1,5 +1,6 @@
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { resolvePostLoginRedirect } from '@/router'
 import { useAuthStore } from '@/stores/auth'
 import { validateLogin, validateRegister, type AuthFormState } from '@/utils/authValidation'
 
@@ -48,8 +49,7 @@ export function useAuthForm() {
                     account: form.account.trim(),
                     password: form.password,
                 })
-                const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-                await router.push(redirect)
+                await router.push(resolvePostLoginRedirect(route.query.redirect, authStore.user?.role))
                 return
             }
 
