@@ -17,9 +17,6 @@ const HUB_MIN_Y = 80
 const HUB_SIDE_GAP = 24
 const HUB_BOTTOM_GAP = 24
 const VIEWPORT_GAP = 12
-const MENU_GAP = 12
-const MENU_BUTTON_SIZE = 44
-const MENU_ITEM_GAP = 8
 
 const props = defineProps<{
     openWidgets: CanvasWidgetKey[]
@@ -145,35 +142,15 @@ const hubStyle = computed<Record<string, string>>(() => {
 })
 
 const menuStyle = computed<Record<string, string>>(() => {
-    const width = menuWidth()
-    const height = menuHeight()
-    const style: Record<string, string> = {
-        width: px(Math.min(width, window.innerWidth - VIEWPORT_GAP * 2)),
+    const point = hubPointFromPosition(visualPosition.value)
+    return {
+        left: px(point.x),
+        top: px(point.y),
+        width: px(HUB_SIZE),
+        height: px(HUB_SIZE),
         maxWidth: `calc(100vw - ${String(VIEWPORT_GAP * 2)}px)`,
         maxHeight: `calc(100vh - ${String(VIEWPORT_GAP * 2)}px)`,
     }
-
-    if (edge.value === 'left' || edge.value === 'right') {
-        style.top = px(clampMenuTop(normalizedOffset.value - height / 2 + HUB_SIZE / 2, height))
-        if (edge.value === 'left') {
-            style.left = px(HUB_SIZE + MENU_GAP)
-            style.right = 'auto'
-        } else {
-            style.left = 'auto'
-            style.right = px(HUB_SIZE + MENU_GAP)
-        }
-        return style
-    }
-
-    style.left = px(clampMenuLeft(normalizedOffset.value - width / 2 + HUB_SIZE / 2, width))
-    if (edge.value === 'top') {
-        style.top = px(HUB_SIZE + MENU_GAP)
-        style.bottom = 'auto'
-    } else {
-        style.top = 'auto'
-        style.bottom = px(HUB_SIZE + MENU_GAP)
-    }
-    return style
 })
 
 function px(value: number): string {
@@ -198,31 +175,63 @@ function clampOffset(nextEdge: CanvasHubEdge, offset: number): number {
     return nextEdge === 'top' || nextEdge === 'bottom' ? clampHorizontalOffset(offset) : clampVerticalOffset(offset)
 }
 
-function clampMenuTop(top: number, height: number): number {
-    const maxTop = Math.max(VIEWPORT_GAP, window.innerHeight - height - VIEWPORT_GAP)
-    return clamp(top, VIEWPORT_GAP, maxTop)
-}
-
-function clampMenuLeft(left: number, width: number): number {
-    const maxLeft = Math.max(VIEWPORT_GAP, window.innerWidth - width - VIEWPORT_GAP)
-    return clamp(left, VIEWPORT_GAP, maxLeft)
-}
-
-function menuWidth(): number {
-    const count = items.value.length
-    return menuIsHorizontal.value ? count * MENU_BUTTON_SIZE + Math.max(0, count - 1) * MENU_ITEM_GAP : MENU_BUTTON_SIZE
-}
-
-function menuHeight(): number {
-    const count = items.value.length
-    return menuIsHorizontal.value ? MENU_BUTTON_SIZE : count * MENU_BUTTON_SIZE + Math.max(0, count - 1) * MENU_ITEM_GAP
-}
-
 function inwardChevron(nextEdge: CanvasHubEdge): string {
     if (nextEdge === 'left') return 'mdi-chevron-right'
     if (nextEdge === 'right') return 'mdi-chevron-left'
     if (nextEdge === 'top') return 'mdi-chevron-down'
     return 'mdi-chevron-up'
+}
+
+function arcDegreesForPosition(index: number, count: number): number {
+    const position = hubPointFromPosition(visualPosition.value)
+    const nearLeft = position.x <= HUB_SIDE_GAP
+    const nearRight = position.x >= window.innerWidth - HUB_SIZE - HUB_SIDE_GAP
+    const nearTop = position.y <= HUB_MIN_Y
+    const nearBottom = position.y >= window.innerHeight - HUB_SIZE - HUB_BOTTOM_GAP
+
+    let start = -76
+    let end = 76
+    if (edge.value === 'right') {
+        start = 104
+        end = 256
+    } else if (edge.value === 'top') {
+        start = 14
+        end = 166
+    } else if (edge.value === 'bottom') {
+        start = 194
+        end = 346
+    }
+
+    if ((edge.value === 'left' && nearTop) || (edge.value === 'top' && nearLeft)) {
+        start = 4
+        end = 104
+    } else if ((edge.value === 'right' && nearTop) || (edge.value === 'top' && nearRight)) {
+        start = 76
+        end = 176
+    } else if ((edge.value === 'left' && nearBottom) || (edge.value === 'bottom' && nearLeft)) {
+        start = -104
+        end = -4
+    } else if ((edge.value === 'right' && nearBottom) || (edge.value === 'bottom' && nearRight)) {
+        start = 184
+        end = 284
+    }
+
+    if (count <= 1) return (start + end) / 2
+    return start + ((end - start) * index) / (count - 1)
+}
+
+function itemArcStyle(index: number): Record<string, string> {
+    const count = items.value.length
+    const radius = clamp(104 - Math.max(0, count - 5) * 3, 84, 104)
+    const degrees = arcDegreesForPosition(index, count)
+    const radians = (degrees * Math.PI) / 180
+    const x = Math.cos(radians) * radius
+    const y = Math.sin(radians) * radius
+
+    return {
+        '--action-x': px(x),
+        '--action-y': px(y),
+    }
 }
 
 function normalizePosition(position: CanvasHubPosition): CanvasHubPosition {
@@ -389,7 +398,7 @@ onBeforeUnmount(() => {
                 variant="flat"
             >
                 <v-tooltip
-                    v-for="item in items"
+                    v-for="(item, index) in items"
                     :key="item.key"
                     :text="item.label"
                     :location="tooltipLocation"
@@ -404,6 +413,7 @@ onBeforeUnmount(() => {
                                 'canvas-floating-hub__item--icon-only': true,
                             }"
                             :aria-label="item.label"
+                            :style="itemArcStyle(index)"
                             variant="text"
                             rounded="pill"
                             @click.stop="item.action"
@@ -527,8 +537,7 @@ onBeforeUnmount(() => {
 
 .canvas-floating-hub__menu {
     position: fixed;
-    display: flex;
-    gap: 8px;
+    display: block;
     overflow: visible;
     padding: 0;
     border: 0;
@@ -538,17 +547,10 @@ onBeforeUnmount(() => {
     backdrop-filter: none;
 }
 
-.canvas-floating-hub__menu.menu-vertical {
-    flex-direction: column;
-}
-
-.canvas-floating-hub__menu.menu-horizontal {
-    flex-direction: row;
-    align-items: center;
-    overflow: visible;
-}
-
 .canvas-floating-hub__item {
+    position: absolute;
+    top: 6px;
+    left: 6px;
     justify-content: center;
     width: 44px !important;
     min-width: 44px !important;
@@ -564,10 +566,12 @@ onBeforeUnmount(() => {
     text-transform: none;
     box-shadow: none;
     backdrop-filter: none;
+    transform: translate(var(--action-x), var(--action-y));
     transition:
         background-color 0.16s ease,
         border-color 0.16s ease,
-        color 0.16s ease;
+        color 0.16s ease,
+        transform 0.18s ease;
 }
 
 .canvas-floating-hub__item--icon-only {

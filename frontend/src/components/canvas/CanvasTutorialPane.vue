@@ -101,6 +101,19 @@ function scrollToActiveHighlight(): void {
     body.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
+function scrollToCurrentStep(): void {
+    const body = rootRef.value?.querySelector<HTMLElement>('.canvas-tutorial__body')
+    if (!body || !currentStep.value) return
+
+    const stepEl = body.querySelector<HTMLElement>(`[data-step-index="${String(currentStep.value.order - 1)}"]`)
+    if (!stepEl) return
+
+    stepEl.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+    })
+}
+
 watch(
     () => props.source,
     (source) => {
@@ -132,7 +145,10 @@ watch(
 )
 
 watch(currentStep, () => {
-    void nextTick(applyHighlight)
+    void nextTick(() => {
+        applyHighlight()
+        scrollToCurrentStep()
+    })
 })
 
 function setPage(page: number): void {
@@ -155,6 +171,16 @@ function seekCurrentStep(): void {
 
     stepHint.value = null
     emit('seek-step', currentStep.value)
+}
+
+function requestBackToCurrentStep(): void {
+    highlightMode.value = 'page'
+    activePara.value = null
+    emit('back-to-current-step')
+    window.setTimeout(() => {
+        applyHighlight()
+        scrollToCurrentStep()
+    }, 0)
 }
 
 function onActionClick(event: MouseEvent): void {
@@ -235,7 +261,7 @@ onMounted(() => {
                                 size="small"
                                 icon="mdi-refresh"
                                 aria-label="回到当前播放步骤"
-                                @click="emit('back-to-current-step')"
+                                @click="requestBackToCurrentStep"
                             />
                         </template>
                     </v-tooltip>
@@ -255,6 +281,7 @@ onMounted(() => {
                 <div
                     v-if="tldrMode && currentStep.briefHtmlContent"
                     class="canvas-tutorial__summary"
+                    :data-step-index="currentStep.order - 1"
                 >
                     <span>Summary</span>
                     <!-- eslint-disable-next-line vue/no-v-html -->
@@ -262,7 +289,7 @@ onMounted(() => {
                 </div>
 
                 <!-- eslint-disable-next-line vue/no-v-html -->
-                <div v-else v-html="currentStep.htmlContent" />
+                <div v-else :data-step-index="currentStep.order - 1" v-html="currentStep.htmlContent" />
             </div>
 
             <div class="canvas-tutorial__footer">

@@ -59,7 +59,7 @@ export async function getCanvasComments(
 
 export function createCanvasComment(
     tutorialId: string | number,
-    input: { content: string; parentId?: string | number | null },
+    input: { content: string; parentId?: string | number | null; rootId?: string | number | null },
 ): Promise<CanvasCommentItem> {
     return request<CanvasCommentDTO>(`/api/tutorials/${String(tutorialId)}/comments`, {
         method: 'POST',

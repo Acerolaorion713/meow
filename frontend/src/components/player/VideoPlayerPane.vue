@@ -19,8 +19,8 @@ const tutorialStore = useTutorialPlayerStore()
 const playerRef = ref<{ play: () => void } | null>(null)
 const restoredMessage = ref<string | null>(null)
 const hasRestored = ref(false)
-let restoredMessageTimer: ReturnType<typeof window.setTimeout> | null = null
-let restoreAutoPlayTimer: ReturnType<typeof window.setTimeout> | null = null
+let restoredMessageTimer: number | null = null
+let restoreAutoPlayTimer: number | null = null
 let lastProgressReportAt = 0
 
 const manifest = computed(() => tutorialStore.manifest)

@@ -37,7 +37,7 @@ const sortedItems = computed(() => {
     if (sortMode.value === 'latest') {
         return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     }
-    return list.sort((a, b) => b.likeCount - a.likeCount)
+    return list.sort((a, b) => b.replyCount - a.replyCount)
 })
 const currentUserLabel = computed(() => authStore.user?.nickname.trim() ?? '你')
 
@@ -157,14 +157,6 @@ function startReply(comment: CanvasCommentItem): void {
                             </p>
                             <p class="canvas-comments__text">{{ comment.content }}</p>
                             <div class="canvas-comments__actions">
-                                <span
-                                    class="canvas-comments__metric"
-                                    :class="{ 'is-active': comment.liked }"
-                                    :aria-label="comment.liked ? '已点赞评论' : '评论点赞数'"
-                                >
-                                    <v-icon :icon="comment.liked ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="14" />
-                                    <span>{{ comment.likeCount }}</span>
-                                </span>
                                 <button type="button" @click="startReply(comment)">&#22238;&#22797;</button>
                             </div>
                         </div>
@@ -189,14 +181,6 @@ function startReply(comment: CanvasCommentItem): void {
                                 </p>
                                 <p class="canvas-comments__text">{{ reply.content }}</p>
                                 <div class="canvas-comments__actions">
-                                    <span
-                                        class="canvas-comments__metric"
-                                        :class="{ 'is-active': reply.liked }"
-                                        :aria-label="reply.liked ? '已点赞回复' : '回复点赞数'"
-                                    >
-                                        <v-icon :icon="reply.liked ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="14" />
-                                        <span>{{ reply.likeCount }}</span>
-                                    </span>
                                     <button type="button" @click="startReply(reply)">&#22238;&#22797;</button>
                                 </div>
                             </div>
@@ -484,17 +468,7 @@ function startReply(comment: CanvasCommentItem): void {
     transition: color 0.16s ease, opacity 0.16s ease, background-color 0.16s ease;
 }
 
-.canvas-comments__metric {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 38px;
-    cursor: default;
-    font-variant-numeric: tabular-nums;
-}
-
-.canvas-comments__actions button:hover,
-.canvas-comments__metric.is-active {
+.canvas-comments__actions button:hover {
     color: rgb(var(--v-theme-primary));
 }
 

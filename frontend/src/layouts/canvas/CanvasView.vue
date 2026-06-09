@@ -12,18 +12,33 @@ import AppSidebar from '@/layouts/app/AppSidebar.vue'
 import AppTopBar from '@/layouts/app/AppTopBar.vue'
 import type { CanvasPaneState, CanvasWidgetKey } from '@/types/canvasLayout'
 
+const SIDEBAR_RAIL_KEY = 'meow-sidebar-rail'
 const { mdAndDown } = useDisplay()
 const drawer = ref(false)
+const isRail = ref(true)
 
 watch(
     () => mdAndDown.value,
     (isMobile) => {
-        if (!isMobile) drawer.value = false
+        if (isMobile) {
+            drawer.value = false
+        }
     },
+    { immediate: true },
 )
 
+watch(isRail, (value) => {
+    if (typeof window !== 'undefined') {
+        window.localStorage.setItem(SIDEBAR_RAIL_KEY, value ? '1' : '0')
+    }
+})
+
 function toggleDrawer(): void {
-    drawer.value = !drawer.value
+    if (mdAndDown.value) {
+        drawer.value = !drawer.value
+        return
+    }
+    isRail.value = !isRail.value
 }
 
 const route = useRoute()
@@ -104,6 +119,8 @@ watch(
 )
 
 onMounted(() => {
+    isRail.value = true
+    window.localStorage.setItem(SIDEBAR_RAIL_KEY, '1')
     window.addEventListener('meow:canvas-open-comments', handleOpenCommentsEvent)
     window.addEventListener('meow:canvas-toggle-comments', handleToggleCommentsEvent)
 })
@@ -125,10 +142,14 @@ useCanvasPersistence({
         <AppTopBar @toggle-drawer="toggleDrawer" />
 
         <v-navigation-drawer
-            v-model="drawer"
-            :temporary="true"
+            :model-value="mdAndDown ? drawer : true"
+            :temporary="mdAndDown"
+            :permanent="!mdAndDown"
+            :rail="!mdAndDown && isRail"
             width="228"
+            rail-width="72"
             class="meow-surface"
+            @update:model-value="drawer = $event"
         >
             <AppSidebar />
         </v-navigation-drawer>
