@@ -37,15 +37,6 @@ function handleKeydown(event: KeyboardEvent, id: number): void {
                 rounded
                 class="public-tutorial-loading__bar"
             />
-            <div class="public-tutorial-loading__grid">
-                <div v-for="index in 3" :key="index" class="public-tutorial-loading__card">
-                    <div class="public-tutorial-loading__media" />
-                    <div class="public-tutorial-loading__copy">
-                        <div class="public-tutorial-loading__line public-tutorial-loading__line--title" />
-                        <div class="public-tutorial-loading__line public-tutorial-loading__line--body" />
-                    </div>
-                </div>
-            </div>
         </div>
 
         <div v-else-if="tutorials.length" class="public-tutorial-grid">
@@ -72,7 +63,12 @@ function handleKeydown(event: KeyboardEvent, id: number): void {
             </v-card>
         </div>
 
-        <div v-if="pageCount > 1" class="public-pagination">
+        <v-card v-else class="profile-empty-state pa-10" variant="flat">
+            <v-icon icon="mdi-video-outline" size="42" />
+            <p>该用户尚未发布任何教程</p>
+        </v-card>
+
+        <div v-if="tutorials.length && pageCount > 1" class="public-pagination">
             <v-pagination
                 :model-value="page"
                 :length="pageCount"
@@ -80,10 +76,5 @@ function handleKeydown(event: KeyboardEvent, id: number): void {
                 @update:model-value="emit('updatePage', $event)"
             />
         </div>
-
-        <v-card v-else class="profile-empty-state pa-10" variant="flat">
-            <v-icon icon="mdi-video-outline" size="42" />
-            <p>该用户尚未发布任何教程</p>
-        </v-card>
     </section>
 </template>

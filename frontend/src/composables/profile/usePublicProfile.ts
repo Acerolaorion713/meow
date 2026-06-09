@@ -1,5 +1,6 @@
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { adminReviewRepository } from '@/api/admin'
 import {
     followPublicUser,
     getPublicUser,
@@ -7,6 +8,7 @@ import {
     unfollowPublicUser,
 } from '@/api/profile'
 import { useAuthStore } from '@/stores/auth'
+import { getApiErrorMessage } from '@/utils/api'
 import type { PublicProfileHeaderViewModel, PublicTutorialItemViewModel, PublicTutorialSort } from '@/types/profile'
 
 export function usePublicProfile(userId: Ref<string | number>) {
@@ -24,8 +26,10 @@ export function usePublicProfile(userId: Ref<string | number>) {
     const loading = ref(false)
     const tutorialsLoading = ref(false)
     const followLoading = ref(false)
+    const adminActionLoading = ref(false)
     const error = ref<string | null>(null)
     const pageCount = computed(() => Math.max(1, Math.ceil(total.value / size.value)))
+    const isAdmin = computed(() => authStore.user?.role === 'ADMIN')
 
     function resetPublicProfileState(options: { clearProfile?: boolean; clearError?: boolean } = {}): void {
         tutorials.value = []
@@ -113,6 +117,50 @@ export function usePublicProfile(userId: Ref<string | number>) {
         }
     }
 
+    async function banUser(reason?: string): Promise<void> {
+        if (!profile.value || profile.value.self || !isAdmin.value || !(profile.value.adminState?.canBan ?? !profile.value.adminState)) return
+        adminActionLoading.value = true
+        error.value = null
+        try {
+            const result = await adminReviewRepository.banUser(profile.value.id, reason)
+            profile.value = {
+                ...profile.value,
+                adminState: {
+                    status: result.status,
+                    canBan: false,
+                    canUnban: true,
+                },
+            }
+        } catch (caughtError) {
+            error.value = getApiErrorMessage(caughtError, '封禁用户失败，请稍后重试')
+            throw caughtError
+        } finally {
+            adminActionLoading.value = false
+        }
+    }
+
+    async function unbanUser(): Promise<void> {
+        if (!profile.value || !isAdmin.value || !profile.value.adminState?.canUnban) return
+        adminActionLoading.value = true
+        error.value = null
+        try {
+            const result = await adminReviewRepository.unbanUser(profile.value.id)
+            profile.value = {
+                ...profile.value,
+                adminState: {
+                    status: result.status,
+                    canBan: true,
+                    canUnban: false,
+                },
+            }
+        } catch (caughtError) {
+            error.value = getApiErrorMessage(caughtError, '解除封禁失败，请稍后重试')
+            throw caughtError
+        } finally {
+            adminActionLoading.value = false
+        }
+    }
+
     onMounted(() => {
         void loadPublicProfile()
     })
@@ -135,10 +183,14 @@ export function usePublicProfile(userId: Ref<string | number>) {
         loading,
         tutorialsLoading,
         followLoading,
+        adminActionLoading,
         error,
+        isAdmin,
         loadProfile,
         loadTutorials,
         loadPublicProfile,
         toggleFollow,
+        banUser,
+        unbanUser,
     }
 }
