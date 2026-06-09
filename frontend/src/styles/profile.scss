@@ -982,6 +982,11 @@ button.profile-stat:hover {
     margin-top: 12px;
 }
 
+.submission-reject-dialog {
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
 .submission-actions {
     align-self: center;
     justify-content: flex-end;
@@ -1127,8 +1132,10 @@ button.profile-stat:hover {
 }
 
 .settings-field--editable .v-field {
-    background: rgb(var(--v-theme-surface-container-low));
-    box-shadow: inset 0 0 0 1px rgba(var(--v-theme-on-surface), 0.1);
+    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 86%, white);
+    box-shadow:
+        inset 0 0 0 1px rgba(var(--v-theme-on-surface), 0.11),
+        0 8px 20px rgba(var(--v-theme-on-surface), 0.04);
 }
 
 .settings-field--editable .v-field:hover {

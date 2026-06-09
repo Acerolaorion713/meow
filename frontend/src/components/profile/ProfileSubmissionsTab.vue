@@ -164,7 +164,7 @@ function isPublished(submission: ProfileSubmissionItemViewModel): boolean {
         <v-dialog v-model="rejectReasonDialog" max-width="520">
             <v-card class="pa-4" variant="flat">
                 <v-card-title class="px-0">驳回原因</v-card-title>
-                <v-card-text class="px-0 text-body-2 whitespace-pre-wrap">
+                <v-card-text class="px-0 text-body-2 submission-reject-dialog">
                     {{ selectedRejectReason }}
                 </v-card-text>
                 <v-card-actions class="px-0">
