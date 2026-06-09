@@ -1,8 +1,10 @@
 ﻿<script setup lang="ts">
-import { ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { adminReviewRepository } from '@/api/admin'
 import { useAdminReviews } from '@/composables/admin'
-import type { AdminReviewListItemDTO, AdminReviewStatusFilter } from '@/types/adminReview'
+import { getApiErrorMessage } from '@/utils/api'
+import type { AdminReviewListItemDTO, AdminReviewView } from '@/types/adminReview'
 import { PLACEHOLDER_COVER } from '@/config/assets'
 import SearchHistoryCombobox from '@/components/common/SearchHistoryCombobox.vue'
 import { useSearchHistory } from '@/composables/common'
@@ -17,18 +19,36 @@ const {
     removeHistory: removeAdminSearchHistory,
     clearHistory: clearAdminSearchHistory,
 } = useSearchHistory('meow-search-history:admin-reviews')
-const tabs: { value: AdminReviewStatusFilter; label: string }[] = [
+const tabs: { value: AdminReviewView; label: string }[] = [
     { value: 'ALL', label: '全部' },
     { value: 'PENDING_REVIEW', label: '未审核' },
     { value: 'APPROVED', label: '已通过' },
     { value: 'REJECTED', label: '未通过' },
+    { value: 'DELISTED', label: '已下架' },
 ]
 
 const statCards = [
     { key: 'pendingCount', label: '未审核', icon: 'mdi-shield-alert-outline', className: 'admin-stat--pending' },
     { key: 'approvedCount', label: '已通过', icon: 'mdi-check-circle-outline', className: 'admin-stat--approved' },
     { key: 'rejectedCount', label: '未通过', icon: 'mdi-close-circle-outline', className: 'admin-stat--rejected' },
+    { key: 'delistedCount', label: '已下架', icon: 'mdi-delete-clock-outline', className: 'admin-stat--delisted' },
 ] as const
+const notification = reactive({
+    show: false,
+    color: 'success',
+    message: '',
+})
+const delistDialog = reactive({
+    show: false,
+    tutorialId: null as string | number | null,
+    reason: '',
+    loading: false,
+})
+const restoreDialog = reactive({
+    show: false,
+    tutorialId: null as string | number | null,
+    loading: false,
+})
 
 function statusLabel(item: AdminReviewListItemDTO): string {
     const labels: Record<AdminReviewListItemDTO['reviewStatus'], string> = {
@@ -36,6 +56,7 @@ function statusLabel(item: AdminReviewListItemDTO): string {
         APPROVED: '已通过',
         REJECTED: '未通过',
     }
+    if (canAdminRestore(item)) return '已下架'
     return labels[item.reviewStatus]
 }
 
@@ -45,6 +66,7 @@ function statusClass(item: AdminReviewListItemDTO): string {
         APPROVED: 'admin-status--approved',
         REJECTED: 'admin-status--rejected',
     }
+    if (canAdminRestore(item)) return 'admin-status--delisted'
     return classes[item.reviewStatus]
 }
 
@@ -54,7 +76,16 @@ function statusIcon(item: AdminReviewListItemDTO): string {
         APPROVED: 'mdi-check-circle-outline',
         REJECTED: 'mdi-close-circle-outline',
     }
+    if (canAdminRestore(item)) return 'mdi-delete-clock-outline'
     return icons[item.reviewStatus]
+}
+
+function canAdminDelist(item: AdminReviewListItemDTO): boolean {
+    return item.status === 'PUBLISHED' && item.reviewStatus === 'APPROVED' && !item.deletedAt
+}
+
+function canAdminRestore(item: AdminReviewListItemDTO): boolean {
+    return item.status === 'DELETED' && item.reviewStatus === 'APPROVED' && Boolean(item.deletedAt)
 }
 
 function creatorName(item: AdminReviewListItemDTO): string {
@@ -80,6 +111,55 @@ function saveSearchHistory(): void {
 
 function openReview(id: string | number): void {
     void router.push(`/admin/reviews/${String(id)}`)
+}
+
+function requestDelist(item: AdminReviewListItemDTO): void {
+    delistDialog.tutorialId = item.id
+    delistDialog.reason = ''
+    delistDialog.show = true
+}
+
+function requestRestore(item: AdminReviewListItemDTO): void {
+    restoreDialog.tutorialId = item.id
+    restoreDialog.show = true
+}
+
+async function confirmDelist(): Promise<void> {
+    if (delistDialog.tutorialId === null) return
+    delistDialog.loading = true
+    try {
+        await adminReviewRepository.delistTutorial(delistDialog.tutorialId, delistDialog.reason)
+        notification.color = 'success'
+        notification.message = '教程已下架'
+        notification.show = true
+        delistDialog.show = false
+        await load()
+    } catch (error) {
+        notification.color = 'error'
+        notification.message = getApiErrorMessage(error, '下架教程失败，请稍后重试')
+        notification.show = true
+    } finally {
+        delistDialog.loading = false
+    }
+}
+
+async function confirmRestore(): Promise<void> {
+    if (restoreDialog.tutorialId === null) return
+    restoreDialog.loading = true
+    try {
+        await adminReviewRepository.restoreTutorial(restoreDialog.tutorialId)
+        notification.color = 'success'
+        notification.message = '教程已恢复上架'
+        notification.show = true
+        restoreDialog.show = false
+        await load()
+    } catch (error) {
+        notification.color = 'error'
+        notification.message = getApiErrorMessage(error, '恢复上架失败，请稍后重试')
+        notification.show = true
+    } finally {
+        restoreDialog.loading = false
+    }
 }
 
 function handleReviewCardKeydown(event: KeyboardEvent, id: string | number): void {
@@ -118,7 +198,7 @@ function handleReviewCardKeydown(event: KeyboardEvent, id: string | number): voi
                     class="admin-filter-pill"
                     :class="{ 'admin-filter-pill--active': status === tab.value }"
                     :variant="status === tab.value ? 'flat' : 'text'"
-                    @click="updateFilters({ status: tab.value, page: 1 })"
+                    @click="updateFilters({ view: tab.value, page: 1 })"
                 >
                     {{ tab.label }}
                 </v-btn>
@@ -194,6 +274,30 @@ function handleReviewCardKeydown(event: KeyboardEvent, id: string | number): voi
                         <v-icon :icon="statusIcon(item)" size="16" />
                         {{ statusLabel(item) }}
                     </span>
+                    <v-tooltip v-if="canAdminDelist(item)" text="下架教程" location="top">
+                        <template #activator="{ props }">
+                            <v-btn
+                                v-bind="props"
+                                class="review-action-icon review-action-icon--danger"
+                                variant="outlined"
+                                icon="mdi-delete-outline"
+                                aria-label="下架教程"
+                                @click.stop="requestDelist(item)"
+                            />
+                        </template>
+                    </v-tooltip>
+                    <v-tooltip v-if="canAdminRestore(item)" text="恢复上架" location="top">
+                        <template #activator="{ props }">
+                            <v-btn
+                                v-bind="props"
+                                class="review-action-icon"
+                                variant="outlined"
+                                icon="mdi-restore"
+                                aria-label="恢复上架"
+                                @click.stop="requestRestore(item)"
+                            />
+                        </template>
+                    </v-tooltip>
                     <v-btn class="review-action-btn" variant="flat" @click.stop="openReview(item.id)">查看审核</v-btn>
                 </div>
             </v-card>
@@ -207,5 +311,47 @@ function handleReviewCardKeydown(event: KeyboardEvent, id: string | number): voi
                 @update:model-value="updateFilters({ page: $event })"
             />
         </div>
+
+        <v-dialog v-model="delistDialog.show" max-width="480">
+            <v-card class="admin-confirm-dialog" variant="flat">
+                <v-card-title>下架教程</v-card-title>
+                <v-card-text>
+                    <p>下架后，普通用户将无法访问该教程。</p>
+                    <p>该操作不会移除视频、字幕、封面或 Markdown 文件。</p>
+                    <v-textarea
+                        v-model="delistDialog.reason"
+                        class="mt-4"
+                        label="下架原因（可选）"
+                        variant="outlined"
+                        rows="3"
+                        auto-grow
+                        hide-details
+                    />
+                </v-card-text>
+                <v-card-actions>
+                    <v-spacer />
+                    <v-btn variant="text" :disabled="delistDialog.loading" @click="delistDialog.show = false">取消</v-btn>
+                    <v-btn color="error" variant="flat" :loading="delistDialog.loading" @click="confirmDelist">确认下架</v-btn>
+                </v-card-actions>
+            </v-card>
+        </v-dialog>
+
+        <v-dialog v-model="restoreDialog.show" max-width="420">
+            <v-card class="admin-confirm-dialog" variant="flat">
+                <v-card-title>恢复上架</v-card-title>
+                <v-card-text>
+                    <p>恢复后，该教程将重新公开展示。</p>
+                </v-card-text>
+                <v-card-actions>
+                    <v-spacer />
+                    <v-btn variant="text" :disabled="restoreDialog.loading" @click="restoreDialog.show = false">取消</v-btn>
+                    <v-btn color="primary" variant="flat" :loading="restoreDialog.loading" @click="confirmRestore">确认恢复</v-btn>
+                </v-card-actions>
+            </v-card>
+        </v-dialog>
+
+        <v-snackbar v-model="notification.show" :color="notification.color" location="top right">
+            {{ notification.message }}
+        </v-snackbar>
     </v-container>
 </template>

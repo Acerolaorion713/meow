@@ -30,7 +30,7 @@
 
 .creator-floating-toolbar {
     position: sticky;
-    top: calc(var(--v-layout-top, 0px) + 8px);
+    top: 0;
     z-index: 12;
     display: flex;
     gap: 16px;
@@ -91,6 +91,19 @@
     border-radius: 28px !important;
     background: rgb(var(--v-theme-surface-container-low));
     box-shadow: none;
+}
+
+.creator-list-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-top: 16px;
+    padding-bottom: 16px;
+}
+
+.creator-list-loading-bar {
+    border-radius: 999px;
+    overflow: hidden;
 }
 
 .creator-table-wrap {
@@ -168,8 +181,8 @@
 
 .creator-row-actions {
     display: grid;
-    min-width: 286px;
-    grid-template-columns: 100px 36px 112px;
+    min-width: 204px;
+    grid-template-columns: 100px 36px 36px;
     gap: 10px;
     align-items: center;
     justify-content: end;
@@ -210,6 +223,17 @@
 .creator-action-icon:hover {
     color: rgb(var(--v-theme-on-surface)) !important;
     background: rgb(var(--v-theme-surface-container)) !important;
+}
+
+.creator-action-icon--danger {
+    color: rgb(var(--v-theme-error)) !important;
+    border-color: rgba(var(--v-theme-error), 0.4) !important;
+    background: rgb(var(--v-theme-error-container)) !important;
+}
+
+.creator-action-icon--danger:hover {
+    color: rgb(var(--v-theme-on-error-container)) !important;
+    background: color-mix(in srgb, rgb(var(--v-theme-error-container)) 88%, rgb(var(--v-theme-error))) !important;
 }
 
 .creator-action-btn--warning {
