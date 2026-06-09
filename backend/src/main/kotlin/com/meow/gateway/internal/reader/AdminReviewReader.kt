@@ -34,7 +34,7 @@ class AdminReviewReader(
 ) {
     fun getOverview(): AdminReviewOverviewSnapshot {
         val row = tutorialsMapper.adminReviewOverview()
-        return AdminReviewOverviewSnapshot(row.pendingCount, row.approvedCount, row.rejectedCount)
+        return AdminReviewOverviewSnapshot(row.pendingCount, row.approvedCount, row.rejectedCount, row.delistedCount)
     }
 
     fun listReviews(query: ListAdminReviewsQuery): PageResult<AdminReviewTutorialSnapshot> {
@@ -44,13 +44,14 @@ class AdminReviewReader(
             .orEmpty()
         val tutorials = tutorialsMapper.listAdminReviews(
             reviewStatus = query.reviewStatus,
+            view = query.view,
             keyword = query.keyword,
             authorUserIds = authorIds,
             sort = query.sort,
             limit = query.size,
             offset = offset,
         )
-        val total = tutorialsMapper.countAdminReviews(query.reviewStatus, query.keyword, authorIds)
+        val total = tutorialsMapper.countAdminReviews(query.reviewStatus, query.view, query.keyword, authorIds)
         return PageResult(query.page, query.size, total, toSnapshots(tutorials))
     }
 

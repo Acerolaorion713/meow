@@ -46,7 +46,7 @@ class JwtAuthenticationFilter(
 
                     if (userId != null && username != null && role != null) {
                         val user = dataGateway.query.findUserById(FindUserByIdQuery(userId))
-                        if (user == null || user.status != "ACTIVE") {
+                        if (user == null || user.status !in setOf("ACTIVE", "BANNED")) {
                             rejectDisabledUser(response)
                             return
                         }

@@ -166,7 +166,7 @@ class WorkspaceReader(
         }
 
     fun countAuthoringTutorials(authorUserId: Long, status: String?, reviewStatus: String?, keyword: String?): Long =
-        tutorialsMapper.countAuthoringTutorials(authorUserId, status, reviewStatus, keyword)
+        tutorialsMapper.countAuthoringTutorials(authorUserId, status, reviewStatus, keyword, includeAdminDelisted = status == null)
 
     fun listPublishedTutorialsByAuthor(authorUserId: Long, keyword: String?, sort: String, limit: Int, offset: Int): List<com.meow.content.entity.Tutorials> =
         tutorialsMapper.listPublishedByAuthorUserId(authorUserId, keyword, sort, limit, offset)

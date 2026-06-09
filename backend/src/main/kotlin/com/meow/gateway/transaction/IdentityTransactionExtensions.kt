@@ -95,6 +95,28 @@ enum class UpdateUserAvatarResult {
     UserNotFound,
 }
 
+data class BanUserCommand(
+    val userId: Long,
+    val revokedAt: LocalDateTime,
+)
+
+sealed interface BanUserResult {
+    data class Banned(val userId: Long) : BanUserResult
+    data object UserNotFound : BanUserResult
+    data object TargetIsAdmin : BanUserResult
+    data object InvalidStatus : BanUserResult
+}
+
+data class UnbanUserCommand(
+    val userId: Long,
+)
+
+sealed interface UnbanUserResult {
+    data class Unbanned(val userId: Long) : UnbanUserResult
+    data object UserNotFound : UnbanUserResult
+    data object InvalidStatus : UnbanUserResult
+}
+
 fun DataTransaction.createUserWithAuth(command: CreateUserWithAuthCommand): CreateUserWithAuthResult =
     identityTxExecutor.createUserWithAuth(command)
 
@@ -118,3 +140,9 @@ fun DataTransaction.resetUserPassword(command: ResetUserPasswordCommand): ResetU
 
 fun DataTransaction.updateUserAvatar(command: UpdateUserAvatarCommand): UpdateUserAvatarResult =
     identityTxExecutor.updateUserAvatar(command)
+
+fun DataTransaction.banUser(command: BanUserCommand): BanUserResult =
+    identityTxExecutor.banUser(command)
+
+fun DataTransaction.unbanUser(command: UnbanUserCommand): UnbanUserResult =
+    identityTxExecutor.unbanUser(command)

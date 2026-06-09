@@ -6,6 +6,7 @@ data class AdminReviewOverviewDTO(
     val pendingCount: Long,
     val approvedCount: Long,
     val rejectedCount: Long,
+    val delistedCount: Long,
 )
 
 data class AdminReviewListItemDTO(

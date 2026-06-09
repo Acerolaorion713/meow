@@ -27,13 +27,14 @@ class AdminReviewController(
 
     @GetMapping
     fun list(
+        @RequestParam(required = false) view: String?,
         @RequestParam(defaultValue = "ALL") reviewStatus: String?,
         @RequestParam(required = false) keyword: String?,
         @RequestParam(defaultValue = "1") page: Int,
         @RequestParam(defaultValue = "20") size: Int,
         @RequestParam(defaultValue = "SUBMITTED_DESC") sort: String,
     ): ApiResponse<PageResponse<AdminReviewListItemDTO>> =
-        ApiResponse.success(service.list(reviewStatus, keyword, page, size, sort))
+        ApiResponse.success(service.list(view, reviewStatus, keyword, page, size, sort))
 
     @GetMapping("/{tutorialId}")
     fun detail(@PathVariable tutorialId: Long): ApiResponse<AdminReviewDetailDTO> =

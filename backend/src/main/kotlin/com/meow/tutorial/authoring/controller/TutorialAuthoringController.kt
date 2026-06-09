@@ -107,6 +107,14 @@ class TutorialAuthoringController(
     fun withdrawReview(@PathVariable tutorialId: Long): ApiResponse<SubmitReviewResponse> =
         ApiResponse.success(service.withdrawReview(tutorialId))
 
+    @PostMapping("/me/tutorials/{tutorialId}/withdraw-to-draft")
+    fun withdrawToDraft(@PathVariable tutorialId: Long): ApiResponse<SubmitReviewResponse> =
+        ApiResponse.success(service.withdrawToDraft(tutorialId))
+
+    @PostMapping("/me/tutorials/{tutorialId}/delist")
+    fun delistAlias(@PathVariable tutorialId: Long): ApiResponse<SubmitReviewResponse> =
+        ApiResponse.success(service.withdrawToDraft(tutorialId))
+
     @PostMapping("/tutorials/{tutorialId}/review/reject")
     fun rejectReview(
         @PathVariable tutorialId: Long,

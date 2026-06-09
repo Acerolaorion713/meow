@@ -35,6 +35,7 @@ data class ProfileDtos(
         val user: PublicUserResponse,
         val stats: PublicUserStatsResponse,
         val viewerState: ViewerStateResponse,
+        val adminState: UserAdminStateResponse? = null,
     )
 
     data class PublicUserResponse(
@@ -57,6 +58,12 @@ data class ProfileDtos(
         val authenticated: Boolean,
         val self: Boolean,
         val followed: Boolean,
+    )
+
+    data class UserAdminStateResponse(
+        val status: String,
+        val canBan: Boolean,
+        val canUnban: Boolean,
     )
 
     data class UpdateProfileRequest(
@@ -192,4 +199,3 @@ data class ProfileDtos(
         val hasNext: Boolean,
     )
 }
-

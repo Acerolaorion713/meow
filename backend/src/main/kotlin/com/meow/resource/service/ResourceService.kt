@@ -43,6 +43,7 @@ import com.meow.resource.dto.ResourceMetadataResponse
 import com.meow.resource.dto.StorageObjectHead
 import com.meow.resource.dto.UploadSessionResponse
 import com.meow.oss.security.PrivateReadUrlSigner
+import com.meow.security.CurrentUserStatusGuard
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -56,8 +57,10 @@ class ResourceService(
     private val storageHeadClient: StorageHeadClient,
     private val storageObjectClient: StorageObjectClient,
     private val privateReadUrlSigner: PrivateReadUrlSigner,
+    private val currentUserStatusGuard: CurrentUserStatusGuard,
 ) {
     fun createUploadSession(request: CreateUploadSessionRequest): UploadSessionResponse {
+        currentUserStatusGuard.requireCurrentActiveUser()
         val current = SecurityUtil.getCurrentLoginUser()
         val userId = current.userId
         val isAdmin = current.authorities.any { it.authority == "ROLE_ADMIN" }
@@ -243,6 +246,7 @@ class ResourceService(
         requireOwnedSession(uploadSessionId).toResponse()
 
     fun completeUploadSession(uploadSessionId: String, request: CompleteUploadSessionRequest? = null): UploadSessionResponse {
+        currentUserStatusGuard.requireCurrentActiveUser()
         val session = requireOwnedSession(uploadSessionId)
         if (session.status != "CREATED") throw BusinessException(ApiErrorCodes.UPLOAD_SESSION_INVALID, "upload session is not completable")
         if (session.expiresAt.isBefore(OffsetDateTime.now())) throw BusinessException(ApiErrorCodes.UPLOAD_SESSION_EXPIRED, "upload session expired")

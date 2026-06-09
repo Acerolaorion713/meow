@@ -30,6 +30,7 @@ import com.meow.gateway.transaction.TutorialDraftMutationResult
 import com.meow.gateway.transaction.UpdateTutorialDraftCommand
 import com.meow.gateway.transaction.UpsertTutorialSourceCommand
 import com.meow.gateway.transaction.WithdrawTutorialReviewCommand
+import com.meow.gateway.transaction.WithdrawTutorialToDraftCommand
 import com.meow.gateway.transaction.createMediaPipeline
 import com.meow.gateway.transaction.createTutorialDraft
 import com.meow.gateway.transaction.deleteTutorialDraft
@@ -41,6 +42,7 @@ import com.meow.gateway.transaction.submitTutorialReview
 import com.meow.gateway.transaction.updateTutorialDraft
 import com.meow.gateway.transaction.upsertTutorialSource
 import com.meow.gateway.transaction.withdrawTutorialReview
+import com.meow.gateway.transaction.withdrawTutorialToDraft
 import com.meow.media.client.exception.MediaClientException
 import com.meow.media.config.MediaProperties
 import com.meow.media.orchestration.MediaOrchestrationService
@@ -72,6 +74,7 @@ import com.meow.tutorial.dto.WorkspaceTutorialDto
 import com.meow.tutorial.dto.WorkspaceVideoDto
 import com.meow.tutorial.dto.WorkspaceViewerStateDto
 import com.meow.resource.service.StorageObjectClient
+import com.meow.security.CurrentUserStatusGuard
 import java.security.MessageDigest
 import org.springframework.stereotype.Service
 
@@ -82,8 +85,10 @@ class TutorialAuthoringService(
     private val mediaOrchestrationService: MediaOrchestrationService,
     private val mediaProperties: MediaProperties,
     private val privateReadUrlSigner: PrivateReadUrlSigner,
+    private val currentUserStatusGuard: CurrentUserStatusGuard,
 ) {
     fun createDraft(request: CreateTutorialDraftRequest): AuthoringTutorialDetailResponse {
+        currentUserStatusGuard.requireCurrentActiveUser()
         val actor = currentActor()
         val communityId = request.communityId ?: throw invalid("communityId is required")
         val title = validateTitle(request.title)
@@ -96,6 +101,7 @@ class TutorialAuthoringService(
     }
 
     fun updateDraft(tutorialId: Long, request: UpdateTutorialDraftRequest): AuthoringTutorialDetailResponse {
+        currentUserStatusGuard.requireCurrentActiveUser()
         val actor = currentActor()
         request.communityId?.let { if (it <= 0) throw invalid("communityId is invalid") }
         val title = request.title?.let { validateTitle(it) }
@@ -124,7 +130,7 @@ class TutorialAuthoringService(
         sort: String,
     ): AuthoringTutorialListResponse {
         val actor = currentActor()
-        val normalizedStatus = status?.takeIf { it.isNotBlank() }?.also { if (it !in TUTORIAL_STATUSES) throw invalid("status is invalid") }
+        val normalizedStatus = status?.takeIf { it.isNotBlank() }?.uppercase()?.also { if (it !in TUTORIAL_STATUSES && it != "ALL") throw invalid("status is invalid") }?.takeIf { it != "ALL" }
         val normalizedReviewStatus = reviewStatus?.takeIf { it.isNotBlank() }?.also { if (it !in REVIEW_STATUSES) throw invalid("reviewStatus is invalid") }
         if (page < 1 || size !in 1..100) throw invalid("page or size is invalid")
         if (sort !in SORTS) throw invalid("sort is invalid")
@@ -159,6 +165,7 @@ class TutorialAuthoringService(
     }
 
     fun submitReview(tutorialId: Long): SubmitReviewResponse {
+        currentUserStatusGuard.requireCurrentActiveUser()
         val actor = currentActor()
         validateSourceForSubmit(tutorialId)
         mutationOrThrow(dataGateway.transaction.submitTutorialReview(SubmitTutorialReviewCommand(tutorialId, actor.userId, actor.isAdmin)))
@@ -166,9 +173,19 @@ class TutorialAuthoringService(
     }
 
     fun withdrawReview(tutorialId: Long): SubmitReviewResponse {
+        currentUserStatusGuard.requireCurrentActiveUser()
         val actor = currentActor()
         mutationOrThrow(dataGateway.transaction.withdrawTutorialReview(WithdrawTutorialReviewCommand(tutorialId, actor.userId, actor.isAdmin)))
         return detail(tutorialId).toReviewStateResponse()
+    }
+
+    fun withdrawToDraft(tutorialId: Long): SubmitReviewResponse {
+        currentUserStatusGuard.requireCurrentActiveUser()
+        val actor = currentActor()
+        val snapshot = mutationOrThrow(
+            dataGateway.transaction.withdrawTutorialToDraft(WithdrawTutorialToDraftCommand(tutorialId, actor.userId, actor.isAdmin))
+        )
+        return snapshot.toReviewStateResponse()
     }
 
     fun rejectReview(tutorialId: Long, request: RejectTutorialReviewRequest): SubmitReviewResponse {
@@ -179,6 +196,7 @@ class TutorialAuthoringService(
     }
 
     fun deleteDraft(tutorialId: Long) {
+        currentUserStatusGuard.requireCurrentActiveUser()
         val actor = currentActor()
         mutationOrThrow(dataGateway.transaction.deleteTutorialDraft(DeleteTutorialDraftCommand(tutorialId, actor.userId, actor.isAdmin)))
     }
@@ -205,6 +223,7 @@ class TutorialAuthoringService(
     }
 
     fun putSource(tutorialId: Long, content: String?): SourceResponse {
+        currentUserStatusGuard.requireCurrentActiveUser()
         val actor = currentActor()
         val text = validateSourceContent(content)
         val detail = when (val result = dataGateway.query.findAuthoringTutorialDetail(FindAuthoringTutorialDetailQuery(tutorialId, actor.userId, actor.isAdmin))) {
@@ -240,6 +259,7 @@ class TutorialAuthoringService(
     }
 
     fun transcode(tutorialId: Long, videoId: Long): TranscodeStatusDTO {
+        currentUserStatusGuard.requireCurrentActiveUser()
         val actor = currentActor()
         val detail = detail(tutorialId)
         val video = requireVideo(detail, videoId)
@@ -467,6 +487,7 @@ class TutorialAuthoringService(
         sourceUrl = sourceUrl,
         publicSourceUrl = publicSourceUrl,
         publishedAt = publishedAt?.toString(),
+        deletedAt = deletedAt?.toString(),
         community = if (communityName != null && communitySlug != null) AuthoringCommunityDTO(communityId, communityName, communitySlug) else null,
     )
 
@@ -475,20 +496,23 @@ class TutorialAuthoringService(
         val name = communityName ?: return null
         val slug = communitySlug ?: return null
         return AuthoringTutorialListItemDTO(
-        id = id,
-        title = title,
-        summary = summary,
-        coverUrl = coverUrl,
-        status = status,
-        reviewStatus = reviewStatus,
-        rejectedReason = rejectedReason,
-        publishedAt = publishedAt?.toString(),
-        createdAt = createdAt?.toString(),
-        updatedAt = updatedAt?.toString(),
-        community = AuthoringCommunityDTO(communityId, name, slug),
-        primaryVideo = AuthoringVideoSummaryDTO(video.id, video.status, video.playbackType, video.durationMs),
-        hasSource = !sourceUrl.isNullOrBlank(),
-        hasSubtitle = tracks.any { it.kind == "SUBTITLE" && !it.vttUrl.isNullOrBlank() },
+            id = id,
+            title = title,
+            summary = summary,
+            coverUrl = coverUrl,
+            status = status,
+            reviewStatus = reviewStatus,
+            rejectedReason = rejectedReason,
+            publishedAt = publishedAt?.toString(),
+            deletedAt = deletedAt?.toString(),
+            createdAt = createdAt?.toString(),
+            updatedAt = updatedAt?.toString(),
+            community = AuthoringCommunityDTO(communityId, name, slug),
+            primaryVideo = AuthoringVideoSummaryDTO(video.id, video.status, video.playbackType, video.durationMs),
+            hasSource = !sourceUrl.isNullOrBlank(),
+            hasSubtitle = tracks.any { it.kind == "SUBTITLE" && !it.vttUrl.isNullOrBlank() },
+            canEdit = canEnterEditMode(),
+            canRestore = false,
         )
     }
 
@@ -766,6 +790,19 @@ class TutorialAuthoringService(
             rejectedReason = rejectedReason,
             updatedAt = updatedAt,
             publishedAt = publishedAt,
+            deletedAt = deletedAt,
+        )
+
+    private fun com.meow.gateway.transaction.TutorialDraftMutationSnapshot.toReviewStateResponse() =
+        SubmitReviewResponse(
+            id = tutorialId,
+            tutorialId = tutorialId,
+            status = status,
+            reviewStatus = reviewStatus,
+            updatedAt = null,
+            publishedAt = publishedAt?.toString(),
+            deletedAt = deletedAt?.toString(),
+            canRestore = status == "DELETED" && reviewStatus == "APPROVED" && deletedAt != null,
         )
 
     private data class Actor(val userId: Long, val isAdmin: Boolean)
