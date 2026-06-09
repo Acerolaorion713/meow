@@ -191,7 +191,19 @@ class AdminReviewApiTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.items[?(@.id == ${published.tutorialId})]").exists())
 
+        mockMvc.perform(get("/api/admin/reviews/${published.tutorialId}").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.tutorial.id").value(published.tutorialId))
+
+        mockMvc.perform(get("/api/admin/reviews/${published.tutorialId}/records").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data[0].action").value("SUBMIT"))
+
         mockMvc.perform(get("/api/tutorials/${published.tutorialId}/workspace"))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
+
+        mockMvc.perform(get("/api/tutorials/${published.tutorialId}/workspace").header(HttpHeaders.AUTHORIZATION, bearer(creator)))
             .andExpect(status().isNotFound)
             .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
 
@@ -226,6 +238,13 @@ class AdminReviewApiTest {
         contentJdbc.update("UPDATE tutorials SET status = 'DELETED', review_status = 'APPROVED', deleted_at = CURRENT_TIMESTAMP WHERE id = ?", published.tutorialId)
 
         mockMvc.perform(post("/api/admin/tutorials/${published.tutorialId}/restore").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_NOT_READY))
+
+        val videoOnlySource = seedReviewTutorial(admin, creator, "APPROVED", "Video Source Only")
+        contentJdbc.update("UPDATE tutorials SET source_url = NULL, public_source_url = NULL, status = 'DELETED', review_status = 'APPROVED', deleted_at = CURRENT_TIMESTAMP WHERE id = ?", videoOnlySource.tutorialId)
+
+        mockMvc.perform(post("/api/admin/tutorials/${videoOnlySource.tutorialId}/restore").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
             .andExpect(status().isConflict)
             .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_NOT_READY))
     }

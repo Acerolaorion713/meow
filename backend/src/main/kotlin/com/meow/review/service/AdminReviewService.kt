@@ -107,7 +107,10 @@ class AdminReviewService(
 
     private fun requireReviewScope(tutorialId: Long): AdminReviewTutorialSnapshot =
         dataGateway.query.findAdminReviewDetail(FindAdminReviewDetailQuery(tutorialId))
-            ?.takeIf { it.status !in setOf("ARCHIVED", "DELETED") && it.reviewStatus in REVIEW_SCOPE }
+            ?.takeIf {
+                (it.status != "ARCHIVED" && it.status != "DELETED" && it.reviewStatus in REVIEW_SCOPE) ||
+                    (it.status == "DELETED" && it.reviewStatus == "APPROVED")
+            }
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
 
     private fun requireReviewDetail(tutorialId: Long): AdminReviewTutorialSnapshot {

@@ -218,7 +218,7 @@ class TutorialAuthoringTxExecutor(
         if (video.status != "READY" || video.playbackUrl.isNullOrBlank() || video.deletedAt != null) {
             return@inTransaction TutorialDraftMutationResult.ResourceNotReady
         }
-        if (video.sourceUrl.isNullOrBlank() && tutorial.sourceUrl.isNullOrBlank() && tutorial.publicSourceUrl.isNullOrBlank()) {
+        if (tutorial.sourceUrl.isNullOrBlank() && tutorial.publicSourceUrl.isNullOrBlank()) {
             return@inTransaction TutorialDraftMutationResult.ResourceNotReady
         }
         val now = OffsetDateTime.now()

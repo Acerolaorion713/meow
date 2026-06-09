@@ -154,6 +154,9 @@ class TutorialMediaService(
         val tutorial = snapshot.tutorial
         val video = snapshot.video
         val viewerUserId = currentUserIdOrNull()
+        if (tutorial.deleted || tutorial.status == "DELETED") {
+            throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
+        }
         if (viewerUserId != tutorial.authorUserId) {
             if (tutorial.status != "PUBLISHED") {
                 throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")

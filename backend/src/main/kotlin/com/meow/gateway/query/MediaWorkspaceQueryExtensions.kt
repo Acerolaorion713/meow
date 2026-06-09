@@ -18,6 +18,7 @@ data class WorkspaceTutorialSnapshot(
     val publishedAt: java.time.OffsetDateTime?,
     val status: String,
     val reviewStatus: String,
+    val deleted: Boolean,
     val authorUserId: Long,
 )
 

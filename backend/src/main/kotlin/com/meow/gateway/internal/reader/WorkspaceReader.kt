@@ -38,6 +38,7 @@ class WorkspaceReader(
                 publishedAt = tutorial.publishedAt,
                 status = tutorial.status,
                 reviewStatus = tutorial.reviewStatus,
+                deleted = tutorial.deletedAt != null,
                 authorUserId = tutorial.authorUserId,
             ),
             video = video?.let {
