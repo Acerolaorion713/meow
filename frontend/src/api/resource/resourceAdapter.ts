@@ -8,6 +8,6 @@ export function uploadSessionToResource(session: UploadSessionDTO): ResourceDTO 
         contentType: session.contentType,
         sizeBytes: session.sizeBytes,
         visibility: session.url.startsWith('/file/public/') ? 'PUBLIC' : 'PRIVATE',
-        status: session.status === 'COMPLETED' ? 'READY' : 'CREATED',
+        status: session.status === 'FAILED' ? 'FAILED' : 'CREATED',
     }
 }

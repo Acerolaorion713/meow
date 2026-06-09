@@ -14,6 +14,11 @@ export interface HomeTutorialDTO {
     title: string
     summary: string
     cover: HomeResourceRefDTO | null
+    coverUrl?: string | null
+    posterUrl?: string | null
+    primaryVideo?: {
+        posterUrl?: string | null
+    } | null
     durationMs: number | null
     publishedAt: string
     author: {
@@ -38,6 +43,10 @@ export interface ContinueLearningDTO {
     title: string
     summary: string
     cover: HomeResourceRefDTO | null
+    posterUrl?: string | null
+    primaryVideo?: {
+        posterUrl?: string | null
+    } | null
     author: {
         id: number | string
         nickname: string

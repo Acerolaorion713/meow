@@ -44,8 +44,13 @@ function formatOptionalDuration(durationMs: number | null | undefined): string {
     return typeof durationMs === 'number' && durationMs > 0 ? formatDuration(durationMs) : ''
 }
 
+function tutorialCoverUrl(dto: Pick<HomeTutorialDTO, 'cover' | 'coverUrl' | 'posterUrl' | 'primaryVideo'>): string {
+    const url = dto.cover?.url ?? dto.coverUrl ?? dto.posterUrl ?? dto.primaryVideo?.posterUrl
+    return url ? resolveFileUrl(url) : FALLBACK_COVER_URL
+}
+
 export function adaptHomeTutorial(dto: HomeTutorialDTO): HomeTutorialViewModel {
-    const thumbnailUrl = dto.cover?.url ? resolveFileUrl(dto.cover.url) : FALLBACK_COVER_URL
+    const thumbnailUrl = tutorialCoverUrl(dto)
     const durationLabel = formatOptionalDuration(dto.durationMs)
     const publishedLabel = formatPublishedLabel(dto.publishedAt)
     const viewLabel = formatViewLabel(dto.stats.viewCount)
@@ -97,7 +102,7 @@ export function adaptContinueLearning(dto: ContinueLearningDTO | null): Continue
         tutorialId: dto.tutorialId,
         title: dto.title,
         summary: dto.summary,
-        thumbnailUrl: dto.cover?.url ? resolveFileUrl(dto.cover.url) : FALLBACK_COVER_URL,
+        thumbnailUrl: tutorialCoverUrl(dto),
         durationMs: dto.durationMs,
         durationLabel: formatOptionalDuration(dto.durationMs),
         lastPositionMs: dto.lastPositionMs,

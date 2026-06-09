@@ -149,6 +149,7 @@ export interface ProfilePrimaryVideoDTO {
     status: VideoStatus
     playbackType: string
     durationMs: number
+    posterUrl?: string | null
 }
 
 export interface ProfileSubmissionDTO {
