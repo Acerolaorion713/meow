@@ -92,8 +92,6 @@ async function toggleCommunityFollow(community: CommunitySearchDTO): Promise<voi
 
         <div v-if="loading" class="search-loading">
             <v-progress-linear
-                v-for="index in 3"
-                :key="index"
                 color="primary"
                 bg-color="surface-container"
                 height="6"

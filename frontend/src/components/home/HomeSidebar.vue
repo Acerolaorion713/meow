@@ -213,7 +213,7 @@ const canToggleFollowedCommunities = computed(() => props.followedCommunities.le
 <style scoped>
 .reference-side-column {
     position: sticky;
-    top: 20px;
+    top: 0;
     display: flex;
     align-self: start;
     flex: 0 0 320px;

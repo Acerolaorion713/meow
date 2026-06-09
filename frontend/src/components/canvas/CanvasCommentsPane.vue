@@ -22,7 +22,6 @@ const router = useRouter()
 const draft = ref('')
 const replyDraft = ref('')
 const replyingTo = ref<CanvasCommentItem | null>(null)
-const sortMode = ref<'hot' | 'latest'>('hot')
 const expandedThreads = ref<Record<string, boolean>>({})
 
 const items = computed(() => props.comments?.items ?? [])
@@ -32,23 +31,10 @@ const pageCount = computed(() => {
     const size = props.comments?.size ?? 20
     return Math.max(1, Math.ceil(total.value / size))
 })
-const sortedItems = computed(() => {
-    const list = [...items.value]
-    if (sortMode.value === 'latest') {
-        return list.sort((a, b) => timestampOf(b.createdAt) - timestampOf(a.createdAt))
-    }
-    return list.sort((a, b) => b.replyCount - a.replyCount)
-})
 const currentUserLabel = computed(() => authStore.user?.nickname.trim() ?? '你')
 
 function authorInitial(comment: CanvasCommentItem): string {
     return comment.author.nickname[0] ?? '?'
-}
-
-function timestampOf(value: string | null): number {
-    if (!value) return 0
-    const timestamp = new Date(value).getTime()
-    return Number.isFinite(timestamp) ? timestamp : 0
 }
 
 function formatTime(value: string | null): string {
@@ -138,10 +124,6 @@ function startReply(comment: CanvasCommentItem): void {
 
         <div class="canvas-comments__header">
             <span>{{ total }} &#26465;&#35780;&#35770;</span>
-            <div class="canvas-comments__sort" role="tablist" aria-label="评论排序">
-                <button :class="{ 'is-active': sortMode === 'hot' }" type="button" @click="sortMode = 'hot'">&#28909;&#38376;</button>
-                <button :class="{ 'is-active': sortMode === 'latest' }" type="button" @click="sortMode = 'latest'">&#26368;&#26032;</button>
-            </div>
         </div>
 
         <div class="canvas-comments__list">
@@ -149,7 +131,7 @@ function startReply(comment: CanvasCommentItem): void {
             <div v-else-if="items.length === 0" class="canvas-comments__state">&#26242;&#26080;&#35780;&#35770;</div>
 
             <template v-else>
-                <div v-for="comment in sortedItems" :key="comment.id" class="canvas-comments__thread">
+                <div v-for="comment in items" :key="comment.id" class="canvas-comments__thread">
                     <div class="canvas-comments__item">
                         <RouterLink class="canvas-comments__avatar" :to="{ name: 'public-profile', params: { userId: comment.author.id } }">
                             <v-img v-if="comment.author.avatarUrl" :src="comment.author.avatarUrl" :alt="comment.author.nickname" />
@@ -304,37 +286,6 @@ function startReply(comment: CanvasCommentItem): void {
     color: rgb(var(--v-theme-on-surface));
     font-size: 14px;
     font-weight: 600;
-}
-
-.canvas-comments__sort {
-    display: inline-flex;
-    gap: 2px;
-    padding: 3px;
-    border-radius: 14px;
-    background: rgb(var(--v-theme-surface-container));
-}
-
-.canvas-comments__sort button {
-    border: 0;
-    border-radius: 12px;
-    background: transparent;
-    color: rgba(var(--v-theme-on-surface), 0.62);
-    cursor: pointer;
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1;
-    padding: 8px 13px;
-    transition: background-color 0.18s ease, color 0.18s ease;
-}
-
-.canvas-comments__sort button:hover {
-    color: rgb(var(--v-theme-primary));
-    background: rgba(var(--v-theme-primary), 0.08);
-}
-
-.canvas-comments__sort button.is-active {
-    background: rgb(var(--v-theme-primary-container));
-    color: rgb(var(--v-theme-on-primary-container));
 }
 
 .canvas-comments__list {

@@ -66,6 +66,8 @@ const isSearching = computed(() => searchKeyword.value.trim().length > 0)
                 indeterminate
                 color="primary"
                 bg-color="surface-container"
+                height="6"
+                rounded
                 class="community-directory-loading"
             />
 

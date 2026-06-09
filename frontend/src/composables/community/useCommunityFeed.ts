@@ -11,16 +11,22 @@ import {
 import type { HomeViewMode } from '@/composables/home'
 import { useAuthStore } from '@/stores/auth'
 import type { CommunitySidebarViewModel } from '@/types/community'
-import type { HomeTutorialViewModel } from '@/types/home'
+import type { HomeTutorialSort, HomeTutorialViewModel } from '@/types/home'
 import { formatCompactNumber } from '@/utils/format'
 
 const DEFAULT_PAGE_SIZE = 20
+const sortOptions: { label: string; value: HomeTutorialSort }[] = [
+    { label: '推荐', value: 'RECOMMENDED' },
+    { label: '热门', value: 'HOT' },
+    { label: '最新', value: 'LATEST' },
+]
 
 export function useCommunityFeed() {
     const route = useRoute()
     const router = useRouter()
     const authStore = useAuthStore()
     const viewMode = ref<HomeViewMode>('card')
+    const activeSort = ref<HomeTutorialSort>('RECOMMENDED')
     const expandedSummaries = ref<Record<string, boolean>>({})
     const currentCommunity = ref<CommunitySidebarViewModel | null>(null)
     const communityTutorials = ref<HomeTutorialViewModel[]>([])
@@ -65,6 +71,7 @@ export function useCommunityFeed() {
                 getCommunityTutorials(communityIdOrSlug.value, {
                     page: currentPage.value,
                     size: pageSize.value,
+                    sort: activeSort.value,
                 }),
             ])
             currentCommunity.value = detail
@@ -158,6 +165,17 @@ export function useCommunityFeed() {
         currentPage.value = page
     }
 
+    async function updateActiveSort(value: HomeTutorialSort): Promise<void> {
+        if (activeSort.value === value) return
+        activeSort.value = value
+        if (currentPage.value !== 1) {
+            currentPage.value = 1
+            return
+        }
+        currentPage.value = 1
+        await loadCommunityFeed()
+    }
+
     onMounted(() => {
         void loadCommunityFeed()
     })
@@ -175,6 +193,8 @@ export function useCommunityFeed() {
     return {
         communityIdOrSlug,
         viewMode,
+        sortOptions,
+        activeSort,
         currentCommunity,
         communityTutorials,
         currentPage,
@@ -190,6 +210,7 @@ export function useCommunityFeed() {
         toggleFollow,
         toggleTutorialLike,
         toggleTutorialSave,
+        updateActiveSort,
         setPage,
         toggleSummary,
         isSummaryOpen,

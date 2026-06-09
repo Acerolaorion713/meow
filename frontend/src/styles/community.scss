@@ -100,7 +100,7 @@
 
 .community-directory-toolbar {
     position: sticky;
-    top: calc(var(--v-layout-top, 0px) + 8px);
+    top: 0;
     z-index: 12;
     display: flex;
     align-items: center;
