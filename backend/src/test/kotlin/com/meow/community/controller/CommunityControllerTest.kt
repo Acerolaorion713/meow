@@ -159,6 +159,54 @@ class CommunityControllerTest {
     }
 
     @Test
+    fun shouldValidateCommunitySlugMessages() {
+        val creator = authTestDataFactory.createUserWithPassword(
+            "slug_creator",
+            "Slug Creator",
+            "slug_creator@test.com",
+            "123456",
+            role = UserRole.CREATOR.name,
+        )
+        val token = testTokenHelper.bearer(jwtTokenProvider.generateAccessToken(creator))
+
+        fun create(name: String, slug: String) =
+            post("/api/communities")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonTestUtil.toJson(mapOf("name" to name, "slug" to slug, "description" to "desc")))
+
+        mockMvc.perform(create("Frontend", "frontend"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.code").value(0))
+
+        mockMvc.perform(create("Frontend Dev", "frontend-dev"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.code").value(0))
+
+        listOf("中文", "Frontend", "front_end", "front end", "front--end", "-frontend", "frontend-").forEachIndexed { index, slug ->
+            mockMvc.perform(create("Bad Slug $index", slug))
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.code").value(ApiErrorCodes.PARAM_INVALID))
+                .andExpect(jsonPath("$.message").value("Slug 只能包含小写字母、数字和短横线，且不能以短横线开头或结尾"))
+        }
+
+        listOf("overview", "search", "me").forEachIndexed { index, slug ->
+            mockMvc.perform(create("Reserved Slug $index", slug))
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.code").value(ApiErrorCodes.PARAM_INVALID))
+                .andExpect(jsonPath("$.message").value("该 Slug 为系统保留字段，请更换"))
+        }
+
+        mockMvc.perform(create("Frontend", "frontend-copy"))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.COMMUNITY_NAME_EXISTS))
+
+        mockMvc.perform(create("Frontend Copy", "frontend"))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.COMMUNITY_SLUG_EXISTS))
+    }
+
+    @Test
     fun shouldReturnOverviewAndCommunityTutorials() {
         val author = authTestDataFactory.createUserWithPassword("community_author", "Community Author", "community_author@test.com", "123456")
         val community = communityTestDataFactory.createCommunity("Community Feed", "community-feed", author.id!!)
