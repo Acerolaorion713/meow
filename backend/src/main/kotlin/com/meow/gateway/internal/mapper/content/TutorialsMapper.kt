@@ -203,6 +203,23 @@ interface TutorialsMapper {
     @Update(
         """
         UPDATE tutorials
+        SET cover_url = #{coverUrl},
+            cover_updated_at = #{now},
+            updated_at = #{now}
+        WHERE id = #{tutorialId}
+          AND deleted_at IS NULL
+          AND (cover_url IS NULL OR cover_url = '')
+        """
+    )
+    fun updateCoverIfEmpty(
+        @Param("tutorialId") tutorialId: Long,
+        @Param("coverUrl") coverUrl: String,
+        @Param("now") now: OffsetDateTime,
+    ): Int
+
+    @Update(
+        """
+        UPDATE tutorials
         SET status = 'PUBLISHED',
             published_at = COALESCE(published_at, #{now}),
             updated_at = #{now}

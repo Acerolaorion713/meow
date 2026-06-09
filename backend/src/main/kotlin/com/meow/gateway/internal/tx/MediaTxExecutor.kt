@@ -216,7 +216,7 @@ class MediaTxExecutor(
         val expectedPrefix = expectedOutputPrefixUrl(command.videoId)
         if (pipeline.outputPrefixUrl != expectedPrefix ||
             !isUnderPrefix(command.playbackUrl, pipeline.outputPrefixUrl) ||
-            command.posterUrl?.let { !isUnderPrefix(it, pipeline.outputPrefixUrl) } == true ||
+            command.posterUrl?.takeIf { it.isNotBlank() }?.let { !isUnderPrefix(it, pipeline.outputPrefixUrl) } == true ||
             command.tracks.any { !isUnderPrefix(it.vttUrl, pipeline.outputPrefixUrl) } ||
             command.outputResources.any { !isUnderPrefix(it.url, pipeline.outputPrefixUrl) }
         ) {
@@ -224,7 +224,7 @@ class MediaTxExecutor(
         }
         val requiredResourceUrls = buildSet {
             add(command.playbackUrl)
-            add(command.posterUrl)
+            command.posterUrl?.takeIf { it.isNotBlank() }?.let { add(it) }
             command.tracks.forEach { add(it.vttUrl) }
         }
         val outputResourceUrls = command.outputResources.map { it.url }.toSet()
@@ -247,7 +247,11 @@ class MediaTxExecutor(
             return@inTransactionWithStatus CompleteMediaPipelineResult.InvalidPipelineState
         }
         command.outputResources.forEach { upsertResource(it.toEntity()) }
-        videosMapper.markReady(command.videoId, command.playbackUrl, command.posterUrl, command.durationMs, command.width, command.height, now)
+        val posterUrl = command.posterUrl?.takeIf { it.isNotBlank() }
+        videosMapper.markReady(command.videoId, command.playbackUrl, posterUrl, command.durationMs, command.width, command.height, now)
+        if (posterUrl != null) {
+            tutorialsMapper.updateCoverIfEmpty(pipeline.tutorialId, posterUrl, now)
+        }
         tutorialsMapper.publishIfApprovedPrimaryReady(pipeline.tutorialId, command.videoId, now)
         command.tracks.forEach { track ->
             val updated = videoTracksMapper.markSubtitleReady(command.videoId, track.language, track.vttUrl, now)

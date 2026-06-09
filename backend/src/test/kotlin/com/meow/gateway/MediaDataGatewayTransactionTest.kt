@@ -291,6 +291,50 @@ class MediaDataGatewayTransactionTest {
     }
 
     @Test
+    fun completeMediaPipelineShouldUsePosterAsDefaultCoverWhenCoverIsEmpty() {
+        val ids = seedMedia(videoStatus = "UPLOADED")
+        val posterUrl = "/file/public/videos/${ids.videoId}/poster/cover.jpg"
+
+        completeQueuedPipeline(ids, "pipeline-default-cover-${ids.videoId}")
+
+        val tutorial = tutorialsMapper.findById(ids.tutorialId)
+        assertThat(tutorial?.coverUrl).isEqualTo(posterUrl)
+        assertThat(tutorial?.coverUpdatedAt).isNotNull
+        assertThat(videosMapper.findById(ids.videoId)?.durationMs).isEqualTo(28433)
+    }
+
+    @Test
+    fun completeMediaPipelineShouldNotOverwriteExistingCover() {
+        val ids = seedMedia(videoStatus = "UPLOADED")
+        val existingCover = "/file/public/tutorials/${ids.tutorialId}/cover.png"
+        tutorialsMapper.updateCover(ids.tutorialId, existingCover, OffsetDateTime.now())
+
+        completeQueuedPipeline(ids, "pipeline-keep-cover-${ids.videoId}")
+
+        assertThat(tutorialsMapper.findById(ids.tutorialId)?.coverUrl).isEqualTo(existingCover)
+    }
+
+    @Test
+    fun completeMediaPipelineShouldNotWriteCoverWhenPosterIsBlank() {
+        val ids = seedMedia(videoStatus = "UPLOADED")
+        dataGateway.transaction.createMediaPipeline(createCommand(ids, "pipeline-blank-poster-${ids.videoId}"))
+        dataGateway.transaction.markMediaPipelineQueued(MarkMediaPipelineQueuedCommand("pipeline-blank-poster-${ids.videoId}"))
+
+        val result = dataGateway.transaction.completeMediaPipeline(
+            completeCommand(ids, "pipeline-blank-poster-${ids.videoId}").copy(
+                posterUrl = "",
+                outputResources = listOf(
+                    UpsertMediaOutputResourceCommand("/file/public/videos/${ids.videoId}/hls/master.m3u8", "HLS_PLAYLIST", ownerId = ids.videoId, contentType = "application/vnd.apple.mpegurl", createdBy = ids.userId),
+                ),
+            )
+        )
+
+        assertThat(result).isEqualTo(CompleteMediaPipelineResult.Succeeded)
+        assertThat(tutorialsMapper.findById(ids.tutorialId)?.coverUrl).isNull()
+        assertThat(videosMapper.findById(ids.videoId)?.posterUrl).isNull()
+    }
+
+    @Test
     fun completeMediaPipelineShouldNotPublishNonApprovedTutorial() {
         val ids = seedMedia(videoStatus = "UPLOADED")
         tutorialsMapper.updatePrimaryVideo(ids.tutorialId, ids.videoId)
