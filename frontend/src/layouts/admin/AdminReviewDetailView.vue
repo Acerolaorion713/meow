@@ -97,7 +97,7 @@ async function confirmApprove(): Promise<void> {
 
 async function confirmReject(): Promise<void> {
     const selectedType = rejectTypes.find((item) => item.value === rejectType.value)?.title ?? '其他'
-    const reason = [`拒绝原因类型：${selectedType}`, rejectReason.value.trim()].filter(Boolean).join('\n\n')
+    const reason = [`驳回原因类型：${selectedType}`, rejectReason.value.trim()].filter(Boolean).join('\n\n')
     await reject(reason)
     rejectDialog.value = false
     await router.push('/admin/reviews')
@@ -167,6 +167,7 @@ onMounted(() => void load())
                     :has-subtitle="structure.hasSubtitle.value"
                     :missing-timestamp-steps="structure.missingTimestampSteps.value"
                     :displayed-structure-issues="structure.displayedStructureIssues.value"
+                    :grouped-structure-issues="structure.groupedStructureIssues.value"
                     :unreviewed-count="stepAudit.unreviewedCount.value"
                     :issue-count="stepAudit.issueCount.value"
                 />

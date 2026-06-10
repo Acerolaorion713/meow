@@ -49,7 +49,7 @@ export function adaptCanvasWorkspace(
             tracks: dto.video.tracks.map((track) => ({ ...track, url: resolveFileUrl(track.url) })),
             subtitles: playerTracks,
         },
-        source: dto.source ? { ...dto.source, url: resolveFileUrl(dto.source.url) } : dto.source,
+        source: { ...dto.source, url: resolveFileUrl(dto.source.url) },
         tutorialSource,
         playerTracks,
         viewerState: dto.viewerState
@@ -72,25 +72,25 @@ export function adaptCanvasWorkspace(
     }
 }
 
-export function adaptCanvasComment(dto: CanvasCommentDTO, tutorialId: string | number): CanvasCommentItem {
+export function adaptCanvasComment(
+    dto: CanvasCommentDTO,
+    tutorialId: string | number,
+    fallbackRootId?: string | number | null,
+): CanvasCommentItem {
+    const rootId = dto.rootId ?? fallbackRootId ?? dto.id
     return {
         id: dto.id,
         tutorialId,
         parentId: dto.parentId,
-        rootId: dto.parentId,
+        rootId,
         content: dto.content,
         author: {
             ...dto.author,
             avatarUrl: dto.author.avatar?.url ? resolveFileUrl(dto.author.avatar.url) : null,
         },
         createdAt: dto.createdAt,
-        likeCount: 0,
-        liked: false,
         replyCount: dto.replyCount,
-        replies: dto.replies.map((reply) => ({
-            ...adaptCanvasComment(reply, tutorialId),
-            rootId: dto.parentId ?? dto.id,
-        })),
+        replies: dto.replies.map((reply) => adaptCanvasComment(reply, tutorialId, rootId)),
     }
 }
 

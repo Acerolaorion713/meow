@@ -1,7 +1,6 @@
 import { computed, onMounted, ref } from 'vue'
 import {
     changePassword as changePasswordRequest,
-    clearProfileAvatar,
     deactivateAccount,
     getProfileSaves,
     getProfileSubmissions,
@@ -9,6 +8,7 @@ import {
     updateProfile,
     uploadProfileAvatar,
 } from '@/api/profile'
+import { useAuthStore } from '@/stores/auth'
 import type {
     ProfileSaveItemViewModel,
     ProfileSavesSort,
@@ -19,6 +19,7 @@ import type {
 } from '@/types/profile'
 
 export function useProfileTabs(refreshProfile: () => Promise<void>) {
+    const authStore = useAuthStore()
     const saves = ref<ProfileSaveItemViewModel[]>([])
     const savesPage = ref(1)
     const savesSize = ref(20)
@@ -44,6 +45,7 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
     const settingsLoading = ref(false)
     const settingsError = ref<string | null>(null)
     const settingsSuccess = ref<string | null>(null)
+    const avatarUrlDraft = ref<string | null | undefined>(undefined)
     const savesPageCount = computed(() => Math.max(1, Math.ceil(savesTotal.value / savesSize.value)))
     const submissionsPageCount = computed(() => Math.max(1, Math.ceil(submissionsTotal.value / submissionsSize.value)))
 
@@ -106,13 +108,13 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
         }
     }
 
-    async function runSetting(action: () => Promise<unknown>, successMessage: string): Promise<void> {
+    async function runSetting(action: () => Promise<unknown>, successMessage: string, refreshAfter = true): Promise<void> {
         settingsLoading.value = true
         settingsError.value = null
         settingsSuccess.value = null
         try {
             await action()
-            await refreshProfile()
+            if (refreshAfter) await refreshProfile()
             settingsSuccess.value = successMessage
         } catch {
             settingsError.value = '操作失败，请稍后重试'
@@ -121,16 +123,28 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
         }
     }
 
-    function updateNickname(nickname: string): Promise<void> {
-        return runSetting(() => updateProfile({ nickname }), '个人资料已更新')
+    function resetAvatarDraft(avatarUrl: string | null): void {
+        avatarUrlDraft.value = avatarUrl
+    }
+
+    async function saveProfile(nickname: string): Promise<void> {
+        await runSetting(async () => {
+            await updateProfile({ nickname, avatarUrl: avatarUrlDraft.value ?? null })
+            await authStore.refreshCurrentUser()
+        }, '个人资料已更新')
     }
 
     function uploadAvatar(userId: number, file: File): Promise<void> {
-        return runSetting(() => uploadProfileAvatar(userId, file), '头像已更新')
+        return runSetting(async () => {
+            const resource = await uploadProfileAvatar(userId, file)
+            avatarUrlDraft.value = resource.url
+        }, '头像已上传，请保存资料后生效', false)
     }
 
-    function clearAvatar(): Promise<void> {
-        return runSetting(() => clearProfileAvatar(), '头像已清空')
+    function clearAvatar(): void {
+        avatarUrlDraft.value = null
+        settingsError.value = null
+        settingsSuccess.value = '头像已清空预览，请保存资料后生效'
     }
 
     function changePassword(currentPassword: string, newPassword: string): Promise<void> {
@@ -175,7 +189,9 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
         settingsLoading,
         settingsError,
         settingsSuccess,
-        updateNickname,
+        avatarUrlDraft,
+        resetAvatarDraft,
+        saveProfile,
         uploadAvatar,
         clearAvatar,
         changePassword,

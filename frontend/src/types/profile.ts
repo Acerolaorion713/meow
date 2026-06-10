@@ -65,6 +65,12 @@ export interface ViewerStateDTO {
     followed: boolean
 }
 
+export interface AdminState {
+    status: UserStatus
+    canBan: boolean
+    canUnban: boolean
+}
+
 export interface UserBriefDTO {
     id: number
     username: string
@@ -149,6 +155,7 @@ export interface ProfilePrimaryVideoDTO {
     status: VideoStatus
     playbackType: string
     durationMs: number
+    posterUrl?: string | null
 }
 
 export interface ProfileSubmissionDTO {
@@ -170,6 +177,7 @@ export interface PublicUserProfileResponseDTO {
     user: PublicUserDTO
     stats: PublicUserStatsDTO
     viewerState: ViewerStateDTO
+    adminState?: AdminState | null
 }
 
 export interface UpdateProfileInput {
@@ -314,6 +322,7 @@ export interface PublicProfileHeaderViewModel {
     followed: boolean
     self: boolean
     authenticated: boolean
+    adminState?: AdminState | null
     stats: {
         publishedTutorials: number
         followers: number

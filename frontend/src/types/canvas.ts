@@ -78,8 +78,9 @@ export interface CanvasProgressDTO {
 export interface CanvasCommentDTO {
     id: number | string
     content: string
-    createdAt: string
+    createdAt: string | null
     parentId: number | string | null
+    rootId?: number | string | null
     replyCount: number
     author: {
         id: number | string
@@ -189,10 +190,8 @@ export interface CanvasCommentItem {
     rootId?: number | string | null
     content: string
     author: CanvasCommentAuthor
-    createdAt: string
+    createdAt: string | null
     updatedAt?: string
-    likeCount: number
-    liked?: boolean
     replyCount: number
     replies: CanvasCommentItem[]
 }

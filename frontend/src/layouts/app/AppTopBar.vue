@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { isProtectedRoute } from '@/router'
 import { useAuthStore } from '@/stores/auth'
 import ThemeMenu from '@/components/common/ThemeMenu.vue'
 import SearchHistoryCombobox from '@/components/common/SearchHistoryCombobox.vue'
@@ -38,7 +39,12 @@ function submitSearch(): void {
 }
 
 async function handleLogout(): Promise<void> {
+    const redirect = route.fullPath
+    const shouldLeave = isProtectedRoute(route)
     await authStore.logout()
+    if (shouldLeave) {
+        await router.replace({ path: '/', query: { auth: '1', redirect } })
+    }
 }
 
 function goToProfile(): void {
@@ -54,14 +60,15 @@ function openSearchPage(): void {
 }
 
 function openAuthModal(): void {
+    const protectedCurrentRoute = isProtectedRoute(route)
     void router.push({
-        path: route.path,
+        path: protectedCurrentRoute ? '/' : route.path,
         query: {
-            ...route.query,
+            ...(protectedCurrentRoute ? {} : route.query),
             auth: '1',
             redirect: route.fullPath,
         },
-        hash: route.hash,
+        hash: protectedCurrentRoute ? '' : route.hash,
     })
 }
 </script>

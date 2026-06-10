@@ -66,7 +66,7 @@ export function findStepByTimeMs<T extends TimedStepLike>(
         return matched
     }
 
-    const lastStep = steps.at(-1)
+    const lastStep = steps[steps.length - 1]
     if (lastStep && Math.abs(time - lastStep.endMs) <= 1000) {
         return lastStep
     }

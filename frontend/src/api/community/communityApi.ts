@@ -10,6 +10,7 @@ import type {
     CreateCommunityRequest,
     CreateCommunityResponseDTO,
 } from '@/types/community'
+import type { HomeTutorialSort } from '@/types/home'
 
 function getOverview(): Promise<CommunityOverviewDTO> {
     return request<CommunityOverviewDTO>('/api/communities/overview', {
@@ -47,7 +48,7 @@ function getCommunityDetail(communityIdOrSlug: string | number): Promise<Communi
 
 function getCommunityTutorials(
     communityIdOrSlug: string | number,
-    params: { page?: number; size?: number } = {},
+    params: { page?: number; size?: number; sort?: HomeTutorialSort } = {},
 ): Promise<PageResponse<CommunityTutorialDTO>> {
     return request<PageResponse<CommunityTutorialDTO>>(
         `/api/communities/${String(communityIdOrSlug)}/tutorials`,
@@ -55,6 +56,7 @@ function getCommunityTutorials(
             params: {
                 page: params.page ?? 1,
                 size: params.size ?? 20,
+                sort: params.sort ?? 'RECOMMENDED',
             },
             optionalAuth: true,
         },

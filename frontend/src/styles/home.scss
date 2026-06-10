@@ -1,10 +1,10 @@
 .home-page {
     min-height: 100%;
-    padding: 12px 32px 24px;
+    padding: 4px 32px 24px;
 }
 
 .home-page.is-compact {
-    padding: 12px 16px 24px;
+    padding: 4px 16px 24px;
 }
 
 .home-grid {
@@ -47,7 +47,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding-top: 16px;
+    padding-top: 8px;
     padding-bottom: 16px;
 }
 
@@ -55,7 +55,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding-top: 16px;
+    padding-top: 8px;
     padding-bottom: 16px;
 }
 

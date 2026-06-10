@@ -22,7 +22,6 @@ const router = useRouter()
 const draft = ref('')
 const replyDraft = ref('')
 const replyingTo = ref<CanvasCommentItem | null>(null)
-const sortMode = ref<'hot' | 'latest'>('hot')
 const expandedThreads = ref<Record<string, boolean>>({})
 
 const items = computed(() => props.comments?.items ?? [])
@@ -32,20 +31,14 @@ const pageCount = computed(() => {
     const size = props.comments?.size ?? 20
     return Math.max(1, Math.ceil(total.value / size))
 })
-const sortedItems = computed(() => {
-    const list = [...items.value]
-    if (sortMode.value === 'latest') {
-        return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    }
-    return list.sort((a, b) => b.likeCount - a.likeCount)
-})
 const currentUserLabel = computed(() => authStore.user?.nickname.trim() ?? '你')
 
 function authorInitial(comment: CanvasCommentItem): string {
     return comment.author.nickname[0] ?? '?'
 }
 
-function formatTime(value: string): string {
+function formatTime(value: string | null): string {
+    if (!value) return '时间未知'
     return new Intl.DateTimeFormat('zh-CN', {
         month: 'short',
         day: 'numeric',
@@ -131,10 +124,6 @@ function startReply(comment: CanvasCommentItem): void {
 
         <div class="canvas-comments__header">
             <span>{{ total }} &#26465;&#35780;&#35770;</span>
-            <div class="canvas-comments__sort" role="tablist" aria-label="评论排序">
-                <button :class="{ 'is-active': sortMode === 'hot' }" type="button" @click="sortMode = 'hot'">&#28909;&#38376;</button>
-                <button :class="{ 'is-active': sortMode === 'latest' }" type="button" @click="sortMode = 'latest'">&#26368;&#26032;</button>
-            </div>
         </div>
 
         <div class="canvas-comments__list">
@@ -142,7 +131,7 @@ function startReply(comment: CanvasCommentItem): void {
             <div v-else-if="items.length === 0" class="canvas-comments__state">&#26242;&#26080;&#35780;&#35770;</div>
 
             <template v-else>
-                <div v-for="comment in sortedItems" :key="comment.id" class="canvas-comments__thread">
+                <div v-for="comment in items" :key="comment.id" class="canvas-comments__thread">
                     <div class="canvas-comments__item">
                         <RouterLink class="canvas-comments__avatar" :to="{ name: 'public-profile', params: { userId: comment.author.id } }">
                             <v-img v-if="comment.author.avatarUrl" :src="comment.author.avatarUrl" :alt="comment.author.nickname" />
@@ -157,14 +146,6 @@ function startReply(comment: CanvasCommentItem): void {
                             </p>
                             <p class="canvas-comments__text">{{ comment.content }}</p>
                             <div class="canvas-comments__actions">
-                                <span
-                                    class="canvas-comments__metric"
-                                    :class="{ 'is-active': comment.liked }"
-                                    :aria-label="comment.liked ? '已点赞评论' : '评论点赞数'"
-                                >
-                                    <v-icon :icon="comment.liked ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="14" />
-                                    <span>{{ comment.likeCount }}</span>
-                                </span>
                                 <button type="button" @click="startReply(comment)">&#22238;&#22797;</button>
                             </div>
                         </div>
@@ -189,14 +170,6 @@ function startReply(comment: CanvasCommentItem): void {
                                 </p>
                                 <p class="canvas-comments__text">{{ reply.content }}</p>
                                 <div class="canvas-comments__actions">
-                                    <span
-                                        class="canvas-comments__metric"
-                                        :class="{ 'is-active': reply.liked }"
-                                        :aria-label="reply.liked ? '已点赞回复' : '回复点赞数'"
-                                    >
-                                        <v-icon :icon="reply.liked ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'" size="14" />
-                                        <span>{{ reply.likeCount }}</span>
-                                    </span>
                                     <button type="button" @click="startReply(reply)">&#22238;&#22797;</button>
                                 </div>
                             </div>
@@ -313,37 +286,6 @@ function startReply(comment: CanvasCommentItem): void {
     color: rgb(var(--v-theme-on-surface));
     font-size: 14px;
     font-weight: 600;
-}
-
-.canvas-comments__sort {
-    display: inline-flex;
-    gap: 2px;
-    padding: 3px;
-    border-radius: 14px;
-    background: rgb(var(--v-theme-surface-container));
-}
-
-.canvas-comments__sort button {
-    border: 0;
-    border-radius: 12px;
-    background: transparent;
-    color: rgba(var(--v-theme-on-surface), 0.62);
-    cursor: pointer;
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1;
-    padding: 8px 13px;
-    transition: background-color 0.18s ease, color 0.18s ease;
-}
-
-.canvas-comments__sort button:hover {
-    color: rgb(var(--v-theme-primary));
-    background: rgba(var(--v-theme-primary), 0.08);
-}
-
-.canvas-comments__sort button.is-active {
-    background: rgb(var(--v-theme-primary-container));
-    color: rgb(var(--v-theme-on-primary-container));
 }
 
 .canvas-comments__list {
@@ -484,17 +426,7 @@ function startReply(comment: CanvasCommentItem): void {
     transition: color 0.16s ease, opacity 0.16s ease, background-color 0.16s ease;
 }
 
-.canvas-comments__metric {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 38px;
-    cursor: default;
-    font-variant-numeric: tabular-nums;
-}
-
-.canvas-comments__actions button:hover,
-.canvas-comments__metric.is-active {
+.canvas-comments__actions button:hover {
     color: rgb(var(--v-theme-primary));
 }
 

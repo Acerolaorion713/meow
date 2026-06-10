@@ -14,6 +14,29 @@ export class ApiRequestError extends Error {
     }
 }
 
+export function getApiErrorMessage(error: unknown, fallback = '操作失败，请稍后重试'): string {
+    if (error instanceof ApiRequestError) {
+        if (error.code === 40302) return '当前用户状态不可用，无法继续该操作。'
+        if (error.code === 40920) return '当前状态不允许该操作。'
+        if (error.code === 40936) return '资源尚未就绪，暂不能恢复上架。'
+    }
+
+    if (error instanceof Error && error.message) {
+        return error.message
+    }
+
+    if (
+        typeof error === 'object' &&
+        error !== null &&
+        'message' in error &&
+        typeof (error as { message?: unknown }).message === 'string'
+    ) {
+        return (error as { message: string }).message
+    }
+
+    return fallback
+}
+
 export async function request<T>(path: string, config: AxiosRequestConfig = {}): Promise<T> {
     try {
         const response = await apiClient.request<ApiResponse<T>>({

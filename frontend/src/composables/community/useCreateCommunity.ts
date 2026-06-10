@@ -1,11 +1,23 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { createCommunity } from '@/api/community'
-import { mapCreateCommunityFieldErrors } from '@/api/community'
+import { createCommunity, mapCreateCommunityFieldErrors } from '@/api/community'
 import { useAuthStore } from '@/stores/auth'
 import type { CreateCommunityRequest } from '@/types/community'
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const RESERVED_SLUGS = new Set(['overview', 'search', 'me'])
+const SLUG_PATTERN_MESSAGE = 'Slug 只能包含小写字母、数字和短横线，且不能以短横线开头或结尾'
+const SLUG_RESERVED_MESSAGE = '该 Slug 为系统保留字段，请更换'
+
+function suggestSlug(value: string): string {
+    return value
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, '-')
+        .replace(/[^a-z0-9-]/g, '')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '')
+}
 
 export function useCreateCommunity() {
     const router = useRouter()
@@ -33,13 +45,7 @@ export function useCreateCommunity() {
     const formError = computed(() => fieldErrors.value.general ?? null)
 
     function normalizeSlug(value: string): string {
-        return value
-            .trim()
-            .toLowerCase()
-            .replace(/\s+/g, '-')
-            .replace(/[^a-z0-9-]/g, '')
-            .replace(/-+/g, '-')
-            .replace(/^-|-$/g, '')
+        return value.trim()
     }
 
     function updateFormField(field: keyof CreateCommunityRequest, value: string): void {
@@ -87,16 +93,21 @@ export function useCreateCommunity() {
 
     function validateForm(): boolean {
         const name = form.name.trim()
-        const slug = normalizeSlug(form.slug)
+        const slug = form.slug.trim()
         const description = form.description?.trim() ?? ''
 
         if (!name || !slug) {
-            fieldErrors.value = { general: '社区名称和社区标识为必填项' }
+            fieldErrors.value = { general: '社区名称和 Slug 为必填项' }
             return false
         }
 
         if (!SLUG_PATTERN.test(slug)) {
-            fieldErrors.value = { slug: '社区标识只能包含小写字母、数字和短横线' }
+            fieldErrors.value = { slug: SLUG_PATTERN_MESSAGE }
+            return false
+        }
+
+        if (RESERVED_SLUGS.has(slug)) {
+            fieldErrors.value = { slug: SLUG_RESERVED_MESSAGE }
             return false
         }
 
@@ -117,7 +128,7 @@ export function useCreateCommunity() {
         try {
             const community = await createCommunity({
                 name: form.name.trim(),
-                slug: normalizeSlug(form.slug),
+                slug: form.slug.trim(),
                 description: normalizedDescription(),
             })
             notification.color = 'success'
@@ -144,7 +155,7 @@ export function useCreateCommunity() {
         () => form.name,
         (name) => {
             if (!form.slug.trim()) {
-                form.slug = normalizeSlug(name)
+                form.slug = suggestSlug(name)
             }
         },
     )

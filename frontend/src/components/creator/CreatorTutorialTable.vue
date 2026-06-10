@@ -38,11 +38,15 @@ function statusLabel(item: AuthoringTutorialListItemDTO): string {
 }
 
 function canWithdraw(item: AuthoringTutorialListItemDTO): boolean {
-    return item.reviewStatus === 'PENDING_REVIEW'
+    return (
+        item.authorOwned !== false &&
+        !item.deletedAt &&
+        (item.reviewStatus === 'PENDING_REVIEW' || (item.status === 'PUBLISHED' && item.reviewStatus === 'APPROVED'))
+    )
 }
 
-function editLabel(item: AuthoringTutorialListItemDTO): string {
-    return item.status === 'PUBLISHED' && item.reviewStatus === 'APPROVED' ? '编辑并重新审核' : '继续编辑'
+function editLabel(): string {
+    return '继续编辑'
 }
 </script>
 
@@ -84,7 +88,7 @@ function editLabel(item: AuthoringTutorialListItemDTO): string {
                             </div>
                         </td>
                         <td class="creator-row-actions">
-                            <v-btn class="creator-action-btn creator-action-btn--edit" size="small" variant="flat" @click="emit('edit', item.id)">{{ editLabel(item) }}</v-btn>
+                            <v-btn class="creator-action-btn creator-action-btn--edit" size="small" variant="flat" @click="emit('edit', item.id)">{{ editLabel() }}</v-btn>
                             <v-btn
                                 class="creator-action-icon creator-action-icon--muted"
                                 size="small"
@@ -93,16 +97,19 @@ function editLabel(item: AuthoringTutorialListItemDTO): string {
                                 aria-label="预览"
                                 @click="emit('preview', item.id)"
                             />
-                            <v-btn
-                                v-if="canWithdraw(item)"
-                                class="creator-action-btn creator-action-btn--warning"
-                                size="small"
-                                variant="outlined"
-                                prepend-icon="mdi-undo-variant"
-                                @click="emit('withdraw', item.id)"
-                            >
-                                撤回审核
-                            </v-btn>
+                            <v-tooltip v-if="canWithdraw(item)" text="撤回为草稿" location="top">
+                                <template #activator="{ props }">
+                                    <v-btn
+                                        v-bind="props"
+                                        class="creator-action-icon creator-action-icon--danger"
+                                        size="small"
+                                        variant="outlined"
+                                        icon="mdi-delete-outline"
+                                        aria-label="撤回为草稿"
+                                        @click="emit('withdraw', item.id)"
+                                    />
+                                </template>
+                            </v-tooltip>
                         </td>
                     </tr>
                 </tbody>

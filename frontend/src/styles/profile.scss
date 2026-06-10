@@ -198,6 +198,21 @@
     gap: 16px;
 }
 
+.public-profile-actions {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 10px;
+    align-items: stretch;
+}
+
+.public-profile-admin-action {
+    border-radius: 20px !important;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
 .profile-edit-button {
     min-height: 38px;
     padding: 0 18px !important;
@@ -273,46 +288,6 @@
 .public-tutorial-loading__bar {
     border-radius: 999px;
     overflow: hidden;
-}
-
-.public-tutorial-loading__grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 18px;
-}
-
-.public-tutorial-loading__card {
-    overflow: hidden;
-    border: 1px solid rgba(var(--v-theme-outline-variant), 1);
-    border-radius: 24px;
-    background: rgb(var(--v-theme-surface-container-low));
-}
-
-.public-tutorial-loading__media {
-    aspect-ratio: 16 / 9;
-    background: rgb(var(--v-theme-surface-container-high));
-}
-
-.public-tutorial-loading__copy {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 16px;
-}
-
-.public-tutorial-loading__line {
-    border-radius: 999px;
-    background: rgb(var(--v-theme-surface-container-high));
-}
-
-.public-tutorial-loading__line--title {
-    width: 76%;
-    height: 18px;
-}
-
-.public-tutorial-loading__line--body {
-    width: 52%;
-    height: 14px;
 }
 
 .profile-stats {
@@ -982,6 +957,11 @@ button.profile-stat:hover {
     margin-top: 12px;
 }
 
+.submission-reject-dialog {
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
 .submission-actions {
     align-self: center;
     justify-content: flex-end;
@@ -1127,8 +1107,10 @@ button.profile-stat:hover {
 }
 
 .settings-field--editable .v-field {
-    background: rgb(var(--v-theme-surface-container-low));
-    box-shadow: inset 0 0 0 1px rgba(var(--v-theme-on-surface), 0.1);
+    background: color-mix(in srgb, rgb(var(--v-theme-surface)) 86%, white);
+    box-shadow:
+        inset 0 0 0 1px rgba(var(--v-theme-on-surface), 0.11),
+        0 8px 20px rgba(var(--v-theme-on-surface), 0.04);
 }
 
 .settings-field--editable .v-field:hover {
@@ -1377,6 +1359,11 @@ button.profile-stat:hover {
         flex-direction: column;
         align-items: center;
         text-align: center;
+    }
+
+    .public-profile-actions {
+        align-items: center;
+        justify-content: center;
     }
 
     .profile-stats {

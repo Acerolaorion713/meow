@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { loginApi, logoutApi, registerApi } from '@/api/auth'
+import { getMeApi, loginApi, logoutApi, registerApi } from '@/api/auth'
 import type { AuthState, LoginPayload, LoginResponse, RegisterPayload, UserProfile } from '@/types/auth'
+import { getApiErrorMessage } from '@/utils/api'
 
 const STORAGE_KEY = 'meow-auth'
 
@@ -57,6 +58,23 @@ export const useAuthStore = defineStore('auth', () => {
         localStorage.removeItem(STORAGE_KEY)
     }
 
+    function updateUserProfileSnapshot(nextUser: UserProfile): void {
+        if (!accessToken.value || !refreshToken.value) return
+        user.value = nextUser
+        persistAuthState({
+            accessToken: accessToken.value,
+            refreshToken: refreshToken.value,
+            tokenType: 'Bearer',
+            expiresIn: 0,
+            user: nextUser,
+        })
+    }
+
+    async function refreshCurrentUser(): Promise<void> {
+        if (!isAuthenticated.value) return
+        updateUserProfileSnapshot(await getMeApi())
+    }
+
     if (typeof window !== 'undefined') {
         window.addEventListener('meow:auth-expired', clearAuthState)
     }
@@ -71,7 +89,7 @@ export const useAuthStore = defineStore('auth', () => {
             user.value = response.user
             persistAuthState(response)
         } catch (error) {
-            errorMessage.value = '登录失败，请检查输入后重试'
+            errorMessage.value = getApiErrorMessage(error, '账号或密码错误，请检查后重试。')
             throw error
         } finally {
             isLoading.value = false
@@ -84,7 +102,7 @@ export const useAuthStore = defineStore('auth', () => {
         try {
             await registerApi(payload)
         } catch (error) {
-            errorMessage.value = '注册失败，请检查输入后重试'
+            errorMessage.value = getApiErrorMessage(error, '注册失败，请检查用户名、邮箱和密码是否符合要求。')
             throw error
         } finally {
             isLoading.value = false
@@ -119,6 +137,8 @@ export const useAuthStore = defineStore('auth', () => {
         register,
         logout,
         clearAuthState,
+        updateUserProfileSnapshot,
+        refreshCurrentUser,
         clearError,
     }
 })

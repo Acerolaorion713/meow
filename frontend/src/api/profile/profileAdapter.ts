@@ -207,7 +207,7 @@ export function adaptProfileSubmissionsPage(page: PageResultDTO<ProfileSubmissio
             id: item.id,
             title: item.title,
             summary: safeSummary(item.summary),
-            coverUrl: item.coverUrl ? resolveFileUrl(item.coverUrl) : null,
+            coverUrl: item.coverUrl ? resolveFileUrl(item.coverUrl) : item.primaryVideo?.posterUrl ? resolveFileUrl(item.primaryVideo.posterUrl) : null,
             communityName: item.community.name,
             status: item.status,
             reviewStatus: item.reviewStatus,
@@ -236,6 +236,7 @@ export function adaptPublicUserProfile(dto: PublicUserProfileResponseDTO): Publi
         followed: dto.viewerState.followed,
         self: dto.viewerState.self,
         authenticated: dto.viewerState.authenticated,
+        adminState: dto.adminState ?? null,
         stats: {
             publishedTutorials: dto.stats.publishedTutorialCount,
             followers: dto.stats.followerCount,

@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { creatorRepository } from '@/api/creator'
 import type { AuthoringTutorialDetailDTO, SourceValidationDTO } from '@/types/creator'
+import { normalizeCreatorMarkdownSource } from '@/utils/creatorMarkdownMeta'
 
 export function useCreatorEditor() {
     const route = useRoute()
@@ -25,7 +26,7 @@ export function useCreatorEditor() {
         try {
             const [detailData, sourceData] = await Promise.all([creatorRepository.getTutorial(tutorialId.value), creatorRepository.getSource(tutorialId.value)])
             detail.value = detailData
-            source.value = sourceData
+            source.value = normalizeCreatorMarkdownSource(sourceData, detailData.title)
         } catch {
             error.value = '编辑数据加载失败，请稍后重试'
         } finally {

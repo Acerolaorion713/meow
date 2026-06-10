@@ -22,7 +22,7 @@ import type {
     CommunitySidebarViewModel,
     CreateCommunityRequest,
 } from '@/types/community'
-import type { HomeTutorialViewModel } from '@/types/home'
+import type { HomeTutorialSort, HomeTutorialViewModel } from '@/types/home'
 
 /**
  * Community module boundary:
@@ -61,6 +61,7 @@ export async function getCommunityTutorials(
     params: {
         page: number
         size: number
+        sort?: HomeTutorialSort
     },
 ): Promise<PageResponse<HomeTutorialViewModel>> {
     const page = await getCommunityTutorialsApi(communityIdOrSlug, params)

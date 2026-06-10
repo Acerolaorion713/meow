@@ -37,7 +37,7 @@
 
 .review-stats {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
     margin-bottom: 26px;
 }
@@ -93,9 +93,14 @@
     background: rgba(var(--v-theme-error), 0.09);
 }
 
+.admin-stat--delisted .admin-stat-icon {
+    color: rgb(var(--v-theme-error));
+    background: rgba(var(--v-theme-error), 0.09);
+}
+
 .admin-floating-toolbar {
     position: sticky;
-    top: calc(var(--v-layout-top, 0px) + 8px);
+    top: 0;
     z-index: 14;
     display: flex;
     gap: 18px;
@@ -310,6 +315,12 @@
     background: rgba(var(--v-theme-error), 0.08);
 }
 
+.admin-status--delisted {
+    border-color: rgba(var(--v-theme-error), 0.24);
+    color: rgb(var(--v-theme-error));
+    background: rgb(var(--v-theme-error-container));
+}
+
 .review-action-btn {
     min-width: 102px;
     height: 42px !important;
@@ -324,6 +335,33 @@
 
 .review-action-btn:hover {
     background: rgb(var(--v-theme-surface-container-highest)) !important;
+}
+
+.review-action-icon {
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    border-radius: 16px !important;
+    color: rgb(var(--v-theme-on-surface-variant)) !important;
+    border-color: rgba(var(--v-theme-outline), 0.72) !important;
+    background: rgb(var(--v-theme-surface-container-low)) !important;
+    box-shadow: none;
+}
+
+.review-action-icon:hover {
+    color: rgb(var(--v-theme-on-surface)) !important;
+    background: rgb(var(--v-theme-surface-container)) !important;
+}
+
+.review-action-icon--danger {
+    color: rgb(var(--v-theme-error)) !important;
+    border-color: rgba(var(--v-theme-error), 0.36) !important;
+    background: rgb(var(--v-theme-error-container)) !important;
+}
+
+.review-action-icon--danger:hover {
+    color: rgb(var(--v-theme-on-error-container)) !important;
+    background: color-mix(in srgb, rgb(var(--v-theme-error-container)) 88%, rgb(var(--v-theme-error))) !important;
 }
 
 .admin-review-detail-page {
@@ -1186,6 +1224,12 @@
 
     .admin-structure-card {
         position: static;
+    }
+}
+
+@media (max-width: 1100px) {
+    .review-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 

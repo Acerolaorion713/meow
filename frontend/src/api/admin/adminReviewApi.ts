@@ -7,6 +7,14 @@ import type {
     AdminReviewRecordDTO,
     AdminStructureCheckDTO,
 } from '@/types/adminReview'
+import type { UserStatus } from '@/types/profile'
+
+export interface AdminUserModerationDTO {
+    id: number | string
+    username: string
+    nickname: string
+    status: UserStatus
+}
 
 export const adminReviewRepository = {
     getOverview(): Promise<AdminReviewOverviewDTO> {
@@ -29,6 +37,24 @@ export const adminReviewRepository = {
     },
     reject(id: string | number, reason: string): Promise<void> {
         return requestVoid(`/api/tutorials/${String(id)}/review/reject`, { method: 'POST', data: { reason } })
+    },
+    delistTutorial(id: string | number, reason?: string): Promise<AdminReviewDetailDTO['tutorial']> {
+        return request<AdminReviewDetailDTO['tutorial']>(`/api/admin/tutorials/${String(id)}/delist`, {
+            method: 'POST',
+            data: reason?.trim() ? { reason: reason.trim() } : {},
+        })
+    },
+    restoreTutorial(id: string | number): Promise<AdminReviewDetailDTO['tutorial']> {
+        return request<AdminReviewDetailDTO['tutorial']>(`/api/admin/tutorials/${String(id)}/restore`, { method: 'POST' })
+    },
+    banUser(id: string | number, reason?: string): Promise<AdminUserModerationDTO> {
+        return request<AdminUserModerationDTO>(`/api/admin/users/${String(id)}/ban`, {
+            method: 'POST',
+            data: reason?.trim() ? { reason: reason.trim() } : {},
+        })
+    },
+    unbanUser(id: string | number): Promise<AdminUserModerationDTO> {
+        return request<AdminUserModerationDTO>(`/api/admin/users/${String(id)}/unban`, { method: 'POST' })
     },
 }
 

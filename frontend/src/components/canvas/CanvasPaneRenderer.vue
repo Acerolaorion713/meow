@@ -108,7 +108,7 @@ const tutorialStore = useTutorialPlayerStore()
         :loading="canvasStore.commentsLoading"
         :posting="canvasStore.postingComment"
         :error="canvasStore.commentsError"
-        @create-comment="disableInteractions || readonly || mode === 'preview' ? undefined : canvasStore.createComment($event)"
+        @create-comment="(content, parentId, rootId) => disableInteractions || readonly || mode === 'preview' ? undefined : canvasStore.createComment(content, parentId, rootId)"
         @update-page="disableInteractions || readonly || mode === 'preview' ? undefined : canvasStore.loadCanvasComments(undefined, $event)"
     />
 </template>

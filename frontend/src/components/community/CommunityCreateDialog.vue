@@ -55,19 +55,21 @@ function closeDialog(): void {
                         variant="outlined"
                         density="comfortable"
                         class="community-create-field"
+                        :error="Boolean(fieldErrors.name)"
                         :error-messages="fieldErrors.name"
                         @update:model-value="emit('update:field', 'name', String($event))"
                     />
 
-                    <label class="community-create-label">社区标识 slug <span>*</span></label>
+                    <label class="community-create-label">社区 Slug <span>*</span></label>
                     <v-text-field
                         :model-value="form.slug"
-                        placeholder="请输入社区标识"
-                        hint="用于生成社区链接：/community/frontend-development"
+                        placeholder="请输入社区 Slug"
+                        hint="用于生成社区链接，如 /community/frontend-development"
                         persistent-hint
                         variant="outlined"
                         density="comfortable"
                         class="community-create-field"
+                        :error="Boolean(fieldErrors.slug)"
                         :error-messages="fieldErrors.slug"
                         @update:model-value="emit('update:field', 'slug', String($event))"
                         @blur="emit('normalizeSlug')"
@@ -84,6 +86,7 @@ function closeDialog(): void {
                         counter="200"
                         maxlength="200"
                         class="community-create-field community-create-field--textarea"
+                        :error="Boolean(fieldErrors.description)"
                         :error-messages="fieldErrors.description"
                         @update:model-value="emit('update:field', 'description', String($event))"
                     />
@@ -95,7 +98,7 @@ function closeDialog(): void {
                         density="compact"
                         class="mt-2"
                     >
-                        当前暂时无法创建社区，请稍后再试。
+                        {{ fieldErrors.general }}
                     </v-alert>
                 </v-form>
             </v-card-text>
