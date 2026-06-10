@@ -189,11 +189,19 @@ class AdminReviewApiTest {
 
         mockMvc.perform(get("/api/admin/reviews?view=DELISTED").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.items[?(@.id == ${published.tutorialId})]").exists())
+            .andExpect(jsonPath("$.data.items[0].id").value(published.tutorialId))
+            .andExpect(jsonPath("$.data.items[0].status").value("DELETED"))
+            .andExpect(jsonPath("$.data.items[0].reviewStatus").value("APPROVED"))
+            .andExpect(jsonPath("$.data.items[0].deletedAt").isNotEmpty)
+            .andExpect(jsonPath("$.data.items[0].canRestore").value(true))
 
         mockMvc.perform(get("/api/admin/reviews/${published.tutorialId}").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.tutorial.id").value(published.tutorialId))
+            .andExpect(jsonPath("$.data.tutorial.status").value("DELETED"))
+            .andExpect(jsonPath("$.data.tutorial.reviewStatus").value("APPROVED"))
+            .andExpect(jsonPath("$.data.tutorial.deletedAt").isNotEmpty)
+            .andExpect(jsonPath("$.data.tutorial.canRestore").value(true))
 
         mockMvc.perform(get("/api/admin/reviews/${published.tutorialId}/records").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
             .andExpect(status().isOk)
@@ -215,7 +223,15 @@ class AdminReviewApiTest {
             .andExpect(jsonPath("$.data.canRestore").value(false))
 
         assertThat(tutorialsMapper.findById(published.tutorialId)?.status).isEqualTo("PUBLISHED")
+        assertThat(tutorialsMapper.findById(published.tutorialId)?.reviewStatus).isEqualTo("APPROVED")
+        assertThat(tutorialsMapper.findById(published.tutorialId)?.deletedAt).isNull()
         assertThat(reviewRecordsMapper.listByTutorialId(published.tutorialId)).hasSize(recordsBefore)
+        assertThat(reviewRecordsMapper.listByTutorialId(published.tutorialId).map { it.action })
+            .containsOnly("SUBMIT")
+
+        mockMvc.perform(get("/api/admin/reviews?view=DELISTED").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items[?(@.id == ${published.tutorialId})]").doesNotExist())
     }
 
     @Test

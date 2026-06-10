@@ -37,6 +37,7 @@ data class AdminReviewTutorialSnapshot(
     val reviewedAt: OffsetDateTime?,
     val rejectedReason: String?,
     val publishedAt: OffsetDateTime?,
+    val deletedAt: OffsetDateTime?,
     val createdAt: OffsetDateTime?,
     val updatedAt: OffsetDateTime?,
     val submittedAt: OffsetDateTime?,

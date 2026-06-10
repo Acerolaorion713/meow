@@ -89,6 +89,7 @@ class AdminReviewReader(
                 reviewedAt = tutorial.reviewedAt,
                 rejectedReason = tutorial.rejectedReason,
                 publishedAt = tutorial.publishedAt,
+                deletedAt = tutorial.deletedAt,
                 createdAt = tutorial.createdAt,
                 updatedAt = tutorial.updatedAt,
                 submittedAt = submittedAt[tutorialId] ?: tutorial.updatedAt,

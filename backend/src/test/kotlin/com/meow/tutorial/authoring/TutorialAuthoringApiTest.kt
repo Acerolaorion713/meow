@@ -409,6 +409,31 @@ class TutorialAuthoringApiTest {
     }
 
     @Test
+    fun authoringListShouldHideAdminDelistedTutorials() {
+        val author = user("delisted_author")
+        val admin = user("delisted_admin").apply { role = "ADMIN" }
+        val ids = publishReadyTutorial(author, admin, "Admin Delisted Hidden")
+
+        mockMvc.perform(post("/api/admin/tutorials/${ids.tutorialId}/delist").header("Authorization", bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DELETED"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("APPROVED"))
+            .andExpect(jsonPath("$.data.deletedAt").isNotEmpty)
+
+        mockMvc.perform(get("/api/me/tutorials").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items[?(@.id == ${ids.tutorialId})]").doesNotExist())
+
+        mockMvc.perform(get("/api/me/tutorials?status=DRAFT").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items[?(@.id == ${ids.tutorialId})]").doesNotExist())
+
+        mockMvc.perform(get("/api/me/tutorials?status=PUBLISHED").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items[?(@.id == ${ids.tutorialId})]").doesNotExist())
+    }
+
+    @Test
     fun delistAliasShouldWithdrawToDraftAndBannedAuthorShouldBeBlocked() {
         val author = user("withdraw_alias_author")
         val admin = user("withdraw_alias_admin").apply { role = "ADMIN" }

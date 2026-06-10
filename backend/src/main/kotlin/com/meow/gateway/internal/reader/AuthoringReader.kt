@@ -46,7 +46,7 @@ class AuthoringReader(
             status = query.status,
             reviewStatus = query.reviewStatus,
             keyword = query.keyword?.takeIf { it.isNotBlank() },
-            includeAdminDelisted = query.status == null,
+            includeAdminDelisted = false,
             sort = query.sort,
             offset = offset,
             limit = size,
@@ -56,7 +56,7 @@ class AuthoringReader(
             status = query.status,
             reviewStatus = query.reviewStatus,
             keyword = query.keyword?.takeIf { it.isNotBlank() },
-            includeAdminDelisted = query.status == null,
+            includeAdminDelisted = false,
         )
         return PageResult(page = page, size = size, total = total, items = tutorials.map { toDetail(it) })
     }
@@ -111,7 +111,7 @@ class AuthoringReader(
             status = status,
             reviewStatus = reviewStatus,
             keyword = keyword,
-            includeAdminDelisted = status == null,
+            includeAdminDelisted = false,
             sort = sort,
             offset = offset,
             limit = limit,

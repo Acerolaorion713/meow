@@ -144,6 +144,8 @@ class AdminReviewService(
             reviewedAt = reviewedAt?.toString() ?: latestReviewRecordAt?.toString(),
             rejectedReason = rejectedReason,
             publishedAt = publishedAt?.toString(),
+            deletedAt = deletedAt?.toString(),
+            canRestore = isAdminDelisted(),
             updatedAt = requireNotNull(updatedAt).toString(),
             creator = author.toDto(),
             community = toCommunityDto(),
@@ -164,6 +166,8 @@ class AdminReviewService(
         reviewedAt = reviewedAt?.toString() ?: latestReviewRecordAt?.toString(),
         rejectedReason = rejectedReason,
         publishedAt = publishedAt?.toString(),
+        deletedAt = deletedAt?.toString(),
+        canRestore = isAdminDelisted(),
         createdAt = requireNotNull(createdAt).toString(),
         updatedAt = requireNotNull(updatedAt).toString(),
     )
@@ -219,6 +223,9 @@ class AdminReviewService(
 
     private fun AdminReviewTutorialSnapshot.hasReadyVtt(): Boolean =
         tracks.any { it.kind == "SUBTITLE" && it.status == "READY" && !it.vttUrl.isNullOrBlank() }
+
+    private fun AdminReviewTutorialSnapshot.isAdminDelisted(): Boolean =
+        status == "DELETED" && reviewStatus == "APPROVED" && deletedAt != null
 
     private fun normalizeReviewStatus(value: String?): String? {
         val normalized = value?.trim()?.takeIf { it.isNotBlank() } ?: "ALL"

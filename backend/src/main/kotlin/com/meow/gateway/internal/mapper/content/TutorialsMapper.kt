@@ -59,10 +59,8 @@ interface TutorialsMapper {
         <script>
         SELECT id, community_id, author_user_id, title, summary, cover_url, cover_updated_at, source_url, source_updated_at, public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at, status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at
         FROM tutorials
-        WHERE (
-            (deleted_at IS NULL AND status != 'DELETED')
-            OR (#{includeAdminDelisted} = TRUE AND status = 'DELETED' AND review_status = 'APPROVED' AND deleted_at IS NOT NULL)
-          )
+        WHERE deleted_at IS NULL
+          AND status != 'DELETED'
           <if test="authorUserId != null">
             AND author_user_id = #{authorUserId}
           </if>
@@ -101,10 +99,8 @@ interface TutorialsMapper {
         <script>
         SELECT COUNT(1)
         FROM tutorials
-        WHERE (
-            (deleted_at IS NULL AND status != 'DELETED')
-            OR (#{includeAdminDelisted} = TRUE AND status = 'DELETED' AND review_status = 'APPROVED' AND deleted_at IS NOT NULL)
-          )
+        WHERE deleted_at IS NULL
+          AND status != 'DELETED'
           <if test="authorUserId != null">
             AND author_user_id = #{authorUserId}
           </if>

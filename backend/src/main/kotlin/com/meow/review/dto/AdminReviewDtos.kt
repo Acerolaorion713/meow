@@ -20,6 +20,8 @@ data class AdminReviewListItemDTO(
     val reviewedAt: String?,
     val rejectedReason: String?,
     val publishedAt: String?,
+    val deletedAt: String?,
+    val canRestore: Boolean,
     val updatedAt: String,
     val creator: AdminReviewUserDTO,
     val community: AdminReviewCommunityDTO,
@@ -49,6 +51,8 @@ data class AdminReviewTutorialDTO(
     val reviewedAt: String?,
     val rejectedReason: String?,
     val publishedAt: String?,
+    val deletedAt: String?,
+    val canRestore: Boolean,
     val createdAt: String,
     val updatedAt: String,
 )
