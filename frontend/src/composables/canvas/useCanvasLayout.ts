@@ -197,6 +197,26 @@ function insertNode(
     }
 }
 
+function appendToRightmostColumn(node: CanvasLayoutNode, newNode: CanvasLayoutNode): CanvasLayoutNode {
+    if (node.type === 'split' && node.direction === 'horizontal' && node.children.length > 0) {
+        const lastIndex = node.children.length - 1
+        return {
+            ...node,
+            children: node.children.map((child, index) =>
+                index === lastIndex ? appendToRightmostColumn(child, newNode) : child,
+            ),
+        }
+    }
+
+    return {
+        type: 'split',
+        id: generateId(),
+        direction: 'horizontal',
+        sizes: [50, 50],
+        children: [node, newNode],
+    }
+}
+
 function applyNodeSizes(node: CanvasLayoutNode, nodeId: string, sizes: number[]): CanvasLayoutNode {
     if (node.type === 'window') return node
     if (node.id === nodeId) return { ...node, sizes: [...sizes] }
@@ -235,15 +255,7 @@ export function useCanvasLayout(paneStates: Ref<Record<CanvasWidgetKey, CanvasPa
     function insertPaneToDefaultArea(key: CanvasWidgetKey): void {
         if (findWidgetNode(layout.value, key)) return
         const newNode: CanvasLayoutNode = { type: 'window', id: generateId(), windowId: key }
-        layout.value = layout.value
-            ? {
-                  type: 'split',
-                  id: generateId(),
-                  direction: 'horizontal',
-                  sizes: [75, 25],
-                  children: [layout.value, newNode],
-              }
-            : newNode
+        layout.value = layout.value ? appendToRightmostColumn(layout.value, newNode) : newNode
         activePane.value = key
     }
 
