@@ -6,12 +6,15 @@ defineProps<{
     draftCount: number
     approveDisabled: boolean
     approveDisabledReason?: string
+    mode?: 'review' | 'delisted'
+    restoreLoading?: boolean
 }>()
 
 const emit = defineEmits<{
     back: []
     reject: []
     approve: []
+    restore: []
 }>()
 </script>
 
@@ -28,16 +31,27 @@ const emit = defineEmits<{
             <span class="admin-review-count">已审核 {{ reviewedCount }} / {{ draftCount }} 步</span>
         </div>
         <div class="admin-review-top-actions">
-            <v-btn class="admin-review-reject-btn" variant="outlined" prepend-icon="mdi-close-circle-outline" @click="emit('reject')">驳回</v-btn>
-            <v-tooltip :disabled="!approveDisabledReason" :text="approveDisabledReason" location="top">
-                <template #activator="{ props }">
-                    <span v-bind="props">
-                        <v-btn class="admin-review-approve-btn" variant="flat" prepend-icon="mdi-check" :disabled="approveDisabled" @click="emit('approve')">
-                            通过
-                        </v-btn>
-                    </span>
-                </template>
-            </v-tooltip>
+            <template v-if="mode === 'delisted'">
+                <span class="admin-review-status admin-status--delisted">
+                    <v-icon icon="mdi-delete-clock-outline" size="16" />
+                    已下架
+                </span>
+                <v-btn class="admin-review-approve-btn" color="primary" variant="flat" prepend-icon="mdi-restore" :loading="restoreLoading" @click="emit('restore')">
+                    恢复上架
+                </v-btn>
+            </template>
+            <template v-else>
+                <v-btn class="admin-review-reject-btn" variant="outlined" prepend-icon="mdi-close-circle-outline" @click="emit('reject')">驳回</v-btn>
+                <v-tooltip :disabled="!approveDisabledReason" :text="approveDisabledReason" location="top">
+                    <template #activator="{ props }">
+                        <span v-bind="props">
+                            <v-btn class="admin-review-approve-btn" variant="flat" prepend-icon="mdi-check" :disabled="approveDisabled" @click="emit('approve')">
+                                通过
+                            </v-btn>
+                        </span>
+                    </template>
+                </v-tooltip>
+            </template>
         </div>
     </header>
 </template>

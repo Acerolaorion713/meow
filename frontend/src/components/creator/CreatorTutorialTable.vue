@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { PageResponse } from '@/types/api'
 import type { AuthoringTutorialListItemDTO } from '@/types/creator'
 
-defineProps<{
+const props = defineProps<{
     page: PageResponse<AuthoringTutorialListItemDTO>
 }>()
 
@@ -38,12 +39,28 @@ function statusLabel(item: AuthoringTutorialListItemDTO): string {
 }
 
 function canWithdraw(item: AuthoringTutorialListItemDTO): boolean {
+    if (isAdminDelisted(item)) return false
     return (
         item.authorOwned !== false &&
         !item.deletedAt &&
         (item.reviewStatus === 'PENDING_REVIEW' || (item.status === 'PUBLISHED' && item.reviewStatus === 'APPROVED'))
     )
 }
+
+function isAdminDelisted(item: AuthoringTutorialListItemDTO): boolean {
+    return item.status === 'DELETED' && item.reviewStatus === 'APPROVED' && Boolean(item.deletedAt)
+}
+
+function canEdit(item: AuthoringTutorialListItemDTO): boolean {
+    if (isAdminDelisted(item)) return false
+    return item.canEdit !== false
+}
+
+function canPreview(item: AuthoringTutorialListItemDTO): boolean {
+    return !isAdminDelisted(item)
+}
+
+const visibleItems = computed(() => props.page.items.filter((item) => !isAdminDelisted(item)))
 
 function editLabel(): string {
     return '继续编辑'
@@ -52,7 +69,7 @@ function editLabel(): string {
 
 <template>
     <v-card class="creator-table-card" variant="flat">
-        <v-empty-state v-if="page.total === 0" icon="mdi-file-document-outline" title="暂无投稿" text="创建第一篇教程草稿后会显示在这里。" />
+        <v-empty-state v-if="visibleItems.length === 0" icon="mdi-file-document-outline" title="暂无投稿" text="创建第一篇教程草稿后会显示在这里。" />
         <div v-else class="creator-table-wrap">
             <table class="creator-table">
                 <thead>
@@ -64,7 +81,7 @@ function editLabel(): string {
                     </tr>
                 </thead>
                 <tbody>
-                    <tr v-for="item in page.items" :key="item.id">
+                    <tr v-for="item in visibleItems" :key="item.id">
                         <td>
                             <div class="creator-course-cell">
                                 <div class="creator-course-icon"><v-icon icon="mdi-video-outline" size="18" /></div>
@@ -88,8 +105,9 @@ function editLabel(): string {
                             </div>
                         </td>
                         <td class="creator-row-actions">
-                            <v-btn class="creator-action-btn creator-action-btn--edit" size="small" variant="flat" @click="emit('edit', item.id)">{{ editLabel() }}</v-btn>
+                            <v-btn v-if="canEdit(item)" class="creator-action-btn creator-action-btn--edit" size="small" variant="flat" @click="emit('edit', item.id)">{{ editLabel() }}</v-btn>
                             <v-btn
+                                v-if="canPreview(item)"
                                 class="creator-action-icon creator-action-icon--muted"
                                 size="small"
                                 variant="outlined"

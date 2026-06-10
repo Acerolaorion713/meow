@@ -85,7 +85,7 @@ function canAdminDelist(item: AdminReviewListItemDTO): boolean {
 }
 
 function canAdminRestore(item: AdminReviewListItemDTO): boolean {
-    return item.status === 'DELETED' && item.reviewStatus === 'APPROVED' && Boolean(item.deletedAt)
+    return item.canRestore === true || (item.status === 'DELETED' && item.reviewStatus === 'APPROVED' && Boolean(item.deletedAt))
 }
 
 function creatorName(item: AdminReviewListItemDTO): string {

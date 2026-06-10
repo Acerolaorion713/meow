@@ -13,6 +13,7 @@ defineProps<{
     currentTime: number
     tldrMode: boolean
     statusClassForPage: (page: number) => string
+    readonly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -73,7 +74,7 @@ const emit = defineEmits<{
                 @back-to-current-step="emit('backToCurrentStep')"
             />
         </div>
-        <div class="admin-step-audit-actions">
+        <div v-if="!readonly" class="admin-step-audit-actions">
             <div class="admin-step-audit-row">
                 <v-btn class="admin-step-issue-btn" variant="outlined" prepend-icon="mdi-close-circle-outline" @click="emit('markIssue')">
                     标记问题
