@@ -33,7 +33,12 @@ function workspace(id: string | number): CanvasWorkspaceData {
         },
         author: { id: 1, nickname: 'Author', followerCount: 0, followed: false },
         video: { id: 2, playbackType: 'HLS', playbackUrl: '/video.m3u8', durationMs: 1000 },
-        source: { url: '/source.md' },
+        source: {
+            resourceId: 3,
+            url: '/source.md',
+            contentType: 'text/markdown',
+            updatedAt: '2026-06-10T00:00:00Z',
+        },
         tutorialSource: '---\n00:00:00.000 - 00:00:01.000\n---\n## Step 1\nHello',
         playerTracks: [],
         viewerState: { liked: false, saved: false, subscribed: false, lastPositionMs: 0, progressPercent: 0, currentStepIndex: null },
