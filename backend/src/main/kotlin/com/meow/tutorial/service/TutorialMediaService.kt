@@ -154,16 +154,8 @@ class TutorialMediaService(
         val tutorial = snapshot.tutorial
         val video = snapshot.video
         val viewerUserId = currentUserIdOrNull()
-        if (tutorial.deleted || tutorial.status == "DELETED") {
+        if (tutorial.deleted || !isPubliclyPlayable(tutorial, video)) {
             throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
-        }
-        if (viewerUserId != tutorial.authorUserId) {
-            if (tutorial.status != "PUBLISHED") {
-                throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
-            }
-            if (!isPubliclyPlayable(tutorial, video)) {
-                throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
-            }
         }
         val author = dataGateway.query.findUserById(FindUserByIdQuery(tutorial.authorUserId))
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "author not found")
@@ -251,7 +243,9 @@ class TutorialMediaService(
         val userId = SecurityUtil.getCurrentUserId()
         val access = dataGateway.query.findTutorialAccess(FindTutorialAccessQuery(tutorialId))
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
-        if (access.deleted || access.status != "PUBLISHED" || !access.publiclyPlayable) throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
+        if (access.deleted || access.status != "PUBLISHED" || access.reviewStatus != "APPROVED" || !access.publiclyPlayable) {
+            throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
+        }
         val updated = dataGateway.transaction.upsertTutorialProgress(
             UpsertTutorialProgressCommand(
                 userId = userId,
@@ -405,11 +399,11 @@ class TutorialMediaService(
     private fun requirePublishedTutorial(tutorialId: Long) {
         val access = dataGateway.query.findTutorialAccess(FindTutorialAccessQuery(tutorialId))
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
-        if (access.deleted || access.status != "PUBLISHED") {
+        if (access.deleted || access.status != "PUBLISHED" || access.reviewStatus != "APPROVED") {
             throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
         }
         if (!access.publiclyPlayable) {
-            throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
+            throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
         }
     }
 

@@ -96,4 +96,9 @@ interface SavesMapper {
         """
     )
     fun countByUserId(@Param("userId") userId: Long, @Param("tutorialIds") tutorialIds: List<Long>?): Long
+
+    @Select(
+        "SELECT tutorial_id FROM saves WHERE user_id = #{userId}"
+    )
+    fun listTutorialIdsByUserId(@Param("userId") userId: Long): List<Long>
 }

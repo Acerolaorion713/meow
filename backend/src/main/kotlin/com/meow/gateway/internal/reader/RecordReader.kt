@@ -51,12 +51,18 @@ class RecordReader(
     fun countSavesByUserId(userId: Long, tutorialIds: List<Long>?): Long =
         savesMapper.countByUserId(userId, tutorialIds)
 
+    fun savedTutorialIdsByUserId(userId: Long): List<Long> =
+        savesMapper.listTutorialIdsByUserId(userId)
+
     // --- Profile: likes ---
     fun listLikesByUserId(userId: Long, tutorialIds: List<Long>?, limit: Int, offset: Int): List<Likes> =
         likesMapper.listByUserId(userId, tutorialIds, limit, offset)
 
     fun countLikesByUserId(userId: Long, tutorialIds: List<Long>?): Long =
         likesMapper.countByUserId(userId, tutorialIds)
+
+    fun likedTutorialIdsByUserId(userId: Long): List<Long> =
+        likesMapper.listTutorialIdsByUserId(userId)
 
     // --- Profile: following users ---
     fun listFollowedUsersByFollowerUserId(followerUserId: Long, limit: Int, offset: Int): List<UserFollows> =
@@ -71,4 +77,7 @@ class RecordReader(
 
     fun countProgressByUserId(userId: Long, status: String?, tutorialIds: List<Long>?): Long =
         progressMapper.countByUserId(userId, status, tutorialIds)
+
+    fun progressTutorialIdsByUserId(userId: Long, status: String?): List<Long> =
+        progressMapper.listTutorialIdsByUserId(userId, status)
 }

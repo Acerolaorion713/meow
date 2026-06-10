@@ -403,6 +403,16 @@ class TutorialAuthoringApiTest {
             .andExpect(status().isNotFound)
             .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
 
+        mockMvc.perform(get("/api/tutorials/${ids.tutorialId}/workspace").header("Authorization", bearer(author)))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
+
+        mockMvc.perform(get("/api/me/tutorials/${ids.tutorialId}/preview-workspace").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.tutorial.id").value(ids.tutorialId))
+            .andExpect(jsonPath("$.data.tutorial.status").value("DRAFT"))
+            .andExpect(jsonPath("$.data.tutorial.reviewStatus").value("DRAFT"))
+
         mockMvc.perform(get("/api/me/tutorials?status=DRAFT").header("Authorization", bearer(author)))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.items[?(@.id == ${ids.tutorialId})]").exists())

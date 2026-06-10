@@ -214,6 +214,20 @@ interface UserTutorialProgressMapper {
         @Param("tutorialIds") tutorialIds: List<Long>?,
     ): Long
 
+    @Select(
+        """
+        <script>
+        SELECT tutorial_id
+        FROM user_tutorial_progress
+        WHERE user_id = #{userId}
+          <if test="status != null and status != ''">
+            AND status = #{status}
+          </if>
+        </script>
+        """
+    )
+    fun listTutorialIdsByUserId(@Param("userId") userId: Long, @Param("status") status: String?): List<Long>
+
     @Delete("DELETE FROM user_tutorial_progress WHERE user_id = #{userId} AND tutorial_id = #{tutorialId}")
     fun deleteByUserAndTutorial(@Param("userId") userId: Long, @Param("tutorialId") tutorialId: Long): Int
 
