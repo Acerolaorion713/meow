@@ -50,7 +50,7 @@ class AdminModerationService(
             is BanUserResult.Banned -> Unit
             BanUserResult.UserNotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "请求资源不存在")
             BanUserResult.TargetIsAdmin -> throw BusinessException(ApiErrorCodes.FORBIDDEN, "无权限访问")
-            BanUserResult.InvalidStatus -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "当前状态不允许该操作")
+            BanUserResult.InvalidStatus -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "当前用户被封禁，暂时无法登录")
         }
         return requireUser(userId).toStatusResponse()
     }
@@ -60,7 +60,7 @@ class AdminModerationService(
         when (dataGateway.transaction.unbanUser(UnbanUserCommand(userId))) {
             is UnbanUserResult.Unbanned -> Unit
             UnbanUserResult.UserNotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "请求资源不存在")
-            UnbanUserResult.InvalidStatus -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "当前状态不允许该操作")
+            UnbanUserResult.InvalidStatus -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "当前用户被封禁，暂时无法登录")
         }
         return requireUser(userId).toStatusResponse()
     }
@@ -70,10 +70,10 @@ class AdminModerationService(
             is TutorialDraftMutationResult.Succeeded -> result.snapshot
             TutorialDraftMutationResult.TutorialNotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "请求资源不存在")
             TutorialDraftMutationResult.Forbidden -> throw BusinessException(ApiErrorCodes.FORBIDDEN, "无权限访问")
-            TutorialDraftMutationResult.InvalidTutorialStatus -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "当前状态不允许该操作")
+            TutorialDraftMutationResult.InvalidTutorialStatus -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "当前用户被封禁，暂时无法登录")
             TutorialDraftMutationResult.ResourceNotReady -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "资源尚未就绪")
             TutorialDraftMutationResult.CommunityNotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "请求资源不存在")
-            TutorialDraftMutationResult.CommunityInactive -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "当前状态不允许该操作")
+            TutorialDraftMutationResult.CommunityInactive -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "当前用户被封禁，暂时无法登录")
         }
 
     private fun com.meow.gateway.transaction.TutorialDraftMutationSnapshot.toTutorialModerationResponse() =
