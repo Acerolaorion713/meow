@@ -44,11 +44,13 @@ const notification = reactive({
     message: '',
 })
 const isAdminDelisted = computed(
-    () =>
-        detail.value?.tutorial.canRestore === true ||
-        (detail.value?.tutorial.status === 'DELETED' &&
-            detail.value?.tutorial.reviewStatus === 'APPROVED' &&
-            Boolean(detail.value?.tutorial.deletedAt)),
+    () => {
+        const tutorial = detail.value?.tutorial
+        return (
+            tutorial?.canRestore === true ||
+            (tutorial?.status === 'DELETED' && tutorial.reviewStatus === 'APPROVED' && Boolean(tutorial.deletedAt))
+        )
+    },
 )
 const headerStatus = computed(() =>
     isAdminDelisted.value

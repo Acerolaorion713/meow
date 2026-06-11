@@ -21,13 +21,14 @@ export function useCanvasWorkspace(tutorialId: ComputedRef<string | number>) {
         canvasStore.myNote = null
         tutorialStore.reset()
         await canvasStore.loadCanvasWorkspace(tutorialId.value)
-        if (!canvasStore.workspace) {
+        const loadedWorkspace = workspace.value
+        if (loadedWorkspace === null) {
             canvasStore.comments = null
             canvasStore.myNote = null
             tutorialStore.reset()
             return
         }
-        tutorialStore.loadWorkspace(canvasStore.workspace)
+        tutorialStore.loadWorkspace(loadedWorkspace)
         await Promise.all([
             canvasStore.loadCanvasComments(tutorialId.value),
             canvasStore.loadCanvasMyNote(tutorialId.value),

@@ -116,9 +116,9 @@ function editLabel(): string {
                                 @click="emit('preview', item.id)"
                             />
                             <v-tooltip v-if="canWithdraw(item)" text="撤回为草稿" location="top">
-                                <template #activator="{ props }">
+                                <template #activator="{ props: activatorProps }">
                                     <v-btn
-                                        v-bind="props"
+                                        v-bind="activatorProps"
                                         class="creator-action-icon creator-action-icon--danger"
                                         size="small"
                                         variant="outlined"
