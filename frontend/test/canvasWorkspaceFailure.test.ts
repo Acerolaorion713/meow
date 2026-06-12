@@ -111,7 +111,7 @@ describe('canvas workspace failure state', () => {
         await flushPromises()
 
         expect(mocks.getCanvasWorkspace).toHaveBeenCalledWith('100')
-        expect(mocks.getCanvasComments).toHaveBeenCalledWith('100')
+        expect(mocks.getCanvasComments).toHaveBeenCalledWith('100', 1, 20)
         expect(mocks.getCanvasMyNote).toHaveBeenCalledWith('100')
     })
 })

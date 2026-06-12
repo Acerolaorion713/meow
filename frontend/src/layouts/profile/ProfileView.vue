@@ -19,7 +19,7 @@ const router = useRouter()
 const route = useRoute()
 const activeTab = ref<ProfileTab>('learning')
 
-const profileTabs: ProfileTab[] = ['learning', 'saves', 'submissions', 'settings']
+const profileTabs: ProfileTab[] = ['learning', 'saves', 'notes', 'submissions', 'settings']
 
 const center = useProfileCenter()
 const learning = useProfileLearning()
@@ -66,6 +66,10 @@ function updateLearningPage(nextPage: number): void {
 
 function updateSavesPage(nextPage: number): void {
     void tabs.loadSaves(nextPage)
+}
+
+function updateNotesPage(nextPage: number): void {
+    void tabs.loadNotes(nextPage)
 }
 
 function updateSubmissionsPage(nextPage: number): void {
@@ -192,7 +196,16 @@ watch(activeTab, (tab) => {
                     </v-window-item>
 
                     <v-window-item value="notes">
-                        <ProfileNotesTab :notes="[]" />
+                        <ProfileNotesTab
+                            :notes="tabs.notes.value"
+                            :loading="tabs.notesLoading.value"
+                            :error="tabs.notesError.value"
+                            :page="tabs.notesPage.value"
+                            :page-count="tabs.notesPageCount.value"
+                            @open-tutorial="openTutorial"
+                            @reload="tabs.loadNotes"
+                            @update-page="updateNotesPage"
+                        />
                     </v-window-item>
 
                     <v-window-item value="submissions">

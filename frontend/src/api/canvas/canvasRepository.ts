@@ -1,5 +1,6 @@
 import { commentsApi } from './commentsApi'
 import { interactionApi } from './interactionApi'
+import { notesApi } from './notesApi'
 import { progressApi } from './progressApi'
 import { workspaceApi } from './workspaceApi'
 import type {
@@ -81,34 +82,14 @@ export function unfollowCanvasAuthor(
 }
 
 export function getCanvasMyNote(tutorialId: string | number): Promise<CanvasNote | null> {
-    const raw = localStorage.getItem(`meow:notes:${String(tutorialId)}`)
-    if (!raw) return Promise.resolve(null)
-    return Promise.resolve({
-        id: `local-${String(tutorialId)}`,
-        tutorialId,
-        content: raw,
-        contentType: 'MARKDOWN',
-        updatedAt: new Date().toISOString(),
-    })
+    return notesApi.getMyNote(tutorialId)
 }
 
 export function saveCanvasMyNote(
     tutorialId: string | number,
     input: { content: string; contentType: CanvasNoteContentType },
-): Promise<CanvasNote> {
-    const key = `meow:notes:${String(tutorialId)}`
-    if (input.content.trim()) {
-        localStorage.setItem(key, input.content)
-    } else {
-        localStorage.removeItem(key)
-    }
-    return Promise.resolve({
-        id: `local-${String(tutorialId)}`,
-        tutorialId,
-        content: input.content,
-        contentType: input.contentType,
-        updatedAt: new Date().toISOString(),
-    })
+): Promise<CanvasNote | null> {
+    return notesApi.saveMyNote(tutorialId, input)
 }
 
 export async function toggleCanvasLike(

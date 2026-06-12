@@ -6,10 +6,12 @@ import type {
     CanvasCommentDTO,
     CanvasCommentItem,
     CanvasCommentPage,
+    CanvasNote,
     CanvasWorkspaceViewModel,
 } from '@/types/canvas'
 import type { ProgressDTO, UpdateProgressRequest } from '@/types/progress'
 import type { WorkspaceDTO } from '@/types/workspace'
+import { requestNullable } from '@/utils/api'
 
 export async function getWorkspace(tutorialId: string | number): Promise<CanvasWorkspaceViewModel> {
     const dto = await request<WorkspaceDTO>(`/api/tutorials/${String(tutorialId)}/workspace`, {
@@ -65,6 +67,20 @@ export function createComment(
             throw new Error('Comment response is empty')
         }
         return item
+    })
+}
+
+export function getMyNote(tutorialId: string | number): Promise<CanvasNote | null> {
+    return requestNullable<CanvasNote>(`/api/tutorials/${String(tutorialId)}/note`)
+}
+
+export function saveMyNote(
+    tutorialId: string | number,
+    input: { content: string; contentType: CanvasNote['contentType'] },
+): Promise<CanvasNote | null> {
+    return requestNullable<CanvasNote>(`/api/tutorials/${String(tutorialId)}/note`, {
+        method: 'PUT',
+        data: input,
     })
 }
 
@@ -127,6 +143,8 @@ export const canvasRepository = {
     updateProgress,
     getComments,
     createComment,
+    getMyNote,
+    saveMyNote,
     likeTutorial,
     unlikeTutorial,
     saveTutorial,
