@@ -1,7 +1,10 @@
 import { computed, onMounted, ref } from 'vue'
 import {
+    batchDeleteProfileNotes,
     changePassword as changePasswordRequest,
+    clearProfileNotes,
     deactivateAccount,
+    deleteProfileNote,
     getProfileNotes,
     getProfileSaves,
     getProfileSubmissions,
@@ -34,6 +37,9 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
     const notesHasNext = ref(false)
     const savesSort = ref<ProfileSavesSort>('CREATED_DESC')
     const savesKeyword = ref('')
+    const notesKeyword = ref('')
+    const notesManaging = ref(false)
+    const selectedNoteTutorialIds = ref<number[]>([])
     const savesLoading = ref(false)
     const notesLoading = ref(false)
     const savesError = ref<string | null>(null)
@@ -58,6 +64,7 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
     const savesPageCount = computed(() => Math.max(1, Math.ceil(savesTotal.value / savesSize.value)))
     const notesPageCount = computed(() => Math.max(1, Math.ceil(notesTotal.value / notesSize.value)))
     const submissionsPageCount = computed(() => Math.max(1, Math.ceil(submissionsTotal.value / submissionsSize.value)))
+    const allNotesSelected = computed(() => notes.value.length > 0 && notes.value.every((item) => selectedNoteTutorialIds.value.includes(item.tutorialId)))
 
     async function loadSaves(nextPage = savesPage.value): Promise<void> {
         savesLoading.value = true
@@ -97,6 +104,7 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
             const result = await getProfileNotes({
                 page: nextPage,
                 size: notesSize.value,
+                keyword: notesKeyword.value || undefined,
             })
             notes.value = result.items
             notesPage.value = result.page
@@ -112,6 +120,51 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
         } finally {
             notesLoading.value = false
         }
+    }
+
+    function setNotesManaging(value: boolean): void {
+        notesManaging.value = value
+        if (!value) {
+            selectedNoteTutorialIds.value = []
+        }
+    }
+
+    function toggleNoteSelection(tutorialId: number): void {
+        if (selectedNoteTutorialIds.value.includes(tutorialId)) {
+            selectedNoteTutorialIds.value = selectedNoteTutorialIds.value.filter((id) => id !== tutorialId)
+            return
+        }
+        selectedNoteTutorialIds.value = [...selectedNoteTutorialIds.value, tutorialId]
+    }
+
+    function toggleSelectAllNotes(): void {
+        if (allNotesSelected.value) {
+            selectedNoteTutorialIds.value = []
+            return
+        }
+        selectedNoteTutorialIds.value = notes.value.map((item) => item.tutorialId)
+    }
+
+    async function removeNote(tutorialId: number): Promise<void> {
+        await deleteProfileNote(tutorialId)
+        selectedNoteTutorialIds.value = selectedNoteTutorialIds.value.filter((id) => id !== tutorialId)
+        const targetPage = notes.value.length === 1 && notesPage.value > 1 ? notesPage.value - 1 : notesPage.value
+        await loadNotes(targetPage)
+    }
+
+    async function batchRemoveNotes(): Promise<void> {
+        if (selectedNoteTutorialIds.value.length === 0) return
+        await batchDeleteProfileNotes(selectedNoteTutorialIds.value)
+        selectedNoteTutorialIds.value = []
+        setNotesManaging(false)
+        await loadNotes(notesPage.value)
+    }
+
+    async function clearAllNotes(): Promise<void> {
+        await clearProfileNotes()
+        selectedNoteTutorialIds.value = []
+        setNotesManaging(false)
+        await loadNotes(1)
     }
 
     async function loadSubmissions(nextPage = submissionsPage.value): Promise<void> {
@@ -204,6 +257,7 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
         savesPageCount,
         savesSort,
         savesKeyword,
+        notesKeyword,
         savesLoading,
         savesError,
         loadSaves,
@@ -214,9 +268,18 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
         notesTotal,
         notesHasNext,
         notesPageCount,
+        notesManaging,
         notesLoading,
         notesError,
+        selectedNoteTutorialIds,
+        allNotesSelected,
         loadNotes,
+        setNotesManaging,
+        toggleNoteSelection,
+        toggleSelectAllNotes,
+        removeNote,
+        batchRemoveNotes,
+        clearAllNotes,
         submissions,
         submissionsPage,
         submissionsSize,

@@ -273,7 +273,9 @@ export interface ProfileNoteItemViewModel {
     authorName: string
     communityName: string
     coverUrl: string | null
+    content: string
     previewText: string
+    updatedAtLabel: string
     updatedAtText: string
     contentType: 'MARKDOWN' | 'HTML' | 'TEXT'
 }

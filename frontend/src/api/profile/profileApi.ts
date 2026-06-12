@@ -79,6 +79,27 @@ export function getProfileNotes(params: { page?: number; size?: number; keyword?
     return request<PageResultDTO<ProfileNoteDTO>>('/api/profile/notes', { params })
 }
 
+export function deleteProfileNote(tutorialId: string | number): Promise<void> {
+    return requestVoid(`/api/profile/notes/tutorials/${String(tutorialId)}`, {
+        method: 'DELETE',
+    })
+}
+
+export function batchDeleteProfileNotes(tutorialIds: (string | number)[]): Promise<{ deletedCount: number }> {
+    return request<{ deletedCount: number }>('/api/profile/notes/batch-delete', {
+        method: 'POST',
+        data: {
+            tutorialIds,
+        },
+    })
+}
+
+export function clearProfileNotes(): Promise<{ deletedCount: number }> {
+    return request<{ deletedCount: number }>('/api/profile/notes', {
+        method: 'DELETE',
+    })
+}
+
 export function getProfileLikes(params: { page?: number; size?: number; keyword?: string } = {}): Promise<PageResultDTO<ProfileLikeDTO>> {
     return request<PageResultDTO<ProfileLikeDTO>>('/api/profile/likes', { params })
 }

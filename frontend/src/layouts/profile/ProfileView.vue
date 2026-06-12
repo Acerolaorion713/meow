@@ -72,6 +72,15 @@ function updateNotesPage(nextPage: number): void {
     void tabs.loadNotes(nextPage)
 }
 
+function updateNotesKeyword(keyword: string): void {
+    tabs.notesKeyword.value = keyword
+    void tabs.loadNotes(1)
+}
+
+function handleNotesManaging(value: boolean): void {
+    tabs.setNotesManaging(value)
+}
+
 function updateSubmissionsPage(nextPage: number): void {
     void tabs.loadSubmissions(nextPage)
 }
@@ -202,9 +211,20 @@ watch(activeTab, (tab) => {
                             :error="tabs.notesError.value"
                             :page="tabs.notesPage.value"
                             :page-count="tabs.notesPageCount.value"
+                            :keyword="tabs.notesKeyword.value"
+                            :managing="tabs.notesManaging.value"
+                            :selected-ids="tabs.selectedNoteTutorialIds.value"
+                            :all-selected="tabs.allNotesSelected.value"
                             @open-tutorial="openTutorial"
                             @reload="tabs.loadNotes"
                             @update-page="updateNotesPage"
+                            @update-keyword="updateNotesKeyword"
+                            @update-managing="handleNotesManaging"
+                            @toggle-select="tabs.toggleNoteSelection"
+                            @toggle-select-all="tabs.toggleSelectAllNotes"
+                            @delete-one="tabs.removeNote"
+                            @batch-delete="tabs.batchRemoveNotes"
+                            @clear-all="tabs.clearAllNotes"
                         />
                     </v-window-item>
 

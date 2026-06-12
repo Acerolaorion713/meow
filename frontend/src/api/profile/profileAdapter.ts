@@ -90,6 +90,23 @@ function formatOptionalDate(value: string | null | undefined): string {
     return value ? formatDate(value) : '-'
 }
 
+function stripNoteMarkup(content: string, contentType: ProfileNoteDTO['contentType']): string {
+    const source = content.trim()
+    if (!source) return ''
+    if (contentType === 'HTML') {
+        return source.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+    }
+    return source
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/^#{1,6}\s+/gm, '')
+        .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '$1')
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1')
+        .replace(/[*_~>#-]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+}
+
 function adaptPage<T, U>(page: PageResultDTO<T>, mapper: (item: T) => U): PageResultDTO<U> {
     return {
         items: page.items.map(mapper),
@@ -173,7 +190,9 @@ export function adaptProfileNotesPage(page: PageResultDTO<ProfileNoteDTO>): Prof
         authorName: item.tutorial.author.nickname,
         communityName: item.tutorial.community.name,
         coverUrl: item.tutorial.coverUrl ? resolveFileUrl(item.tutorial.coverUrl) : null,
-        previewText: item.content.trim().slice(0, 180) || '暂无笔记内容',
+        content: item.content,
+        previewText: stripNoteMarkup(item.content, item.contentType).slice(0, 180) || '暂无笔记内容',
+        updatedAtLabel: item.updatedAt ? formatDate(item.updatedAt) : '-',
         updatedAtText: item.updatedAt ? formatRelativeTime(item.updatedAt) : '-',
         contentType: item.contentType,
     }))

@@ -82,6 +82,18 @@ export async function getProfileNotes(params: PageQuery = {}): Promise<ProfileNo
     return adaptProfileNotesPage(await profileApiRepository.getProfileNotes(params))
 }
 
+export function deleteProfileNote(tutorialId: string | number): Promise<void> {
+    return profileApiRepository.deleteProfileNote(tutorialId)
+}
+
+export function batchDeleteProfileNotes(tutorialIds: (string | number)[]): Promise<{ deletedCount: number }> {
+    return profileApiRepository.batchDeleteProfileNotes(tutorialIds)
+}
+
+export function clearProfileNotes(): Promise<{ deletedCount: number }> {
+    return profileApiRepository.clearProfileNotes()
+}
+
 export async function getProfileSaves(params: ProfileSavesQuery = {}): Promise<ProfileSavesPageViewModel> {
     return adaptProfileSavesPage(await profileApiRepository.getProfileSaves(params))
 }
