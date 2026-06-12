@@ -66,11 +66,18 @@ export const useCanvasStore = defineStore('canvas', {
             this.setContext({ tutorialId, mode: 'learning' })
             this.loading = true
             this.error = null
+            this.workspace = null
+            this.comments = null
+            this.myNote = null
+            this.commentsError = null
+            this.noteError = null
             try {
                 this.workspace = await getCanvasWorkspace(tutorialId)
             } catch {
                 this.workspace = null
-                this.error = '播放页数据加载失败，请稍后重试'
+                this.comments = null
+                this.myNote = null
+                this.error = '教程不存在、已下架或暂不可访问'
             } finally {
                 this.loading = false
             }

@@ -38,6 +38,7 @@ class WorkspaceReader(
                 publishedAt = tutorial.publishedAt,
                 status = tutorial.status,
                 reviewStatus = tutorial.reviewStatus,
+                deleted = tutorial.deletedAt != null,
                 authorUserId = tutorial.authorUserId,
             ),
             video = video?.let {
@@ -166,7 +167,7 @@ class WorkspaceReader(
         }
 
     fun countAuthoringTutorials(authorUserId: Long, status: String?, reviewStatus: String?, keyword: String?): Long =
-        tutorialsMapper.countAuthoringTutorials(authorUserId, status, reviewStatus, keyword)
+        tutorialsMapper.countAuthoringTutorials(authorUserId, status, reviewStatus, keyword, includeAdminDelisted = false)
 
     fun listPublishedTutorialsByAuthor(authorUserId: Long, keyword: String?, sort: String, limit: Int, offset: Int): List<com.meow.content.entity.Tutorials> =
         tutorialsMapper.listPublishedByAuthorUserId(authorUserId, keyword, sort, limit, offset)

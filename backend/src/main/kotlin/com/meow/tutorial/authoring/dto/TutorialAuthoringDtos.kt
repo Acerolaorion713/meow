@@ -26,6 +26,8 @@ data class SubmitReviewResponse(
     val rejectedReason: String? = null,
     val updatedAt: String? = null,
     val publishedAt: String? = null,
+    val deletedAt: String? = null,
+    val canRestore: Boolean? = null,
 )
 
 data class AuthoringTutorialListResponse(
@@ -58,12 +60,15 @@ data class AuthoringTutorialListItemDTO(
     val reviewStatus: String,
     val rejectedReason: String?,
     val publishedAt: String?,
+    val deletedAt: String? = null,
     val createdAt: String?,
     val updatedAt: String?,
     val community: AuthoringCommunityDTO?,
     val primaryVideo: AuthoringVideoSummaryDTO?,
     val hasSource: Boolean,
     val hasSubtitle: Boolean,
+    val canEdit: Boolean? = null,
+    val canRestore: Boolean? = null,
 )
 
 data class AuthoringTutorialDetailResponse(
@@ -85,6 +90,7 @@ data class AuthoringTutorialDetailResponse(
     val sourceUrl: String? = source?.url,
     val publicSourceUrl: String? = null,
     val publishedAt: String? = null,
+    val deletedAt: String? = null,
     val community: AuthoringCommunityDTO? = null,
 )
 

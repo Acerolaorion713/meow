@@ -122,7 +122,7 @@ class GlobalExceptionHandler {
         ApiErrorCodes.SESSION_INVALID -> HttpStatus.UNAUTHORIZED
 
         ApiErrorCodes.FORBIDDEN,
-        40302,
+        ApiErrorCodes.USER_STATUS_INVALID,
         40303 -> HttpStatus.FORBIDDEN
 
         ApiErrorCodes.NOT_FOUND -> HttpStatus.NOT_FOUND

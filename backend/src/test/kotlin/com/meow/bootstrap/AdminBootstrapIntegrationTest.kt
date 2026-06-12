@@ -12,6 +12,7 @@ import com.meow.credential.service.CredentialService
 import com.meow.media.client.MediaClient
 import com.meow.media.client.dto.MediaObjectRef
 import com.meow.media.client.dto.MediaOutputRef
+import com.meow.media.client.dto.MediaPipelineStatusResult
 import com.meow.media.client.dto.SubmitMediaPipelineCommand
 import com.meow.media.client.dto.SubmitMediaPipelineResult
 import com.meow.media.pipeline.MediaPipelineStatus
@@ -30,6 +31,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.TestPropertySource
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase
 import org.springframework.test.web.servlet.MockMvc
@@ -42,6 +44,7 @@ import java.util.UUID
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@TestPropertySource(properties = ["meow.media.enabled=true"])
 @Sql(
     scripts = [
         TestSql.IDENTITY_SCHEMA,
@@ -83,6 +86,15 @@ class AdminBootstrapIntegrationTest {
         `when`(mediaClient.submitPipeline(anySubmitCommand())).thenAnswer { invocation ->
             val command = invocation.getArgument<SubmitMediaPipelineCommand>(0)
             SubmitMediaPipelineResult(command.pipelineId, MediaPipelineStatus.QUEUED, true)
+        }
+        `when`(mediaClient.getPipelineStatus(anyString())).thenAnswer { invocation ->
+            MediaPipelineStatusResult(
+                pipelineId = invocation.getArgument(0),
+                status = MediaPipelineStatus.SUCCEEDED,
+                durationMs = 28433,
+                width = 1920,
+                height = 1080,
+            )
         }
     }
 
@@ -134,7 +146,8 @@ class AdminBootstrapIntegrationTest {
 
         uploadTutorialSource(authorToken, tutorialId)
         val videoId = uploadSourceVideo(authorToken, tutorialId)
-        transcodeVideo(authorToken, tutorialId, videoId)
+        val pipelineId = transcodeVideo(authorToken, tutorialId, videoId)
+        syncPipeline(adminToken, pipelineId, videoId)
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(authorToken)))
             .andExpect(status().isOk)
 
@@ -201,10 +214,29 @@ class AdminBootstrapIntegrationTest {
         return create["ownerId"].asLong()
     }
 
-    private fun transcodeVideo(token: String, tutorialId: Long, videoId: Long) {
-        mockMvc.perform(post("/api/me/tutorials/$tutorialId/videos/$videoId/transcode").header("Authorization", bearer(token)))
+    private fun transcodeVideo(token: String, tutorialId: Long, videoId: Long): String {
+        val response = mockMvc.perform(post("/api/me/tutorials/$tutorialId/videos/$videoId/transcode").header("Authorization", bearer(token)))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.status").value("READY"))
+            .andExpect(jsonPath("$.data.status").value("PROCESSING"))
+            .andReturn()
+            .response
+            .contentAsString
+        return objectMapper.readTree(response)["data"]["pipelineId"].asText()
+    }
+
+    private fun syncPipeline(adminToken: String, pipelineId: String, videoId: Long) {
+        mockMediaOutputs(videoId)
+        mockMvc.perform(post("/api/media/pipelines/$pipelineId/sync").header("Authorization", bearer(adminToken)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("SUCCEEDED"))
+            .andExpect(jsonPath("$.data.videoStatus").value("READY"))
+    }
+
+    private fun mockMediaOutputs(videoId: Long) {
+        `when`(storageHeadClient.head("/file/public/videos/$videoId/hls/master.m3u8"))
+            .thenReturn(StorageObjectHead(123, null, "application/vnd.apple.mpegurl"))
+        `when`(storageHeadClient.head("/file/public/videos/$videoId/poster/cover.jpg"))
+            .thenReturn(StorageObjectHead(123, null, "image/jpeg"))
     }
 
     private fun createUploadSession(token: String, payload: String): JsonNode =
@@ -272,6 +304,8 @@ class AdminBootstrapIntegrationTest {
                 outputObject = MediaOutputRef("public", "videos/0/"),
                 stages = emptyList(),
             )
+
+    private fun anyString(): String = any(String::class.java) ?: "dummy"
 
     private companion object {
         const val VALID_SHA256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"

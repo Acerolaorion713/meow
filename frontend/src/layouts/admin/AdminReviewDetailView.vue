@@ -1,6 +1,7 @@
 ﻿<script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { adminReviewRepository } from '@/api/admin'
 import AdminReviewActionBar from '@/components/admin/AdminReviewActionBar.vue'
 import AdminReviewHeader from '@/components/admin/AdminReviewHeader.vue'
 import AdminReviewMetaCard from '@/components/admin/AdminReviewMetaCard.vue'
@@ -13,6 +14,7 @@ import { useAdminReviewDetail } from '@/composables/admin'
 import { useAdminStepAudit } from '@/composables/admin'
 import { useAdminStructureCheck } from '@/composables/admin'
 import type { StepAuditDraft } from '@/types/adminReview'
+import { getApiErrorMessage } from '@/utils/api'
 import '@/styles/admin-review.scss'
 
 interface SeekableStep {
@@ -32,11 +34,32 @@ const rejectDialog = ref(false)
 const confirmDialog = ref(false)
 const rejectReason = ref('')
 const rejectType = ref('content')
+const restoreLoading = ref(false)
 const tldrMode = ref(false)
 const pendingSeekMs = ref<number | null>(null)
 const playerRef = ref<{ seekToMs: (ms: number) => void; play: () => void } | null>(null)
+const notification = reactive({
+    show: false,
+    color: 'success',
+    message: '',
+})
+const isAdminDelisted = computed(
+    () => {
+        const tutorial = detail.value?.tutorial
+        return (
+            tutorial?.canRestore === true ||
+            (tutorial?.status === 'DELETED' && tutorial.reviewStatus === 'APPROVED' && Boolean(tutorial.deletedAt))
+        )
+    },
+)
+const headerStatus = computed(() =>
+    isAdminDelisted.value
+        ? { label: '已下架', icon: 'mdi-delete-clock-outline', className: 'admin-status--delisted' }
+        : stepAudit.headerStatus.value,
+)
 const approveDisabled = computed(
     () =>
+        isAdminDelisted.value ||
         structure.hasBlockingStructureError.value ||
         stepAudit.unreviewedCount.value > 0 ||
         stepAudit.issueCount.value > 0,
@@ -62,6 +85,7 @@ const rejectTypes = [
 const approvalIsClean = computed(() => stepAudit.unreviewedCount.value === 0 && !structure.hasStructureWarning.value && stepAudit.issueCount.value === 0)
 
 function openReject(): void {
+    if (isAdminDelisted.value) return
     rejectReason.value = stepAudit.buildRejectReason()
     rejectType.value = stepAudit.issueDrafts.value.length > 0 ? 'step' : 'content'
     rejectDialog.value = true
@@ -85,17 +109,20 @@ function playStep(step: SeekableStep | null = stepAudit.activeStep.value): void 
 }
 
 function markActive(status: StepAuditDraft['status'], issueType?: StepAuditDraft['issueType']): void {
+    if (isAdminDelisted.value) return
     if (!stepAudit.activeStep.value) return
     stepAudit.markStep(stepAudit.activeStep.value.index, status, issueType)
 }
 
 async function confirmApprove(): Promise<void> {
+    if (isAdminDelisted.value) return
     await approve()
     confirmDialog.value = false
     await router.push('/admin/reviews')
 }
 
 async function confirmReject(): Promise<void> {
+    if (isAdminDelisted.value) return
     const selectedType = rejectTypes.find((item) => item.value === rejectType.value)?.title ?? '其他'
     const reason = [`驳回原因类型：${selectedType}`, rejectReason.value.trim()].filter(Boolean).join('\n\n')
     await reject(reason)
@@ -107,6 +134,24 @@ function statusClassForPage(page: number): string {
     return stepAudit.stepStatusClass(stepAudit.draftForPage(page)?.status)
 }
 
+async function restoreDelistedTutorial(): Promise<void> {
+    if (!detail.value) return
+    restoreLoading.value = true
+    try {
+        await adminReviewRepository.restoreTutorial(detail.value.tutorial.id)
+        notification.color = 'success'
+        notification.message = '已恢复上架'
+        notification.show = true
+        await router.push({ path: '/admin/reviews', query: { view: 'DELISTED' } })
+    } catch (error) {
+        notification.color = 'error'
+        notification.message = getApiErrorMessage(error, '恢复上架失败，请稍后重试')
+        notification.show = true
+    } finally {
+        restoreLoading.value = false
+    }
+}
+
 onMounted(() => void load())
 </script>
 
@@ -114,14 +159,17 @@ onMounted(() => void load())
     <div class="admin-review-detail-page">
         <AdminReviewHeader
             :title="detail?.tutorial.title ?? '教程审核'"
-            :status="stepAudit.headerStatus.value"
+            :status="headerStatus"
             :reviewed-count="stepAudit.reviewedCount.value"
             :draft-count="drafts.length"
             :approve-disabled="approveDisabled"
             :approve-disabled-reason="approveDisabledReason"
+            :mode="isAdminDelisted ? 'delisted' : 'review'"
+            :restore-loading="restoreLoading"
             @back="router.push('/admin/reviews')"
             @reject="openReject"
             @approve="confirmDialog = true"
+            @restore="restoreDelistedTutorial"
         />
 
         <v-alert v-if="error" type="error" variant="tonal" class="ma-4" :text="error" />
@@ -183,6 +231,7 @@ onMounted(() => void load())
                     :current-time="currentTime"
                     :tldr-mode="tldrMode"
                     :status-class-for-page="statusClassForPage"
+                    :readonly="isAdminDelisted"
                     @update:active-page="setStep"
                     @update:step-menu="stepAudit.stepMenu.value = $event"
                     @update:tldr-mode="tldrMode = $event"
@@ -196,6 +245,7 @@ onMounted(() => void load())
         </main>
 
         <AdminReviewActionBar
+            v-if="!isAdminDelisted"
             v-model="confirmDialog"
             :approval-is-clean="approvalIsClean"
             :unreviewed-count="stepAudit.unreviewedCount.value"
@@ -205,6 +255,7 @@ onMounted(() => void load())
         />
 
         <RejectReasonDialog
+            v-if="!isAdminDelisted"
             v-model="rejectDialog"
             v-model:reject-reason="rejectReason"
             v-model:reject-type="rejectType"
@@ -212,5 +263,9 @@ onMounted(() => void load())
             :issue-drafts="stepAudit.issueDrafts.value"
             @confirm="confirmReject"
         />
+
+        <v-snackbar v-model="notification.show" :color="notification.color" location="top right">
+            {{ notification.message }}
+        </v-snackbar>
     </div>
 </template>

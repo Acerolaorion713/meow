@@ -123,6 +123,12 @@ class P0PlaybackHomeApiTest {
         val token = bearer(seed.author)
         createAndCompleteUpload(token, "AVATAR", "USER", seed.author.id!!, "upload_avatar", "avatar.png", "/file/public/avatars/${seed.author.id}/avatar.png", "image/png")
         mockMvc.perform(
+            patch("/api/profile")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"avatarUrl":"/file/public/avatars/${seed.author.id}/avatar.png"}"""),
+        ).andExpect(status().isOk)
+        mockMvc.perform(
             patch("/api/tutorials/${seed.tutorialId}/progress")
                 .header("Authorization", token)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -184,10 +190,13 @@ class P0PlaybackHomeApiTest {
                 .content("""{"content":"first comment"}"""),
         )
             .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.parentId").doesNotExist())
+            .andExpect(jsonPath("$.data.rootId").isNumber)
             .andExpect(jsonPath("$.data.replies.length()").value(0))
             .andReturn().response.contentAsString
         val topId = objectMapper.readTree(topJson)["data"]["id"].asLong()
-        mockMvc.perform(
+        assertThat(objectMapper.readTree(topJson)["data"]["rootId"].asLong()).isEqualTo(topId)
+        val replyJson = mockMvc.perform(
             post("/api/tutorials/${seed.tutorialId}/comments")
                 .header("Authorization", viewerToken)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -195,6 +204,19 @@ class P0PlaybackHomeApiTest {
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.parentId").value(topId))
+            .andExpect(jsonPath("$.data.rootId").value(topId))
+            .andExpect(jsonPath("$.data.replies.length()").value(0))
+            .andReturn().response.contentAsString
+        val replyId = objectMapper.readTree(replyJson)["data"]["id"].asLong()
+        mockMvc.perform(
+            post("/api/tutorials/${seed.tutorialId}/comments")
+                .header("Authorization", viewerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"nested reply","parentId":$replyId,"rootId":999999}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.parentId").value(replyId))
+            .andExpect(jsonPath("$.data.rootId").value(topId))
             .andExpect(jsonPath("$.data.replies.length()").value(0))
         mockMvc.perform(
             post("/api/tutorials/${seed.tutorialId}/comments")
@@ -212,12 +234,36 @@ class P0PlaybackHomeApiTest {
         )
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value(ApiErrorCodes.COMMENT_PARENT_INVALID))
+        val otherSeed = seedPublishedReadyTutorial()
+        val otherTopJson = mockMvc.perform(
+            post("/api/tutorials/${otherSeed.tutorialId}/comments")
+                .header("Authorization", viewerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"other top"}"""),
+        )
+            .andExpect(status().isOk)
+            .andReturn().response.contentAsString
+        val otherTopId = objectMapper.readTree(otherTopJson)["data"]["id"].asLong()
+        mockMvc.perform(
+            post("/api/tutorials/${seed.tutorialId}/comments")
+                .header("Authorization", viewerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"cross tutorial parent","parentId":$otherTopId}"""),
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.COMMENT_PARENT_INVALID))
 
         mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/comments"))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.items[0].id").value(topId))
-            .andExpect(jsonPath("$.data.items[0].replyCount").value(1))
-            .andExpect(jsonPath("$.data.items[0].replies.length()").value(1))
+            .andExpect(jsonPath("$.data.items[0].parentId").doesNotExist())
+            .andExpect(jsonPath("$.data.items[0].rootId").value(topId))
+            .andExpect(jsonPath("$.data.items[0].replyCount").value(2))
+            .andExpect(jsonPath("$.data.items[0].replies.length()").value(2))
+            .andExpect(jsonPath("$.data.items[0].replies[0].parentId").value(topId))
+            .andExpect(jsonPath("$.data.items[0].replies[0].rootId").value(topId))
+            .andExpect(jsonPath("$.data.items[0].replies[1].parentId").value(replyId))
+            .andExpect(jsonPath("$.data.items[0].replies[1].rootId").value(topId))
         mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/comments").header("Authorization", "Bearer bad"))
             .andExpect(status().isUnauthorized)
 
@@ -225,7 +271,7 @@ class P0PlaybackHomeApiTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.items[0].stats.likeCount").value(1))
             .andExpect(jsonPath("$.data.items[0].stats.saveCount").value(1))
-            .andExpect(jsonPath("$.data.items[0].stats.commentCount").value(2))
+            .andExpect(jsonPath("$.data.items[0].stats.commentCount").value(3))
             .andExpect(jsonPath("$.data.items[0].viewerState.liked").value(true))
             .andExpect(jsonPath("$.data.items[0].viewerState.saved").value(true))
 
@@ -233,7 +279,7 @@ class P0PlaybackHomeApiTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.tutorial.stats.likeCount").value(1))
             .andExpect(jsonPath("$.data.tutorial.stats.saveCount").value(1))
-            .andExpect(jsonPath("$.data.tutorial.stats.commentCount").value(2))
+            .andExpect(jsonPath("$.data.tutorial.stats.commentCount").value(3))
             .andExpect(jsonPath("$.data.viewerState.liked").value(true))
             .andExpect(jsonPath("$.data.viewerState.saved").value(true))
             .andExpect(jsonPath("$.data.author.followed").value(true))
@@ -393,11 +439,47 @@ class P0PlaybackHomeApiTest {
 
         assertThat(ids).doesNotContain(rejected.tutorialId, processing.tutorialId, missingPlayback.tutorialId)
         mockMvc.perform(get("/api/tutorials/${rejected.tutorialId}/workspace"))
-            .andExpect(status().isForbidden)
+            .andExpect(status().isNotFound)
         mockMvc.perform(get("/api/tutorials/${processing.tutorialId}/workspace"))
-            .andExpect(status().isForbidden)
+            .andExpect(status().isNotFound)
         mockMvc.perform(get("/api/tutorials/${missingPlayback.tutorialId}/workspace"))
-            .andExpect(status().isForbidden)
+            .andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun profileRecordsAndInteractionsShouldHideWithdrawnTutorialsWithoutDeletingRecords() {
+        val hidden = seedPublishedReadyTutorial()
+        val visible = seedPublishedReadyTutorial(hidden.author, contentJdbc.queryForObject("SELECT community_id FROM tutorials WHERE id = ?", Long::class.java, hidden.tutorialId)!!, "Visible ${System.nanoTime()}", "visible profile keyword")
+        val viewer = authFactory.createUserWithPassword("p0_profile_viewer_${System.nanoTime()}", "Profile Viewer", "p0_profile_viewer_${System.nanoTime()}@test.com", "123456")
+        val viewerToken = bearer(viewer)
+        val authorToken = bearer(hidden.author)
+
+        createProfileRecords(viewerToken, hidden.tutorialId)
+        createProfileRecords(viewerToken, visible.tutorialId)
+        assertProfileContains(viewerToken, hidden.tutorialId, expectedTotal = 2)
+        assertProfileContains(viewerToken, visible.tutorialId, expectedTotal = 2)
+
+        mockMvc.perform(post("/api/me/tutorials/${hidden.tutorialId}/withdraw-to-draft").header("Authorization", authorToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DRAFT"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("DRAFT"))
+
+        assertProfileDoesNotContain(viewerToken, hidden.tutorialId, expectedTotal = 1)
+        assertProfileContains(viewerToken, visible.tutorialId, expectedTotal = 1)
+        mockMvc.perform(get("/api/profile/saves?keyword=${hidden.title}").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(0))
+        mockMvc.perform(get("/api/profile/saves?keyword=visible profile keyword").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(1))
+            .andExpect(jsonPath("$.data.items[0].tutorialId").value(visible.tutorialId))
+
+        assertRecordsExist(viewer.id!!, hidden.tutorialId)
+        mockMvc.perform(get("/api/tutorials/${hidden.tutorialId}/workspace"))
+            .andExpect(status().isNotFound)
+        mockMvc.perform(get("/api/tutorials/${hidden.tutorialId}/workspace").header("Authorization", authorToken))
+            .andExpect(status().isNotFound)
+        assertNonPublicInteractionsRejected(viewerToken, hidden.tutorialId)
     }
 
     @Test
@@ -492,6 +574,12 @@ class P0PlaybackHomeApiTest {
             createAndCompleteUpload(token, "IMAGE", "TUTORIAL", seed.tutorialId, "upload_cover", "cover.png", "/file/public/tutorials/${seed.tutorialId}/cover.png", "image/png")
         }
         createAndCompleteUpload(token, "AVATAR", "USER", seed.author.id!!, "upload_avatar", "avatar.png", "/file/public/avatars/${seed.author.id}/avatar.png", "image/png")
+        mockMvc.perform(
+            patch("/api/profile")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"avatarUrl":"/file/public/avatars/${seed.author.id}/avatar.png"}"""),
+        ).andExpect(status().isOk)
 
         mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/workspace").header("Authorization", token))
             .andExpect(status().isOk)
@@ -634,6 +722,96 @@ class P0PlaybackHomeApiTest {
         mockMvc.perform(post("/api/resources/upload-sessions/$uploadSessionId/complete").header("Authorization", token))
             .andExpect(status().isOk)
         return data["resourceId"].asLong()
+    }
+
+    private fun createProfileRecords(token: String, tutorialId: Long) {
+        mockMvc.perform(post("/api/tutorials/$tutorialId/save").header("Authorization", token))
+            .andExpect(status().isOk)
+        mockMvc.perform(post("/api/tutorials/$tutorialId/like").header("Authorization", token))
+            .andExpect(status().isOk)
+        mockMvc.perform(
+            patch("/api/tutorials/$tutorialId/progress")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"lastPositionMs":12000,"progressPercent":0.25,"currentStepIndex":1}"""),
+        )
+            .andExpect(status().isOk)
+    }
+
+    private fun assertProfileContains(token: String, tutorialId: Long, expectedTotal: Int) {
+        mockMvc.perform(get("/api/profile/saves").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(expectedTotal))
+            .andExpect(jsonPath("$.data.items[?(@.tutorialId == $tutorialId)]").exists())
+        mockMvc.perform(get("/api/profile/likes").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(expectedTotal))
+            .andExpect(jsonPath("$.data.items[?(@.tutorialId == $tutorialId)]").exists())
+        mockMvc.perform(get("/api/profile/learning").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(expectedTotal))
+            .andExpect(jsonPath("$.data.items[?(@.tutorialId == $tutorialId)]").exists())
+        mockMvc.perform(get("/api/profile").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.stats.savedTutorialCount").value(expectedTotal))
+            .andExpect(jsonPath("$.data.stats.likedTutorialCount").value(expectedTotal))
+            .andExpect(jsonPath("$.data.stats.learningCount").value(expectedTotal))
+    }
+
+    private fun assertProfileDoesNotContain(token: String, tutorialId: Long, expectedTotal: Int) {
+        mockMvc.perform(get("/api/profile/saves").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(expectedTotal))
+            .andExpect(jsonPath("$.data.items[?(@.tutorialId == $tutorialId)]").doesNotExist())
+        mockMvc.perform(get("/api/profile/likes").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(expectedTotal))
+            .andExpect(jsonPath("$.data.items[?(@.tutorialId == $tutorialId)]").doesNotExist())
+        mockMvc.perform(get("/api/profile/learning").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(expectedTotal))
+            .andExpect(jsonPath("$.data.items[?(@.tutorialId == $tutorialId)]").doesNotExist())
+        mockMvc.perform(get("/api/profile").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.stats.savedTutorialCount").value(expectedTotal))
+            .andExpect(jsonPath("$.data.stats.likedTutorialCount").value(expectedTotal))
+            .andExpect(jsonPath("$.data.stats.learningCount").value(expectedTotal))
+    }
+
+    private fun assertRecordsExist(userId: Long, tutorialId: Long) {
+        assertThat(recordJdbc.queryForObject("SELECT COUNT(1) FROM saves WHERE user_id = ? AND tutorial_id = ?", Long::class.java, userId, tutorialId)).isEqualTo(1)
+        assertThat(recordJdbc.queryForObject("SELECT COUNT(1) FROM likes WHERE user_id = ? AND tutorial_id = ?", Long::class.java, userId, tutorialId)).isEqualTo(1)
+        assertThat(recordJdbc.queryForObject("SELECT COUNT(1) FROM user_tutorial_progress WHERE user_id = ? AND tutorial_id = ?", Long::class.java, userId, tutorialId)).isEqualTo(1)
+    }
+
+    private fun assertNonPublicInteractionsRejected(token: String, tutorialId: Long) {
+        mockMvc.perform(post("/api/tutorials/$tutorialId/like").header("Authorization", token))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
+        mockMvc.perform(post("/api/tutorials/$tutorialId/save").header("Authorization", token))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
+        mockMvc.perform(
+            patch("/api/tutorials/$tutorialId/progress")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"lastPositionMs":1,"progressPercent":0.5,"currentStepIndex":0}"""),
+        )
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
+        mockMvc.perform(get("/api/tutorials/$tutorialId/comments"))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
+        val commentsBefore = contentJdbc.queryForObject("SELECT COUNT(1) FROM comments WHERE tutorial_id = ?", Long::class.java, tutorialId)
+        mockMvc.perform(
+            post("/api/tutorials/$tutorialId/comments")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"should not create"}"""),
+        )
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
+        assertThat(contentJdbc.queryForObject("SELECT COUNT(1) FROM comments WHERE tutorial_id = ?", Long::class.java, tutorialId)).isEqualTo(commentsBefore)
     }
 
     private fun <T> withAuthoringUnlocked(seed: Seed, block: () -> T): T {

@@ -18,12 +18,14 @@ import com.meow.gateway.internal.mapper.content.ResourcesMapper
 import com.meow.gateway.internal.mapper.content.TutorialsMapper
 import com.meow.gateway.internal.mapper.content.VideoTracksMapper
 import com.meow.gateway.internal.mapper.content.VideosMapper
+import com.meow.gateway.internal.mapper.identity.UserMapper
 import com.meow.gateway.transaction.CompleteUploadSessionCommand
 import com.meow.gateway.transaction.CompleteUploadSessionResult
 import com.meow.gateway.transaction.completeUploadSession
+import com.meow.profile.dto.ProfileDtos
+import com.meow.profile.service.ProfileService
 import com.meow.resource.dto.CreateUploadSessionRequest
 import com.meow.resource.dto.StorageObjectHead
-import com.meow.resource.service.StorageObjectClient
 import com.meow.security.LoginUser
 import java.time.OffsetDateTime
 import org.assertj.core.api.Assertions.assertThat
@@ -49,6 +51,7 @@ import org.springframework.test.context.jdbc.Sql.ExecutionPhase
 @Sql(scripts = [TestSql.IDENTITY_CLEANUP, TestSql.CONTENT_CLEANUP, TestSql.RECORD_CLEANUP, TestSql.STORAGE_CLEANUP], executionPhase = ExecutionPhase.AFTER_TEST_METHOD)
 class ResourceServiceTest {
     @Autowired private lateinit var resourceService: ResourceService
+    @Autowired private lateinit var profileService: ProfileService
     @Autowired private lateinit var dataGateway: DataGateway
     @Autowired private lateinit var authTestDataFactory: AuthTestDataFactory
     @Autowired private lateinit var communityTestDataFactory: CommunityTestDataFactory
@@ -57,6 +60,7 @@ class ResourceServiceTest {
     @Autowired private lateinit var videoTracksMapper: VideoTracksMapper
     @Autowired private lateinit var resourcesMapper: ResourcesMapper
     @Autowired private lateinit var uploadSessionsMapper: ResourceUploadSessionsMapper
+    @Autowired private lateinit var userMapper: UserMapper
 
     @MockBean private lateinit var storageHeadClient: StorageHeadClient
     @MockBean private lateinit var storageObjectClient: StorageObjectClient
@@ -314,6 +318,37 @@ class ResourceServiceTest {
         assertThat(track.rawUploadedAt).isNotNull()
         assertThat(track.vttUrl).isEqualTo(session.uploadUrl)
         assertThat(track.vttUpdatedAt).isNotNull()
+    }
+
+    @Test
+    fun completeAvatarUploadShouldNotUpdateUserAvatarUntilProfilePatch() {
+        val user = authTestDataFactory.createUserWithPassword("avatar_user", "Avatar User", "avatar_user@test.com", "123456")
+        login(user.id!!)
+        val session = resourceService.createUploadSession(
+            CreateUploadSessionRequest(
+                resourceType = "AVATAR",
+                ownerType = "USER",
+                ownerId = user.id!!,
+                purpose = "upload_avatar",
+                fileName = "avatar.png",
+                contentType = "image/png",
+                sizeBytes = 10,
+                sha256 = "avatar-sha",
+            )
+        )
+        `when`(storageHeadClient.head(session.uploadUrl)).thenReturn(StorageObjectHead(10, "avatar-sha", "image/png"))
+
+        val completed = resourceService.completeUploadSession(session.uploadSessionId)
+
+        val resource = resourcesMapper.findByUrl(session.uploadUrl)
+        assertThat(completed.status).isEqualTo("COMPLETED")
+        assertThat(resource?.status).isEqualTo("READY")
+        assertThat(userMapper.findById(user.id!!)?.avatarUrl).isNull()
+
+        val updated = profileService.updateProfile(ProfileDtos.UpdateProfileRequest(avatarUrl = session.uploadUrl))
+
+        assertThat(updated.avatarUrl).isEqualTo(session.uploadUrl)
+        assertThat(userMapper.findById(user.id!!)?.avatarUrl).isEqualTo(session.uploadUrl)
     }
 
     @Test

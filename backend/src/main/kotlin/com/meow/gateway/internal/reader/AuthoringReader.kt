@@ -46,6 +46,7 @@ class AuthoringReader(
             status = query.status,
             reviewStatus = query.reviewStatus,
             keyword = query.keyword?.takeIf { it.isNotBlank() },
+            includeAdminDelisted = false,
             sort = query.sort,
             offset = offset,
             limit = size,
@@ -55,6 +56,7 @@ class AuthoringReader(
             status = query.status,
             reviewStatus = query.reviewStatus,
             keyword = query.keyword?.takeIf { it.isNotBlank() },
+            includeAdminDelisted = false,
         )
         return PageResult(page = page, size = size, total = total, items = tutorials.map { toDetail(it) })
     }
@@ -85,6 +87,7 @@ class AuthoringReader(
             reviewStatus = tutorial.reviewStatus,
             rejectedReason = tutorial.rejectedReason,
             publishedAt = tutorial.publishedAt,
+            deletedAt = tutorial.deletedAt,
             cover = tutorial.coverUrl?.let { resources[it]?.toResourceSnapshot() ?: ResourceSnapshot(nullId(), it, "IMAGE", "TUTORIAL", requireNotNull(tutorial.id), null, null, null, "PUBLIC", "CREATED", tutorial.authorUserId, null, null) },
             source = tutorial.sourceUrl?.let { resources[it]?.toResourceSnapshot() ?: ResourceSnapshot(nullId(), it, "TUTORIAL_SOURCE", "TUTORIAL", requireNotNull(tutorial.id), null, null, null, "PRIVATE", "CREATED", tutorial.authorUserId, null, null) },
             primaryVideo = primaryVideo?.toPrimaryVideoSnapshot(),
@@ -108,6 +111,7 @@ class AuthoringReader(
             status = status,
             reviewStatus = reviewStatus,
             keyword = keyword,
+            includeAdminDelisted = false,
             sort = sort,
             offset = offset,
             limit = limit,

@@ -6,10 +6,12 @@ data class AdminReviewOverviewSnapshot(
     val pendingCount: Long,
     val approvedCount: Long,
     val rejectedCount: Long,
+    val delistedCount: Long,
 )
 
 data class ListAdminReviewsQuery(
     val reviewStatus: String?,
+    val view: String?,
     val keyword: String?,
     val page: Int,
     val size: Int,
@@ -35,6 +37,7 @@ data class AdminReviewTutorialSnapshot(
     val reviewedAt: OffsetDateTime?,
     val rejectedReason: String?,
     val publishedAt: OffsetDateTime?,
+    val deletedAt: OffsetDateTime?,
     val createdAt: OffsetDateTime?,
     val updatedAt: OffsetDateTime?,
     val submittedAt: OffsetDateTime?,

@@ -132,7 +132,7 @@ data class CompleteMediaPipelineCommand(
     val pipelineId: String,
     val videoId: Long,
     val playbackUrl: String,
-    val posterUrl: String,
+    val posterUrl: String?,
     val durationMs: Long,
     val width: Int?,
     val height: Int?,

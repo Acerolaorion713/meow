@@ -45,6 +45,8 @@ export interface AuthoringTutorialListItemDTO {
     deletedAt?: string | null
     publishedAt?: string | null
     authorOwned?: boolean
+    canEdit?: boolean
+    canRestore?: boolean
 }
 
 export interface AuthoringTutorialDetailDTO extends AuthoringTutorialListItemDTO {

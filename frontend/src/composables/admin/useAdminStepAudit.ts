@@ -84,6 +84,7 @@ export function useAdminStepAudit(input: {
     function markStep(stepIndex: number, status: StepAuditDraft['status'], issueType?: StepIssueType, note?: string): void {
         const draft = input.drafts.value.find((item) => item.stepIndex === stepIndex)
         if (draft) Object.assign(draft, { status, issueType, note })
+        if (status === 'APPROVED' && activeStep.value?.index === stepIndex) goStep(1)
     }
 
     return {

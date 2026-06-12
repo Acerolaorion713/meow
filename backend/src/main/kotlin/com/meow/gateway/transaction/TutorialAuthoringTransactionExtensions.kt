@@ -30,6 +30,23 @@ data class WithdrawTutorialReviewCommand(
     val actorIsAdmin: Boolean,
 )
 
+data class WithdrawTutorialToDraftCommand(
+    val tutorialId: Long,
+    val actorUserId: Long,
+    val actorIsAdmin: Boolean,
+)
+
+data class AdminDelistTutorialCommand(
+    val tutorialId: Long,
+    val actorUserId: Long,
+    val reason: String?,
+)
+
+data class AdminRestoreTutorialCommand(
+    val tutorialId: Long,
+    val actorUserId: Long,
+)
+
 data class RejectTutorialReviewCommand(
     val tutorialId: Long,
     val actorUserId: Long,
@@ -58,6 +75,8 @@ data class TutorialDraftMutationSnapshot(
     val primaryVideoId: Long?,
     val status: String,
     val reviewStatus: String,
+    val publishedAt: java.time.OffsetDateTime? = null,
+    val deletedAt: java.time.OffsetDateTime? = null,
 )
 
 sealed interface TutorialDraftMutationResult {
@@ -81,6 +100,15 @@ fun DataTransaction.submitTutorialReview(command: SubmitTutorialReviewCommand): 
 
 fun DataTransaction.withdrawTutorialReview(command: WithdrawTutorialReviewCommand): TutorialDraftMutationResult =
     tutorialAuthoringTxExecutor.withdrawTutorialReview(command)
+
+fun DataTransaction.withdrawTutorialToDraft(command: WithdrawTutorialToDraftCommand): TutorialDraftMutationResult =
+    tutorialAuthoringTxExecutor.withdrawTutorialToDraft(command)
+
+fun DataTransaction.adminDelistTutorial(command: AdminDelistTutorialCommand): TutorialDraftMutationResult =
+    tutorialAuthoringTxExecutor.adminDelistTutorial(command)
+
+fun DataTransaction.adminRestoreTutorial(command: AdminRestoreTutorialCommand): TutorialDraftMutationResult =
+    tutorialAuthoringTxExecutor.adminRestoreTutorial(command)
 
 fun DataTransaction.rejectTutorialReview(command: RejectTutorialReviewCommand): TutorialDraftMutationResult =
     tutorialAuthoringTxExecutor.rejectTutorialReview(command)

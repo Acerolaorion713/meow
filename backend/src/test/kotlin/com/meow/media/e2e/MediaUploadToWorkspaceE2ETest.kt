@@ -12,7 +12,11 @@ import com.meow.gateway.internal.mapper.content.ResourcesMapper
 import com.meow.gateway.internal.mapper.content.TutorialsMapper
 import com.meow.gateway.internal.mapper.content.VideosMapper
 import com.meow.media.client.MediaClient
+import com.meow.media.client.dto.MediaPipelineStatusResult
 import com.meow.media.client.dto.SubmitMediaPipelineCommand
+import com.meow.media.client.dto.SubmitMediaPipelineResult
+import com.meow.media.orchestration.MediaOrchestrationService
+import com.meow.media.pipeline.MediaPipelineStatus
 import com.meow.resource.dto.CreateUploadSessionRequest
 import com.meow.resource.dto.StorageObjectHead
 import com.meow.resource.service.ResourceService
@@ -31,11 +35,13 @@ import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.TestPropertySource
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase
 
 @SpringBootTest
 @ActiveProfiles("test")
+@TestPropertySource(properties = ["meow.media.enabled=true"])
 @Sql(
     scripts = [TestSql.IDENTITY_SCHEMA, TestSql.CONTENT_SCHEMA, TestSql.RECORD_SCHEMA, TestSql.STORAGE_SCHEMA, TestSql.IDENTITY_CLEANUP, TestSql.CONTENT_CLEANUP, TestSql.RECORD_CLEANUP, TestSql.STORAGE_CLEANUP],
     executionPhase = ExecutionPhase.BEFORE_TEST_METHOD,
@@ -45,6 +51,7 @@ class MediaUploadToWorkspaceE2ETest {
     @Autowired private lateinit var resourceService: ResourceService
     @Autowired private lateinit var tutorialAuthoringService: TutorialAuthoringService
     @Autowired private lateinit var tutorialMediaService: TutorialMediaService
+    @Autowired private lateinit var mediaOrchestrationService: MediaOrchestrationService
     @Autowired private lateinit var authTestDataFactory: AuthTestDataFactory
     @Autowired private lateinit var communityTestDataFactory: CommunityTestDataFactory
     @Autowired private lateinit var tutorialsMapper: TutorialsMapper
@@ -64,6 +71,19 @@ class MediaUploadToWorkspaceE2ETest {
     fun mockCredential() {
         `when`(credentialService.issueResourceCredential(anyCredentialRequest()))
             .thenReturn(SignedCredentialResponse("write-token", java.time.Instant.now().plusSeconds(900).epochSecond, "test-key"))
+        `when`(mediaClient.submitPipeline(anySubmitCommand())).thenAnswer { invocation ->
+            val command = invocation.getArgument<SubmitMediaPipelineCommand>(0)
+            SubmitMediaPipelineResult(command.pipelineId, MediaPipelineStatus.QUEUED, true)
+        }
+        `when`(mediaClient.getPipelineStatus(anyString())).thenAnswer { invocation ->
+            MediaPipelineStatusResult(
+                pipelineId = invocation.getArgument(0),
+                status = MediaPipelineStatus.SUCCEEDED,
+                durationMs = 28433,
+                width = 1920,
+                height = 1080,
+            )
+        }
     }
 
     @Test
@@ -88,7 +108,10 @@ class MediaUploadToWorkspaceE2ETest {
         resourceService.completeUploadSession(upload.uploadSessionId)
         assertThat(videosMapper.findById(upload.ownerId)?.status).isEqualTo("UPLOADED")
         val transcode = tutorialAuthoringService.transcode(ids.tutorialId, upload.ownerId)
-        assertThat(transcode.status).isEqualTo("READY")
+        assertThat(transcode.status).isEqualTo("PROCESSING")
+        mockMediaOutputs(upload.ownerId)
+        mediaOrchestrationService.syncPipeline(requireNotNull(transcode.pipelineId))
+        assertThat(videosMapper.findById(upload.ownerId)?.status).isEqualTo("READY")
         tutorialAuthoringService.submitReview(ids.tutorialId)
 
         val approved = tutorialMediaService.approveReview(ids.tutorialId)
@@ -137,4 +160,13 @@ class MediaUploadToWorkspaceE2ETest {
             )
 
     private data class SeedIds(val userId: Long, val tutorialId: Long)
+
+    private fun anyString(): String = any(String::class.java) ?: "dummy"
+
+    private fun mockMediaOutputs(videoId: Long) {
+        `when`(storageHeadClient.head("/file/public/videos/$videoId/hls/master.m3u8"))
+            .thenReturn(StorageObjectHead(123, null, "application/vnd.apple.mpegurl"))
+        `when`(storageHeadClient.head("/file/public/videos/$videoId/poster/cover.jpg"))
+            .thenReturn(StorageObjectHead(123, null, "image/jpeg"))
+    }
 }

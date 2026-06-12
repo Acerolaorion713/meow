@@ -17,6 +17,7 @@ import com.meow.gateway.internal.mapper.content.TutorialsMapper
 import com.meow.gateway.internal.mapper.content.VideoTracksMapper
 import com.meow.gateway.internal.mapper.content.VideosMapper
 import com.meow.resource.service.StorageObjectClient
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.hamcrest.Matchers.greaterThanOrEqualTo
 import org.springframework.beans.factory.annotation.Autowired
@@ -24,12 +25,15 @@ import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.jdbc.Sql
 import org.springframework.test.context.jdbc.Sql.ExecutionPhase
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
@@ -53,6 +57,7 @@ class AdminReviewApiTest {
     @Autowired private lateinit var reviewRecordsMapper: TutorialReviewRecordsMapper
     @Autowired private lateinit var storageObjectClient: StorageObjectClient
     @Autowired @Qualifier("contentJdbcTemplate") private lateinit var contentJdbc: JdbcTemplate
+    @Autowired @Qualifier("recordJdbcTemplate") private lateinit var recordJdbc: JdbcTemplate
 
     @Test
     fun adminReviewEndpointsShouldRequireAdmin() {
@@ -158,6 +163,144 @@ class AdminReviewApiTest {
             .andExpect(jsonPath("$.data.parsedSteps[1].timestamp.status").value("PARSED"))
     }
 
+    @Test
+    fun adminCanDelistAndRestorePublishedTutorialWithoutReviewRecords() {
+        val admin = user("admin", UserRole.ADMIN)
+        val creator = user("creator", UserRole.CREATOR)
+        val published = seedReviewTutorial(admin, creator, "APPROVED", "Delist Me")
+        val recordsBefore = reviewRecordsMapper.listByTutorialId(published.tutorialId).size
+
+        mockMvc.perform(
+            post("/api/admin/tutorials/${published.tutorialId}/delist")
+                .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"reason":"policy"}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DELETED"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("APPROVED"))
+            .andExpect(jsonPath("$.data.deletedAt").isNotEmpty)
+            .andExpect(jsonPath("$.data.canRestore").value(true))
+
+        assertThat(tutorialsMapper.findById(published.tutorialId)?.status).isEqualTo("DELETED")
+        assertThat(reviewRecordsMapper.listByTutorialId(published.tutorialId)).hasSize(recordsBefore)
+
+        mockMvc.perform(get("/api/admin/reviews/overview").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.delistedCount").value(greaterThanOrEqualTo(1)))
+
+        mockMvc.perform(get("/api/admin/reviews?view=DELISTED").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items[0].id").value(published.tutorialId))
+            .andExpect(jsonPath("$.data.items[0].status").value("DELETED"))
+            .andExpect(jsonPath("$.data.items[0].reviewStatus").value("APPROVED"))
+            .andExpect(jsonPath("$.data.items[0].deletedAt").isNotEmpty)
+            .andExpect(jsonPath("$.data.items[0].canRestore").value(true))
+
+        mockMvc.perform(get("/api/admin/reviews/${published.tutorialId}").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.tutorial.id").value(published.tutorialId))
+            .andExpect(jsonPath("$.data.tutorial.status").value("DELETED"))
+            .andExpect(jsonPath("$.data.tutorial.reviewStatus").value("APPROVED"))
+            .andExpect(jsonPath("$.data.tutorial.deletedAt").isNotEmpty)
+            .andExpect(jsonPath("$.data.tutorial.canRestore").value(true))
+
+        mockMvc.perform(get("/api/admin/reviews/${published.tutorialId}/records").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data[0].action").value("SUBMIT"))
+
+        mockMvc.perform(get("/api/tutorials/${published.tutorialId}/workspace"))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
+
+        mockMvc.perform(get("/api/tutorials/${published.tutorialId}/workspace").header(HttpHeaders.AUTHORIZATION, bearer(creator)))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
+
+        mockMvc.perform(post("/api/admin/tutorials/${published.tutorialId}/restore").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("PUBLISHED"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("APPROVED"))
+            .andExpect(jsonPath("$.data.deletedAt").isEmpty)
+            .andExpect(jsonPath("$.data.canRestore").value(false))
+
+        assertThat(tutorialsMapper.findById(published.tutorialId)?.status).isEqualTo("PUBLISHED")
+        assertThat(tutorialsMapper.findById(published.tutorialId)?.reviewStatus).isEqualTo("APPROVED")
+        assertThat(tutorialsMapper.findById(published.tutorialId)?.deletedAt).isNull()
+        assertThat(reviewRecordsMapper.listByTutorialId(published.tutorialId)).hasSize(recordsBefore)
+        assertThat(reviewRecordsMapper.listByTutorialId(published.tutorialId).map { it.action })
+            .containsOnly("SUBMIT")
+
+        mockMvc.perform(get("/api/admin/reviews?view=DELISTED").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items[?(@.id == ${published.tutorialId})]").doesNotExist())
+    }
+
+    @Test
+    fun adminDelistShouldHideProfileRecordsAndRestoreShouldRevealThem() {
+        val admin = user("profile_admin", UserRole.ADMIN)
+        val creator = user("profile_creator", UserRole.CREATOR)
+        val viewer = user("profile_viewer", UserRole.USER)
+        val published = seedReviewTutorial(admin, creator, "APPROVED", "Profile Delist Restore")
+        val viewerToken = bearer(viewer)
+
+        createProfileRecords(viewerToken, published.tutorialId)
+        assertProfileContains(viewerToken, published.tutorialId, expectedTotal = 1)
+
+        mockMvc.perform(post("/api/admin/tutorials/${published.tutorialId}/delist").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DELETED"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("APPROVED"))
+            .andExpect(jsonPath("$.data.deletedAt").isNotEmpty)
+
+        assertProfileDoesNotContain(viewerToken, published.tutorialId, expectedTotal = 0)
+        assertRecordsExist(viewer.id!!, published.tutorialId)
+        mockMvc.perform(get("/api/tutorials/${published.tutorialId}/workspace").header(HttpHeaders.AUTHORIZATION, bearer(creator)))
+            .andExpect(status().isNotFound)
+
+        mockMvc.perform(post("/api/admin/tutorials/${published.tutorialId}/restore").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("PUBLISHED"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("APPROVED"))
+            .andExpect(jsonPath("$.data.deletedAt").isEmpty)
+
+        assertProfileContains(viewerToken, published.tutorialId, expectedTotal = 1)
+        mockMvc.perform(get("/api/tutorials/${published.tutorialId}/workspace").header(HttpHeaders.AUTHORIZATION, viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.tutorial.id").value(published.tutorialId))
+    }
+
+    @Test
+    fun adminDelistAndRestoreShouldValidatePermissionAndState() {
+        val admin = user("admin", UserRole.ADMIN)
+        val normal = user("normal", UserRole.USER)
+        val creator = user("creator", UserRole.CREATOR)
+        val published = seedReviewTutorial(admin, creator, "APPROVED", "Delist Guard")
+        val pending = seedReviewTutorial(admin, creator, "PENDING_REVIEW", "Pending Guard")
+
+        mockMvc.perform(post("/api/admin/tutorials/${published.tutorialId}/delist").header(HttpHeaders.AUTHORIZATION, bearer(normal)))
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
+
+        mockMvc.perform(post("/api/admin/tutorials/${pending.tutorialId}/delist").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.STATUS_INVALID))
+
+        contentJdbc.update("UPDATE videos SET playback_url = NULL WHERE id = ?", published.videoId)
+        contentJdbc.update("UPDATE tutorials SET status = 'DELETED', review_status = 'APPROVED', deleted_at = CURRENT_TIMESTAMP WHERE id = ?", published.tutorialId)
+
+        mockMvc.perform(post("/api/admin/tutorials/${published.tutorialId}/restore").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_NOT_READY))
+
+        val videoOnlySource = seedReviewTutorial(admin, creator, "APPROVED", "Video Source Only")
+        contentJdbc.update("UPDATE tutorials SET source_url = NULL, public_source_url = NULL, status = 'DELETED', review_status = 'APPROVED', deleted_at = CURRENT_TIMESTAMP WHERE id = ?", videoOnlySource.tutorialId)
+
+        mockMvc.perform(post("/api/admin/tutorials/${videoOnlySource.tutorialId}/restore").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_NOT_READY))
+    }
+
     private fun seedReviewTutorial(
         admin: User,
         creator: User,
@@ -233,6 +376,66 @@ class AdminReviewApiTest {
     }
 
     private fun bearer(user: User): String = tokenHelper.bearer(tokenHelper.createAccessToken(user, 3600))
+
+    private fun createProfileRecords(token: String, tutorialId: Long) {
+        mockMvc.perform(post("/api/tutorials/$tutorialId/save").header(HttpHeaders.AUTHORIZATION, token))
+            .andExpect(status().isOk)
+        mockMvc.perform(post("/api/tutorials/$tutorialId/like").header(HttpHeaders.AUTHORIZATION, token))
+            .andExpect(status().isOk)
+        mockMvc.perform(
+            patch("/api/tutorials/$tutorialId/progress")
+                .header(HttpHeaders.AUTHORIZATION, token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"lastPositionMs":12000,"progressPercent":0.25,"currentStepIndex":1}"""),
+        )
+            .andExpect(status().isOk)
+    }
+
+    private fun assertProfileContains(token: String, tutorialId: Long, expectedTotal: Int) {
+        mockMvc.perform(get("/api/profile/saves").header(HttpHeaders.AUTHORIZATION, token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(expectedTotal))
+            .andExpect(jsonPath("$.data.items[?(@.tutorialId == $tutorialId)]").exists())
+        mockMvc.perform(get("/api/profile/likes").header(HttpHeaders.AUTHORIZATION, token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(expectedTotal))
+            .andExpect(jsonPath("$.data.items[?(@.tutorialId == $tutorialId)]").exists())
+        mockMvc.perform(get("/api/profile/learning").header(HttpHeaders.AUTHORIZATION, token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(expectedTotal))
+            .andExpect(jsonPath("$.data.items[?(@.tutorialId == $tutorialId)]").exists())
+        mockMvc.perform(get("/api/profile").header(HttpHeaders.AUTHORIZATION, token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.stats.savedTutorialCount").value(expectedTotal))
+            .andExpect(jsonPath("$.data.stats.likedTutorialCount").value(expectedTotal))
+            .andExpect(jsonPath("$.data.stats.learningCount").value(expectedTotal))
+    }
+
+    private fun assertProfileDoesNotContain(token: String, tutorialId: Long, expectedTotal: Int) {
+        mockMvc.perform(get("/api/profile/saves").header(HttpHeaders.AUTHORIZATION, token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(expectedTotal))
+            .andExpect(jsonPath("$.data.items[?(@.tutorialId == $tutorialId)]").doesNotExist())
+        mockMvc.perform(get("/api/profile/likes").header(HttpHeaders.AUTHORIZATION, token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(expectedTotal))
+            .andExpect(jsonPath("$.data.items[?(@.tutorialId == $tutorialId)]").doesNotExist())
+        mockMvc.perform(get("/api/profile/learning").header(HttpHeaders.AUTHORIZATION, token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(expectedTotal))
+            .andExpect(jsonPath("$.data.items[?(@.tutorialId == $tutorialId)]").doesNotExist())
+        mockMvc.perform(get("/api/profile").header(HttpHeaders.AUTHORIZATION, token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.stats.savedTutorialCount").value(expectedTotal))
+            .andExpect(jsonPath("$.data.stats.likedTutorialCount").value(expectedTotal))
+            .andExpect(jsonPath("$.data.stats.learningCount").value(expectedTotal))
+    }
+
+    private fun assertRecordsExist(userId: Long, tutorialId: Long) {
+        assertThat(recordJdbc.queryForObject("SELECT COUNT(1) FROM saves WHERE user_id = ? AND tutorial_id = ?", Long::class.java, userId, tutorialId)).isEqualTo(1)
+        assertThat(recordJdbc.queryForObject("SELECT COUNT(1) FROM likes WHERE user_id = ? AND tutorial_id = ?", Long::class.java, userId, tutorialId)).isEqualTo(1)
+        assertThat(recordJdbc.queryForObject("SELECT COUNT(1) FROM user_tutorial_progress WHERE user_id = ? AND tutorial_id = ?", Long::class.java, userId, tutorialId)).isEqualTo(1)
+    }
 
     private data class SeededReview(val tutorialId: Long, val videoId: Long)
 

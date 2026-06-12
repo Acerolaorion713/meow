@@ -59,6 +59,7 @@ import com.meow.gateway.transaction.setTutorialSave
 import com.meow.gateway.transaction.setUserFollow
 import com.meow.gateway.transaction.upsertTutorialProgress
 import com.meow.oss.security.PrivateReadUrlSigner
+import com.meow.security.CurrentUserStatusGuard
 import com.meow.tutorial.dto.ReviewApproveResponse
 import com.meow.tutorial.dto.ContinueLearningDto
 import com.meow.tutorial.dto.HomeAuthorDto
@@ -89,6 +90,7 @@ import org.springframework.stereotype.Service
 class TutorialMediaService(
     private val dataGateway: DataGateway,
     private val privateReadUrlSigner: PrivateReadUrlSigner,
+    private val currentUserStatusGuard: CurrentUserStatusGuard,
 ) {
     fun approveReview(tutorialId: Long): ReviewApproveResponse {
         val loginUser = SecurityUtil.getCurrentLoginUser()
@@ -152,8 +154,8 @@ class TutorialMediaService(
         val tutorial = snapshot.tutorial
         val video = snapshot.video
         val viewerUserId = currentUserIdOrNull()
-        if (viewerUserId != tutorial.authorUserId && !isPubliclyPlayable(tutorial, video)) {
-            throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
+        if (tutorial.deleted || !isPubliclyPlayable(tutorial, video)) {
+            throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
         }
         val author = dataGateway.query.findUserById(FindUserByIdQuery(tutorial.authorUserId))
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "author not found")
@@ -241,7 +243,9 @@ class TutorialMediaService(
         val userId = SecurityUtil.getCurrentUserId()
         val access = dataGateway.query.findTutorialAccess(FindTutorialAccessQuery(tutorialId))
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
-        if (access.deleted || access.status != "PUBLISHED" || !access.publiclyPlayable) throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
+        if (access.deleted || access.status != "PUBLISHED" || access.reviewStatus != "APPROVED" || !access.publiclyPlayable) {
+            throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
+        }
         val updated = dataGateway.transaction.upsertTutorialProgress(
             UpsertTutorialProgressCommand(
                 userId = userId,
@@ -289,6 +293,7 @@ class TutorialMediaService(
     }
 
     fun createComment(tutorialId: Long, request: CreateCommentRequest): CanvasCommentDto {
+        currentUserStatusGuard.requireCurrentActiveUser()
         requirePublishedTutorial(tutorialId)
         val content = request.content.trim()
         if (content.isBlank() || content.length > COMMENT_CONTENT_MAX_LENGTH) {
@@ -394,7 +399,10 @@ class TutorialMediaService(
     private fun requirePublishedTutorial(tutorialId: Long) {
         val access = dataGateway.query.findTutorialAccess(FindTutorialAccessQuery(tutorialId))
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
-        if (access.deleted || access.status != "PUBLISHED" || !access.publiclyPlayable) {
+        if (access.deleted || access.status != "PUBLISHED" || access.reviewStatus != "APPROVED") {
+            throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
+        }
+        if (!access.publiclyPlayable) {
             throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
         }
     }
@@ -412,11 +420,13 @@ class TutorialMediaService(
         replies: List<com.meow.content.entity.Comments>,
     ): CanvasCommentDto {
         val author = authors[authorUserId]
+        val commentId = requireNotNull(id)
         return CanvasCommentDto(
-            id = requireNotNull(id),
+            id = commentId,
             content = content,
             createdAt = createdAt?.toString(),
             parentId = parentId,
+            rootId = rootId ?: commentId,
             replyCount = replyCount,
             author = CommentAuthorDto(
                 id = authorUserId,

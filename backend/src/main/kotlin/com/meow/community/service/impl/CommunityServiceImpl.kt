@@ -156,10 +156,10 @@ class CommunityServiceImpl(
             throw BusinessException(ApiErrorCodes.PARAM_INVALID, "name invalid")
         }
         if (normalizedSlug.isEmpty() || normalizedSlug.length > 100 || !SLUG_REGEX.matches(normalizedSlug)) {
-            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "slug invalid")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "Slug 只能包含小写字母、数字和短横线，且不能以短横线开头或结尾")
         }
         if (normalizedSlug in RESERVED_SLUGS) {
-            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "slug reserved")
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "该 Slug 为系统保留字段，请更换")
         }
         if ((normalizedDescription?.length ?: 0) > 500) {
             throw BusinessException(ApiErrorCodes.PARAM_INVALID, "description invalid")

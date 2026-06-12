@@ -19,6 +19,8 @@ class IdentityRepository(
 
     fun findSessionById(sessionId: Long): Session? = sessionMapper.findById(sessionId)
 
+    fun findUserById(userId: Long): User? = userMapper.findById(userId)
+
     fun createUser(user: User): Int = userMapper.insert(user)
 
     fun createAuth(auth: Auth): Int = authMapper.insert(auth)

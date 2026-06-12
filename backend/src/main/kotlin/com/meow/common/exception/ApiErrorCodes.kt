@@ -17,6 +17,7 @@ object ApiErrorCodes {
     const val SESSION_INVALID = 40105
 
     const val FORBIDDEN = 40300
+    const val USER_STATUS_INVALID = 40302
     const val NOT_FOUND = 40400
     const val METHOD_NOT_ALLOWED = 40500
     const val CONFLICT = 40900

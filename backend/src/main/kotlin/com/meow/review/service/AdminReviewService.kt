@@ -49,16 +49,21 @@ class AdminReviewService(
     fun overview(): AdminReviewOverviewDTO {
         requireAdmin()
         val overview = dataGateway.query.getAdminReviewOverview()
-        return AdminReviewOverviewDTO(overview.pendingCount, overview.approvedCount, overview.rejectedCount)
+        return AdminReviewOverviewDTO(overview.pendingCount, overview.approvedCount, overview.rejectedCount, overview.delistedCount)
     }
 
-    fun list(reviewStatus: String?, keyword: String?, page: Int, size: Int, sort: String): PageResponse<AdminReviewListItemDTO> {
+    fun list(view: String?, reviewStatus: String?, keyword: String?, page: Int, size: Int, sort: String): PageResponse<AdminReviewListItemDTO> {
         requireAdmin()
-        val normalizedStatus = normalizeReviewStatus(reviewStatus)
+        val normalizedView = normalizeView(view)
+        val normalizedStatus = when {
+            normalizedView == "DELISTED" -> null
+            normalizedView in REVIEW_SCOPE -> normalizedView
+            else -> normalizeReviewStatus(reviewStatus)
+        }
         val normalizedKeyword = keyword?.trim()?.takeIf { it.isNotBlank() }?.also { if (it.length > 100) invalid("keyword is invalid") }
         if (page < 1 || size !in 1..100) invalid("page or size is invalid")
         if (sort !in SORTS) invalid("sort is invalid")
-        val result = dataGateway.query.listAdminReviews(ListAdminReviewsQuery(normalizedStatus, normalizedKeyword, page, size, sort))
+        val result = dataGateway.query.listAdminReviews(ListAdminReviewsQuery(normalizedStatus, normalizedView, normalizedKeyword, page, size, sort))
         val authors = users(result.items.map { it.authorUserId }.toSet())
         return PageResponse(
             items = result.items.mapNotNull { it.toListItem(authors[it.authorUserId]) },
@@ -102,7 +107,10 @@ class AdminReviewService(
 
     private fun requireReviewScope(tutorialId: Long): AdminReviewTutorialSnapshot =
         dataGateway.query.findAdminReviewDetail(FindAdminReviewDetailQuery(tutorialId))
-            ?.takeIf { it.status !in setOf("ARCHIVED", "DELETED") && it.reviewStatus in REVIEW_SCOPE }
+            ?.takeIf {
+                (it.status != "ARCHIVED" && it.status != "DELETED" && it.reviewStatus in REVIEW_SCOPE) ||
+                    (it.status == "DELETED" && it.reviewStatus == "APPROVED")
+            }
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
 
     private fun requireReviewDetail(tutorialId: Long): AdminReviewTutorialSnapshot {
@@ -136,6 +144,8 @@ class AdminReviewService(
             reviewedAt = reviewedAt?.toString() ?: latestReviewRecordAt?.toString(),
             rejectedReason = rejectedReason,
             publishedAt = publishedAt?.toString(),
+            deletedAt = deletedAt?.toString(),
+            canRestore = isAdminDelisted(),
             updatedAt = requireNotNull(updatedAt).toString(),
             creator = author.toDto(),
             community = toCommunityDto(),
@@ -156,6 +166,8 @@ class AdminReviewService(
         reviewedAt = reviewedAt?.toString() ?: latestReviewRecordAt?.toString(),
         rejectedReason = rejectedReason,
         publishedAt = publishedAt?.toString(),
+        deletedAt = deletedAt?.toString(),
+        canRestore = isAdminDelisted(),
         createdAt = requireNotNull(createdAt).toString(),
         updatedAt = requireNotNull(updatedAt).toString(),
     )
@@ -212,11 +224,20 @@ class AdminReviewService(
     private fun AdminReviewTutorialSnapshot.hasReadyVtt(): Boolean =
         tracks.any { it.kind == "SUBTITLE" && it.status == "READY" && !it.vttUrl.isNullOrBlank() }
 
+    private fun AdminReviewTutorialSnapshot.isAdminDelisted(): Boolean =
+        status == "DELETED" && reviewStatus == "APPROVED" && deletedAt != null
+
     private fun normalizeReviewStatus(value: String?): String? {
         val normalized = value?.trim()?.takeIf { it.isNotBlank() } ?: "ALL"
         if (normalized == "ALL") return null
         if (normalized !in REVIEW_SCOPE) invalid("reviewStatus is invalid")
         return normalized
+    }
+
+    private fun normalizeView(value: String?): String? {
+        val normalized = value?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        if (normalized !in setOf("ALL", "PENDING_REVIEW", "APPROVED", "REJECTED", "DELISTED")) invalid("view is invalid")
+        return if (normalized == "ALL") null else normalized
     }
 
     private fun requireAdmin() {

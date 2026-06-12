@@ -29,8 +29,6 @@ import com.meow.gateway.transaction.CreateTutorialAssetUploadSessionCommand
 import com.meow.gateway.transaction.CreateUploadSessionResult
 import com.meow.gateway.transaction.DeleteResourceCommand
 import com.meow.gateway.transaction.DeleteResourceResult
-import com.meow.gateway.transaction.UpdateUserAvatarCommand
-import com.meow.gateway.transaction.UpdateUserAvatarResult
 import com.meow.gateway.transaction.cancelUploadSession
 import com.meow.gateway.transaction.completeUploadSession
 import com.meow.gateway.transaction.createAvatarUploadSession
@@ -38,7 +36,6 @@ import com.meow.gateway.transaction.createSourceVideoUploadSession
 import com.meow.gateway.transaction.createSubtitleUploadSession
 import com.meow.gateway.transaction.createTutorialAssetUploadSession
 import com.meow.gateway.transaction.deleteResource
-import com.meow.gateway.transaction.updateUserAvatar
 import com.meow.resource.dto.CreateUploadSessionRequest
 import com.meow.resource.dto.CompleteUploadSessionRequest
 import com.meow.resource.dto.ResourceAccessUrlResponse
@@ -46,6 +43,7 @@ import com.meow.resource.dto.ResourceMetadataResponse
 import com.meow.resource.dto.StorageObjectHead
 import com.meow.resource.dto.UploadSessionResponse
 import com.meow.oss.security.PrivateReadUrlSigner
+import com.meow.security.CurrentUserStatusGuard
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -59,8 +57,10 @@ class ResourceService(
     private val storageHeadClient: StorageHeadClient,
     private val storageObjectClient: StorageObjectClient,
     private val privateReadUrlSigner: PrivateReadUrlSigner,
+    private val currentUserStatusGuard: CurrentUserStatusGuard,
 ) {
     fun createUploadSession(request: CreateUploadSessionRequest): UploadSessionResponse {
+        currentUserStatusGuard.requireCurrentActiveUser()
         val current = SecurityUtil.getCurrentLoginUser()
         val userId = current.userId
         val isAdmin = current.authorities.any { it.authority == "ROLE_ADMIN" }
@@ -246,6 +246,7 @@ class ResourceService(
         requireOwnedSession(uploadSessionId).toResponse()
 
     fun completeUploadSession(uploadSessionId: String, request: CompleteUploadSessionRequest? = null): UploadSessionResponse {
+        currentUserStatusGuard.requireCurrentActiveUser()
         val session = requireOwnedSession(uploadSessionId)
         if (session.status != "CREATED") throw BusinessException(ApiErrorCodes.UPLOAD_SESSION_INVALID, "upload session is not completable")
         if (session.expiresAt.isBefore(OffsetDateTime.now())) throw BusinessException(ApiErrorCodes.UPLOAD_SESSION_EXPIRED, "upload session expired")
@@ -276,12 +277,6 @@ class ResourceService(
             CompleteUploadSessionResult.StatusInvalid -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "tutorial is not editable")
         }
         val completed = requireOwnedSession(uploadSessionId)
-        if (completed.purpose == PURPOSE_AVATAR) {
-            when (dataGateway.transaction.updateUserAvatar(UpdateUserAvatarCommand(completed.ownerId, completed.url))) {
-                UpdateUserAvatarResult.Updated -> Unit
-                UpdateUserAvatarResult.UserNotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
-            }
-        }
         return completed.toResponse()
     }
 

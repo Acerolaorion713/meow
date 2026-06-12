@@ -34,6 +34,7 @@ data class AuthoringTutorialDetailSnapshot(
     val reviewStatus: String,
     val rejectedReason: String?,
     val publishedAt: OffsetDateTime?,
+    val deletedAt: OffsetDateTime?,
     val cover: ResourceSnapshot?,
     val source: ResourceSnapshot?,
     val primaryVideo: AuthoringPrimaryVideoSnapshot?,

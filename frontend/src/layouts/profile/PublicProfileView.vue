@@ -78,8 +78,7 @@ async function confirmUnban(): Promise<void> {
                 </v-card>
                 <v-card v-if="!publicProfile.loading.value" class="profile-empty-state pa-10 mt-6" variant="flat">
                     <v-icon icon="mdi-account-outline" size="42" />
-                    <p>暂时没有可展示的主页内容</p>
-                    <v-btn variant="tonal" color="primary" class="mt-4" @click="publicProfile.loadPublicProfile">刷新</v-btn>
+                    <p>该用户不存在,请稍后再试</p>
                 </v-card>
             </div>
         </template>

@@ -88,6 +88,7 @@ interface TutorialsMapper {
         @Param("status") status: String?,
         @Param("reviewStatus") reviewStatus: String?,
         @Param("keyword") keyword: String?,
+        @Param("includeAdminDelisted") includeAdminDelisted: Boolean,
         @Param("sort") sort: String,
         @Param("offset") offset: Int,
         @Param("limit") limit: Int,
@@ -120,6 +121,7 @@ interface TutorialsMapper {
         @Param("status") status: String?,
         @Param("reviewStatus") reviewStatus: String?,
         @Param("keyword") keyword: String?,
+        @Param("includeAdminDelisted") includeAdminDelisted: Boolean,
     ): Long
 
     @Insert("INSERT INTO tutorials (community_id, author_user_id, title, summary, status, review_status) VALUES (#{communityId}, #{authorUserId}, #{title}, #{summary}, #{status}, #{reviewStatus})")
@@ -174,6 +176,23 @@ interface TutorialsMapper {
     @Update("UPDATE tutorials SET review_status = 'WITHDRAWN', updated_at = #{now} WHERE id = #{tutorialId}")
     fun markReviewWithdrawn(@Param("tutorialId") tutorialId: Long, @Param("now") now: OffsetDateTime): Int
 
+    @Update(
+        """
+        UPDATE tutorials
+        SET status = 'DRAFT',
+            review_status = 'DRAFT',
+            deleted_at = NULL,
+            published_at = NULL,
+            updated_at = #{now}
+        WHERE id = #{tutorialId}
+          AND (
+            (status = 'DRAFT' AND review_status IN ('DRAFT', 'REJECTED', 'WITHDRAWN', 'PENDING_REVIEW'))
+            OR (status = 'PUBLISHED' AND review_status = 'APPROVED')
+          )
+        """
+    )
+    fun withdrawToDraft(@Param("tutorialId") tutorialId: Long, @Param("now") now: OffsetDateTime): Int
+
     @Update("UPDATE tutorials SET review_status = 'REJECTED', rejected_reason = #{reason}, reviewed_by = #{actorUserId}, reviewed_at = #{now}, updated_at = #{now} WHERE id = #{tutorialId}")
     fun rejectReview(
         @Param("tutorialId") tutorialId: Long,
@@ -185,6 +204,36 @@ interface TutorialsMapper {
     @Update("UPDATE tutorials SET status = 'DELETED', deleted_at = #{now}, updated_at = #{now} WHERE id = #{tutorialId}")
     fun softDelete(@Param("tutorialId") tutorialId: Long, @Param("now") now: OffsetDateTime): Int
 
+    @Update(
+        """
+        UPDATE tutorials
+        SET status = 'DELETED',
+            review_status = 'APPROVED',
+            deleted_at = #{now},
+            updated_at = #{now}
+        WHERE id = #{tutorialId}
+          AND status = 'PUBLISHED'
+          AND review_status = 'APPROVED'
+          AND deleted_at IS NULL
+        """
+    )
+    fun adminDelist(@Param("tutorialId") tutorialId: Long, @Param("now") now: OffsetDateTime): Int
+
+    @Update(
+        """
+        UPDATE tutorials
+        SET status = 'PUBLISHED',
+            review_status = 'APPROVED',
+            deleted_at = NULL,
+            updated_at = #{now}
+        WHERE id = #{tutorialId}
+          AND status = 'DELETED'
+          AND review_status = 'APPROVED'
+          AND deleted_at IS NOT NULL
+        """
+    )
+    fun adminRestore(@Param("tutorialId") tutorialId: Long, @Param("now") now: OffsetDateTime): Int
+
     @Update("UPDATE tutorials SET source_url = #{sourceUrl}, source_updated_at = #{now}, public_source_url = #{publicSourceUrl}, public_source_updated_at = NULL, updated_at = #{now} WHERE id = #{tutorialId}")
     fun updateSource(
         @Param("tutorialId") tutorialId: Long,
@@ -195,6 +244,23 @@ interface TutorialsMapper {
 
     @Update("UPDATE tutorials SET cover_url = #{coverUrl}, cover_updated_at = #{now}, updated_at = #{now} WHERE id = #{tutorialId}")
     fun updateCover(
+        @Param("tutorialId") tutorialId: Long,
+        @Param("coverUrl") coverUrl: String,
+        @Param("now") now: OffsetDateTime,
+    ): Int
+
+    @Update(
+        """
+        UPDATE tutorials
+        SET cover_url = #{coverUrl},
+            cover_updated_at = #{now},
+            updated_at = #{now}
+        WHERE id = #{tutorialId}
+          AND deleted_at IS NULL
+          AND (cover_url IS NULL OR cover_url = '')
+        """
+    )
+    fun updateCoverIfEmpty(
         @Param("tutorialId") tutorialId: Long,
         @Param("coverUrl") coverUrl: String,
         @Param("now") now: OffsetDateTime,
@@ -653,28 +719,38 @@ interface TutorialsMapper {
                public_source_url, public_source_updated_at, primary_video_id, primary_video_updated_at,
                status, review_status, reviewed_by, reviewed_at, rejected_reason, published_at, created_at, updated_at, deleted_at
         FROM tutorials
-        WHERE deleted_at IS NULL
-          AND status != 'DELETED'
-          AND review_status IN ('PENDING_REVIEW', 'APPROVED', 'REJECTED')
-          AND primary_video_id IS NOT NULL
-          AND EXISTS (
-            SELECT 1 FROM videos v
-            WHERE v.id = tutorials.primary_video_id
-              AND v.tutorial_id = tutorials.id
-              AND v.role = 'PRIMARY'
-              AND v.status = 'READY'
-              AND v.playback_url IS NOT NULL
-              AND v.duration_ms IS NOT NULL
-              AND v.duration_ms > 0
-              AND v.deleted_at IS NULL
-          )
-          AND source_url IS NOT NULL
-          AND EXISTS (
-            SELECT 1 FROM resources r
-            WHERE r.url = tutorials.source_url
-              AND r.status = 'READY'
-              AND r.deleted_at IS NULL
-          )
+        WHERE
+          <choose>
+            <when test="view == 'DELISTED'">
+              status = 'DELETED'
+              AND review_status = 'APPROVED'
+              AND deleted_at IS NOT NULL
+            </when>
+            <otherwise>
+              deleted_at IS NULL
+              AND status != 'DELETED'
+              AND review_status IN ('PENDING_REVIEW', 'APPROVED', 'REJECTED')
+              AND primary_video_id IS NOT NULL
+              AND EXISTS (
+                SELECT 1 FROM videos v
+                WHERE v.id = tutorials.primary_video_id
+                  AND v.tutorial_id = tutorials.id
+                  AND v.role = 'PRIMARY'
+                  AND v.status = 'READY'
+                  AND v.playback_url IS NOT NULL
+                  AND v.duration_ms IS NOT NULL
+                  AND v.duration_ms > 0
+                  AND v.deleted_at IS NULL
+              )
+              AND source_url IS NOT NULL
+              AND EXISTS (
+                SELECT 1 FROM resources r
+                WHERE r.url = tutorials.source_url
+                  AND r.status = 'READY'
+                  AND r.deleted_at IS NULL
+              )
+            </otherwise>
+          </choose>
           <if test="reviewStatus != null and reviewStatus != ''">
             AND review_status = #{reviewStatus}
           </if>
@@ -699,6 +775,7 @@ interface TutorialsMapper {
     )
     fun listAdminReviews(
         @Param("reviewStatus") reviewStatus: String?,
+        @Param("view") view: String?,
         @Param("keyword") keyword: String?,
         @Param("authorUserIds") authorUserIds: List<Long>,
         @Param("sort") sort: String?,
@@ -711,28 +788,38 @@ interface TutorialsMapper {
         <script>
         SELECT COUNT(1)
         FROM tutorials
-        WHERE deleted_at IS NULL
-          AND status != 'DELETED'
-          AND review_status IN ('PENDING_REVIEW', 'APPROVED', 'REJECTED')
-          AND primary_video_id IS NOT NULL
-          AND EXISTS (
-            SELECT 1 FROM videos v
-            WHERE v.id = tutorials.primary_video_id
-              AND v.tutorial_id = tutorials.id
-              AND v.role = 'PRIMARY'
-              AND v.status = 'READY'
-              AND v.playback_url IS NOT NULL
-              AND v.duration_ms IS NOT NULL
-              AND v.duration_ms > 0
-              AND v.deleted_at IS NULL
-          )
-          AND source_url IS NOT NULL
-          AND EXISTS (
-            SELECT 1 FROM resources r
-            WHERE r.url = tutorials.source_url
-              AND r.status = 'READY'
-              AND r.deleted_at IS NULL
-          )
+        WHERE
+          <choose>
+            <when test="view == 'DELISTED'">
+              status = 'DELETED'
+              AND review_status = 'APPROVED'
+              AND deleted_at IS NOT NULL
+            </when>
+            <otherwise>
+              deleted_at IS NULL
+              AND status != 'DELETED'
+              AND review_status IN ('PENDING_REVIEW', 'APPROVED', 'REJECTED')
+              AND primary_video_id IS NOT NULL
+              AND EXISTS (
+                SELECT 1 FROM videos v
+                WHERE v.id = tutorials.primary_video_id
+                  AND v.tutorial_id = tutorials.id
+                  AND v.role = 'PRIMARY'
+                  AND v.status = 'READY'
+                  AND v.playback_url IS NOT NULL
+                  AND v.duration_ms IS NOT NULL
+                  AND v.duration_ms > 0
+                  AND v.deleted_at IS NULL
+              )
+              AND source_url IS NOT NULL
+              AND EXISTS (
+                SELECT 1 FROM resources r
+                WHERE r.url = tutorials.source_url
+                  AND r.status = 'READY'
+                  AND r.deleted_at IS NULL
+              )
+            </otherwise>
+          </choose>
           <if test="reviewStatus != null and reviewStatus != ''">
             AND review_status = #{reviewStatus}
           </if>
@@ -750,6 +837,7 @@ interface TutorialsMapper {
     )
     fun countAdminReviews(
         @Param("reviewStatus") reviewStatus: String?,
+        @Param("view") view: String?,
         @Param("keyword") keyword: String?,
         @Param("authorUserIds") authorUserIds: List<Long>,
     ): Long
@@ -757,31 +845,37 @@ interface TutorialsMapper {
     @Select(
         """
         SELECT
-          COALESCE(SUM(CASE WHEN review_status = 'PENDING_REVIEW' THEN 1 ELSE 0 END), 0) AS pendingCount,
-          COALESCE(SUM(CASE WHEN review_status = 'APPROVED' THEN 1 ELSE 0 END), 0) AS approvedCount,
-          COALESCE(SUM(CASE WHEN review_status = 'REJECTED' THEN 1 ELSE 0 END), 0) AS rejectedCount
+          COALESCE(SUM(CASE WHEN deleted_at IS NULL AND status != 'DELETED' AND review_status = 'PENDING_REVIEW' THEN 1 ELSE 0 END), 0) AS pendingCount,
+          COALESCE(SUM(CASE WHEN deleted_at IS NULL AND status != 'DELETED' AND review_status = 'APPROVED' THEN 1 ELSE 0 END), 0) AS approvedCount,
+          COALESCE(SUM(CASE WHEN deleted_at IS NULL AND status != 'DELETED' AND review_status = 'REJECTED' THEN 1 ELSE 0 END), 0) AS rejectedCount,
+          COALESCE(SUM(CASE WHEN status = 'DELETED' AND review_status = 'APPROVED' AND deleted_at IS NOT NULL THEN 1 ELSE 0 END), 0) AS delistedCount
         FROM tutorials
-        WHERE deleted_at IS NULL
-          AND status != 'DELETED'
-          AND review_status IN ('PENDING_REVIEW', 'APPROVED', 'REJECTED')
-          AND primary_video_id IS NOT NULL
-          AND EXISTS (
-            SELECT 1 FROM videos v
-            WHERE v.id = tutorials.primary_video_id
-              AND v.tutorial_id = tutorials.id
-              AND v.role = 'PRIMARY'
-              AND v.status = 'READY'
-              AND v.playback_url IS NOT NULL
-              AND v.duration_ms IS NOT NULL
-              AND v.duration_ms > 0
-              AND v.deleted_at IS NULL
-          )
-          AND source_url IS NOT NULL
-          AND EXISTS (
-            SELECT 1 FROM resources r
-            WHERE r.url = tutorials.source_url
-              AND r.status = 'READY'
-              AND r.deleted_at IS NULL
+        WHERE (
+            (
+              deleted_at IS NULL
+              AND status != 'DELETED'
+              AND review_status IN ('PENDING_REVIEW', 'APPROVED', 'REJECTED')
+              AND primary_video_id IS NOT NULL
+              AND EXISTS (
+                SELECT 1 FROM videos v
+                WHERE v.id = tutorials.primary_video_id
+                  AND v.tutorial_id = tutorials.id
+                  AND v.role = 'PRIMARY'
+                  AND v.status = 'READY'
+                  AND v.playback_url IS NOT NULL
+                  AND v.duration_ms IS NOT NULL
+                  AND v.duration_ms > 0
+                  AND v.deleted_at IS NULL
+              )
+              AND source_url IS NOT NULL
+              AND EXISTS (
+                SELECT 1 FROM resources r
+                WHERE r.url = tutorials.source_url
+                  AND r.status = 'READY'
+                  AND r.deleted_at IS NULL
+              )
+            )
+            OR (status = 'DELETED' AND review_status = 'APPROVED' AND deleted_at IS NOT NULL)
           )
         """
     )
@@ -797,4 +891,5 @@ data class AdminReviewOverviewRow(
     val pendingCount: Long,
     val approvedCount: Long,
     val rejectedCount: Long,
+    val delistedCount: Long,
 )

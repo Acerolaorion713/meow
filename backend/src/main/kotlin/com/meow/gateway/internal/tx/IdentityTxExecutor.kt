@@ -24,6 +24,10 @@ import com.meow.gateway.transaction.UpdateUserProfileCommand
 import com.meow.gateway.transaction.UpdateUserProfileResult
 import com.meow.gateway.transaction.DisableUserCommand
 import com.meow.gateway.transaction.DisableUserResult
+import com.meow.gateway.transaction.BanUserCommand
+import com.meow.gateway.transaction.BanUserResult
+import com.meow.gateway.transaction.UnbanUserCommand
+import com.meow.gateway.transaction.UnbanUserResult
 import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
@@ -171,6 +175,30 @@ class IdentityTxExecutor(
             identityRepository.revokeActiveSessionsByUserId(command.userId, command.revokedAt)
             DisableUserResult.Disabled
         }
+    }
+
+    fun banUser(command: BanUserCommand): BanUserResult = inTransaction {
+        val user = identityRepository.findUserById(command.userId)
+            ?: return@inTransaction BanUserResult.UserNotFound
+        if (user.role == "ADMIN") {
+            return@inTransaction BanUserResult.TargetIsAdmin
+        }
+        if (user.status != "ACTIVE") {
+            return@inTransaction BanUserResult.InvalidStatus
+        }
+        identityRepository.updateUserStatus(command.userId, "BANNED")
+        identityRepository.revokeActiveSessionsByUserId(command.userId, command.revokedAt)
+        BanUserResult.Banned(command.userId)
+    }
+
+    fun unbanUser(command: UnbanUserCommand): UnbanUserResult = inTransaction {
+        val user = identityRepository.findUserById(command.userId)
+            ?: return@inTransaction UnbanUserResult.UserNotFound
+        if (user.status != "BANNED") {
+            return@inTransaction UnbanUserResult.InvalidStatus
+        }
+        identityRepository.updateUserStatus(command.userId, "ACTIVE")
+        UnbanUserResult.Unbanned(command.userId)
     }
 
     private fun <T> inTransaction(block: () -> T): T = template.execute { block() }

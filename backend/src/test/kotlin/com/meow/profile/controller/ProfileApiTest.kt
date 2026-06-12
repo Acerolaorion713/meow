@@ -253,6 +253,76 @@ class ProfileApiTest {
             .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
     }
 
+    @Test
+    fun `admin ban and unban should update public profile visibility`() {
+        val admin = authTestDataFactory.createUserWithPassword("adm1", "Admin1", "adm1@test.com", "123456", role = "ADMIN")
+        val target = authTestDataFactory.createUserWithPassword("ban1", "Ban1", "ban1@test.com", "123456")
+        val adminToken = testTokenHelper.createAccessToken(admin, 600)
+        val targetToken = testTokenHelper.createAccessToken(target, 600)
+
+        mockMvc.perform(post("/api/admin/users/${target.id}/ban")
+            .header("Authorization", "Bearer $adminToken")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""{"reason":"违规"}"""))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("BANNED"))
+
+        mockMvc.perform(get("/api/users/${target.id}"))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
+
+        mockMvc.perform(get("/api/users/${target.id}")
+            .header("Authorization", "Bearer $targetToken"))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.NOT_FOUND))
+
+        mockMvc.perform(get("/api/profile")
+            .header("Authorization", "Bearer $targetToken"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.user.status").value("BANNED"))
+
+        mockMvc.perform(get("/api/users/${target.id}")
+            .header("Authorization", "Bearer $adminToken"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.adminState.status").value("BANNED"))
+            .andExpect(jsonPath("$.data.adminState.canUnban").value(true))
+
+        mockMvc.perform(post("/api/admin/users/${target.id}/unban")
+            .header("Authorization", "Bearer $adminToken"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("ACTIVE"))
+    }
+
+    @Test
+    fun `admin ban should reject self admin target and invalid state`() {
+        val admin = authTestDataFactory.createUserWithPassword("adm2", "Admin2", "adm2@test.com", "123456", role = "ADMIN")
+        val otherAdmin = authTestDataFactory.createUserWithPassword("adm3", "Admin3", "adm3@test.com", "123456", role = "ADMIN")
+        val banned = authTestDataFactory.createUserWithPassword("ban2", "Ban2", "ban2@test.com", "123456", status = "BANNED")
+        val normal = authTestDataFactory.createUserWithPassword("norm1", "Norm1", "norm1@test.com", "123456")
+        val adminToken = testTokenHelper.createAccessToken(admin, 600)
+        val normalToken = testTokenHelper.createAccessToken(normal, 600)
+
+        mockMvc.perform(post("/api/admin/users/${admin.id}/ban")
+            .header("Authorization", "Bearer $adminToken"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.SELF_OPERATION_NOT_ALLOWED))
+
+        mockMvc.perform(post("/api/admin/users/${otherAdmin.id}/ban")
+            .header("Authorization", "Bearer $adminToken"))
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
+
+        mockMvc.perform(post("/api/admin/users/${banned.id}/ban")
+            .header("Authorization", "Bearer $adminToken"))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.STATUS_INVALID))
+
+        mockMvc.perform(post("/api/admin/users/${normal.id}/ban")
+            .header("Authorization", "Bearer $normalToken"))
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
+    }
+
     // ══════════════════════════════════════════════
     // P1-2: follow/unfollow through PublicUserController
     // ══════════════════════════════════════════════

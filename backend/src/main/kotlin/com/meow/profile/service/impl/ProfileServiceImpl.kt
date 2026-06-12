@@ -74,7 +74,7 @@ class ProfileServiceImpl(
     // ──────────────────────────────────────────────
     override fun getProfileOverview(): ProfileDtos.ProfileOverviewResponse {
         val userId = SecurityUtil.getCurrentUserId()
-        val user = requireActiveUser(userId)
+        val user = requireProfileOverviewUser(userId)
         val stats = dataGateway.query.countProfileStats(CountProfileStatsQuery(userId))
         return ProfileDtos.ProfileOverviewResponse(
             user = user.toProfileUserResponse(),
@@ -310,12 +310,14 @@ class ProfileServiceImpl(
     override fun getPublicProfile(userId: Long): ProfileDtos.PublicProfileResponse {
         val user = dataGateway.query.findUserById(FindUserByIdQuery(userId))
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "user not found")
-        // Public endpoint: non-ACTIVE users are hidden (return 40400, not 40920)
-        if (user.status != "ACTIVE") {
+        val viewerUserId = SecurityUtil.getCurrentUserIdOrNull()
+        val viewerIsAdmin = SecurityUtil.getCurrentLoginUserOrNull()?.authorities?.any { it.authority == "ROLE_ADMIN" } == true
+        if (user.status == "BANNED" && !viewerIsAdmin) {
             throw BusinessException(ApiErrorCodes.NOT_FOUND, "user not found")
         }
-
-        val viewerUserId = SecurityUtil.getCurrentUserIdOrNull()
+        if (user.status != "ACTIVE" && user.status != "BANNED") {
+            throw BusinessException(ApiErrorCodes.NOT_FOUND, "user not found")
+        }
         val authenticated = viewerUserId != null
 
         val publishedTutorialCount = dataGateway.query.workspaceReader.countPublishedTutorialsByAuthor(userId, null)
@@ -354,6 +356,15 @@ class ProfileServiceImpl(
                 self = self,
                 followed = followed,
             ),
+            adminState = if (viewerIsAdmin) {
+                ProfileDtos.UserAdminStateResponse(
+                    status = user.status,
+                    canBan = user.status == "ACTIVE" && user.role != "ADMIN" && viewerUserId != user.userId,
+                    canUnban = user.status == "BANNED",
+                )
+            } else {
+                null
+            },
         )
     }
 
@@ -367,10 +378,13 @@ class ProfileServiceImpl(
         sort: String?,
         keyword: String?,
     ): ProfileDtos.PageResponse<ProfileDtos.PublicTutorialItem> {
-        // Verify user exists and is ACTIVE (public: hide non-ACTIVE users as 40400)
         val user = dataGateway.query.findUserById(FindUserByIdQuery(userId))
             ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "user not found")
-        if (user.status != "ACTIVE") {
+        val viewerIsAdmin = SecurityUtil.getCurrentLoginUserOrNull()?.authorities?.any { it.authority == "ROLE_ADMIN" } == true
+        if (user.status == "BANNED" && !viewerIsAdmin) {
+            throw BusinessException(ApiErrorCodes.NOT_FOUND, "user not found")
+        }
+        if (user.status != "ACTIVE" && user.status != "BANNED") {
             throw BusinessException(ApiErrorCodes.NOT_FOUND, "user not found")
         }
 
@@ -417,6 +431,18 @@ class ProfileServiceImpl(
         checkUserActive(user)
         return user
     }
+
+    private fun requireProfileOverviewUser(userId: Long): UserAccountSnapshot {
+        val user = requireExistingUser(userId)
+        if (user.status == "DISABLED" || user.status == "LOCKED") {
+            throw BusinessException(ApiErrorCodes.STATUS_INVALID, "account status invalid")
+        }
+        return user
+    }
+
+    private fun requireExistingUser(userId: Long): UserAccountSnapshot =
+        dataGateway.query.findUserById(FindUserByIdQuery(userId))
+            ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "user not found")
 
     private fun checkUserActive(user: UserAccountSnapshot) {
         if (user.status == "DISABLED" || user.status == "BANNED" || user.status == "LOCKED") {

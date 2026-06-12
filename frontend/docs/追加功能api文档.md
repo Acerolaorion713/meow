@@ -180,7 +180,7 @@ AND tutorials.deleted_at IS NULL
 ```json
 {
   "code": 40920,
-  "message": "当前状态不允许该操作",
+  "message": "当前用户被封禁，暂时无法登录",
   "data": null
 }
 ```

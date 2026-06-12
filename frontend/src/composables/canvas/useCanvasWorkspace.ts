@@ -12,18 +12,23 @@ export function useCanvasWorkspace(tutorialId: ComputedRef<string | number>) {
             canvasStore.workspace = null
             canvasStore.comments = null
             canvasStore.myNote = null
-            canvasStore.error = '播放页数据加载失败'
+            canvasStore.error = '教程不存在、已下架或暂不可访问'
             tutorialStore.reset()
             return
         }
+        canvasStore.workspace = null
+        canvasStore.comments = null
+        canvasStore.myNote = null
+        tutorialStore.reset()
         await canvasStore.loadCanvasWorkspace(tutorialId.value)
-        if (!canvasStore.workspace) {
+        const loadedWorkspace = workspace.value
+        if (loadedWorkspace === null) {
             canvasStore.comments = null
             canvasStore.myNote = null
             tutorialStore.reset()
             return
         }
-        tutorialStore.loadWorkspace(canvasStore.workspace)
+        tutorialStore.loadWorkspace(loadedWorkspace)
         await Promise.all([
             canvasStore.loadCanvasComments(tutorialId.value),
             canvasStore.loadCanvasMyNote(tutorialId.value),

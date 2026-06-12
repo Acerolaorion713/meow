@@ -7,9 +7,13 @@ import com.meow.common.exception.BusinessException
 import com.meow.common.util.PasswordUtil
 import com.meow.common.util.TestSql
 import com.meow.content.entity.Communities
+import com.meow.content.entity.Resources
 import com.meow.content.entity.Tutorials
+import com.meow.content.entity.Videos
 import com.meow.gateway.internal.mapper.content.CommunitiesMapper
+import com.meow.gateway.internal.mapper.content.ResourcesMapper
 import com.meow.gateway.internal.mapper.content.TutorialsMapper
+import com.meow.gateway.internal.mapper.content.VideosMapper
 import com.meow.gateway.internal.mapper.identity.AuthMapper
 import com.meow.gateway.internal.mapper.record.CommunityFollowsMapper
 import com.meow.gateway.internal.mapper.record.LikesMapper
@@ -58,7 +62,13 @@ class ProfileServiceTest {
     private lateinit var tutorialsMapper: TutorialsMapper
 
     @Autowired
+    private lateinit var videosMapper: VideosMapper
+
+    @Autowired
     private lateinit var communitiesMapper: CommunitiesMapper
+
+    @Autowired
+    private lateinit var resourcesMapper: ResourcesMapper
 
     @Autowired
     private lateinit var progressMapper: UserTutorialProgressMapper
@@ -161,6 +171,55 @@ class ProfileServiceTest {
                 ProfileDtos.UpdateProfileRequest(avatarUrl = "/file/public/avatars/999/avatar.png"),
             )
         }
+        assertThat(ex.code).isEqualTo(ApiErrorCodes.PARAM_INVALID)
+    }
+
+    @Test
+    fun `updateProfile should reject other user avatarUrl`() {
+        val user = authTestDataFactory.createUserWithPassword("avatar_owner", "Owner", "avatar_owner@test.com", "123456")
+        val other = authTestDataFactory.createUserWithPassword("avatar_other", "Other", "avatar_other@test.com", "123456")
+        val url = "/file/public/avatars/${other.id}/avatar.png"
+        resourcesMapper.insert(
+            Resources(
+                url = url,
+                resourceType = "AVATAR",
+                ownerType = "USER",
+                ownerId = other.id!!,
+                visibility = "PUBLIC",
+                status = "READY",
+                createdBy = other.id!!,
+            ),
+        )
+        loginAs(user.id!!, user.username, user.role)
+
+        val ex = assertThrows<BusinessException> {
+            profileService.updateProfile(ProfileDtos.UpdateProfileRequest(avatarUrl = url))
+        }
+
+        assertThat(ex.code).isEqualTo(ApiErrorCodes.PARAM_INVALID)
+    }
+
+    @Test
+    fun `updateProfile should reject non ready avatarUrl`() {
+        val user = authTestDataFactory.createUserWithPassword("avatar_pending", "Pending", "avatar_pending@test.com", "123456")
+        val url = "/file/public/avatars/${user.id}/avatar.png"
+        resourcesMapper.insert(
+            Resources(
+                url = url,
+                resourceType = "AVATAR",
+                ownerType = "USER",
+                ownerId = user.id!!,
+                visibility = "PUBLIC",
+                status = "CREATED",
+                createdBy = user.id!!,
+            ),
+        )
+        loginAs(user.id!!, user.username, user.role)
+
+        val ex = assertThrows<BusinessException> {
+            profileService.updateProfile(ProfileDtos.UpdateProfileRequest(avatarUrl = url))
+        }
+
         assertThat(ex.code).isEqualTo(ApiErrorCodes.PARAM_INVALID)
     }
 
@@ -550,6 +609,24 @@ class ProfileServiceTest {
             status = "PUBLISHED", reviewStatus = "APPROVED", publishedAt = now, createdAt = now, updatedAt = now,
         )
         tutorialsMapper.insert(t)
+        val video = Videos(
+            tutorialId = t.id!!,
+            role = "PRIMARY",
+            sortOrder = 0,
+            playbackType = "HLS",
+            status = "CREATED",
+        )
+        videosMapper.insert(video)
+        videosMapper.markReady(
+            video.id!!,
+            "/file/public/videos/${t.id}/hls/master.m3u8",
+            null,
+            1000,
+            null,
+            null,
+            now,
+        )
+        tutorialsMapper.updatePrimaryVideo(t.id!!, video.id!!)
 
         val result = profileService.listPublicTutorials(author.id!!, 1, 20, null, null)
 
