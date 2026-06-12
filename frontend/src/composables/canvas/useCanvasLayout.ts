@@ -115,20 +115,44 @@ function cloneWithId(node: CanvasLayoutNode, id: string): CanvasLayoutNode {
     return node.type === 'window' ? { ...node, id } : { ...node, id }
 }
 
+function equalSizes(count: number): number[] {
+    return Array.from({ length: count }, () => 100 / count)
+}
+
+function normalizeSizes(sizes: number[] | undefined, count: number): number[] {
+    if (count <= 0) return []
+    if (!sizes || sizes.length !== count || sizes.some((size) => !Number.isFinite(size) || size < 0)) {
+        return equalSizes(count)
+    }
+
+    const total = sizes.reduce((sum, size) => sum + size, 0)
+    if (total <= 0) return equalSizes(count)
+    return sizes.map((size) => (size / total) * 100)
+}
+
 export function removeNode(node: CanvasLayoutNode, nodeId: string): CanvasLayoutNode | null {
     if (node.id === nodeId) return null
     if (node.type === 'window') return node
 
-    const children = node.children
-        .map((child) => removeNode(child, nodeId))
-        .filter((child): child is CanvasLayoutNode => Boolean(child))
+    const currentSizes = normalizeSizes(node.sizes, node.children.length)
+    const nextEntries = node.children
+        .map((child, index) => ({ child: removeNode(child, nodeId), size: currentSizes[index] ?? 0 }))
+        .filter((entry): entry is { child: CanvasLayoutNode; size: number } => Boolean(entry.child))
+    const children = nextEntries.map((entry) => entry.child)
 
     if (children.length === 0) return null
     if (children.length === 1) {
         const onlyChild = children[0]
         return onlyChild ?? null
     }
-    return { ...node, children }
+    return {
+        ...node,
+        sizes: normalizeSizes(
+            nextEntries.map((entry) => entry.size),
+            nextEntries.length,
+        ),
+        children,
+    }
 }
 
 function splitDirectionForEdge(edge: CanvasDropEdge): 'horizontal' | 'vertical' {
@@ -138,21 +162,13 @@ function splitDirectionForEdge(edge: CanvasDropEdge): 'horizontal' | 'vertical' 
 function normalizeLayout(node: CanvasLayoutNode): CanvasLayoutNode {
     if (node.type === 'window') return node
 
-    const children = node.children.map(normalizeLayout).flatMap((child) => {
-        if (child.type === 'split' && child.direction === node.direction) {
-            return child.children
-        }
-        return [child]
-    })
+    const children = node.children.map(normalizeLayout)
 
     if (children.length === 1) {
         const onlyChild = children[0]
         return onlyChild ?? node
     }
-    const sizes =
-        node.sizes?.length === children.length
-            ? node.sizes
-            : Array.from({ length: children.length }, () => 100 / children.length)
+    const sizes = normalizeSizes(node.sizes, children.length)
     return { ...node, sizes, children }
 }
 
@@ -181,12 +197,15 @@ function insertNode(
     const directIndex = node.children.findIndex((child) => child.id === targetId)
     if (directIndex >= 0 && node.direction === splitDirectionForEdge(edge)) {
         const nextChildren = [...node.children]
+        const nextSizes = normalizeSizes(node.sizes, node.children.length)
         const source = cloneWithId(newNode, generateId())
         const insertIndex = edge === 'top' || edge === 'left' ? directIndex : directIndex + 1
+        const targetSize = nextSizes[directIndex] ?? 100 / Math.max(node.children.length, 1)
         nextChildren.splice(insertIndex, 0, source)
+        nextSizes.splice(directIndex, 1, targetSize / 2, targetSize / 2)
         return {
             ...node,
-            sizes: Array.from({ length: nextChildren.length }, () => 100 / nextChildren.length),
+            sizes: nextSizes,
             children: nextChildren,
         }
     }
