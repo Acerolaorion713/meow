@@ -89,6 +89,20 @@ class ProfileController(
     ): ApiResponse<ProfileDtos.PageResponse<ProfileDtos.ProfileNoteItem>> =
         ApiResponse.success(profileService.listNotes(page, size, keyword))
 
+    @DeleteMapping("/notes/tutorials/{tutorialId}")
+    fun deleteNote(@PathVariable tutorialId: Long): ApiResponse<Void> {
+        profileService.deleteNote(tutorialId)
+        return ApiResponse.success("success")
+    }
+
+    @PostMapping("/notes/batch-delete")
+    fun batchDeleteNotes(@Valid @RequestBody request: ProfileDtos.BatchDeleteNotesRequest): ApiResponse<ProfileDtos.BatchDeleteResult> =
+        ApiResponse.success(profileService.batchDeleteNotes(request))
+
+    @DeleteMapping("/notes")
+    fun clearNotes(): ApiResponse<ProfileDtos.BatchDeleteResult> =
+        ApiResponse.success(profileService.clearNotes())
+
     @GetMapping("/history")
     fun listHistory(
         @RequestParam(defaultValue = "1") page: Int,

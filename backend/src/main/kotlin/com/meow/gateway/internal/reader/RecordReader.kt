@@ -103,6 +103,9 @@ class RecordReader(
     fun noteTutorialIdsByUserId(userId: Long): List<Long> =
         userNotesMapper.listTutorialIdsByUserId(userId)
 
+    fun countNotesByUserId(userId: Long): Long =
+        userNotesMapper.countByUserId(userId, null)
+
     // --- Profile: history ---
     fun listHistoryByUserId(userId: Long, tutorialIds: List<Long>?, limit: Int, offset: Int): List<WatchHistory> =
         watchHistoryMapper.listByUserId(userId, tutorialIds, limit, offset)

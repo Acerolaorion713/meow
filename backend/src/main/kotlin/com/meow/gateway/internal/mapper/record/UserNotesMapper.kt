@@ -87,6 +87,23 @@ interface UserNotesMapper {
     @Delete("DELETE FROM user_notes WHERE user_id = #{userId} AND tutorial_id = #{tutorialId}")
     fun deleteByUserAndTutorial(@Param("userId") userId: Long, @Param("tutorialId") tutorialId: Long): Int
 
+    @Delete(
+        """
+        <script>
+        DELETE FROM user_notes
+        WHERE user_id = #{userId}
+          AND tutorial_id IN
+        <foreach item="tutorialId" collection="tutorialIds" open="(" separator="," close=")">
+            #{tutorialId}
+        </foreach>
+        </script>
+        """
+    )
+    fun deleteByUserIdAndTutorialIds(@Param("userId") userId: Long, @Param("tutorialIds") tutorialIds: List<Long>): Int
+
+    @Delete("DELETE FROM user_notes WHERE user_id = #{userId}")
+    fun deleteByUserId(@Param("userId") userId: Long): Int
+
     @Select(
         """
         <script>

@@ -40,12 +40,17 @@ import com.meow.gateway.query.listProfileSubmissions
 import com.meow.gateway.query.listPublicTutorials
 import com.meow.gateway.transaction.BatchDeleteLearningProgressCommand
 import com.meow.gateway.transaction.BatchDeleteLearningProgressResult
+import com.meow.gateway.transaction.BatchDeleteProfileNotesCommand
+import com.meow.gateway.transaction.BatchDeleteProfileNotesResult
 import com.meow.gateway.transaction.BatchDeleteWatchHistoryCommand
 import com.meow.gateway.transaction.BatchDeleteWatchHistoryResult
 import com.meow.gateway.transaction.ClearLearningProgressCommand
 import com.meow.gateway.transaction.ClearLearningProgressResult
+import com.meow.gateway.transaction.ClearProfileNotesCommand
+import com.meow.gateway.transaction.ClearProfileNotesResult
 import com.meow.gateway.transaction.ClearWatchHistoryCommand
 import com.meow.gateway.transaction.ClearWatchHistoryResult
+import com.meow.gateway.transaction.DeleteProfileNoteCommand
 import com.meow.gateway.transaction.DeleteLearningProgressCommand
 import com.meow.gateway.transaction.DeleteWatchHistoryCommand
 import com.meow.gateway.transaction.DisableUserCommand
@@ -56,10 +61,13 @@ import com.meow.gateway.transaction.SetUserFollowCommand
 import com.meow.gateway.transaction.UpdateUserProfileCommand
 import com.meow.gateway.transaction.UpdateUserProfileResult
 import com.meow.gateway.transaction.batchDeleteLearningProgress
+import com.meow.gateway.transaction.batchDeleteProfileNotes
 import com.meow.gateway.transaction.batchDeleteWatchHistory
 import com.meow.gateway.transaction.clearLearningProgress
+import com.meow.gateway.transaction.clearProfileNotes
 import com.meow.gateway.transaction.clearWatchHistory
 import com.meow.gateway.transaction.deleteLearningProgress
+import com.meow.gateway.transaction.deleteProfileNote
 import com.meow.gateway.transaction.deleteWatchHistory
 import com.meow.gateway.transaction.disableUser
 import com.meow.gateway.transaction.resetUserPassword
@@ -251,6 +259,32 @@ class ProfileServiceImpl(
         val result = dataGateway.query.listProfileNotes(ListProfileNotesQuery(userId, keyword, page, size))
         val items = enrichNoteItems(result.items)
         return toPageResponse(result, items)
+    }
+
+    override fun deleteNote(tutorialId: Long) {
+        val userId = SecurityUtil.getCurrentUserId()
+        dataGateway.transaction.deleteProfileNote(DeleteProfileNoteCommand(userId, tutorialId))
+    }
+
+    override fun batchDeleteNotes(request: ProfileDtos.BatchDeleteNotesRequest): ProfileDtos.BatchDeleteResult {
+        val userId = SecurityUtil.getCurrentUserId()
+        if (request.tutorialIds.isEmpty()) {
+            return ProfileDtos.BatchDeleteResult(0)
+        }
+        val result = dataGateway.transaction.batchDeleteProfileNotes(
+            BatchDeleteProfileNotesCommand(userId, request.tutorialIds),
+        )
+        return when (result) {
+            is BatchDeleteProfileNotesResult.Deleted -> ProfileDtos.BatchDeleteResult(result.deletedCount)
+        }
+    }
+
+    override fun clearNotes(): ProfileDtos.BatchDeleteResult {
+        val userId = SecurityUtil.getCurrentUserId()
+        val result = dataGateway.transaction.clearProfileNotes(ClearProfileNotesCommand(userId))
+        return when (result) {
+            is ClearProfileNotesResult.Deleted -> ProfileDtos.BatchDeleteResult(result.deletedCount)
+        }
     }
 
     override fun listHistory(

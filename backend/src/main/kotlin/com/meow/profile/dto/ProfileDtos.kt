@@ -90,6 +90,10 @@ data class ProfileDtos(
         val tutorialIds: List<Long> = emptyList(),
     )
 
+    data class BatchDeleteNotesRequest(
+        val tutorialIds: List<Long> = emptyList(),
+    )
+
     data class BatchDeleteResult(
         val deletedCount: Long,
     )
