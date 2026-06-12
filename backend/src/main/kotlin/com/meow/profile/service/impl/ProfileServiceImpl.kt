@@ -15,6 +15,7 @@ import com.meow.gateway.query.ListProfileFollowingCommunitiesQuery
 import com.meow.gateway.query.ListProfileFollowingUsersQuery
 import com.meow.gateway.query.ListProfileLearningQuery
 import com.meow.gateway.query.ListProfileNotesQuery
+import com.meow.gateway.query.ListProfileHistoryQuery
 import com.meow.gateway.query.ListProfileLikesQuery
 import com.meow.gateway.query.ListProfileSavesQuery
 import com.meow.gateway.query.ListProfileSubmissionsQuery
@@ -33,14 +34,20 @@ import com.meow.gateway.query.listProfileFollowingUsers
 import com.meow.gateway.query.listProfileLearning
 import com.meow.gateway.query.listProfileLikes
 import com.meow.gateway.query.listProfileNotes
+import com.meow.gateway.query.listProfileHistory
 import com.meow.gateway.query.listProfileSaves
 import com.meow.gateway.query.listProfileSubmissions
 import com.meow.gateway.query.listPublicTutorials
 import com.meow.gateway.transaction.BatchDeleteLearningProgressCommand
 import com.meow.gateway.transaction.BatchDeleteLearningProgressResult
+import com.meow.gateway.transaction.BatchDeleteWatchHistoryCommand
+import com.meow.gateway.transaction.BatchDeleteWatchHistoryResult
 import com.meow.gateway.transaction.ClearLearningProgressCommand
 import com.meow.gateway.transaction.ClearLearningProgressResult
+import com.meow.gateway.transaction.ClearWatchHistoryCommand
+import com.meow.gateway.transaction.ClearWatchHistoryResult
 import com.meow.gateway.transaction.DeleteLearningProgressCommand
+import com.meow.gateway.transaction.DeleteWatchHistoryCommand
 import com.meow.gateway.transaction.DisableUserCommand
 import com.meow.gateway.transaction.DisableUserResult
 import com.meow.gateway.transaction.ResetUserPasswordCommand
@@ -49,8 +56,11 @@ import com.meow.gateway.transaction.SetUserFollowCommand
 import com.meow.gateway.transaction.UpdateUserProfileCommand
 import com.meow.gateway.transaction.UpdateUserProfileResult
 import com.meow.gateway.transaction.batchDeleteLearningProgress
+import com.meow.gateway.transaction.batchDeleteWatchHistory
 import com.meow.gateway.transaction.clearLearningProgress
+import com.meow.gateway.transaction.clearWatchHistory
 import com.meow.gateway.transaction.deleteLearningProgress
+import com.meow.gateway.transaction.deleteWatchHistory
 import com.meow.gateway.transaction.disableUser
 import com.meow.gateway.transaction.resetUserPassword
 import com.meow.gateway.transaction.setUserFollow
@@ -63,6 +73,7 @@ import com.meow.record.entity.Saves
 import com.meow.record.entity.UserFollows
 import com.meow.record.entity.UserNote
 import com.meow.record.entity.UserTutorialProgress
+import com.meow.record.entity.WatchHistory
 import java.time.LocalDateTime
 import org.springframework.stereotype.Service
 
@@ -240,6 +251,43 @@ class ProfileServiceImpl(
         val result = dataGateway.query.listProfileNotes(ListProfileNotesQuery(userId, keyword, page, size))
         val items = enrichNoteItems(result.items)
         return toPageResponse(result, items)
+    }
+
+    override fun listHistory(
+        page: Int,
+        size: Int,
+        keyword: String?,
+    ): ProfileDtos.PageResponse<ProfileDtos.ProfileHistoryItem> {
+        val userId = SecurityUtil.getCurrentUserId()
+        val result = dataGateway.query.listProfileHistory(ListProfileHistoryQuery(userId, keyword, page, size))
+        val items = enrichHistoryItems(result.items)
+        return toPageResponse(result, items)
+    }
+
+    override fun deleteHistory(tutorialId: Long) {
+        val userId = SecurityUtil.getCurrentUserId()
+        dataGateway.transaction.deleteWatchHistory(DeleteWatchHistoryCommand(userId, tutorialId))
+    }
+
+    override fun batchDeleteHistory(request: ProfileDtos.BatchDeleteHistoryRequest): ProfileDtos.BatchDeleteResult {
+        val userId = SecurityUtil.getCurrentUserId()
+        if (request.tutorialIds.isEmpty()) {
+            return ProfileDtos.BatchDeleteResult(0)
+        }
+        val result = dataGateway.transaction.batchDeleteWatchHistory(
+            BatchDeleteWatchHistoryCommand(userId, request.tutorialIds),
+        )
+        return when (result) {
+            is BatchDeleteWatchHistoryResult.Deleted -> ProfileDtos.BatchDeleteResult(result.deletedCount)
+        }
+    }
+
+    override fun clearHistory(): ProfileDtos.BatchDeleteResult {
+        val userId = SecurityUtil.getCurrentUserId()
+        val result = dataGateway.transaction.clearWatchHistory(ClearWatchHistoryCommand(userId))
+        return when (result) {
+            is ClearWatchHistoryResult.Deleted -> ProfileDtos.BatchDeleteResult(result.deletedCount)
+        }
     }
 
     // ──────────────────────────────────────────────
@@ -582,6 +630,22 @@ class ProfileServiceImpl(
                 contentType = note.contentType,
                 updatedAt = note.updatedAt?.toString(),
                 tutorial = tutorial?.toTutorialBrief(users, communities) ?: fallbackTutorialBrief(note.tutorialId),
+            )
+        }
+    }
+
+    private fun enrichHistoryItems(histories: List<WatchHistory>): List<ProfileDtos.ProfileHistoryItem> {
+        if (histories.isEmpty()) return emptyList()
+        val tutorialIds = histories.map { it.tutorialId }.toSet()
+        val (tutorials, users, communities) = batchTutorialContext(tutorialIds)
+        return histories.map { history ->
+            val tutorial = tutorials[history.tutorialId]
+            ProfileDtos.ProfileHistoryItem(
+                tutorialId = history.tutorialId,
+                positionMs = history.positionMs,
+                currentStepIndex = history.currentStepIndex,
+                visitedAt = history.visitedAt?.toString(),
+                tutorial = tutorial?.toTutorialBrief(users, communities) ?: fallbackTutorialBrief(history.tutorialId),
             )
         }
     }

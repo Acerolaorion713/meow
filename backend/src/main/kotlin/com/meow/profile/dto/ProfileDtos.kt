@@ -83,7 +83,11 @@ data class ProfileDtos(
     )
 
     data class BatchDeleteLearningRequest(
-        val tutorialIds: List<Long>,
+        val tutorialIds: List<Long> = emptyList(),
+    )
+
+    data class BatchDeleteHistoryRequest(
+        val tutorialIds: List<Long> = emptyList(),
     )
 
     data class BatchDeleteResult(
@@ -113,6 +117,14 @@ data class ProfileDtos(
         val content: String,
         val contentType: String,
         val updatedAt: String?,
+        val tutorial: TutorialBrief,
+    )
+
+    data class ProfileHistoryItem(
+        val tutorialId: Long,
+        val positionMs: Long,
+        val currentStepIndex: Int?,
+        val visitedAt: String?,
         val tutorial: TutorialBrief,
     )
 

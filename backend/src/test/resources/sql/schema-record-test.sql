@@ -65,6 +65,22 @@ CREATE TABLE IF NOT EXISTS user_tutorial_progress (
 CREATE INDEX IF NOT EXISTS idx_user_tutorial_progress_user_last_viewed_at ON user_tutorial_progress(user_id, last_viewed_at);
 CREATE INDEX IF NOT EXISTS idx_user_tutorial_progress_tutorial_id ON user_tutorial_progress(tutorial_id);
 
+CREATE TABLE IF NOT EXISTS watch_history (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    tutorial_id BIGINT NOT NULL,
+    position_ms BIGINT NOT NULL DEFAULT 0,
+    current_step_index INTEGER,
+    visited_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_watch_history_user_tutorial UNIQUE (user_id, tutorial_id),
+    CONSTRAINT chk_watch_history_position_ms CHECK (position_ms >= 0)
+);
+
+CREATE INDEX IF NOT EXISTS idx_watch_history_user_visited_at ON watch_history(user_id, visited_at DESC);
+CREATE INDEX IF NOT EXISTS idx_watch_history_tutorial_id ON watch_history(tutorial_id);
+
 CREATE TABLE IF NOT EXISTS user_notes (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL,

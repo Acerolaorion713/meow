@@ -5,10 +5,15 @@ import com.meow.gateway.internal.mapper.record.SavesMapper
 import com.meow.gateway.internal.mapper.record.UserNotesMapper
 import com.meow.gateway.internal.mapper.record.UserFollowsMapper
 import com.meow.gateway.internal.mapper.record.UserTutorialProgressMapper
+import com.meow.gateway.internal.mapper.record.WatchHistoryMapper
 import com.meow.gateway.transaction.BatchDeleteLearningProgressCommand
 import com.meow.gateway.transaction.BatchDeleteLearningProgressResult
+import com.meow.gateway.transaction.BatchDeleteWatchHistoryCommand
+import com.meow.gateway.transaction.BatchDeleteWatchHistoryResult
 import com.meow.gateway.transaction.ClearLearningProgressCommand
 import com.meow.gateway.transaction.ClearLearningProgressResult
+import com.meow.gateway.transaction.ClearWatchHistoryCommand
+import com.meow.gateway.transaction.ClearWatchHistoryResult
 import com.meow.gateway.transaction.DeleteLearningProgressCommand
 import com.meow.gateway.transaction.DeleteLearningProgressResult
 import com.meow.gateway.transaction.SetTutorialLikeCommand
@@ -19,11 +24,16 @@ import com.meow.gateway.transaction.SetUserFollowCommand
 import com.meow.gateway.transaction.ToggleRecordResult
 import com.meow.gateway.transaction.UpsertTutorialProgressCommand
 import com.meow.gateway.transaction.UpsertTutorialProgressResult
+import com.meow.gateway.transaction.UpsertWatchHistoryCommand
+import com.meow.gateway.transaction.UpsertWatchHistoryResult
+import com.meow.gateway.transaction.DeleteWatchHistoryCommand
+import com.meow.gateway.transaction.DeleteWatchHistoryResult
 import com.meow.record.entity.Likes
 import com.meow.record.entity.Saves
 import com.meow.record.entity.UserFollows
 import com.meow.record.entity.UserNote
 import com.meow.record.entity.UserTutorialProgress
+import com.meow.record.entity.WatchHistory
 import java.time.OffsetDateTime
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.beans.factory.annotation.Qualifier
@@ -39,6 +49,7 @@ class RecordTxExecutor(
     private val savesMapper: SavesMapper,
     private val userNotesMapper: UserNotesMapper,
     private val userFollowsMapper: UserFollowsMapper,
+    private val watchHistoryMapper: WatchHistoryMapper,
 ) {
     private val template = TransactionTemplate(transactionManager)
 
@@ -128,6 +139,28 @@ class RecordTxExecutor(
         ToggleRecordResult.Updated
     }
 
+    fun upsertWatchHistory(command: UpsertWatchHistoryCommand): UpsertWatchHistoryResult = inTransaction {
+        val now = OffsetDateTime.now()
+        val entity = WatchHistory(
+            userId = command.userId,
+            tutorialId = command.tutorialId,
+            positionMs = command.positionMs,
+            currentStepIndex = command.currentStepIndex,
+            visitedAt = now,
+        )
+        try {
+            watchHistoryMapper.upsertByUserAndTutorial(entity)
+        } catch (_: DuplicateKeyException) {
+            watchHistoryMapper.updateByUserAndTutorial(entity)
+        }
+        UpsertWatchHistoryResult.Updated(
+            tutorialId = command.tutorialId,
+            positionMs = command.positionMs,
+            currentStepIndex = command.currentStepIndex,
+            visitedAt = now,
+        )
+    }
+
     fun deleteLearningProgress(command: DeleteLearningProgressCommand): DeleteLearningProgressResult = inTransaction {
         val deleted = progressMapper.deleteByUserAndTutorial(command.userId, command.tutorialId)
         DeleteLearningProgressResult.Deleted(deleted.toLong())
@@ -141,6 +174,21 @@ class RecordTxExecutor(
     fun clearLearningProgress(command: ClearLearningProgressCommand): ClearLearningProgressResult = inTransaction {
         val deleted = progressMapper.deleteByUserId(command.userId)
         ClearLearningProgressResult.Deleted(deleted.toLong())
+    }
+
+    fun deleteWatchHistory(command: DeleteWatchHistoryCommand): DeleteWatchHistoryResult = inTransaction {
+        val deleted = watchHistoryMapper.deleteByUserAndTutorial(command.userId, command.tutorialId)
+        DeleteWatchHistoryResult.Deleted(deleted.toLong())
+    }
+
+    fun batchDeleteWatchHistory(command: BatchDeleteWatchHistoryCommand): BatchDeleteWatchHistoryResult = inTransaction {
+        val deleted = watchHistoryMapper.deleteByUserIdAndTutorialIds(command.userId, command.tutorialIds)
+        BatchDeleteWatchHistoryResult.Deleted(deleted.toLong())
+    }
+
+    fun clearWatchHistory(command: ClearWatchHistoryCommand): ClearWatchHistoryResult = inTransaction {
+        val deleted = watchHistoryMapper.deleteByUserId(command.userId)
+        ClearWatchHistoryResult.Deleted(deleted.toLong())
     }
 
     private fun runIdempotentInsert(block: () -> Int) {

@@ -319,7 +319,7 @@ class SchemaConstraintsIntegrationTest {
     fun shouldNotCreateDeprecatedTables() {
         val deprecatedTables = listOf(
             "tutorial_steps", "tutorial_step_blocks", "step_video_segments", "step_anchors", "subtitle_segments",
-            "tutorial_stats", "tags", "categories", "tutorial_tags", "watch_history", "user_step_progress",
+            "tutorial_stats", "tags", "categories", "tutorial_tags", "user_step_progress",
         )
         deprecatedTables.forEach { tableName ->
             val contentCount = contentJdbcTemplate.queryForObject(

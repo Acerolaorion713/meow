@@ -31,6 +31,18 @@ interface ProfileService {
         keyword: String?,
     ): ProfileDtos.PageResponse<ProfileDtos.ProfileNoteItem>
 
+    fun listHistory(
+        page: Int,
+        size: Int,
+        keyword: String?,
+    ): ProfileDtos.PageResponse<ProfileDtos.ProfileHistoryItem>
+
+    fun deleteHistory(tutorialId: Long)
+
+    fun batchDeleteHistory(request: ProfileDtos.BatchDeleteHistoryRequest): ProfileDtos.BatchDeleteResult
+
+    fun clearHistory(): ProfileDtos.BatchDeleteResult
+
     fun listSaves(
         page: Int,
         size: Int,

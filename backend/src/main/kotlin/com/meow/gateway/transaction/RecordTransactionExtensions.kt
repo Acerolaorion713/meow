@@ -21,6 +21,22 @@ sealed interface UpsertTutorialProgressResult {
     ) : UpsertTutorialProgressResult
 }
 
+data class UpsertWatchHistoryCommand(
+    val userId: Long,
+    val tutorialId: Long,
+    val positionMs: Long,
+    val currentStepIndex: Int?,
+)
+
+sealed interface UpsertWatchHistoryResult {
+    data class Updated(
+        val tutorialId: Long,
+        val positionMs: Long,
+        val currentStepIndex: Int?,
+        val visitedAt: OffsetDateTime,
+    ) : UpsertWatchHistoryResult
+}
+
 data class SetTutorialLikeCommand(val userId: Long, val tutorialId: Long, val liked: Boolean)
 data class SetTutorialNoteCommand(
     val userId: Long,
@@ -42,6 +58,9 @@ sealed interface SetTutorialNoteResult {
 
 fun DataTransaction.upsertTutorialProgress(command: UpsertTutorialProgressCommand): UpsertTutorialProgressResult =
     recordTxExecutor.upsertTutorialProgress(command)
+
+fun DataTransaction.upsertWatchHistory(command: UpsertWatchHistoryCommand): UpsertWatchHistoryResult =
+    recordTxExecutor.upsertWatchHistory(command)
 
 fun DataTransaction.setTutorialLike(command: SetTutorialLikeCommand): ToggleRecordResult =
     recordTxExecutor.setTutorialLike(command)
