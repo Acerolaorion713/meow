@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import ProfileLearningTab from '@/components/profile/ProfileLearningTab.vue'
 import ProfileDetailDialog from '@/components/profile/ProfileDetailDialog.vue'
 import ProfileHeader from '@/components/profile/ProfileHeader.vue'
@@ -16,7 +16,10 @@ import type { ProfileDetailDialogType, ProfileTab } from '@/types/profile'
 import '@/styles/profile.scss'
 
 const router = useRouter()
+const route = useRoute()
 const activeTab = ref<ProfileTab>('learning')
+
+const profileTabs: ProfileTab[] = ['learning', 'saves', 'notes', 'submissions', 'settings']
 
 const center = useProfileCenter()
 const learning = useProfileLearning()
@@ -73,6 +76,33 @@ function handleAvatarUpload(file: File): void {
     if (!center.profile.value) return
     void tabs.uploadAvatar(center.profile.value.id, file)
 }
+
+function resolveProfileTab(value: unknown): ProfileTab {
+    return typeof value === 'string' && profileTabs.includes(value as ProfileTab) ? (value as ProfileTab) : 'learning'
+}
+
+watch(
+    () => route.query.tab,
+    (tab) => {
+        const nextTab = resolveProfileTab(tab)
+        if (activeTab.value !== nextTab) {
+            activeTab.value = nextTab
+        }
+    },
+    { immediate: true },
+)
+
+watch(activeTab, (tab) => {
+    if (route.query.tab === tab) return
+    void router.replace({
+        path: route.path,
+        query: {
+            ...route.query,
+            tab,
+        },
+        hash: route.hash,
+    })
+})
 </script>
 
 <template>
