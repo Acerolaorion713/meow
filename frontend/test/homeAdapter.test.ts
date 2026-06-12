@@ -61,7 +61,7 @@ describe('home duration display', () => {
             },
         })
 
-        expect(wrapper.text()).toContain('0:28')
+        expect(wrapper.findAll('span').some((node) => node.text() === '0:28')).toBe(true)
 
         const zeroDuration = shallowMount(HomeVideoCard, {
             props: { video: adaptHomeTutorial(tutorial(0)) },
@@ -70,7 +70,7 @@ describe('home duration display', () => {
             },
         })
 
-        expect(zeroDuration.text()).not.toContain('0:00')
+        expect(zeroDuration.findAll('span').some((node) => /^(\d+:)?\d{2}$/.test(node.text()))).toBe(false)
 
         const nullDuration = shallowMount(HomeVideoCard, {
             props: { video: adaptHomeTutorial(tutorial(null)) },
@@ -79,7 +79,6 @@ describe('home duration display', () => {
             },
         })
 
-        expect(nullDuration.text()).not.toContain('0:00')
-        expect(nullDuration.text()).not.toContain('0:02')
+        expect(nullDuration.findAll('span').some((node) => /^(\d+:)?\d{2}$/.test(node.text()))).toBe(false)
     })
 })

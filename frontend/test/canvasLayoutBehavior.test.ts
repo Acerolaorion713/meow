@@ -7,6 +7,8 @@ import { useCanvasLayout } from '../src/composables/canvas/useCanvasLayout'
 import { useFloatingPanes } from '../src/composables/canvas/useFloatingPanes'
 import type { CanvasLayoutNode } from '../src/types/canvasLayout'
 
+type PaneStates = ReturnType<typeof defaultPaneStates>
+
 function windowNode(id: string, windowId: 'player' | 'tutorial' | 'info' | 'notes' | 'comments'): CanvasLayoutNode {
     return { type: 'window', id, windowId }
 }
@@ -86,7 +88,7 @@ describe('canvas layout local resizing behavior', () => {
 
         const wrapper = mount(Harness)
         const exposed = wrapper.vm.$.exposed as {
-            paneStates: ReturnType<typeof ref<ReturnType<typeof defaultPaneStates>>>
+            paneStates: { value: PaneStates }
             layout: ReturnType<typeof ref<CanvasLayoutNode | null>>
             pinPane: (key: 'notes') => void
         }
@@ -112,7 +114,7 @@ describe('canvas layout local resizing behavior', () => {
         if (!rightBranch || rightBranch.type !== 'split') return
 
         expect(rightBranch.direction).toBe('horizontal')
-        expect(rightBranch.children.at(-1)).toMatchObject({ type: 'window', windowId: 'notes' })
+        expect(rightBranch.children[rightBranch.children.length - 1]).toMatchObject({ type: 'window', windowId: 'notes' })
         expect(exposed.paneStates.value.notes.mode).toBe('pinned')
     })
 })
