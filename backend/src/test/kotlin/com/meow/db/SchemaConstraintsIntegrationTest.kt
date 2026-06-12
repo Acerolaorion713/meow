@@ -138,6 +138,26 @@ class SchemaConstraintsIntegrationTest {
     }
 
     @Test
+    fun shouldEnforceNotesUniqueUserTutorial() {
+        recordJdbcTemplate.update(
+            "INSERT INTO user_notes (user_id, tutorial_id, content, content_type) VALUES (?, ?, ?, ?)",
+            1L,
+            2L,
+            "hello",
+            "MARKDOWN",
+        )
+        assertThrows<DataIntegrityViolationException> {
+            recordJdbcTemplate.update(
+                "INSERT INTO user_notes (user_id, tutorial_id, content, content_type) VALUES (?, ?, ?, ?)",
+                1L,
+                2L,
+                "world",
+                "MARKDOWN",
+            )
+        }
+    }
+
+    @Test
     fun shouldEnforceVideoFilePathChecks() {
         val tutorialId = insertTutorialGraph()
         assertThrows<DataIntegrityViolationException> {
@@ -299,7 +319,7 @@ class SchemaConstraintsIntegrationTest {
     fun shouldNotCreateDeprecatedTables() {
         val deprecatedTables = listOf(
             "tutorial_steps", "tutorial_step_blocks", "step_video_segments", "step_anchors", "subtitle_segments",
-            "tutorial_stats", "tags", "categories", "tutorial_tags", "watch_history", "user_step_progress", "user_notes",
+            "tutorial_stats", "tags", "categories", "tutorial_tags", "watch_history", "user_step_progress",
         )
         deprecatedTables.forEach { tableName ->
             val contentCount = contentJdbcTemplate.queryForObject(

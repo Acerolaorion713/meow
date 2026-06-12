@@ -2,11 +2,13 @@ package com.meow.gateway.internal.reader
 
 import com.meow.gateway.internal.mapper.record.LikesMapper
 import com.meow.gateway.internal.mapper.record.SavesMapper
+import com.meow.gateway.internal.mapper.record.UserNotesMapper
 import com.meow.gateway.internal.mapper.record.UserFollowsMapper
 import com.meow.gateway.internal.mapper.record.UserTutorialProgressMapper
 import com.meow.record.entity.Likes
 import com.meow.record.entity.Saves
 import com.meow.record.entity.UserFollows
+import com.meow.record.entity.UserNote
 import com.meow.record.entity.UserTutorialProgress
 import org.springframework.stereotype.Component
 
@@ -14,6 +16,7 @@ import org.springframework.stereotype.Component
 class RecordReader(
     private val likesMapper: LikesMapper,
     private val savesMapper: SavesMapper,
+    private val userNotesMapper: UserNotesMapper,
     private val userFollowsMapper: UserFollowsMapper,
     private val progressMapper: UserTutorialProgressMapper,
 ) {
@@ -40,6 +43,9 @@ class RecordReader(
 
     fun findProgressByTutorialIds(userId: Long, tutorialIds: Set<Long>): Map<Long, UserTutorialProgress> =
         if (tutorialIds.isEmpty()) emptyMap() else progressMapper.findByUserAndTutorialIds(userId, tutorialIds.toList()).associateBy { it.tutorialId }
+
+    fun findNote(userId: Long, tutorialId: Long): UserNote? =
+        userNotesMapper.findByUserAndTutorial(userId, tutorialId)
 
     fun listRecentProgress(userId: Long, limit: Int): List<UserTutorialProgress> =
         progressMapper.listRecentByUser(userId, limit)
@@ -80,4 +86,14 @@ class RecordReader(
 
     fun progressTutorialIdsByUserId(userId: Long, status: String?): List<Long> =
         progressMapper.listTutorialIdsByUserId(userId, status)
+
+    // --- Profile: notes ---
+    fun listNotesByUserId(userId: Long, tutorialIds: List<Long>?, limit: Int, offset: Int): List<UserNote> =
+        userNotesMapper.listByUserId(userId, tutorialIds, limit, offset)
+
+    fun countNotesByUserId(userId: Long, tutorialIds: List<Long>?): Long =
+        userNotesMapper.countByUserId(userId, tutorialIds)
+
+    fun noteTutorialIdsByUserId(userId: Long): List<Long> =
+        userNotesMapper.listTutorialIdsByUserId(userId)
 }

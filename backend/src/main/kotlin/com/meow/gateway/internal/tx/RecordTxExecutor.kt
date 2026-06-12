@@ -2,6 +2,7 @@ package com.meow.gateway.internal.tx
 
 import com.meow.gateway.internal.mapper.record.LikesMapper
 import com.meow.gateway.internal.mapper.record.SavesMapper
+import com.meow.gateway.internal.mapper.record.UserNotesMapper
 import com.meow.gateway.internal.mapper.record.UserFollowsMapper
 import com.meow.gateway.internal.mapper.record.UserTutorialProgressMapper
 import com.meow.gateway.transaction.BatchDeleteLearningProgressCommand
@@ -11,6 +12,8 @@ import com.meow.gateway.transaction.ClearLearningProgressResult
 import com.meow.gateway.transaction.DeleteLearningProgressCommand
 import com.meow.gateway.transaction.DeleteLearningProgressResult
 import com.meow.gateway.transaction.SetTutorialLikeCommand
+import com.meow.gateway.transaction.SetTutorialNoteCommand
+import com.meow.gateway.transaction.SetTutorialNoteResult
 import com.meow.gateway.transaction.SetTutorialSaveCommand
 import com.meow.gateway.transaction.SetUserFollowCommand
 import com.meow.gateway.transaction.ToggleRecordResult
@@ -19,6 +22,7 @@ import com.meow.gateway.transaction.UpsertTutorialProgressResult
 import com.meow.record.entity.Likes
 import com.meow.record.entity.Saves
 import com.meow.record.entity.UserFollows
+import com.meow.record.entity.UserNote
 import com.meow.record.entity.UserTutorialProgress
 import java.time.OffsetDateTime
 import org.springframework.dao.DuplicateKeyException
@@ -33,6 +37,7 @@ class RecordTxExecutor(
     private val progressMapper: UserTutorialProgressMapper,
     private val likesMapper: LikesMapper,
     private val savesMapper: SavesMapper,
+    private val userNotesMapper: UserNotesMapper,
     private val userFollowsMapper: UserFollowsMapper,
 ) {
     private val template = TransactionTemplate(transactionManager)
@@ -87,6 +92,29 @@ class RecordTxExecutor(
             savesMapper.deleteByUserAndTutorial(command.userId, command.tutorialId)
         }
         ToggleRecordResult.Updated
+    }
+
+    fun setTutorialNote(command: SetTutorialNoteCommand): SetTutorialNoteResult = inTransaction {
+        if (command.content.isBlank()) {
+            userNotesMapper.deleteByUserAndTutorial(command.userId, command.tutorialId)
+            SetTutorialNoteResult.Deleted(command.tutorialId)
+        } else {
+            val entity = UserNote(
+                userId = command.userId,
+                tutorialId = command.tutorialId,
+                content = command.content,
+                contentType = command.contentType,
+            )
+            try {
+                userNotesMapper.upsertByUserAndTutorial(entity)
+            } catch (_: DuplicateKeyException) {
+                userNotesMapper.upsertByUserAndTutorial(entity)
+            }
+            val note = requireNotNull(userNotesMapper.findByUserAndTutorial(command.userId, command.tutorialId)) {
+                "user note upsert succeeded but note was not found"
+            }
+            SetTutorialNoteResult.Updated(note)
+        }
     }
 
     fun setUserFollow(command: SetUserFollowCommand): ToggleRecordResult = inTransaction {

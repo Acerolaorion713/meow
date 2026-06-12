@@ -64,3 +64,18 @@ CREATE TABLE IF NOT EXISTS user_tutorial_progress (
 
 CREATE INDEX IF NOT EXISTS idx_user_tutorial_progress_user_last_viewed_at ON user_tutorial_progress(user_id, last_viewed_at);
 CREATE INDEX IF NOT EXISTS idx_user_tutorial_progress_tutorial_id ON user_tutorial_progress(tutorial_id);
+
+CREATE TABLE IF NOT EXISTS user_notes (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    tutorial_id BIGINT NOT NULL,
+    content TEXT NOT NULL,
+    content_type VARCHAR(20) NOT NULL DEFAULT 'MARKDOWN',
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uk_user_notes_user_tutorial UNIQUE (user_id, tutorial_id),
+    CONSTRAINT chk_user_notes_content_type CHECK (content_type IN ('MARKDOWN', 'HTML', 'TEXT'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_notes_user_updated_at ON user_notes(user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_user_notes_tutorial_id ON user_notes(tutorial_id);
