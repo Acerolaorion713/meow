@@ -88,7 +88,7 @@ function openAuthModal(): void {
                 v-model="searchQuery"
                 :items="topbarSearchHistory"
                 name="topbar"
-                placeholder="搜索教程"
+                placeholder="搜索教程、作者、社区"
                 prepend-inner-icon="mdi-magnify"
                 rounded
                 hide-details

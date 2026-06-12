@@ -3,12 +3,33 @@
     padding: 34px 40px 28px;
 }
 
+.search-hero {
+    margin-bottom: 18px;
+}
+
+.search-kicker {
+    margin: 0 0 10px;
+    color: rgba(var(--v-theme-on-background), 0.52);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
 .search-title {
-    margin: 0 0 24px;
+    margin: 0 0 10px;
     color: rgb(var(--v-theme-on-background));
     font-size: clamp(1.8rem, 3vw, 2.45rem);
     font-weight: 500;
     line-height: 1.25;
+}
+
+.search-subtitle {
+    max-width: 760px;
+    margin: 0;
+    color: rgba(var(--v-theme-on-background), 0.68);
+    font-size: 0.98rem;
+    line-height: 1.6;
 }
 
 .search-toolbar {
@@ -24,6 +45,26 @@
     pointer-events: none;
 }
 
+.search-toolbar__group {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.search-toolbar__group--sort {
+    align-items: flex-end;
+}
+
+.search-toolbar__label {
+    margin: 0;
+    color: rgba(var(--v-theme-on-background), 0.52);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
 .search-pills {
     display: flex;
     gap: 10px;
@@ -34,6 +75,10 @@
     border-radius: 24px;
     background: rgb(var(--v-theme-surface-container-low));
     box-shadow: none;
+    pointer-events: auto;
+}
+
+.search-toolbar__future {
     pointer-events: auto;
 }
 
@@ -292,6 +337,10 @@
     .search-tutorial-card {
         align-items: stretch;
         flex-direction: column;
+    }
+
+    .search-toolbar__group--sort {
+        align-items: stretch;
     }
 
     .search-tutorial-card {
