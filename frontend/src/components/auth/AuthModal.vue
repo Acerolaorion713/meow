@@ -24,7 +24,6 @@ const {
 function closeModal(): void {
     const nextQuery = { ...route.query }
     delete nextQuery.auth
-    delete nextQuery.redirect
     void router.replace({ path: route.path, query: nextQuery, hash: route.hash })
 }
 </script>

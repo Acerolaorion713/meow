@@ -1,9 +1,13 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import type { RouteLocationRaw } from 'vue-router'
 import AppShell from '@/layouts/app/AppShell.vue'
 import { useAuthStore } from '@/stores/auth'
 
 interface AuthRouteLike {
     matched: { meta: { requiresAuth?: unknown; requiresAdmin?: unknown } }[]
+    path: string
+    query?: Record<string, unknown>
+    hash?: string
     fullPath: string
 }
 
@@ -152,21 +156,37 @@ export function resolvePostLoginRedirect(rawRedirect: unknown, role?: string | n
     return resolved.fullPath
 }
 
-function authRedirectFrom(route: AuthRouteLike) {
+export function buildAuthModalLocation(sourceRoute: AuthRouteLike, redirect = sourceRoute.fullPath): RouteLocationRaw {
+    return {
+        path: sourceRoute.path,
+        query: {
+            ...(sourceRoute.query ?? {}),
+            auth: '1',
+            redirect,
+        },
+        hash: sourceRoute.hash ?? '',
+    }
+}
+
+function authRedirectFrom(targetRoute: AuthRouteLike, sourceRoute?: AuthRouteLike) {
+    if (sourceRoute && sourceRoute.matched.length > 0 && !isProtectedRoute(sourceRoute)) {
+        return buildAuthModalLocation(sourceRoute, targetRoute.fullPath)
+    }
+
     return {
         path: '/',
         query: {
             auth: '1',
-            redirect: route.fullPath,
+            redirect: targetRoute.fullPath,
         },
     }
 }
 
-router.beforeEach((to) => {
+router.beforeEach((to, from) => {
     if (to.meta.requiresAuth) {
         const authStore = useAuthStore()
         if (!authStore.isAuthenticated) {
-            return authRedirectFrom(to)
+            return authRedirectFrom(to, from)
         }
 
         if (to.meta.requiresAdmin && authStore.user?.role !== 'ADMIN') {
