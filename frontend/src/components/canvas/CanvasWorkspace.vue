@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useDisplay } from 'vuetify'
+import CanvasMobileWorkspace from '@/components/canvas/CanvasMobileWorkspace.vue'
 import CanvasStage from '@/components/canvas/CanvasStage.vue'
 import type {
     CanvasDropEdge,
@@ -11,6 +13,8 @@ import type {
 } from '@/types/canvasLayout'
 import '@/styles/canvas.scss'
 
+const { smAndDown } = useDisplay()
+
 defineProps<{
     error: string | null
     hasWorkspace: boolean
@@ -18,6 +22,7 @@ defineProps<{
     readonly?: boolean
     disableProgress?: boolean
     disableInteractions?: boolean
+    initialMobileTab?: Exclude<CanvasWidgetKey, 'player'>
     layout: CanvasLayoutNode | null
     activePane: CanvasWidgetKey
     commentsOpen: boolean
@@ -61,6 +66,23 @@ const emit = defineEmits<{
                 <span>{{ error }}</span>
             </div>
         </main>
+
+        <CanvasMobileWorkspace
+            v-else-if="smAndDown"
+            :mode="mode"
+            :readonly="readonly"
+            :disable-progress="disableProgress"
+            :disable-interactions="disableInteractions"
+            :initial-tab="initialMobileTab"
+            :active-page="activePage"
+            :comments-open="commentsOpen"
+            :tldr-mode="tldrMode"
+            :tutorial-hint="tutorialHint"
+            @update-active-page="emit('updateActivePage', $event)"
+            @update-tldr-mode="emit('updateTldrMode', $event)"
+            @seek-step="emit('seekStep', $event)"
+            @back-to-current-step="emit('backToCurrentStep')"
+        />
 
         <CanvasStage
             v-else
