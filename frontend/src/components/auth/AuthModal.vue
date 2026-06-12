@@ -18,6 +18,7 @@ const {
     isSubmitting,
     helperText,
     toggleMode,
+    handleForgotPassword,
     handleSubmit,
 } = useAuthForm()
 
@@ -43,6 +44,7 @@ function closeModal(): void {
                 @update:form="Object.assign(form, $event)"
                 @submit="handleSubmit"
                 @toggle-mode="toggleMode"
+                @forgot-password="handleForgotPassword"
             />
         </div>
     </v-dialog>

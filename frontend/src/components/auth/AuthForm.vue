@@ -14,6 +14,7 @@ const props = defineProps<{
 const emit = defineEmits<{
     submit: []
     toggleMode: []
+    forgotPassword: []
     'update:form': [value: AuthFormState]
     'update:showPassword': [value: boolean]
     'update:showConfirmPassword': [value: boolean]
@@ -95,6 +96,12 @@ function updateFormField(field: keyof AuthFormState, value: string): void {
                 @update:model-value="updateFormField('password', String($event))"
                 @click:append-inner="emit('update:showPassword', !showPassword)"
             />
+
+            <div v-if="isLogin" class="text-right mt-2">
+                <v-btn variant="text" size="small" class="px-0" @click="emit('forgotPassword')">
+                    忘记密码？
+                </v-btn>
+            </div>
 
             <v-text-field
                 v-if="!isLogin"

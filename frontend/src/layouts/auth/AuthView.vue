@@ -12,6 +12,7 @@ const {
     isSubmitting,
     helperText,
     toggleMode,
+    handleForgotPassword,
     handleSubmit,
 } = useAuthForm()
 </script>
@@ -37,6 +38,7 @@ const {
                 @update:form="Object.assign(form, $event)"
                 @submit="handleSubmit"
                 @toggle-mode="toggleMode"
+                @forgot-password="handleForgotPassword"
             />
         </v-container>
     </v-main>
