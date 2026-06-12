@@ -112,7 +112,8 @@ class GlobalExceptionHandler {
         ApiErrorCodes.COMMENT_CONTENT_INVALID,
         ApiErrorCodes.COMMENT_PARENT_INVALID,
         ApiErrorCodes.SELF_OPERATION_NOT_ALLOWED,
-        ApiErrorCodes.PROGRESS_PAYLOAD_INVALID -> HttpStatus.BAD_REQUEST
+        ApiErrorCodes.PROGRESS_PAYLOAD_INVALID,
+        ApiErrorCodes.NOTE_CONTENT_INVALID -> HttpStatus.BAD_REQUEST
 
         ApiErrorCodes.UNAUTHORIZED,
         ApiErrorCodes.ACCESS_TOKEN_MISSING,

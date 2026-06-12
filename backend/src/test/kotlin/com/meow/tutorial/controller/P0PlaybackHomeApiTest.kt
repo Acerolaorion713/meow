@@ -39,6 +39,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delet
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -297,6 +298,52 @@ class P0PlaybackHomeApiTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.followed").value(false))
             .andExpect(jsonPath("$.data.followerCount").value(0))
+    }
+
+    @Test
+    fun tutorialNotePersistsAndAppearsInProfileNotes() {
+        val seed = seedPublishedReadyTutorial()
+        val viewer = authFactory.createUserWithPassword("note_viewer_${System.nanoTime()}", "Note Viewer", "note_viewer_${System.nanoTime()}@test.com", "123456")
+        val viewerToken = bearer(viewer)
+
+        mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/note").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data").isEmpty)
+
+        mockMvc.perform(
+            put("/api/tutorials/${seed.tutorialId}/note")
+                .header("Authorization", viewerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"# note title\n\nremember this detail","contentType":"MARKDOWN"}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.tutorialId").value(seed.tutorialId))
+            .andExpect(jsonPath("$.data.content").value("# note title\n\nremember this detail"))
+            .andExpect(jsonPath("$.data.contentType").value("MARKDOWN"))
+
+        mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/note").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.tutorialId").value(seed.tutorialId))
+            .andExpect(jsonPath("$.data.content").value("# note title\n\nremember this detail"))
+
+        mockMvc.perform(get("/api/profile/notes").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(1))
+            .andExpect(jsonPath("$.data.items[0].tutorialId").value(seed.tutorialId))
+            .andExpect(jsonPath("$.data.items[0].tutorial.title").value(seed.title))
+
+        mockMvc.perform(
+            put("/api/tutorials/${seed.tutorialId}/note")
+                .header("Authorization", viewerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"","contentType":"MARKDOWN"}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data").isEmpty)
+
+        mockMvc.perform(get("/api/profile/notes").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(0))
     }
 
     @Test

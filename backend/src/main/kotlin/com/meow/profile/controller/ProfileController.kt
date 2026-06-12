@@ -81,6 +81,14 @@ class ProfileController(
     fun clearLearning(): ApiResponse<ProfileDtos.BatchDeleteResult> =
         ApiResponse.success(profileService.clearLearning())
 
+    @GetMapping("/notes")
+    fun listNotes(
+        @RequestParam(defaultValue = "1") page: Int,
+        @RequestParam(defaultValue = "20") size: Int,
+        @RequestParam(required = false) keyword: String?,
+    ): ApiResponse<ProfileDtos.PageResponse<ProfileDtos.ProfileNoteItem>> =
+        ApiResponse.success(profileService.listNotes(page, size, keyword))
+
     @GetMapping("/saves")
     fun listSaves(
         @RequestParam(defaultValue = "1") page: Int,
@@ -123,4 +131,3 @@ class ProfileController(
     ): ApiResponse<ProfileDtos.PageResponse<ProfileDtos.ProfileSubmissionItem>> =
         ApiResponse.success(profileService.listSubmissions(page, size, status, reviewStatus, sort, keyword))
 }
-

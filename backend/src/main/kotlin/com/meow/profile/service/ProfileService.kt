@@ -25,6 +25,12 @@ interface ProfileService {
 
     fun clearLearning(): ProfileDtos.BatchDeleteResult
 
+    fun listNotes(
+        page: Int,
+        size: Int,
+        keyword: String?,
+    ): ProfileDtos.PageResponse<ProfileDtos.ProfileNoteItem>
+
     fun listSaves(
         page: Int,
         size: Int,
@@ -71,4 +77,3 @@ interface ProfileService {
 
     fun unfollowUser(userId: Long): ProfileDtos.FollowStateResponse
 }
-

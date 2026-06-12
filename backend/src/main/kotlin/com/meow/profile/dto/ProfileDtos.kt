@@ -108,6 +108,14 @@ data class ProfileDtos(
         val tutorial: TutorialBrief,
     )
 
+    data class ProfileNoteItem(
+        val tutorialId: Long,
+        val content: String,
+        val contentType: String,
+        val updatedAt: String?,
+        val tutorial: TutorialBrief,
+    )
+
     data class ProfileLikeItem(
         val tutorialId: Long,
         val likedAt: String?,

@@ -14,6 +14,7 @@ import com.meow.gateway.query.FindViewerFollowStateQuery
 import com.meow.gateway.query.ListProfileFollowingCommunitiesQuery
 import com.meow.gateway.query.ListProfileFollowingUsersQuery
 import com.meow.gateway.query.ListProfileLearningQuery
+import com.meow.gateway.query.ListProfileNotesQuery
 import com.meow.gateway.query.ListProfileLikesQuery
 import com.meow.gateway.query.ListProfileSavesQuery
 import com.meow.gateway.query.ListProfileSubmissionsQuery
@@ -31,6 +32,7 @@ import com.meow.gateway.query.listProfileFollowingCommunities
 import com.meow.gateway.query.listProfileFollowingUsers
 import com.meow.gateway.query.listProfileLearning
 import com.meow.gateway.query.listProfileLikes
+import com.meow.gateway.query.listProfileNotes
 import com.meow.gateway.query.listProfileSaves
 import com.meow.gateway.query.listProfileSubmissions
 import com.meow.gateway.query.listPublicTutorials
@@ -59,6 +61,7 @@ import com.meow.record.entity.CommunityFollows
 import com.meow.record.entity.Likes
 import com.meow.record.entity.Saves
 import com.meow.record.entity.UserFollows
+import com.meow.record.entity.UserNote
 import com.meow.record.entity.UserTutorialProgress
 import java.time.LocalDateTime
 import org.springframework.stereotype.Service
@@ -226,6 +229,17 @@ class ProfileServiceImpl(
         return when (result) {
             is ClearLearningProgressResult.Deleted -> ProfileDtos.BatchDeleteResult(result.deletedCount)
         }
+    }
+
+    override fun listNotes(
+        page: Int,
+        size: Int,
+        keyword: String?,
+    ): ProfileDtos.PageResponse<ProfileDtos.ProfileNoteItem> {
+        val userId = SecurityUtil.getCurrentUserId()
+        val result = dataGateway.query.listProfileNotes(ListProfileNotesQuery(userId, keyword, page, size))
+        val items = enrichNoteItems(result.items)
+        return toPageResponse(result, items)
     }
 
     // ──────────────────────────────────────────────
@@ -552,6 +566,22 @@ class ProfileServiceImpl(
                 tutorialId = save.tutorialId,
                 savedAt = save.createdAt?.toString(),
                 tutorial = tutorial?.toTutorialBrief(users, communities) ?: fallbackTutorialBrief(save.tutorialId),
+            )
+        }
+    }
+
+    private fun enrichNoteItems(notes: List<UserNote>): List<ProfileDtos.ProfileNoteItem> {
+        if (notes.isEmpty()) return emptyList()
+        val tutorialIds = notes.map { it.tutorialId }.toSet()
+        val (tutorials, users, communities) = batchTutorialContext(tutorialIds)
+        return notes.map { note ->
+            val tutorial = tutorials[note.tutorialId]
+            ProfileDtos.ProfileNoteItem(
+                tutorialId = note.tutorialId,
+                content = note.content,
+                contentType = note.contentType,
+                updatedAt = note.updatedAt?.toString(),
+                tutorial = tutorial?.toTutorialBrief(users, communities) ?: fallbackTutorialBrief(note.tutorialId),
             )
         }
     }

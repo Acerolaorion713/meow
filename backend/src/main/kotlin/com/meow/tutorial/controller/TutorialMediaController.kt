@@ -9,6 +9,8 @@ import com.meow.tutorial.dto.HomeTutorialDto
 import com.meow.tutorial.dto.PageResponse
 import com.meow.tutorial.dto.ProgressPatchRequest
 import com.meow.tutorial.dto.ProgressResponse
+import com.meow.tutorial.dto.TutorialNoteRequest
+import com.meow.tutorial.dto.TutorialNoteResponse
 import com.meow.tutorial.dto.TutorialLikeResponse
 import com.meow.tutorial.dto.TutorialSaveResponse
 import com.meow.tutorial.dto.TutorialWorkspaceResponse
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -43,6 +46,17 @@ class TutorialMediaController(
         @RequestBody request: ProgressPatchRequest,
     ): ApiResponse<ProgressResponse> =
         ApiResponse.success(service.updateProgress(tutorialId, request))
+
+    @GetMapping("/{tutorialId}/note")
+    fun getTutorialNote(@PathVariable tutorialId: Long): ApiResponse<TutorialNoteResponse?> =
+        ApiResponse.success(service.getTutorialNote(tutorialId))
+
+    @PutMapping("/{tutorialId}/note")
+    fun saveTutorialNote(
+        @PathVariable tutorialId: Long,
+        @RequestBody request: TutorialNoteRequest,
+    ): ApiResponse<TutorialNoteResponse?> =
+        ApiResponse.success(service.saveTutorialNote(tutorialId, request))
 
     @PostMapping("/{tutorialId}/like")
     fun likeTutorial(@PathVariable tutorialId: Long): ApiResponse<TutorialLikeResponse> =
