@@ -19,7 +19,7 @@ const router = useRouter()
 const route = useRoute()
 const activeTab = ref<ProfileTab>('learning')
 
-const profileTabs: ProfileTab[] = ['learning', 'saves', 'notes', 'submissions', 'settings']
+const profileTabs: ProfileTab[] = ['learning', 'saves', 'submissions', 'settings']
 
 const center = useProfileCenter()
 const learning = useProfileLearning()
