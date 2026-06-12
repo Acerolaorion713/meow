@@ -9,7 +9,7 @@ defineProps<{
         <div class="profile-empty-icon">
             <v-icon icon="mdi-note-text-outline" size="42" />
         </div>
-        <h3>笔记聚合暂未开放</h3>
-        <p>当前版本暂未开放笔记聚合功能，未来这里会展示你在各个教程 Step 中记录的学习笔记。</p>
+        <h3>还没有学习笔记</h3>
+        <p>在教程工作台记录过的笔记会汇总到这里，方便你回看自己的重点和操作记录。</p>
     </v-card>
 </template>
