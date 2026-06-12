@@ -89,9 +89,7 @@ async function toggleCommunityFollow(community: CommunitySearchDTO): Promise<voi
         <div class="search-hero">
             <p class="search-kicker">Global Search</p>
             <h1 class="search-title">搜索 "{{ query.q || '全部内容' }}" 的结果</h1>
-            <p class="search-subtitle">
-                当前支持检索教程、作者与社区。步骤内容、代码片段和报错信息的深度检索即将开放。
-            </p>
+            <p class="search-subtitle">搜索教程、作者与社区，快速回到你要继续学习或继续浏览的内容。</p>
         </div>
 
         <SearchToolbar :query="query" :tabs="tabs" :sorts="sorts" @update-query="updateQuery" />

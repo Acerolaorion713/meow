@@ -64,4 +64,7 @@ object ApiErrorCodes {
     // Progress
     const val PROGRESS_PAYLOAD_INVALID = 40070
     const val PROGRESS_STATE_INVALID = 40970
+
+    // Notes
+    const val NOTE_CONTENT_INVALID = 40080
 }

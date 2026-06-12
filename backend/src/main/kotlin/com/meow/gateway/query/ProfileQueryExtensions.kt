@@ -2,8 +2,10 @@ package com.meow.gateway.query
 
 import com.meow.record.entity.Likes
 import com.meow.record.entity.Saves
+import com.meow.record.entity.UserNote
 import com.meow.record.entity.UserFollows
 import com.meow.record.entity.UserTutorialProgress
+import com.meow.record.entity.WatchHistory
 
 // --- Profile stats ---
 
@@ -60,6 +62,20 @@ data class ListProfileLearningQuery(
     val userId: Long,
     val status: String?,
     val sort: String?,
+    val keyword: String?,
+    val page: Int,
+    val size: Int,
+)
+
+data class ListProfileNotesQuery(
+    val userId: Long,
+    val keyword: String?,
+    val page: Int,
+    val size: Int,
+)
+
+data class ListProfileHistoryQuery(
+    val userId: Long,
     val keyword: String?,
     val page: Int,
     val size: Int,
@@ -212,6 +228,32 @@ fun DataQuery.listProfileLearning(query: ListProfileLearningQuery): PageResult<U
         status,
         tutorialIds,
     )
+    return PageResult(normalizedPage, normalizedSize, total, items)
+}
+
+fun DataQuery.listProfileNotes(query: ListProfileNotesQuery): PageResult<UserNote> {
+    val normalizedPage = query.page.coerceAtLeast(1)
+    val normalizedSize = query.size.coerceIn(1, 50)
+    val offset = (normalizedPage - 1) * normalizedSize
+    val tutorialIds = publicProfileTutorialIds(recordReader.noteTutorialIdsByUserId(query.userId), query.keyword)
+    if (tutorialIds.isEmpty()) {
+        return PageResult(normalizedPage, normalizedSize, 0, emptyList())
+    }
+    val items = recordReader.listNotesByUserId(query.userId, tutorialIds, normalizedSize, offset)
+    val total = recordReader.countNotesByUserId(query.userId, tutorialIds)
+    return PageResult(normalizedPage, normalizedSize, total, items)
+}
+
+fun DataQuery.listProfileHistory(query: ListProfileHistoryQuery): PageResult<WatchHistory> {
+    val normalizedPage = query.page.coerceAtLeast(1)
+    val normalizedSize = query.size.coerceIn(1, 50)
+    val offset = (normalizedPage - 1) * normalizedSize
+    val tutorialIds = publicProfileTutorialIds(recordReader.historyTutorialIdsByUserId(query.userId), query.keyword)
+    if (tutorialIds.isEmpty()) {
+        return PageResult(normalizedPage, normalizedSize, 0, emptyList())
+    }
+    val items = recordReader.listHistoryByUserId(query.userId, tutorialIds, normalizedSize, offset)
+    val total = recordReader.countHistoryByUserId(query.userId, tutorialIds)
     return PageResult(normalizedPage, normalizedSize, total, items)
 }
 

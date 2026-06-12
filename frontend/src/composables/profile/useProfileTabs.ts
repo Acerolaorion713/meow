@@ -2,6 +2,7 @@ import { computed, onMounted, ref } from 'vue'
 import {
     changePassword as changePasswordRequest,
     deactivateAccount,
+    getProfileNotes,
     getProfileSaves,
     getProfileSubmissions,
     unsaveProfileTutorial,
@@ -14,6 +15,7 @@ import type {
     ProfileSavesSort,
     ProfileSubmissionItemViewModel,
     ProfileSubmissionSort,
+    ProfileNoteItemViewModel,
     TutorialReviewStatus,
     TutorialStatus,
 } from '@/types/profile'
@@ -21,14 +23,21 @@ import type {
 export function useProfileTabs(refreshProfile: () => Promise<void>) {
     const authStore = useAuthStore()
     const saves = ref<ProfileSaveItemViewModel[]>([])
+    const notes = ref<ProfileNoteItemViewModel[]>([])
     const savesPage = ref(1)
+    const notesPage = ref(1)
     const savesSize = ref(20)
+    const notesSize = ref(20)
     const savesTotal = ref(0)
+    const notesTotal = ref(0)
     const savesHasNext = ref(false)
+    const notesHasNext = ref(false)
     const savesSort = ref<ProfileSavesSort>('CREATED_DESC')
     const savesKeyword = ref('')
     const savesLoading = ref(false)
+    const notesLoading = ref(false)
     const savesError = ref<string | null>(null)
+    const notesError = ref<string | null>(null)
 
     const submissions = ref<ProfileSubmissionItemViewModel[]>([])
     const submissionsPage = ref(1)
@@ -47,6 +56,7 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
     const settingsSuccess = ref<string | null>(null)
     const avatarUrlDraft = ref<string | null | undefined>(undefined)
     const savesPageCount = computed(() => Math.max(1, Math.ceil(savesTotal.value / savesSize.value)))
+    const notesPageCount = computed(() => Math.max(1, Math.ceil(notesTotal.value / notesSize.value)))
     const submissionsPageCount = computed(() => Math.max(1, Math.ceil(submissionsTotal.value / submissionsSize.value)))
 
     async function loadSaves(nextPage = savesPage.value): Promise<void> {
@@ -78,6 +88,30 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
     async function unsave(tutorialId: number): Promise<void> {
         await unsaveProfileTutorial(tutorialId)
         await loadSaves()
+    }
+
+    async function loadNotes(nextPage = notesPage.value): Promise<void> {
+        notesLoading.value = true
+        notesError.value = null
+        try {
+            const result = await getProfileNotes({
+                page: nextPage,
+                size: notesSize.value,
+            })
+            notes.value = result.items
+            notesPage.value = result.page
+            notesSize.value = result.size
+            notesTotal.value = result.total
+            notesHasNext.value = result.hasNext
+        } catch {
+            notes.value = []
+            notesPage.value = nextPage
+            notesTotal.value = 0
+            notesHasNext.value = false
+            notesError.value = '学习笔记加载失败，请稍后重试'
+        } finally {
+            notesLoading.value = false
+        }
     }
 
     async function loadSubmissions(nextPage = submissionsPage.value): Promise<void> {
@@ -156,6 +190,7 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
     }
 
     onMounted(() => {
+        void loadNotes()
         void loadSaves()
         void loadSubmissions()
     })
@@ -173,6 +208,15 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
         savesError,
         loadSaves,
         unsave,
+        notes,
+        notesPage,
+        notesSize,
+        notesTotal,
+        notesHasNext,
+        notesPageCount,
+        notesLoading,
+        notesError,
+        loadNotes,
         submissions,
         submissionsPage,
         submissionsSize,

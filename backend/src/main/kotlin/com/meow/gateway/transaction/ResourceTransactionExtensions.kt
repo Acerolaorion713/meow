@@ -117,6 +117,19 @@ sealed interface CreateCommentResult {
     data object ParentInvalid : CreateCommentResult
 }
 
+data class DeleteCommentCommand(
+    val tutorialId: Long,
+    val commentId: Long,
+    val actorUserId: Long,
+    val actorIsAdmin: Boolean,
+)
+
+sealed interface DeleteCommentResult {
+    data class Deleted(val deletedCount: Long) : DeleteCommentResult
+    data object NotFound : DeleteCommentResult
+    data object Forbidden : DeleteCommentResult
+}
+
 data class ApproveTutorialReviewCommand(
     val tutorialId: Long,
     val actorUserId: Long,
@@ -158,6 +171,9 @@ fun DataTransaction.deleteResource(command: DeleteResourceCommand): DeleteResour
 
 fun DataTransaction.createComment(command: CreateCommentCommand): CreateCommentResult =
     resourceTxExecutor.createComment(command)
+
+fun DataTransaction.deleteComment(command: DeleteCommentCommand): DeleteCommentResult =
+    resourceTxExecutor.deleteComment(command)
 
 fun DataTransaction.approveTutorialReview(command: ApproveTutorialReviewCommand): ApproveTutorialReviewResult =
     resourceTxExecutor.approveTutorialReview(command)

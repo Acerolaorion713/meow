@@ -102,6 +102,19 @@ data class ProgressResponse(
     val updatedAt: String,
 )
 
+data class TutorialNoteRequest(
+    val content: String,
+    val contentType: String = "MARKDOWN",
+)
+
+data class TutorialNoteResponse(
+    val id: Long,
+    val tutorialId: Long,
+    val content: String,
+    val contentType: String,
+    val updatedAt: String,
+)
+
 data class TutorialLikeResponse(
     val tutorialId: Long,
     val liked: Boolean,

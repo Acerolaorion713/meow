@@ -8,6 +8,7 @@ import {
     adaptProfileHeader,
     adaptProfileLearningPage,
     adaptProfileLikesPage,
+    adaptProfileNotesPage,
     adaptProfileSavesPage,
     adaptProfileSubmissionsPage,
     adaptPublicUserProfile,
@@ -21,6 +22,7 @@ import type {
     ProfileLearningPageViewModel,
     ProfileLearningQuery,
     ProfileLikesPageViewModel,
+    ProfileNotesPageViewModel,
     ProfileFollowingCommunitiesPageViewModel,
     ProfileFollowingUsersPageViewModel,
     ProfileSavesPageViewModel,
@@ -74,6 +76,10 @@ export function batchDeleteProfileLearning(tutorialIds: (string | number)[]): Pr
 
 export function clearProfileLearning(): Promise<{ deletedCount: number }> {
     return profileApiRepository.clearProfileLearning()
+}
+
+export async function getProfileNotes(params: PageQuery = {}): Promise<ProfileNotesPageViewModel> {
+    return adaptProfileNotesPage(await profileApiRepository.getProfileNotes(params))
 }
 
 export async function getProfileSaves(params: ProfileSavesQuery = {}): Promise<ProfileSavesPageViewModel> {

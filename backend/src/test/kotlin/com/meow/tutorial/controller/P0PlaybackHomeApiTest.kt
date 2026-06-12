@@ -39,6 +39,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delet
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -297,6 +298,185 @@ class P0PlaybackHomeApiTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.followed").value(false))
             .andExpect(jsonPath("$.data.followerCount").value(0))
+    }
+
+    @Test
+    fun tutorialNotePersistsAndAppearsInProfileNotes() {
+        val seed = seedPublishedReadyTutorial()
+        val viewer = authFactory.createUserWithPassword("note_viewer_${System.nanoTime()}", "Note Viewer", "note_viewer_${System.nanoTime()}@test.com", "123456")
+        val viewerToken = bearer(viewer)
+
+        mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/note").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data").isEmpty)
+
+        mockMvc.perform(
+            put("/api/tutorials/${seed.tutorialId}/note")
+                .header("Authorization", viewerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"# note title\n\nremember this detail","contentType":"MARKDOWN"}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.tutorialId").value(seed.tutorialId))
+            .andExpect(jsonPath("$.data.content").value("# note title\n\nremember this detail"))
+            .andExpect(jsonPath("$.data.contentType").value("MARKDOWN"))
+
+        mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/note").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.tutorialId").value(seed.tutorialId))
+            .andExpect(jsonPath("$.data.content").value("# note title\n\nremember this detail"))
+
+        mockMvc.perform(get("/api/profile/notes").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(1))
+            .andExpect(jsonPath("$.data.items[0].tutorialId").value(seed.tutorialId))
+            .andExpect(jsonPath("$.data.items[0].tutorial.title").value(seed.title))
+
+        mockMvc.perform(
+            put("/api/tutorials/${seed.tutorialId}/note")
+                .header("Authorization", viewerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"","contentType":"MARKDOWN"}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data").isEmpty)
+
+        mockMvc.perform(get("/api/profile/notes").header("Authorization", viewerToken))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(0))
+    }
+
+    @Test
+    fun commentDeleteSupportsAuthorAdminAndSubtreeRemoval() {
+        val seed = seedPublishedReadyTutorial()
+        val author = authFactory.createUserWithPassword("comment_author_${System.nanoTime()}", "Comment Author", "comment_author_${System.nanoTime()}@test.com", "123456")
+        val otherUser = authFactory.createUserWithPassword("comment_other_${System.nanoTime()}", "Comment Other", "comment_other_${System.nanoTime()}@test.com", "123456")
+        val admin = authFactory.createUserWithPassword("comment_admin_${System.nanoTime()}", "Comment Admin", "comment_admin_${System.nanoTime()}@test.com", "123456", role = "ADMIN")
+        val authorToken = bearer(author)
+        val otherToken = bearer(otherUser)
+        val adminToken = bearer(admin)
+
+        val topJson = mockMvc.perform(
+            post("/api/tutorials/${seed.tutorialId}/comments")
+                .header("Authorization", authorToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"top comment"}"""),
+        )
+            .andExpect(status().isOk)
+            .andReturn().response.contentAsString
+        val topId = objectMapper.readTree(topJson)["data"]["id"].asLong()
+
+        val replyJson = mockMvc.perform(
+            post("/api/tutorials/${seed.tutorialId}/comments")
+                .header("Authorization", authorToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"reply comment","parentId":$topId}"""),
+        )
+            .andExpect(status().isOk)
+            .andReturn().response.contentAsString
+        val replyId = objectMapper.readTree(replyJson)["data"]["id"].asLong()
+
+        val nestedJson = mockMvc.perform(
+            post("/api/tutorials/${seed.tutorialId}/comments")
+                .header("Authorization", authorToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"nested comment","parentId":$replyId}"""),
+        )
+            .andExpect(status().isOk)
+            .andReturn().response.contentAsString
+        val nestedId = objectMapper.readTree(nestedJson)["data"]["id"].asLong()
+
+        mockMvc.perform(delete("/api/tutorials/${seed.tutorialId}/comments/$replyId").header("Authorization", otherToken))
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.FORBIDDEN))
+
+        mockMvc.perform(delete("/api/tutorials/${seed.tutorialId}/comments/$replyId").header("Authorization", authorToken))
+            .andExpect(status().isOk)
+
+        assertThat(contentJdbc.queryForObject("SELECT COUNT(1) FROM comments WHERE id IN (?, ?) AND deleted_at IS NOT NULL", Long::class.java, replyId, nestedId))
+            .isEqualTo(2)
+
+        mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/comments"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items[0].id").value(topId))
+            .andExpect(jsonPath("$.data.items[0].replyCount").value(0))
+            .andExpect(jsonPath("$.data.items[0].replies.length()").value(0))
+
+        mockMvc.perform(delete("/api/tutorials/${seed.tutorialId}/comments/$topId").header("Authorization", adminToken))
+            .andExpect(status().isOk)
+
+        mockMvc.perform(get("/api/tutorials/${seed.tutorialId}/comments"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(0))
+            .andExpect(jsonPath("$.data.items.length()").value(0))
+
+        assertThat(contentJdbc.queryForObject("SELECT COUNT(1) FROM comments WHERE tutorial_id = ? AND deleted_at IS NOT NULL", Long::class.java, seed.tutorialId))
+            .isEqualTo(3)
+    }
+
+    @Test
+    fun watchHistoryPersistsAndSupportsProfileDeletionApis() {
+        val first = seedPublishedReadyTutorial()
+        val second = seedPublishedReadyTutorial()
+        val viewer = authFactory.createUserWithPassword("history_viewer_${System.nanoTime()}", "History Viewer", "history_viewer_${System.nanoTime()}@test.com", "123456")
+        val token = bearer(viewer)
+
+        mockMvc.perform(get("/api/tutorials/${first.tutorialId}/workspace").header("Authorization", token))
+            .andExpect(status().isOk)
+        mockMvc.perform(
+            patch("/api/tutorials/${first.tutorialId}/progress")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"lastPositionMs":125000,"progressPercent":0.42,"currentStepIndex":2}"""),
+        )
+            .andExpect(status().isOk)
+        mockMvc.perform(get("/api/tutorials/${second.tutorialId}/workspace").header("Authorization", token))
+            .andExpect(status().isOk)
+
+        assertThat(recordJdbc.queryForObject("SELECT COUNT(1) FROM watch_history WHERE user_id = ?", Long::class.java, viewer.id!!))
+            .isEqualTo(2)
+        assertThat(recordJdbc.queryForObject("SELECT position_ms FROM watch_history WHERE user_id = ? AND tutorial_id = ?", Long::class.java, viewer.id!!, first.tutorialId))
+            .isEqualTo(125000)
+
+        mockMvc.perform(get("/api/profile/history").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(2))
+            .andExpect(jsonPath("$.data.items[0].tutorialId").value(second.tutorialId))
+            .andExpect(jsonPath("$.data.items[1].tutorialId").value(first.tutorialId))
+            .andExpect(jsonPath("$.data.items[1].positionMs").value(125000))
+            .andExpect(jsonPath("$.data.items[1].currentStepIndex").value(2))
+
+        mockMvc.perform(delete("/api/profile/history/tutorials/${first.tutorialId}").header("Authorization", token))
+            .andExpect(status().isOk)
+        mockMvc.perform(get("/api/profile/history").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(1))
+            .andExpect(jsonPath("$.data.items[?(@.tutorialId == ${first.tutorialId})]").doesNotExist())
+
+        mockMvc.perform(
+            post("/api/profile/history/batch-delete")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"tutorialIds":[${second.tutorialId}]}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.deletedCount").value(1))
+
+        mockMvc.perform(get("/api/profile/history").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(0))
+
+        mockMvc.perform(get("/api/tutorials/${first.tutorialId}/workspace").header("Authorization", token))
+            .andExpect(status().isOk)
+        mockMvc.perform(get("/api/tutorials/${second.tutorialId}/workspace").header("Authorization", token))
+            .andExpect(status().isOk)
+
+        mockMvc.perform(delete("/api/profile/history").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.deletedCount").value(2))
+        mockMvc.perform(get("/api/profile/history").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(0))
     }
 
     @Test

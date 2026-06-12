@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Mapper
 import org.apache.ibatis.annotations.Options
 import org.apache.ibatis.annotations.Param
 import org.apache.ibatis.annotations.Select
+import org.apache.ibatis.annotations.Update
 
 @Mapper
 interface CommentsMapper {
@@ -72,9 +73,36 @@ interface CommentsMapper {
     )
     fun countRepliesByRootIds(@Param("rootIds") rootIds: List<Long>): List<CommentCountRow>
 
+    @Select(
+        """
+        SELECT id, tutorial_id, parent_id, root_id, author_user_id, content, status, created_at, updated_at, deleted_at
+        FROM comments
+        WHERE tutorial_id = #{tutorialId}
+          AND (id = #{rootId} OR root_id = #{rootId})
+        ORDER BY created_at ASC, id ASC
+        """
+    )
+    fun listThreadByRootId(@Param("tutorialId") tutorialId: Long, @Param("rootId") rootId: Long): List<Comments>
+
     @Insert("INSERT INTO comments (tutorial_id, parent_id, root_id, author_user_id, content, status) VALUES (#{tutorialId}, #{parentId}, #{rootId}, #{authorUserId}, #{content}, #{status})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     fun insert(entity: Comments): Int
+
+    @Update(
+        """
+        <script>
+        UPDATE comments
+        SET deleted_at = #{deletedAt},
+            updated_at = #{deletedAt}
+        WHERE deleted_at IS NULL
+          AND id IN
+        <foreach item="commentId" collection="commentIds" open="(" separator="," close=")">
+            #{commentId}
+        </foreach>
+        </script>
+        """
+    )
+    fun softDeleteByIds(@Param("commentIds") commentIds: List<Long>, @Param("deletedAt") deletedAt: java.time.OffsetDateTime): Int
 
     @Select(
         """

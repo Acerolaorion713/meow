@@ -8,6 +8,7 @@ import type {
     ProfileLearningDTO,
     ProfileLearningQuery,
     ProfileLikeDTO,
+    ProfileNoteDTO,
     ProfileResponseDTO,
     ProfileSaveDTO,
     ProfileSavesQuery,
@@ -72,6 +73,10 @@ export function clearProfileLearning(): Promise<{ deletedCount: number }> {
 
 export function getProfileSaves(params: ProfileSavesQuery = {}): Promise<PageResultDTO<ProfileSaveDTO>> {
     return request<PageResultDTO<ProfileSaveDTO>>('/api/profile/saves', { params })
+}
+
+export function getProfileNotes(params: { page?: number; size?: number; keyword?: string } = {}): Promise<PageResultDTO<ProfileNoteDTO>> {
+    return request<PageResultDTO<ProfileNoteDTO>>('/api/profile/notes', { params })
 }
 
 export function getProfileLikes(params: { page?: number; size?: number; keyword?: string } = {}): Promise<PageResultDTO<ProfileLikeDTO>> {

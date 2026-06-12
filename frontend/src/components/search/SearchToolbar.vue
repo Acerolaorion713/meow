@@ -30,11 +30,6 @@ const emit = defineEmits<{
                     {{ tab.label }}
                 </v-btn>
             </div>
-            <div class="search-toolbar__future">
-                <v-chip size="small" variant="tonal" color="primary" prepend-icon="mdi-code-tags">
-                    步骤 / 代码检索即将开放
-                </v-chip>
-            </div>
         </div>
         <div class="search-toolbar__group search-toolbar__group--sort">
             <p class="search-toolbar__label">排序方式</p>

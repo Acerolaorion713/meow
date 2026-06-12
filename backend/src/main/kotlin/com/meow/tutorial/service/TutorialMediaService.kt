@@ -13,6 +13,7 @@ import com.meow.gateway.query.FindAuthoringTutorialDetailResult
 import com.meow.gateway.query.FindMediaWorkspaceQuery
 import com.meow.gateway.query.FindPlayableHomeTutorialsByIdsQuery
 import com.meow.gateway.query.FindTutorialAccessQuery
+import com.meow.gateway.query.FindTutorialNoteQuery
 import com.meow.gateway.query.FindTutorialProgressQuery
 import com.meow.gateway.query.FindUserByIdQuery
 import com.meow.gateway.query.FindUsersByIdsQuery
@@ -33,6 +34,7 @@ import com.meow.gateway.query.findResourcesByUrls
 import com.meow.gateway.query.findAuthoringTutorialDetail
 import com.meow.gateway.query.findPlayableHomeTutorialsByIds
 import com.meow.gateway.query.findTutorialAccess
+import com.meow.gateway.query.findTutorialNote
 import com.meow.gateway.query.findTutorialProgress
 import com.meow.gateway.query.findUserById
 import com.meow.gateway.query.findUsersByIds
@@ -47,17 +49,25 @@ import com.meow.gateway.transaction.ApproveTutorialReviewCommand
 import com.meow.gateway.transaction.ApproveTutorialReviewResult
 import com.meow.gateway.transaction.UpsertTutorialProgressCommand
 import com.meow.gateway.transaction.UpsertTutorialProgressResult
+import com.meow.gateway.transaction.UpsertWatchHistoryCommand
 import com.meow.gateway.transaction.SetTutorialLikeCommand
+import com.meow.gateway.transaction.SetTutorialNoteCommand
+import com.meow.gateway.transaction.SetTutorialNoteResult
 import com.meow.gateway.transaction.SetTutorialSaveCommand
 import com.meow.gateway.transaction.SetUserFollowCommand
 import com.meow.gateway.transaction.CreateCommentCommand
 import com.meow.gateway.transaction.CreateCommentResult
+import com.meow.gateway.transaction.DeleteCommentCommand
+import com.meow.gateway.transaction.DeleteCommentResult
 import com.meow.gateway.transaction.approveTutorialReview
 import com.meow.gateway.transaction.createComment
+import com.meow.gateway.transaction.deleteComment
 import com.meow.gateway.transaction.setTutorialLike
+import com.meow.gateway.transaction.setTutorialNote
 import com.meow.gateway.transaction.setTutorialSave
 import com.meow.gateway.transaction.setUserFollow
 import com.meow.gateway.transaction.upsertTutorialProgress
+import com.meow.gateway.transaction.upsertWatchHistory
 import com.meow.oss.security.PrivateReadUrlSigner
 import com.meow.security.CurrentUserStatusGuard
 import com.meow.tutorial.dto.ReviewApproveResponse
@@ -71,6 +81,8 @@ import com.meow.tutorial.dto.ProgressResponse
 import com.meow.tutorial.dto.ResourceRefDto
 import com.meow.tutorial.dto.TutorialStatsDto
 import com.meow.tutorial.dto.TutorialLikeResponse
+import com.meow.tutorial.dto.TutorialNoteRequest
+import com.meow.tutorial.dto.TutorialNoteResponse
 import com.meow.tutorial.dto.TutorialSaveResponse
 import com.meow.tutorial.dto.UserFollowResponse
 import com.meow.tutorial.dto.CanvasCommentDto
@@ -180,6 +192,17 @@ class TutorialMediaService(
         }
         val sourceUrl = tutorial.publicSourceUrl ?: tutorial.sourceUrl?.takeIf { tutorial.status == "PUBLISHED" }?.let { signPrivateReadUrl(it) }
         val sourceResource = canonicalSourceUrl?.let { resources[it] ?: dataGateway.query.findResourceByUrl(FindResourceByUrlQuery(it)) }
+        if (viewerUserId != null) {
+            val lastPositionMs = viewerState?.lastPositionMs ?: 0
+            dataGateway.transaction.upsertWatchHistory(
+                UpsertWatchHistoryCommand(
+                    userId = viewerUserId,
+                    tutorialId = tutorialId,
+                    positionMs = lastPositionMs,
+                    currentStepIndex = viewerState?.currentStepIndex,
+                ),
+            )
+        }
         return TutorialWorkspaceResponse(
             tutorial = WorkspaceTutorialDto(
                 id = tutorial.id,
@@ -255,7 +278,60 @@ class TutorialMediaService(
                 currentStepIndex = request.currentStepIndex,
             )
         ) as UpsertTutorialProgressResult.Updated
+        dataGateway.transaction.upsertWatchHistory(
+            UpsertWatchHistoryCommand(
+                userId = userId,
+                tutorialId = tutorialId,
+                positionMs = request.lastPositionMs,
+                currentStepIndex = request.currentStepIndex,
+            ),
+        )
         return ProgressResponse(updated.tutorialId, updated.lastPositionMs, updated.progressPercent, updated.currentStepIndex, updated.updatedAt.toString())
+    }
+
+    fun getTutorialNote(tutorialId: Long): TutorialNoteResponse? {
+        val userId = SecurityUtil.getCurrentUserId()
+        ensureTutorialPlayable(tutorialId)
+        return dataGateway.query.findTutorialNote(FindTutorialNoteQuery(userId, tutorialId))?.toTutorialNoteResponse()
+    }
+
+    fun saveTutorialNote(tutorialId: Long, request: TutorialNoteRequest): TutorialNoteResponse? {
+        val trimmedContentType = request.contentType.trim().uppercase()
+        if (trimmedContentType !in setOf("MARKDOWN", "HTML", "TEXT")) {
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "note contentType invalid")
+        }
+        if (request.content.isBlank()) {
+            ensureTutorialPlayable(tutorialId)
+            val deleted = dataGateway.transaction.setTutorialNote(
+                SetTutorialNoteCommand(
+                    userId = SecurityUtil.getCurrentUserId(),
+                    tutorialId = tutorialId,
+                    content = "",
+                    contentType = trimmedContentType,
+                ),
+            )
+            return when (deleted) {
+                is SetTutorialNoteResult.Deleted -> null
+                is SetTutorialNoteResult.Updated -> deleted.note.toTutorialNoteResponse()
+            }
+        }
+        if (request.content.length > 20000) {
+            throw BusinessException(ApiErrorCodes.NOTE_CONTENT_INVALID, "note content too long")
+        }
+        ensureTutorialPlayable(tutorialId)
+        return when (
+            val result = dataGateway.transaction.setTutorialNote(
+                SetTutorialNoteCommand(
+                    userId = SecurityUtil.getCurrentUserId(),
+                    tutorialId = tutorialId,
+                    content = request.content,
+                    contentType = trimmedContentType,
+                ),
+            )
+        ) {
+            is SetTutorialNoteResult.Deleted -> null
+            is SetTutorialNoteResult.Updated -> result.note.toTutorialNoteResponse()
+        }
     }
 
     fun likeTutorial(tutorialId: Long): TutorialLikeResponse = setTutorialLike(tutorialId, true)
@@ -307,6 +383,26 @@ class TutorialMediaService(
         val authors = loadCommentAuthors(listOf(comment))
         val resources = loadAvatarResources(authors)
         return comment.toCommentDto(authors, resources, 0, emptyList())
+    }
+
+    fun deleteComment(tutorialId: Long, commentId: Long) {
+        val loginUser = SecurityUtil.getCurrentLoginUser()
+        currentUserStatusGuard.requireCurrentActiveUser()
+        requirePublishedTutorial(tutorialId)
+        when (
+            dataGateway.transaction.deleteComment(
+                DeleteCommentCommand(
+                    tutorialId = tutorialId,
+                    commentId = commentId,
+                    actorUserId = loginUser.userId,
+                    actorIsAdmin = loginUser.authorities.any { it.authority == "ROLE_ADMIN" },
+                ),
+            )
+        ) {
+            is DeleteCommentResult.Deleted -> Unit
+            DeleteCommentResult.NotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "comment not found")
+            DeleteCommentResult.Forbidden -> throw BusinessException(ApiErrorCodes.FORBIDDEN, "comment delete forbidden")
+        }
     }
 
     private fun setTutorialLike(tutorialId: Long, liked: Boolean): TutorialLikeResponse {
@@ -395,6 +491,22 @@ class TutorialMediaService(
             updatedAt = progress.updatedAt?.toString() ?: progress.lastViewedAt?.toString(),
         )
     }
+
+    private fun ensureTutorialPlayable(tutorialId: Long) {
+        val access = dataGateway.query.findTutorialAccess(FindTutorialAccessQuery(tutorialId))
+            ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
+        if (access.deleted || access.status != "PUBLISHED" || access.reviewStatus != "APPROVED" || !access.publiclyPlayable) {
+            throw BusinessException(ApiErrorCodes.NOT_FOUND, "tutorial not found")
+        }
+    }
+
+    private fun com.meow.record.entity.UserNote.toTutorialNoteResponse() = TutorialNoteResponse(
+        id = requireNotNull(id),
+        tutorialId = tutorialId,
+        content = content,
+        contentType = contentType,
+        updatedAt = requireNotNull(updatedAt).toString(),
+    )
 
     private fun requirePublishedTutorial(tutorialId: Long) {
         val access = dataGateway.query.findTutorialAccess(FindTutorialAccessQuery(tutorialId))

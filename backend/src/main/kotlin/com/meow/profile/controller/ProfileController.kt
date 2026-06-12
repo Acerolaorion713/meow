@@ -81,6 +81,36 @@ class ProfileController(
     fun clearLearning(): ApiResponse<ProfileDtos.BatchDeleteResult> =
         ApiResponse.success(profileService.clearLearning())
 
+    @GetMapping("/notes")
+    fun listNotes(
+        @RequestParam(defaultValue = "1") page: Int,
+        @RequestParam(defaultValue = "20") size: Int,
+        @RequestParam(required = false) keyword: String?,
+    ): ApiResponse<ProfileDtos.PageResponse<ProfileDtos.ProfileNoteItem>> =
+        ApiResponse.success(profileService.listNotes(page, size, keyword))
+
+    @GetMapping("/history")
+    fun listHistory(
+        @RequestParam(defaultValue = "1") page: Int,
+        @RequestParam(defaultValue = "20") size: Int,
+        @RequestParam(required = false) keyword: String?,
+    ): ApiResponse<ProfileDtos.PageResponse<ProfileDtos.ProfileHistoryItem>> =
+        ApiResponse.success(profileService.listHistory(page, size, keyword))
+
+    @DeleteMapping("/history/tutorials/{tutorialId}")
+    fun deleteHistory(@PathVariable tutorialId: Long): ApiResponse<Void> {
+        profileService.deleteHistory(tutorialId)
+        return ApiResponse.success("success")
+    }
+
+    @PostMapping("/history/batch-delete")
+    fun batchDeleteHistory(@Valid @RequestBody request: ProfileDtos.BatchDeleteHistoryRequest): ApiResponse<ProfileDtos.BatchDeleteResult> =
+        ApiResponse.success(profileService.batchDeleteHistory(request))
+
+    @DeleteMapping("/history")
+    fun clearHistory(): ApiResponse<ProfileDtos.BatchDeleteResult> =
+        ApiResponse.success(profileService.clearHistory())
+
     @GetMapping("/saves")
     fun listSaves(
         @RequestParam(defaultValue = "1") page: Int,
@@ -123,4 +153,3 @@ class ProfileController(
     ): ApiResponse<ProfileDtos.PageResponse<ProfileDtos.ProfileSubmissionItem>> =
         ApiResponse.success(profileService.listSubmissions(page, size, status, reviewStatus, sort, keyword))
 }
-

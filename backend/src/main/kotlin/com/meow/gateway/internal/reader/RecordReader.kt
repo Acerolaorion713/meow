@@ -2,20 +2,26 @@ package com.meow.gateway.internal.reader
 
 import com.meow.gateway.internal.mapper.record.LikesMapper
 import com.meow.gateway.internal.mapper.record.SavesMapper
+import com.meow.gateway.internal.mapper.record.UserNotesMapper
 import com.meow.gateway.internal.mapper.record.UserFollowsMapper
 import com.meow.gateway.internal.mapper.record.UserTutorialProgressMapper
+import com.meow.gateway.internal.mapper.record.WatchHistoryMapper
 import com.meow.record.entity.Likes
 import com.meow.record.entity.Saves
 import com.meow.record.entity.UserFollows
+import com.meow.record.entity.UserNote
 import com.meow.record.entity.UserTutorialProgress
+import com.meow.record.entity.WatchHistory
 import org.springframework.stereotype.Component
 
 @Component
 class RecordReader(
     private val likesMapper: LikesMapper,
     private val savesMapper: SavesMapper,
+    private val userNotesMapper: UserNotesMapper,
     private val userFollowsMapper: UserFollowsMapper,
     private val progressMapper: UserTutorialProgressMapper,
+    private val watchHistoryMapper: WatchHistoryMapper,
 ) {
     fun countLikes(tutorialIds: Set<Long>): Map<Long, Long> =
         if (tutorialIds.isEmpty()) emptyMap() else likesMapper.countByTutorialIds(tutorialIds.toList()).associate { it.tutorialId to it.count }
@@ -41,8 +47,14 @@ class RecordReader(
     fun findProgressByTutorialIds(userId: Long, tutorialIds: Set<Long>): Map<Long, UserTutorialProgress> =
         if (tutorialIds.isEmpty()) emptyMap() else progressMapper.findByUserAndTutorialIds(userId, tutorialIds.toList()).associateBy { it.tutorialId }
 
+    fun findNote(userId: Long, tutorialId: Long): UserNote? =
+        userNotesMapper.findByUserAndTutorial(userId, tutorialId)
+
     fun listRecentProgress(userId: Long, limit: Int): List<UserTutorialProgress> =
         progressMapper.listRecentByUser(userId, limit)
+
+    fun findHistory(userId: Long, tutorialId: Long): WatchHistory? =
+        watchHistoryMapper.findByUserAndTutorial(userId, tutorialId)
 
     // --- Profile: saves ---
     fun listSavesByUserId(userId: Long, sort: String, tutorialIds: List<Long>?, limit: Int, offset: Int): List<Saves> =
@@ -80,4 +92,24 @@ class RecordReader(
 
     fun progressTutorialIdsByUserId(userId: Long, status: String?): List<Long> =
         progressMapper.listTutorialIdsByUserId(userId, status)
+
+    // --- Profile: notes ---
+    fun listNotesByUserId(userId: Long, tutorialIds: List<Long>?, limit: Int, offset: Int): List<UserNote> =
+        userNotesMapper.listByUserId(userId, tutorialIds, limit, offset)
+
+    fun countNotesByUserId(userId: Long, tutorialIds: List<Long>?): Long =
+        userNotesMapper.countByUserId(userId, tutorialIds)
+
+    fun noteTutorialIdsByUserId(userId: Long): List<Long> =
+        userNotesMapper.listTutorialIdsByUserId(userId)
+
+    // --- Profile: history ---
+    fun listHistoryByUserId(userId: Long, tutorialIds: List<Long>?, limit: Int, offset: Int): List<WatchHistory> =
+        watchHistoryMapper.listByUserId(userId, tutorialIds, limit, offset)
+
+    fun countHistoryByUserId(userId: Long, tutorialIds: List<Long>?): Long =
+        watchHistoryMapper.countByUserId(userId, tutorialIds)
+
+    fun historyTutorialIdsByUserId(userId: Long): List<Long> =
+        watchHistoryMapper.listTutorialIdsByUserId(userId)
 }

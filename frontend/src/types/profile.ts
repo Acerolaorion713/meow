@@ -134,6 +134,14 @@ export interface ProfileSaveDTO {
     tutorial: TutorialBriefDTO
 }
 
+export interface ProfileNoteDTO {
+    tutorialId: number
+    content: string
+    contentType: 'MARKDOWN' | 'HTML' | 'TEXT'
+    updatedAt: string | null
+    tutorial: TutorialBriefDTO
+}
+
 export interface ProfileLikeDTO {
     tutorialId: number
     likedAt: string
@@ -259,6 +267,17 @@ export interface ProfileLearningItemViewModel {
     statusText: string
 }
 
+export interface ProfileNoteItemViewModel {
+    tutorialId: number
+    title: string
+    authorName: string
+    communityName: string
+    coverUrl: string | null
+    previewText: string
+    updatedAtText: string
+    contentType: 'MARKDOWN' | 'HTML' | 'TEXT'
+}
+
 export interface ProfileSaveItemViewModel {
     tutorialId: number
     title: string
@@ -341,6 +360,7 @@ export interface PublicTutorialItemViewModel {
 }
 
 export type ProfileLearningPageViewModel = PageResultDTO<ProfileLearningItemViewModel>
+export type ProfileNotesPageViewModel = PageResultDTO<ProfileNoteItemViewModel>
 export type ProfileSavesPageViewModel = PageResultDTO<ProfileSaveItemViewModel>
 export type ProfileLikesPageViewModel = PageResultDTO<ProfileLikeItemViewModel>
 export type ProfileFollowingUsersPageViewModel = PageResultDTO<ProfileFollowingUserViewModel>

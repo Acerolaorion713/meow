@@ -55,6 +55,34 @@ sealed interface ClearLearningProgressResult {
     data class Deleted(val deletedCount: Long) : ClearLearningProgressResult
 }
 
+// --- Delete Watch History ---
+
+data class DeleteWatchHistoryCommand(
+    val userId: Long,
+    val tutorialId: Long,
+)
+
+sealed interface DeleteWatchHistoryResult {
+    data class Deleted(val deletedCount: Long) : DeleteWatchHistoryResult
+}
+
+data class BatchDeleteWatchHistoryCommand(
+    val userId: Long,
+    val tutorialIds: List<Long>,
+)
+
+sealed interface BatchDeleteWatchHistoryResult {
+    data class Deleted(val deletedCount: Long) : BatchDeleteWatchHistoryResult
+}
+
+data class ClearWatchHistoryCommand(
+    val userId: Long,
+)
+
+sealed interface ClearWatchHistoryResult {
+    data class Deleted(val deletedCount: Long) : ClearWatchHistoryResult
+}
+
 // --- Extension functions ---
 
 fun DataTransaction.updateUserProfile(command: UpdateUserProfileCommand): UpdateUserProfileResult =
@@ -71,3 +99,12 @@ fun DataTransaction.batchDeleteLearningProgress(command: BatchDeleteLearningProg
 
 fun DataTransaction.clearLearningProgress(command: ClearLearningProgressCommand): ClearLearningProgressResult =
     recordTxExecutor.clearLearningProgress(command)
+
+fun DataTransaction.deleteWatchHistory(command: DeleteWatchHistoryCommand): DeleteWatchHistoryResult =
+    recordTxExecutor.deleteWatchHistory(command)
+
+fun DataTransaction.batchDeleteWatchHistory(command: BatchDeleteWatchHistoryCommand): BatchDeleteWatchHistoryResult =
+    recordTxExecutor.batchDeleteWatchHistory(command)
+
+fun DataTransaction.clearWatchHistory(command: ClearWatchHistoryCommand): ClearWatchHistoryResult =
+    recordTxExecutor.clearWatchHistory(command)

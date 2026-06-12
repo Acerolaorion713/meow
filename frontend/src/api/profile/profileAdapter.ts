@@ -11,6 +11,8 @@ import type {
     ProfileLearningPageViewModel,
     ProfileLikeDTO,
     ProfileLikesPageViewModel,
+    ProfileNoteDTO,
+    ProfileNotesPageViewModel,
     ProfileResponseDTO,
     ProfileSaveDTO,
     ProfileSavesPageViewModel,
@@ -161,6 +163,19 @@ export function adaptProfileSavesPage(page: PageResultDTO<ProfileSaveDTO>): Prof
         communityName: item.tutorial.community.name,
         coverUrl: item.tutorial.coverUrl ? resolveFileUrl(item.tutorial.coverUrl) : null,
         savedAtText: formatRelativeTime(item.savedAt),
+    }))
+}
+
+export function adaptProfileNotesPage(page: PageResultDTO<ProfileNoteDTO>): ProfileNotesPageViewModel {
+    return adaptPage(page, (item) => ({
+        tutorialId: item.tutorialId,
+        title: item.tutorial.title,
+        authorName: item.tutorial.author.nickname,
+        communityName: item.tutorial.community.name,
+        coverUrl: item.tutorial.coverUrl ? resolveFileUrl(item.tutorial.coverUrl) : null,
+        previewText: item.content.trim().slice(0, 180) || '暂无笔记内容',
+        updatedAtText: item.updatedAt ? formatRelativeTime(item.updatedAt) : '-',
+        contentType: item.contentType,
     }))
 }
 
