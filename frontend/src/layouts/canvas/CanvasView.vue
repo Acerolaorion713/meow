@@ -36,6 +36,7 @@ function toggleDrawer(): void {
 
 const route = useRoute()
 const tutorialId = computed(() => String(route.params.id ?? ''))
+const initialMobileTab = computed(() => (route.query.panel === 'comments' ? 'comments' : 'tutorial'))
 const { canvasStore } = useCanvasWorkspace(tutorialId)
 const {
     activePage,
@@ -134,6 +135,7 @@ useCanvasPersistence({
         <AppTopBar @toggle-drawer="toggleDrawer" />
 
         <v-navigation-drawer
+            v-if="!mdAndDown || drawer"
             :model-value="mdAndDown ? drawer : true"
             :temporary="mdAndDown"
             :permanent="!mdAndDown"
@@ -150,6 +152,7 @@ useCanvasPersistence({
             <CanvasWorkspace
                 :error="canvasStore.error"
                 :has-workspace="hasWorkspace"
+                :initial-mobile-tab="initialMobileTab"
                 :layout="layout"
                 :active-pane="activePane"
                 :comments-open="commentsOpen"
@@ -188,5 +191,11 @@ useCanvasPersistence({
 .canvas-main {
     overflow: hidden;
     min-height: 0;
+}
+
+@media (max-width: 959px) {
+    .canvas-main {
+        overflow: auto;
+    }
 }
 </style>

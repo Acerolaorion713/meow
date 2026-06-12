@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { isProtectedRoute } from '@/router'
+import { buildAuthModalLocation, isProtectedRoute } from '@/router'
 import { useAuthStore } from '@/stores/auth'
 import ThemeMenu from '@/components/common/ThemeMenu.vue'
 import SearchHistoryCombobox from '@/components/common/SearchHistoryCombobox.vue'
@@ -60,16 +60,7 @@ function openSearchPage(): void {
 }
 
 function openAuthModal(): void {
-    const protectedCurrentRoute = isProtectedRoute(route)
-    void router.push({
-        path: protectedCurrentRoute ? '/' : route.path,
-        query: {
-            ...(protectedCurrentRoute ? {} : route.query),
-            auth: '1',
-            redirect: route.fullPath,
-        },
-        hash: protectedCurrentRoute ? '' : route.hash,
-    })
+    void router.push(buildAuthModalLocation(route))
 }
 </script>
 
@@ -97,7 +88,7 @@ function openAuthModal(): void {
                 v-model="searchQuery"
                 :items="topbarSearchHistory"
                 name="topbar"
-                placeholder="搜索教程"
+                placeholder="搜索教程、作者、社区"
                 prepend-inner-icon="mdi-magnify"
                 rounded
                 hide-details

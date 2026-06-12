@@ -86,7 +86,13 @@ async function toggleCommunityFollow(community: CommunitySearchDTO): Promise<voi
 
 <template>
     <v-container class="search-page" fluid>
-        <h1 class="search-title">搜索 "{{ query.q || '全部内容' }}" 的结果</h1>
+        <div class="search-hero">
+            <p class="search-kicker">Global Search</p>
+            <h1 class="search-title">搜索 "{{ query.q || '全部内容' }}" 的结果</h1>
+            <p class="search-subtitle">
+                当前支持检索教程、作者与社区。步骤内容、代码片段和报错信息的深度检索即将开放。
+            </p>
+        </div>
 
         <SearchToolbar :query="query" :tabs="tabs" :sorts="sorts" @update-query="updateQuery" />
 

@@ -35,6 +35,10 @@ export function useAuthForm() {
         authStore.clearError()
     }
 
+    function handleForgotPassword(): void {
+        formError.value = '当前暂不支持自助找回密码，请联系管理员或使用已登录设备修改密码。'
+    }
+
     async function handleSubmit(): Promise<void> {
         authStore.clearError()
         formError.value = null
@@ -80,6 +84,7 @@ export function useAuthForm() {
         isSubmitting,
         helperText,
         toggleMode,
+        handleForgotPassword,
         handleSubmit,
     }
 }

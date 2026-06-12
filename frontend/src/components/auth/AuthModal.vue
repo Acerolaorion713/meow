@@ -18,13 +18,13 @@ const {
     isSubmitting,
     helperText,
     toggleMode,
+    handleForgotPassword,
     handleSubmit,
 } = useAuthForm()
 
 function closeModal(): void {
     const nextQuery = { ...route.query }
     delete nextQuery.auth
-    delete nextQuery.redirect
     void router.replace({ path: route.path, query: nextQuery, hash: route.hash })
 }
 </script>
@@ -44,6 +44,7 @@ function closeModal(): void {
                 @update:form="Object.assign(form, $event)"
                 @submit="handleSubmit"
                 @toggle-mode="toggleMode"
+                @forgot-password="handleForgotPassword"
             />
         </div>
     </v-dialog>

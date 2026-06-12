@@ -25,6 +25,95 @@
     min-width: 0;
 }
 
+.home-empty-state {
+    display: grid;
+    gap: 18px;
+    padding-top: 16px;
+    padding-bottom: 24px;
+}
+
+.home-empty-state__hero,
+.home-empty-step {
+    border: 1px solid rgba(var(--v-theme-outline-variant), 1);
+    border-radius: 24px;
+    background: rgb(var(--v-theme-surface-container-low));
+}
+
+.home-empty-state__hero {
+    padding: 24px;
+}
+
+.home-empty-state__kicker {
+    margin: 0 0 10px;
+    color: rgba(var(--v-theme-on-surface), 0.52);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.home-empty-state__hero h1 {
+    margin: 0 0 12px;
+    color: rgb(var(--v-theme-on-surface));
+    font-size: clamp(1.6rem, 3vw, 2.3rem);
+    line-height: 1.2;
+}
+
+.home-empty-state__copy {
+    max-width: 680px;
+    margin: 0;
+    color: rgba(var(--v-theme-on-surface), 0.72);
+    font-size: 0.96rem;
+    line-height: 1.7;
+}
+
+.home-empty-state__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.home-empty-state__steps {
+    display: grid;
+    gap: 12px;
+}
+
+.home-empty-step {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 16px 18px;
+}
+
+.home-empty-step__index {
+    display: inline-flex;
+    width: 30px;
+    height: 30px;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    border-radius: 999px;
+    background: rgb(var(--v-theme-secondary-container));
+    color: rgb(var(--v-theme-on-secondary-container));
+    font-size: 0.86rem;
+    font-weight: 700;
+}
+
+.home-empty-step strong {
+    display: block;
+    margin-bottom: 4px;
+    color: rgb(var(--v-theme-on-surface));
+    font-size: 0.95rem;
+}
+
+.home-empty-step p {
+    margin: 0;
+    color: rgba(var(--v-theme-on-surface), 0.68);
+    font-size: 0.88rem;
+    line-height: 1.6;
+}
+
 .home-feed-loading {
     display: flex;
     flex-direction: column;
@@ -66,5 +155,29 @@
 @media (max-width: 1440px) {
     .home-grid {
         grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 900px) {
+    .home-page,
+    .home-page.is-compact {
+        padding: 4px 12px 20px;
+    }
+
+    .home-grid,
+    .home-page.is-compact .home-grid {
+        gap: 18px;
+    }
+
+    .home-empty-state__hero {
+        padding: 18px;
+    }
+
+    .home-empty-state__actions {
+        flex-direction: column;
+    }
+
+    .home-empty-state__actions .v-btn {
+        width: 100%;
     }
 }
