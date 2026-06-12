@@ -49,6 +49,7 @@ import com.meow.gateway.transaction.ApproveTutorialReviewCommand
 import com.meow.gateway.transaction.ApproveTutorialReviewResult
 import com.meow.gateway.transaction.UpsertTutorialProgressCommand
 import com.meow.gateway.transaction.UpsertTutorialProgressResult
+import com.meow.gateway.transaction.UpsertWatchHistoryCommand
 import com.meow.gateway.transaction.SetTutorialLikeCommand
 import com.meow.gateway.transaction.SetTutorialNoteCommand
 import com.meow.gateway.transaction.SetTutorialNoteResult
@@ -56,13 +57,17 @@ import com.meow.gateway.transaction.SetTutorialSaveCommand
 import com.meow.gateway.transaction.SetUserFollowCommand
 import com.meow.gateway.transaction.CreateCommentCommand
 import com.meow.gateway.transaction.CreateCommentResult
+import com.meow.gateway.transaction.DeleteCommentCommand
+import com.meow.gateway.transaction.DeleteCommentResult
 import com.meow.gateway.transaction.approveTutorialReview
 import com.meow.gateway.transaction.createComment
+import com.meow.gateway.transaction.deleteComment
 import com.meow.gateway.transaction.setTutorialLike
 import com.meow.gateway.transaction.setTutorialNote
 import com.meow.gateway.transaction.setTutorialSave
 import com.meow.gateway.transaction.setUserFollow
 import com.meow.gateway.transaction.upsertTutorialProgress
+import com.meow.gateway.transaction.upsertWatchHistory
 import com.meow.oss.security.PrivateReadUrlSigner
 import com.meow.security.CurrentUserStatusGuard
 import com.meow.tutorial.dto.ReviewApproveResponse
@@ -187,6 +192,17 @@ class TutorialMediaService(
         }
         val sourceUrl = tutorial.publicSourceUrl ?: tutorial.sourceUrl?.takeIf { tutorial.status == "PUBLISHED" }?.let { signPrivateReadUrl(it) }
         val sourceResource = canonicalSourceUrl?.let { resources[it] ?: dataGateway.query.findResourceByUrl(FindResourceByUrlQuery(it)) }
+        if (viewerUserId != null) {
+            val lastPositionMs = viewerState?.lastPositionMs ?: 0
+            dataGateway.transaction.upsertWatchHistory(
+                UpsertWatchHistoryCommand(
+                    userId = viewerUserId,
+                    tutorialId = tutorialId,
+                    positionMs = lastPositionMs,
+                    currentStepIndex = viewerState?.currentStepIndex,
+                ),
+            )
+        }
         return TutorialWorkspaceResponse(
             tutorial = WorkspaceTutorialDto(
                 id = tutorial.id,
@@ -262,6 +278,14 @@ class TutorialMediaService(
                 currentStepIndex = request.currentStepIndex,
             )
         ) as UpsertTutorialProgressResult.Updated
+        dataGateway.transaction.upsertWatchHistory(
+            UpsertWatchHistoryCommand(
+                userId = userId,
+                tutorialId = tutorialId,
+                positionMs = request.lastPositionMs,
+                currentStepIndex = request.currentStepIndex,
+            ),
+        )
         return ProgressResponse(updated.tutorialId, updated.lastPositionMs, updated.progressPercent, updated.currentStepIndex, updated.updatedAt.toString())
     }
 
@@ -359,6 +383,26 @@ class TutorialMediaService(
         val authors = loadCommentAuthors(listOf(comment))
         val resources = loadAvatarResources(authors)
         return comment.toCommentDto(authors, resources, 0, emptyList())
+    }
+
+    fun deleteComment(tutorialId: Long, commentId: Long) {
+        val loginUser = SecurityUtil.getCurrentLoginUser()
+        currentUserStatusGuard.requireCurrentActiveUser()
+        requirePublishedTutorial(tutorialId)
+        when (
+            dataGateway.transaction.deleteComment(
+                DeleteCommentCommand(
+                    tutorialId = tutorialId,
+                    commentId = commentId,
+                    actorUserId = loginUser.userId,
+                    actorIsAdmin = loginUser.authorities.any { it.authority == "ROLE_ADMIN" },
+                ),
+            )
+        ) {
+            is DeleteCommentResult.Deleted -> Unit
+            DeleteCommentResult.NotFound -> throw BusinessException(ApiErrorCodes.NOT_FOUND, "comment not found")
+            DeleteCommentResult.Forbidden -> throw BusinessException(ApiErrorCodes.FORBIDDEN, "comment delete forbidden")
+        }
     }
 
     private fun setTutorialLike(tutorialId: Long, liked: Boolean): TutorialLikeResponse {

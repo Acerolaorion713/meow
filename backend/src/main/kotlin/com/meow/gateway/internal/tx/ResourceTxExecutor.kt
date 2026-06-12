@@ -25,6 +25,8 @@ import com.meow.gateway.transaction.CreateAvatarUploadSessionCommand
 import com.meow.gateway.transaction.CreateCommentCommand
 import com.meow.gateway.transaction.CreateCommentResult
 import com.meow.gateway.transaction.CreateTutorialAssetUploadSessionCommand
+import com.meow.gateway.transaction.DeleteCommentCommand
+import com.meow.gateway.transaction.DeleteCommentResult
 import com.meow.gateway.transaction.CreateUploadSessionResult
 import com.meow.gateway.transaction.DeleteResourceCommand
 import com.meow.gateway.transaction.DeleteResourceResult
@@ -338,6 +340,36 @@ class ResourceTxExecutor(
         )
         commentsMapper.insert(comment)
         CreateCommentResult.Created(requireNotNull(commentsMapper.findById(requireNotNull(comment.id))))
+    }
+
+    fun deleteComment(command: DeleteCommentCommand): DeleteCommentResult = inTransaction {
+        val target = commentsMapper.findById(command.commentId)
+            ?: return@inTransaction DeleteCommentResult.NotFound
+        if (target.tutorialId != command.tutorialId || target.status != "NORMAL" || target.deletedAt != null) {
+            return@inTransaction DeleteCommentResult.NotFound
+        }
+        if (!command.actorIsAdmin && target.authorUserId != command.actorUserId) {
+            return@inTransaction DeleteCommentResult.Forbidden
+        }
+        val rootId = target.rootId ?: requireNotNull(target.id)
+        val thread = commentsMapper.listThreadByRootId(command.tutorialId, rootId)
+            .filter { it.status == "NORMAL" && it.deletedAt == null }
+        val childrenByParentId = thread
+            .filter { it.parentId != null }
+            .groupBy { requireNotNull(it.parentId) }
+        val targetId = requireNotNull(target.id)
+        val deleteIds = mutableListOf<Long>()
+        val queue = ArrayDeque<Long>()
+        queue.add(targetId)
+        while (queue.isNotEmpty()) {
+            val currentId = queue.removeFirst()
+            deleteIds += currentId
+            childrenByParentId[currentId].orEmpty().forEach { child ->
+                queue.add(requireNotNull(child.id))
+            }
+        }
+        val deleted = commentsMapper.softDeleteByIds(deleteIds, OffsetDateTime.now())
+        DeleteCommentResult.Deleted(deleted.toLong())
     }
 
     fun approveTutorialReview(command: ApproveTutorialReviewCommand): ApproveTutorialReviewResult = inTransaction {

@@ -89,6 +89,15 @@ class TutorialMediaController(
     ): ApiResponse<CanvasCommentDto> =
         ApiResponse.success(service.createComment(tutorialId, request))
 
+    @DeleteMapping("/{tutorialId}/comments/{commentId}")
+    fun deleteComment(
+        @PathVariable tutorialId: Long,
+        @PathVariable commentId: Long,
+    ): ApiResponse<Void> {
+        service.deleteComment(tutorialId, commentId)
+        return ApiResponse.success("success")
+    }
+
     @GetMapping
     fun listTutorials(
         @RequestParam(required = false) keyword: String?,
