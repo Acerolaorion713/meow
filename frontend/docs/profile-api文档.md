@@ -54,18 +54,17 @@
 ### 2.2 当前版本不支持
 
 ```text
-1. 后端持久化个人封面图
-2. 后端持久化用户偏好设置
-3. 我的笔记真实列表
-4. 收藏夹分类
-5. Step 级完成状态
-6. Step 级卡住 / 跳过状态
-7. 公开查看他人学习记录
-8. 公开查看他人收藏列表
-9. 公开查看他人点赞详情
-10. 公开查看他人关注详情
-11. 修改 username
-12. 修改 email
+1. 后端持久化用户偏好设置
+2. 我的笔记真实列表
+3. 收藏夹分类
+4. Step 级完成状态
+5. Step 级卡住 / 跳过状态
+6. 公开查看他人学习记录
+7. 公开查看他人收藏列表
+8. 公开查看他人点赞详情
+9. 公开查看他人关注详情
+10. 修改 username
+11. 修改 email
 ```
 
 说明：
@@ -73,7 +72,7 @@
 ```text
 我的笔记页面可以保留，但当前版本无后端 API，只展示占位状态。
 
-个人封面图如需支持当前用户本地自定义，只能由前端使用 IndexedDB / localStorage 实现，不进入后端 API。
+个人封面图通过 Resource 上传流程上传为公开 IMAGE 资源，再通过 PATCH /api/profile 绑定到 profileBackgroundUrl。
 ```
 
 ------
@@ -321,6 +320,7 @@ interface ProfileUserDTO {
   nickname: string
   email: string
   avatarUrl: string | null
+  profileBackgroundUrl: string | null
   role: 'USER' | 'CREATOR' | 'ADMIN'
   status: 'ACTIVE' | 'DISABLED' | 'LOCKED' | 'BANNED'
   level: number
@@ -336,6 +336,7 @@ username：只读，不允许修改
 email：只读，当前版本不提供修改
 nickname：可修改
 avatarUrl：可通过头像上传流程更新，也可清空
+profileBackgroundUrl：可通过个人背景图上传流程更新，也可清空；仅保存 /file/** 相对路径
 ```
 
 ------
@@ -350,6 +351,7 @@ interface PublicUserDTO {
   username: string
   nickname: string
   avatarUrl: string | null
+  profileBackgroundUrl: string | null
   level: number
   createdAt: string
 }
@@ -556,6 +558,7 @@ Authorization: Bearer <accessToken>
       "nickname": "Alice",
       "email": "alice@example.com",
       "avatarUrl": "/file/public/avatars/1/avatar.png",
+      "profileBackgroundUrl": "/file/public/users/1/background.jpg",
       "role": "USER",
       "status": "ACTIVE",
       "level": 1,
@@ -599,7 +602,8 @@ Content-Type: application/json
 ```json
 {
   "nickname": "新的昵称",
-  "avatarUrl": null
+  "avatarUrl": null,
+  "profileBackgroundUrl": null
 }
 ```
 
@@ -613,6 +617,12 @@ avatarUrl：
 可选。
 null 表示清空头像。
 非 null 时必须是当前用户 READY 状态的 AVATAR resource URL。
+
+profileBackgroundUrl：
+可选。
+未传表示不修改个人背景图。
+null 表示清空个人背景图。
+非 null 时必须是当前用户 READY 状态的公开 IMAGE resource URL，且必须是 `/file/public/users/{currentUserId}/background.{ext}` 相对路径。
 ```
 
 #### 不允许修改
@@ -640,6 +650,21 @@ updatedAt
 6. status = READY
 ```
 
+#### profileBackgroundUrl 校验规则
+
+如果 `profileBackgroundUrl` 非 null，后端必须校验：
+
+```text
+1. 必须以 /file/public/users/{currentUserId}/background. 开头
+2. 对应 resources 记录存在
+3. resource_type = IMAGE
+4. owner_type = USER
+5. owner_id = 当前用户 id
+6. visibility = PUBLIC
+7. status = READY
+8. deleted_at 为空
+```
+
 #### 响应
 
 ```json
@@ -652,6 +677,7 @@ updatedAt
     "nickname": "新的昵称",
     "email": "alice@example.com",
     "avatarUrl": null,
+    "profileBackgroundUrl": null,
     "role": "USER",
     "status": "ACTIVE",
     "level": 1,
@@ -875,12 +901,63 @@ Authorization: Bearer <accessToken>
 #### 重要说明
 
 ```text
-purpose = upload_avatar 的上传会话 complete 成功后，后端自动更新 users.avatar_url。
-前端不需要再 PATCH /api/profile 绑定头像。
-前端 complete 成功后重新 GET /api/profile 刷新头像即可。
+complete 只负责把 resource 标记为 READY。
+绑定头像或个人背景图必须继续调用 PATCH /api/profile。
+个人背景图绑定时传 profileBackgroundUrl，清空时传 profileBackgroundUrl: null。
 ```
 
 ------
+
+## 8.4 个人背景图上传流程
+
+个人背景图复用资源上传流程，不新增 `/api/profile/background` 文件上传接口。
+
+### 创建背景图上传会话
+
+```http
+POST /api/resources/upload-sessions
+Authorization: Bearer <accessToken>
+Content-Type: application/json
+```
+
+#### 请求
+
+```json
+{
+  "resourceType": "IMAGE",
+  "ownerType": "USER",
+  "ownerId": 1,
+  "purpose": "upload_profile_background",
+  "fileName": "background.jpg",
+  "contentType": "image/jpeg",
+  "sizeBytes": 123456,
+  "sha256": "optional-sha256"
+}
+```
+
+#### 规则
+
+```text
+ownerType 必须是 USER。
+ownerId 必须等于当前登录用户 id。
+resourceType 必须是 IMAGE。
+purpose 必须是 upload_profile_background。
+visibility 固定为 PUBLIC。
+contentType 只允许 image/jpeg、image/png、image/webp。
+后端生成 URL：/file/public/users/{userId}/background.{ext}
+```
+
+#### 流程
+
+```text
+1. POST /api/resources/upload-sessions 创建会话。
+2. PUT uploadUrl 上传文件，使用后端返回的 writeToken。
+3. POST /api/resources/upload-sessions/{uploadSessionId}/complete。
+4. PATCH /api/profile，传 {"profileBackgroundUrl": "/file/public/users/{userId}/background.{ext}"}。
+5. GET /api/profile 和 GET /api/users/{userId} 返回 profileBackgroundUrl。
+```
+
+前端展示时可以使用 `resolveFileUrl(profileBackgroundUrl)`；PATCH 回后端时必须传原始 `/file/**` 相对路径。
 
 ## 9. 我的学习 / 历史记录 API
 
@@ -1538,6 +1615,7 @@ id
 username
 nickname
 avatarUrl
+profileBackgroundUrl
 level
 createdAt
 公开统计数据
@@ -1570,6 +1648,7 @@ updatedAt
       "username": "bob",
       "nickname": "Bob",
       "avatarUrl": "/file/public/avatars/2/avatar.png",
+      "profileBackgroundUrl": "/file/public/users/2/background.jpg",
       "level": 3,
       "createdAt": "2026-05-10T08:00:00Z"
     },
@@ -1890,7 +1969,7 @@ Content
 我的收藏
 我的笔记
 我的投稿管理
-本地封面上传按钮
+封面上传按钮
 点赞详情浮窗
 关注详情浮窗
 ```
@@ -1899,32 +1978,33 @@ Content
 
 ## 16. 个人封面前端规则
 
-当前版本后端不存个人封面。
+当前版本个人封面由后端持久化到 `users.profile_background_url`。
 
 自己的个人中心：
 
 ```text
 1. 默认显示系统背景图。
-2. 用户可以上传本地封面。
-3. 本地封面仅保存在当前浏览器。
-4. 不调用后端 API。
-5. 不同步到其他设备。
-6. 不展示给其他用户。
+2. 用户可以上传个人背景图。
+3. 背景图通过 Resource 上传流程上传为 IMAGE + USER + PUBLIC 资源。
+4. complete 后继续调用 PATCH /api/profile 绑定 profileBackgroundUrl。
+5. 清空时 PATCH /api/profile，传 profileBackgroundUrl: null。
+6. 页面展示使用 GET /api/profile 返回的 profileBackgroundUrl。
 ```
 
 他人公开主页：
 
 ```text
-1. 永远显示系统默认背景图。
-2. 不读取当前用户本地封面。
-3. 不展示封面编辑入口。
+1. 使用 GET /api/users/{userId} 返回的 profileBackgroundUrl。
+2. profileBackgroundUrl 为空时显示系统默认背景图。
+3. 不展示封面上传或清空入口。
 ```
 
 前端实现建议：
 
 ```text
-本地封面使用 IndexedDB 存储 Blob。
-localStorage 只保存是否存在本地封面的标记或版本号。
+展示时使用 resolveFileUrl(profileBackgroundUrl)。
+PATCH /api/profile 时必须传后端返回的原始 /file/** 相对路径。
+不再使用 IndexedDB/localStorage 持久化个人背景图。
 ```
 
 ------
