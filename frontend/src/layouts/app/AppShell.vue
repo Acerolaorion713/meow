@@ -24,7 +24,7 @@ watch(
     () => route.fullPath,
     () => {
         drawer.value = false
-        isRail.value = false
+        isRail.value = route.name === 'creator-preview'
     },
     { immediate: true },
 )

@@ -1,18 +1,14 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { useDisplay } from 'vuetify'
 import CanvasWorkspace from '@/components/canvas/CanvasWorkspace.vue'
 import CreatorPreviewActions from '@/components/creator/CreatorPreviewActions.vue'
 import CreatorSubmitSuccessDialog from '@/components/creator/CreatorSubmitSuccessDialog.vue'
 import { useCreatorPreviewCanvas } from '@/composables/creator'
 import { useCreatorPreview } from '@/composables/creator'
-import AppSidebar from '@/layouts/app/AppSidebar.vue'
-import AppTopBar from '@/layouts/app/AppTopBar.vue'
 import '@/styles/canvas.scss'
 import '@/styles/creator.scss'
 
-const { mdAndDown } = useDisplay()
 const { tutorialId, workspace, blockers, primaryErrorMessage, loading, submitted, load, submitReview } = useCreatorPreview()
 const router = useRouter()
 const successDialog = ref(false)
@@ -29,6 +25,7 @@ const {
     layout,
     activePane,
     draggingNodeId,
+    paneStates,
     hasWorkspace,
     handleDrop,
     handleResize,
@@ -46,24 +43,6 @@ const {
     maximizePane,
 } = useCreatorPreviewCanvas(workspace, tutorialId)
 
-watch(
-    () => mdAndDown.value,
-    (isMobile) => {
-        if (isMobile) {
-            drawer.value = false
-        }
-    },
-    { immediate: true },
-)
-
-function toggleDrawer(): void {
-    if (mdAndDown.value) {
-        drawer.value = !drawer.value
-        return
-    }
-    isRail.value = !isRail.value
-}
-
 async function handleSubmitReview(): Promise<void> {
     if (blockers.value.length > 0) return
     await submitReview()
@@ -77,7 +56,6 @@ async function handleSubmitReview(): Promise<void> {
 }
 
 onMounted(() => {
-    isRail.value = true
     void load()
 })
 
