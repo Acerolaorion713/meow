@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import ImageCropperDialog, { type ImageCropperConfirmPayload } from '@/components/common/ImageCropperDialog.vue'
+import ImageCropperDialog from '@/components/common/ImageCropperDialog.vue'
 import ProfileStats from '@/components/profile/ProfileStats.vue'
+import type { ImageCropperConfirmPayload } from '@/types/imageCropper'
 import type { ProfileDetailDialogType, ProfileHeaderViewModel, ProfileTab } from '@/types/profile'
 
 defineProps<{

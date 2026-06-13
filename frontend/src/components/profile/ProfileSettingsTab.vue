@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import DeactivateAccountDialog from '@/components/profile/DeactivateAccountDialog.vue'
-import ImageCropperDialog, { type ImageCropperConfirmPayload } from '@/components/common/ImageCropperDialog.vue'
+import ImageCropperDialog from '@/components/common/ImageCropperDialog.vue'
 import PasswordDialog from '@/components/profile/PasswordDialog.vue'
 import type { ProfileHeaderViewModel } from '@/types/profile'
+import type { ImageCropperConfirmPayload } from '@/types/imageCropper'
 
 const props = defineProps<{
     profile: ProfileHeaderViewModel
