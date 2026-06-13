@@ -54,6 +54,7 @@ const {
     draggingNodeId,
     hasWorkspace,
     insertPaneToDefaultArea,
+    rememberPanePlacement,
     handleDrop,
     handleResize,
     applyPreset,
@@ -77,6 +78,7 @@ const {
     activePane,
     paneStates,
     insertPaneToDefaultArea,
+    rememberPanePlacement,
 })
 
 const commentsOpen = computed(() => paneStates.value.comments.visible)

@@ -24,9 +24,10 @@ function splitNode(
 
 function expectSizesClose(actual: number[] | undefined, expected: number[]): void {
     expect(actual).toBeDefined()
+    if (!actual) throw new Error('Expected sizes to be defined')
     expect(actual).toHaveLength(expected.length)
-    actual?.forEach((size, index) => {
-        expect(size).toBeCloseTo(expected[index]!, 5)
+    actual.forEach((size, index) => {
+        expect(size).toBeCloseTo(expected[index] ?? 0, 5)
     })
 }
 
@@ -53,15 +54,23 @@ describe('canvas layout local resizing behavior', () => {
             edge: 'left',
         })
 
-        expect(layout.value?.type).toBe('split')
-        if (!layout.value || layout.value.type !== 'split') return
+        expect(layout.value.type).toBe('split')
+        if (layout.value.type !== 'split') return
 
-        expect(layout.value.children.map((child) => (child.type === 'window' ? child.windowId : child.id))).toEqual([
-            'tutorial',
+        expect(layout.value.children[0]).toMatchObject({ type: 'window', windowId: 'tutorial' })
+        expect(layout.value.children[1].type).toBe('split')
+        expectSizesClose(layout.value.sizes, [30, 70])
+
+        const rightBranch = layout.value.children[1]
+        expect(rightBranch.type).toBe('split')
+        if (rightBranch.type !== 'split') return
+
+        expect(rightBranch.direction).toBe('horizontal')
+        expect(rightBranch.children.map((child) => (child.type === 'window' ? child.windowId : child.id))).toEqual([
             'player',
             'notes',
         ])
-        expectSizesClose(layout.value.sizes, [30, 35, 35])
+        expectSizesClose(rightBranch.sizes, [50, 50])
     })
 
     it('pins a floating pane without redistributing unrelated outer splits', () => {
@@ -105,16 +114,21 @@ describe('canvas layout local resizing behavior', () => {
 
         exposed.pinPane('notes')
 
-        expect(exposed.layout.value?.type).toBe('split')
-        if (!exposed.layout.value || exposed.layout.value.type !== 'split') return
+        expect(exposed.layout.value.type).toBe('split')
+        if (exposed.layout.value.type !== 'split') return
 
         expectSizesClose(exposed.layout.value.sizes, [25, 75])
-        const rightBranch = exposed.layout.value.children[1]
-        expect(rightBranch?.type).toBe('split')
-        if (!rightBranch || rightBranch.type !== 'split') return
+        const leftBranch = exposed.layout.value.children[0]
+        expect(leftBranch.type).toBe('split')
+        if (leftBranch.type !== 'split') return
 
-        expect(rightBranch.direction).toBe('horizontal')
-        expect(rightBranch.children[rightBranch.children.length - 1]).toMatchObject({ type: 'window', windowId: 'notes' })
+        expect(leftBranch.direction).toBe('horizontal')
+        expect(leftBranch.children.map((child) => (child.type === 'window' ? child.windowId : child.id))).toEqual([
+            'tutorial',
+            'notes',
+        ])
+        expectSizesClose(leftBranch.sizes, [50, 50])
+        expect(exposed.layout.value.children[1]).toMatchObject({ id: 'workspace-col' })
         expect(exposed.paneStates.value.notes.mode).toBe('pinned')
     })
 })
