@@ -12,7 +12,7 @@ import org.apache.ibatis.annotations.Update
 interface UserMapper {
     @Select(
         """
-        SELECT id, username, nickname, email, avatar_url, role, status, level, created_at, updated_at
+        SELECT id, username, nickname, email, avatar_url, profile_background_url, role, status, level, created_at, updated_at
         FROM users
         WHERE id = #{id}
         LIMIT 1
@@ -22,7 +22,7 @@ interface UserMapper {
 
     @Select(
         """
-        SELECT id, username, nickname, email, avatar_url, role, status, level, created_at, updated_at
+        SELECT id, username, nickname, email, avatar_url, profile_background_url, role, status, level, created_at, updated_at
         FROM users
         WHERE username = #{username}
         LIMIT 1
@@ -32,7 +32,7 @@ interface UserMapper {
 
     @Select(
         """
-        SELECT id, username, nickname, email, avatar_url, role, status, level, created_at, updated_at
+        SELECT id, username, nickname, email, avatar_url, profile_background_url, role, status, level, created_at, updated_at
         FROM users
         WHERE email = #{email}
         LIMIT 1
@@ -42,7 +42,7 @@ interface UserMapper {
 
     @Select(
         """
-        SELECT id, username, nickname, email, avatar_url, role, status, level, created_at, updated_at
+        SELECT id, username, nickname, email, avatar_url, profile_background_url, role, status, level, created_at, updated_at
         FROM users
         WHERE username = #{account} OR email = #{account}
         LIMIT 1
@@ -53,7 +53,7 @@ interface UserMapper {
     @Select(
         """
         <script>
-        SELECT id, username, nickname, email, avatar_url, role, status, level, created_at, updated_at
+        SELECT id, username, nickname, email, avatar_url, profile_background_url, role, status, level, created_at, updated_at
         FROM users
         WHERE id IN
         <foreach item="id" collection="userIds" open="(" separator="," close=")">
@@ -85,11 +85,23 @@ interface UserMapper {
     @Update(
         """
         UPDATE users
-        SET nickname = #{nickname}, avatar_url = #{avatarUrl}, updated_at = CURRENT_TIMESTAMP
+        SET nickname = #{nickname},
+            avatar_url = #{avatarUrl},
+            profile_background_url = CASE
+                WHEN #{hasProfileBackgroundUrl} THEN #{profileBackgroundUrl}
+                ELSE profile_background_url
+            END,
+            updated_at = CURRENT_TIMESTAMP
         WHERE id = #{userId}
         """
     )
-    fun updateProfile(@Param("userId") userId: Long, @Param("nickname") nickname: String, @Param("avatarUrl") avatarUrl: String?): Int
+    fun updateProfile(
+        @Param("userId") userId: Long,
+        @Param("nickname") nickname: String,
+        @Param("avatarUrl") avatarUrl: String?,
+        @Param("hasProfileBackgroundUrl") hasProfileBackgroundUrl: Boolean,
+        @Param("profileBackgroundUrl") profileBackgroundUrl: String?,
+    ): Int
 
     @Select("SELECT id, username, nickname, avatar_url, level, created_at FROM users WHERE status = 'ACTIVE' AND (LOWER(username) LIKE LOWER(CONCAT('%', #{keyword}, '%')) OR LOWER(nickname) LIKE LOWER(CONCAT('%', #{keyword}, '%'))) ORDER BY created_at DESC LIMIT #{limit}")
     fun searchActiveUsers(@Param("keyword") keyword: String, @Param("limit") limit: Int): List<SearchUserRow>

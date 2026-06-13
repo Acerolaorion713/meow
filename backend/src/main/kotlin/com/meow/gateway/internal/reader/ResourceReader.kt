@@ -99,5 +99,6 @@ class ResourceReader(
         createdBy = createdBy,
         createdAt = createdAt,
         updatedAt = updatedAt,
+        deletedAt = deletedAt,
     )
 }

@@ -80,6 +80,7 @@ class CredentialServiceImpl(
             "upload_source_video",
             "upload_subtitle",
             "upload_avatar",
+            "upload_profile_background",
             "upload_cover",
             "upload_tutorial_source",
             "media_output_write",

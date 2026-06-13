@@ -24,6 +24,7 @@ import com.meow.gateway.transaction.CreateSubtitleUploadSessionCommand
 import com.meow.gateway.transaction.CreateAvatarUploadSessionCommand
 import com.meow.gateway.transaction.CreateCommentCommand
 import com.meow.gateway.transaction.CreateCommentResult
+import com.meow.gateway.transaction.CreateProfileBackgroundUploadSessionCommand
 import com.meow.gateway.transaction.CreateTutorialAssetUploadSessionCommand
 import com.meow.gateway.transaction.DeleteCommentCommand
 import com.meow.gateway.transaction.DeleteCommentResult
@@ -239,6 +240,40 @@ class ResourceTxExecutor(
         CreateUploadSessionResult.Created(UploadSessionCreatedResult(command.uploadSessionId, requireNotNull(resource.id), "USER", command.ownerUserId, command.uploadUrl))
     }
 
+    fun createProfileBackgroundUploadSession(command: CreateProfileBackgroundUploadSessionCommand): CreateUploadSessionResult = inTransaction {
+        val resource = findOrCreateResource(
+            url = command.uploadUrl,
+            resourceType = "IMAGE",
+            ownerType = "USER",
+            ownerId = command.ownerUserId,
+            visibility = "PUBLIC",
+            fileName = command.fileName,
+            contentType = command.contentType,
+            sizeBytes = command.sizeBytes,
+            sha256 = command.sha256,
+            createdBy = command.userId,
+        )
+        uploadSessionsMapper.insert(
+            ResourceUploadSessions(
+                id = command.uploadSessionId,
+                resourceId = requireNotNull(resource.id),
+                userId = command.userId,
+                resourceType = "IMAGE",
+                ownerType = "USER",
+                ownerId = command.ownerUserId,
+                purpose = "upload_profile_background",
+                url = command.uploadUrl,
+                fileName = command.fileName,
+                contentType = command.contentType,
+                sizeBytes = command.sizeBytes,
+                sha256 = command.sha256,
+                writeTokenExpiresAt = command.writeTokenExpiresAt,
+                expiresAt = command.expiresAt,
+            )
+        )
+        CreateUploadSessionResult.Created(UploadSessionCreatedResult(command.uploadSessionId, requireNotNull(resource.id), "USER", command.ownerUserId, command.uploadUrl))
+    }
+
     fun completeUploadSession(command: CompleteUploadSessionCommand): CompleteUploadSessionResult = inTransactionWithStatus { tx ->
         val session = uploadSessionsMapper.findById(command.uploadSessionId)
             ?: return@inTransactionWithStatus CompleteUploadSessionResult.NotFound
@@ -295,6 +330,12 @@ class ResourceTxExecutor(
             }
             "upload_avatar" -> {
                 if (session.ownerType != "USER") {
+                    tx.setRollbackOnly()
+                    return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
+                }
+            }
+            "upload_profile_background" -> {
+                if (session.ownerType != "USER" || session.resourceType != "IMAGE") {
                     tx.setRollbackOnly()
                     return@inTransactionWithStatus CompleteUploadSessionResult.InvalidState
                 }

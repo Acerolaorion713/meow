@@ -35,13 +35,12 @@ class ProfileController(
         servletRequest: HttpServletRequest,
     ): ApiResponse<ProfileDtos.ProfileUserResponse> {
         val avatarUrlPresent = body.has("avatarUrl")
+        val profileBackgroundUrlPresent = body.has("profileBackgroundUrl")
         val request = objectMapper.treeToValue(body, ProfileDtos.UpdateProfileRequest::class.java)
-        val effectiveRequest = if (avatarUrlPresent && request.avatarUrl == null) {
-            // Frontend sent {"avatarUrl": null} explicitly → clear avatar
-            request.copy(clearAvatar = true)
-        } else {
-            request
-        }
+        val effectiveRequest = request.copy(
+            clearAvatar = avatarUrlPresent && request.avatarUrl == null,
+            clearProfileBackground = profileBackgroundUrlPresent && request.profileBackgroundUrl == null,
+        )
         return ApiResponse.success(profileService.updateProfile(effectiveRequest))
     }
 

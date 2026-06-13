@@ -88,8 +88,8 @@ class AuthoringReader(
             rejectedReason = tutorial.rejectedReason,
             publishedAt = tutorial.publishedAt,
             deletedAt = tutorial.deletedAt,
-            cover = tutorial.coverUrl?.let { resources[it]?.toResourceSnapshot() ?: ResourceSnapshot(nullId(), it, "IMAGE", "TUTORIAL", requireNotNull(tutorial.id), null, null, null, "PUBLIC", "CREATED", tutorial.authorUserId, null, null) },
-            source = tutorial.sourceUrl?.let { resources[it]?.toResourceSnapshot() ?: ResourceSnapshot(nullId(), it, "TUTORIAL_SOURCE", "TUTORIAL", requireNotNull(tutorial.id), null, null, null, "PRIVATE", "CREATED", tutorial.authorUserId, null, null) },
+            cover = tutorial.coverUrl?.let { resources[it]?.toResourceSnapshot() ?: ResourceSnapshot(nullId(), it, "IMAGE", "TUTORIAL", requireNotNull(tutorial.id), null, null, null, "PUBLIC", "CREATED", tutorial.authorUserId, null, null, null) },
+            source = tutorial.sourceUrl?.let { resources[it]?.toResourceSnapshot() ?: ResourceSnapshot(nullId(), it, "TUTORIAL_SOURCE", "TUTORIAL", requireNotNull(tutorial.id), null, null, null, "PRIVATE", "CREATED", tutorial.authorUserId, null, null, null) },
             primaryVideo = primaryVideo?.toPrimaryVideoSnapshot(),
             tracks = videoId?.let { videoTracksMapper.listByVideoId(it).map { track -> track.toTrackSnapshot() } }.orEmpty(),
             createdAt = tutorial.createdAt,
@@ -166,5 +166,6 @@ class AuthoringReader(
         createdBy = createdBy,
         createdAt = createdAt,
         updatedAt = updatedAt,
+        deletedAt = deletedAt,
     )
 }

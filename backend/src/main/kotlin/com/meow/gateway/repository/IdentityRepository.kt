@@ -36,7 +36,13 @@ class IdentityRepository(
 
     fun updateUserAvatar(userId: Long, avatarUrl: String): Int = userMapper.updateAvatar(userId, avatarUrl)
 
-    fun updateUserProfile(userId: Long, nickname: String, avatarUrl: String?): Int = userMapper.updateProfile(userId, nickname, avatarUrl)
+    fun updateUserProfile(
+        userId: Long,
+        nickname: String,
+        avatarUrl: String?,
+        hasProfileBackgroundUrl: Boolean,
+        profileBackgroundUrl: String?,
+    ): Int = userMapper.updateProfile(userId, nickname, avatarUrl, hasProfileBackgroundUrl, profileBackgroundUrl)
 
     fun updateUserStatus(userId: Long, status: String): Int = userMapper.updateStatus(userId, status)
 }

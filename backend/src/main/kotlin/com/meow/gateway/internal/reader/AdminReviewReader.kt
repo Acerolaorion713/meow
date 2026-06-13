@@ -144,5 +144,6 @@ class AdminReviewReader(
         createdBy = createdBy,
         createdAt = createdAt,
         updatedAt = updatedAt,
+        deletedAt = deletedAt,
     )
 }

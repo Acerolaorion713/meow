@@ -163,7 +163,13 @@ class IdentityTxExecutor(
     }
 
     fun updateUserProfile(command: UpdateUserProfileCommand): UpdateUserProfileResult = inTransaction {
-        val updated = identityRepository.updateUserProfile(command.userId, command.nickname, command.avatarUrl)
+        val updated = identityRepository.updateUserProfile(
+            command.userId,
+            command.nickname,
+            command.avatarUrl,
+            command.hasProfileBackgroundUrl,
+            command.profileBackgroundUrl,
+        )
         if (updated == 0) UpdateUserProfileResult.UserNotFound else UpdateUserProfileResult.Updated
     }
 

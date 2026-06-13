@@ -8,6 +8,8 @@ data class UpdateUserProfileCommand(
     val userId: Long,
     val nickname: String,
     val avatarUrl: String?,
+    val hasProfileBackgroundUrl: Boolean = false,
+    val profileBackgroundUrl: String? = null,
 )
 
 enum class UpdateUserProfileResult {
