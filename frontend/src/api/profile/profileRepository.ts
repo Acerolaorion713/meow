@@ -62,6 +62,15 @@ export async function uploadProfileAvatar(userId: number, file: File): Promise<R
     })
 }
 
+export async function uploadProfileBackground(userId: number, file: File): Promise<ResourceDTO> {
+    return resourceRepository.uploadResource(file, {
+        resourceType: 'IMAGE',
+        ownerType: 'USER',
+        ownerId: userId,
+        purpose: 'upload_profile_background',
+    })
+}
+
 export async function getProfileLearning(params: ProfileLearningQuery = {}): Promise<ProfileLearningPageViewModel> {
     return adaptProfileLearningPage(await profileApiRepository.getProfileLearning(params))
 }

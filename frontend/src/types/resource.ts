@@ -5,6 +5,7 @@ export type ResourceOwnerType = 'USER' | 'COMMUNITY' | 'TUTORIAL' | 'VIDEO'
 export type UploadPurpose =
     | 'upload_cover'
     | 'upload_avatar'
+    | 'upload_profile_background'
     | 'upload_source_video'
     | 'upload_tutorial_source'
     | 'upload_subtitle'

@@ -39,7 +39,6 @@ export function useProfileCenter() {
         error.value = null
         try {
             profile.value = await getProfileHeader()
-            background.loadLocalBackground(profile.value.id)
         } catch {
             error.value = '个人中心加载失败，请稍后重试'
         } finally {
@@ -49,14 +48,16 @@ export function useProfileCenter() {
 
     async function uploadLocalCover(file: File): Promise<void> {
         if (!profile.value) {
-            background.backgroundError.value = '本地背景保存失败'
+            background.backgroundError.value = '背景图上传失败'
             return
         }
-        await background.saveLocalBackground(profile.value.id, file)
+        const updated = await background.uploadBackground(profile.value.id, file)
+        if (updated) profile.value = updated
     }
 
-    function resetLocalCover(): void {
-        background.resetLocalBackground(profile.value?.id)
+    async function resetLocalCover(): Promise<void> {
+        const updated = await background.resetBackground()
+        if (updated) profile.value = updated
     }
 
     async function openLikes(): Promise<void> {
@@ -112,7 +113,7 @@ export function useProfileCenter() {
         loading,
         error,
         refreshProfile,
-        localCoverUrl: background.localBackgroundUrl,
+        localCoverUrl: computed(() => profile.value?.profileBackgroundUrl ?? null),
         coverError: background.backgroundError,
         uploadLocalCover,
         resetLocalCover,

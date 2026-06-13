@@ -26,6 +26,7 @@ export interface ProfileUserDTO {
     nickname: string
     email: string
     avatarUrl: string | null
+    profileBackgroundUrl: string | null
     role: UserRole
     status: UserStatus
     level: number
@@ -38,6 +39,7 @@ export interface PublicUserDTO {
     username: string
     nickname: string
     avatarUrl: string | null
+    profileBackgroundUrl: string | null
     level: number
     createdAt: string
 }
@@ -191,6 +193,7 @@ export interface PublicUserProfileResponseDTO {
 export interface UpdateProfileInput {
     nickname?: string
     avatarUrl?: string | null
+    profileBackgroundUrl?: string | null
 }
 
 export interface ChangePasswordInput {
@@ -234,6 +237,7 @@ export interface ProfileHeaderViewModel {
     displayName: string
     email: string
     avatarUrl: string | null
+    profileBackgroundUrl: string | null
     role: UserRole
     roleText: string
     level: number
@@ -338,6 +342,7 @@ export interface PublicProfileHeaderViewModel {
     username: string
     displayName: string
     avatarUrl: string | null
+    profileBackgroundUrl: string | null
     levelText: string
     joinedText: string
     followed: boolean

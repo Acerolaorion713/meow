@@ -70,9 +70,6 @@ function cancelCoverCrop(): void {
                     @click="emit('resetCover')"
                 />
             </div>
-            <div class="profile-cover-hint">
-                本地封面：仅保存在当前设备，不会同步，也不会展示给其他用户。
-            </div>
             <v-alert
                 v-if="coverError"
                 type="error"
