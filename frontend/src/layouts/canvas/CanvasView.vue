@@ -157,6 +157,7 @@ useCanvasPersistence({
                 :active-pane="activePane"
                 :comments-open="commentsOpen"
                 :dragging-node-id="draggingNodeId"
+                :player-pane="paneStates.player"
                 :floating-panes="floatingPanes"
                 :floating-bounds="floatingBounds"
                 :open-widget-list="openWidgetList"

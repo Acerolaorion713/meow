@@ -133,6 +133,7 @@ export function useCreatorPreviewCanvas(workspace: Ref<CanvasWorkspaceViewModel 
         layout,
         activePane,
         draggingNodeId,
+        paneStates,
         hasWorkspace,
         handleDrop,
         handleResize,

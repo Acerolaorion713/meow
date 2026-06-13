@@ -54,6 +54,15 @@ export function usePlyrPlayer(
     let loadedSourceSignature = ''
     let initRetryCount = 0
 
+    function debugPlayer(message: string, payload?: unknown): void {
+        if (!import.meta.env.DEV) return
+        if (payload === undefined) {
+            console.debug(`[StableVideoPlayer] ${message}`)
+            return
+        }
+        console.debug(`[StableVideoPlayer] ${message}`, payload)
+    }
+
     const tracksSignature = computed(() =>
         (props.tracks ?? [])
             .map((track) => `${String(track.label)}:${String(track.srclang)}:${String(track.src)}:${String(track.default ?? false)}`)
@@ -86,6 +95,7 @@ export function usePlyrPlayer(
     }
 
     function destroyPlayer(resetRetry = true, resetSource = false): void {
+        debugPlayer('destroyPlayer')
         videoEventController?.abort()
         videoEventController = null
         initAbortController?.abort()
@@ -101,6 +111,7 @@ export function usePlyrPlayer(
 
     function setupVideoSource(video: HTMLVideoElement, sourceUrl: string): boolean {
         destroyHls()
+        debugPlayer('loadSource', sourceUrl)
 
         if (!isHlsMedia(sourceUrl, props.type)) {
             video.src = sourceUrl
@@ -203,6 +214,7 @@ export function usePlyrPlayer(
         await nextTick()
         const signature = playerSignature.value
         if (player && initializedSignature === signature) return
+        debugPlayer('initPlayer')
 
         const sourceUrl = props.src.trim()
         if (!sourceUrl) {
@@ -213,6 +225,9 @@ export function usePlyrPlayer(
 
         plyrReady.value = false
         const previousTimeMs = currentVideoTimeMs()
+        const previousVolume = videoRef.value?.volume ?? 1
+        const previousMuted = videoRef.value?.muted ?? false
+        const previousPlaybackRate = videoRef.value?.playbackRate ?? 1
         const shouldResume = Boolean(videoRef.value && !videoRef.value.paused)
 
         if (player) {
@@ -278,6 +293,11 @@ export function usePlyrPlayer(
         if (hasContainer) plyrReady.value = true
 
         if (previousTimeMs > 0) seekToMs(previousTimeMs)
+        if (videoRef.value) {
+            videoRef.value.volume = previousVolume
+            videoRef.value.muted = previousMuted
+            videoRef.value.playbackRate = previousPlaybackRate
+        }
         if (shouldResume) void videoRef.value?.play()
     }
 
@@ -300,11 +320,13 @@ export function usePlyrPlayer(
 
     onMounted(() => {
         mounted = true
+        debugPlayer('mounted')
         void initializePlayer()
     })
 
     onBeforeUnmount(() => {
         mounted = false
+        debugPlayer('unmounted')
         destroyPlayer()
     })
 
