@@ -13,8 +13,10 @@ import RejectReasonDialog from '@/components/admin/RejectReasonDialog.vue'
 import { useAdminReviewDetail } from '@/composables/admin'
 import { useAdminStepAudit } from '@/composables/admin'
 import { useAdminStructureCheck } from '@/composables/admin'
+import type { PlayerStepMarker } from '@/components/player/PlyrPlayer.vue'
 import type { StepAuditDraft } from '@/types/adminReview'
 import { getApiErrorMessage } from '@/utils/api'
+import { formatDisplayStep } from '@/utils/steps'
 import '@/styles/admin-review.scss'
 
 interface SeekableStep {
@@ -83,6 +85,16 @@ const rejectTypes = [
 ]
 
 const approvalIsClean = computed(() => stepAudit.unreviewedCount.value === 0 && !structure.hasStructureWarning.value && stepAudit.issueCount.value === 0)
+const stepMarkers = computed<PlayerStepMarker[]>(() =>
+    (detail.value?.structureCheck.parsedSteps ?? [])
+        .filter((step) => typeof step.timestamp.startMs === 'number')
+        .map((step) => ({
+            id: String(step.index),
+            index: step.index,
+            startMs: step.timestamp.startMs ?? 0,
+            label: `步骤 ${formatDisplayStep(step.index)}`,
+        })),
+)
 
 function openReject(): void {
     if (isAdminDelisted.value) return
@@ -175,8 +187,6 @@ onMounted(() => void load())
         <v-alert v-if="error" type="error" variant="tonal" class="ma-4" :text="error" />
         <div v-if="loading" class="admin-review-detail-loading ma-6">
             <v-progress-linear
-                v-for="index in 2"
-                :key="index"
                 color="primary"
                 bg-color="surface-container"
                 height="6"
@@ -192,34 +202,37 @@ onMounted(() => void load())
                     ref="playerRef"
                     :video="detail.video"
                     :pending-seek-ms="pendingSeekMs"
+                    :step-markers="stepMarkers"
                     @time-update="currentTime = $event"
                     @pending-seek-handled="pendingSeekMs = null"
                 />
 
-                <AdminReviewStepCard
-                    :active-page="stepAudit.activePage.value"
-                    :active-step="stepAudit.activeStep.value"
-                    :active-draft="stepAudit.activeDraft.value"
-                    :status-label="stepAudit.stepStatusLabel(stepAudit.activeDraft.value?.status)"
-                    :status-class="stepAudit.stepStatusClass(stepAudit.activeDraft.value?.status)"
-                    @play="playStep()"
-                />
+                <div class="admin-review-left-row">
+                    <AdminReviewStructureCard
+                        :parsed-step-count="detail.structureCheck.parsedSteps.length"
+                        :has-blocking-structure-error="structure.hasBlockingStructureError.value"
+                        :has-subtitle="structure.hasSubtitle.value"
+                        :missing-timestamp-steps="structure.missingTimestampSteps.value"
+                        :displayed-structure-issues="structure.displayedStructureIssues.value"
+                        :grouped-structure-issues="structure.groupedStructureIssues.value"
+                        :unreviewed-count="stepAudit.unreviewedCount.value"
+                        :issue-count="stepAudit.issueCount.value"
+                    />
+
+                    <AdminReviewStepCard
+                        :active-page="stepAudit.activePage.value"
+                        :active-step="stepAudit.activeStep.value"
+                        :active-draft="stepAudit.activeDraft.value"
+                        :status-label="stepAudit.stepStatusLabel(stepAudit.activeDraft.value?.status)"
+                        :status-class="stepAudit.stepStatusClass(stepAudit.activeDraft.value?.status)"
+                        @play="playStep()"
+                    />
+                </div>
 
                 <AdminReviewMetaCard :detail="detail" />
             </section>
 
             <section class="admin-review-right">
-                <AdminReviewStructureCard
-                    :parsed-step-count="detail.structureCheck.parsedSteps.length"
-                    :has-blocking-structure-error="structure.hasBlockingStructureError.value"
-                    :has-subtitle="structure.hasSubtitle.value"
-                    :missing-timestamp-steps="structure.missingTimestampSteps.value"
-                    :displayed-structure-issues="structure.displayedStructureIssues.value"
-                    :grouped-structure-issues="structure.groupedStructureIssues.value"
-                    :unreviewed-count="stepAudit.unreviewedCount.value"
-                    :issue-count="stepAudit.issueCount.value"
-                />
-
                 <AdminReviewStepList
                     :active-page="stepAudit.activePage.value"
                     :step-menu="stepAudit.stepMenu.value"

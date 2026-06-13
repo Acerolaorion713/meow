@@ -481,7 +481,7 @@
 
 .admin-review-detail-grid {
     display: grid;
-    grid-template-columns: minmax(480px, 58%) minmax(420px, 42%);
+    grid-template-columns: minmax(560px, 0.48fr) minmax(620px, 0.52fr);
     height: calc(100vh - var(--v-layout-top, 0px) - 58px);
     min-height: 0;
 }
@@ -490,21 +490,31 @@
 .admin-review-right {
     display: grid;
     align-content: start;
-    gap: 12px;
+    gap: 10px;
     min-height: 0;
-    padding: 18px 28px;
+    padding: 16px 18px;
 }
 
 .admin-review-left {
-    grid-template-rows: minmax(220px, 41vh) auto minmax(0, 1fr);
-    max-width: 1040px;
-    margin-left: auto;
+    grid-template-rows: auto auto auto;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(var(--v-theme-on-surface), 0.24) transparent;
 }
 
 .admin-review-right {
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     border-left: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-    background: rgb(var(--v-theme-surface-container-low));
+    background: transparent;
+}
+
+.admin-review-left::-webkit-scrollbar {
+    width: 6px;
+}
+
+.admin-review-left::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgba(var(--v-theme-on-surface), 0.24);
 }
 
 .admin-detail-video-card,
@@ -521,8 +531,8 @@
 
 .admin-detail-video-card {
     overflow: hidden;
-    max-height: min(41vh, 430px);
-    aspect-ratio: 16 / 9;
+    width: 100%;
+    height: clamp(250px, 30vh, 330px);
     background: #000;
 }
 
@@ -534,24 +544,37 @@
 }
 
 .admin-current-step-card {
-    overflow: hidden;
-    padding: 13px 16px;
+    overflow-y: auto;
+    padding: 12px 13px;
+    min-height: 0;
+    max-height: 220px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(var(--v-theme-on-surface), 0.24) transparent;
+}
+
+.admin-current-step-card::-webkit-scrollbar {
+    width: 6px;
+}
+
+.admin-current-step-card::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgba(var(--v-theme-on-surface), 0.24);
 }
 
 .admin-current-step-head {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 18px;
+    gap: 12px;
 }
 
 .admin-current-step-head span {
     display: inline-flex;
-    margin-bottom: 6px;
-    padding: 3px 9px;
+    margin-bottom: 5px;
+    padding: 3px 8px;
     border-radius: 12px;
     color: rgba(var(--v-theme-on-surface), 0.62);
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     font-weight: 600;
     background: rgba(var(--v-theme-on-surface), 0.055);
 }
@@ -561,7 +584,7 @@
     overflow: hidden;
     margin: 0;
     color: rgb(var(--v-theme-on-surface));
-    font-size: 0.98rem;
+    font-size: 0.9rem;
     font-weight: 600;
     line-height: 1.36;
     -webkit-box-orient: vertical;
@@ -581,9 +604,9 @@
 
 .admin-current-step-head strong {
     flex-shrink: 0;
-    min-width: 64px;
-    min-height: 28px;
-    padding: 4px 9px;
+    min-width: 58px;
+    min-height: 26px;
+    padding: 3px 8px;
 }
 
 .admin-step-status--pending {
@@ -607,10 +630,10 @@
 .admin-current-step-time {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 6px;
     width: fit-content;
-    margin: 8px 0 10px;
-    padding: 6px 11px;
+    margin: 7px 0 9px;
+    padding: 5px 9px;
     border-radius: 14px;
     color: rgba(var(--v-theme-on-surface), 0.64);
     background: rgba(var(--v-theme-on-surface), 0.045);
@@ -620,15 +643,15 @@
 .admin-step-list-item code {
     color: rgba(var(--v-theme-on-surface), 0.68);
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 0.82rem;
+    font-size: 0.76rem;
     font-weight: 600;
 }
 
 .admin-play-step-btn {
-    height: 34px !important;
+    height: 32px !important;
     border-radius: 16px !important;
     color: rgb(var(--v-theme-primary)) !important;
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     font-weight: 600;
     background: rgba(var(--v-theme-primary), 0.09) !important;
     text-transform: none;
@@ -636,14 +659,21 @@
 
 .admin-detail-info-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 14px;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: 10px;
+}
+
+.admin-review-left-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(220px, 0.95fr);
+    gap: 10px;
+    min-height: 0;
 }
 
 .admin-detail-info-card,
 .admin-step-list-card,
 .admin-structure-card {
-    padding: 15px;
+    padding: 13px;
 }
 
 .admin-detail-info-card h3,
@@ -652,40 +682,54 @@
     display: flex;
     flex-shrink: 0;
     align-items: center;
-    gap: 8px;
-    margin: 0 0 10px;
+    gap: 7px;
+    margin: 0 0 8px;
     color: rgb(var(--v-theme-on-surface));
-    font-size: 0.92rem;
+    font-size: 0.86rem;
     font-weight: 600;
 }
 
 .admin-detail-info-card dl {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 11px 18px;
+    gap: 9px 12px;
     margin: 0;
 }
 
 .admin-detail-info-card dt {
     margin-bottom: 4px;
     color: rgba(var(--v-theme-on-surface), 0.5);
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     font-weight: 600;
 }
 
 .admin-detail-info-card dd {
     margin: 0;
     color: rgb(var(--v-theme-on-surface));
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
 .admin-detail-info-card p {
+    overflow-y: auto;
+    max-height: 118px;
     margin: 0;
     color: rgba(var(--v-theme-on-surface), 0.68);
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     font-weight: 500;
     line-height: 1.5;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(var(--v-theme-on-surface), 0.24) transparent;
+}
+
+.admin-detail-info-card p::-webkit-scrollbar {
+    width: 6px;
+}
+
+.admin-detail-info-card p::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgba(var(--v-theme-on-surface), 0.24);
 }
 
 .admin-linkish {
@@ -747,19 +791,16 @@
 }
 
 .admin-structure-card {
-    position: sticky;
-    top: 72px;
-    z-index: 2;
     display: flex;
     flex-direction: column;
-    max-height: min(340px, calc(100vh - var(--v-layout-top, 0px) - 112px));
+    max-height: 220px;
     min-height: 0;
 }
 
 .admin-check-list {
     display: grid;
     flex: 1 1 auto;
-    gap: 8px;
+    gap: 7px;
     min-height: 0;
     overflow-y: auto;
     padding-right: 4px;
@@ -779,13 +820,13 @@
 .admin-check-item {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
-    padding: 8px 10px;
-    border-radius: 13px;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 12px;
     color: rgba(var(--v-theme-on-surface), 0.74);
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     font-weight: 500;
-    line-height: 1.55;
+    line-height: 1.45;
 }
 
 .admin-check-item--success {
@@ -812,18 +853,19 @@
     display: flex;
     flex-wrap: wrap;
     flex-shrink: 0;
-    gap: 10px;
-    margin-top: 12px;
-    padding-top: 10px;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 8px;
     border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);
     color: rgba(var(--v-theme-on-surface), 0.58);
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     font-weight: 600;
 }
 
 .admin-preview-card {
     overflow: hidden;
     min-height: 0;
+    height: 100%;
     display: flex;
     flex-direction: column;
 }
@@ -952,9 +994,11 @@
 .admin-preview-body {
     min-height: 0;
     flex: 1;
+    overflow: hidden;
 }
 
 .admin-preview-body .canvas-tutorial {
+    height: 100%;
     padding: 18px 26px 14px;
 }
 
