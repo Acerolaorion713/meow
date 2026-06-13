@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import AppTopBar from '@/layouts/app/AppTopBar.vue'
@@ -9,6 +9,7 @@ const { mdAndDown } = useDisplay()
 const route = useRoute()
 const drawer = ref(false)
 const isRail = ref(false)
+const viewKey = computed(() => (route.name === 'profile' ? 'profile' : route.fullPath))
 
 watch(
     () => mdAndDown.value,
@@ -57,7 +58,7 @@ function toggleDrawer(): void {
         </v-navigation-drawer>
 
         <v-main class="app-main">
-            <router-view :key="route.fullPath" />
+            <router-view :key="viewKey" />
         </v-main>
     </v-layout>
 </template>

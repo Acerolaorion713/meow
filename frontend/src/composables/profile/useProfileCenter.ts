@@ -18,6 +18,7 @@ export function useProfileCenter() {
     const background = useProfileBackground()
     const profile = ref<ProfileHeaderViewModel | null>(null)
     const loading = ref(false)
+    const loaded = ref(false)
     const error = ref<string | null>(null)
 
     const activeDialog = ref<ProfileDetailDialogType | null>(null)
@@ -39,11 +40,17 @@ export function useProfileCenter() {
         error.value = null
         try {
             profile.value = await getProfileHeader()
+            loaded.value = true
         } catch {
             error.value = '个人中心加载失败，请稍后重试'
         } finally {
             loading.value = false
         }
+    }
+
+    async function loadOnce(): Promise<void> {
+        if (loaded.value || loading.value) return
+        await refreshProfile()
     }
 
     async function uploadLocalCover(file: File): Promise<void> {
@@ -52,12 +59,18 @@ export function useProfileCenter() {
             return
         }
         const updated = await background.uploadBackground(profile.value.id, file)
-        if (updated) profile.value = updated
+        if (updated) {
+            profile.value = updated
+            loaded.value = true
+        }
     }
 
     async function resetLocalCover(): Promise<void> {
         const updated = await background.resetBackground()
-        if (updated) profile.value = updated
+        if (updated) {
+            profile.value = updated
+            loaded.value = true
+        }
     }
 
     async function openLikes(): Promise<void> {
@@ -105,13 +118,15 @@ export function useProfileCenter() {
     }
 
     onMounted(() => {
-        void refreshProfile()
+        void loadOnce()
     })
 
     return {
         profile,
         loading,
+        loaded,
         error,
+        loadOnce,
         refreshProfile,
         localCoverUrl: computed(() => profile.value?.profileBackgroundUrl ?? null),
         coverError: background.backgroundError,

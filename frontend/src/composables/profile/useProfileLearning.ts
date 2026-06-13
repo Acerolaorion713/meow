@@ -1,4 +1,4 @@
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import {
     batchDeleteProfileLearning,
     clearProfileLearning,
@@ -7,7 +7,7 @@ import {
 } from '@/api/profile'
 import type { LearningStatus, ProfileLearningItemViewModel, ProfileLearningSort } from '@/types/profile'
 
-export function useProfileLearning() {
+export function useProfileLearning(refreshProfile?: () => Promise<void>) {
     const items = ref<ProfileLearningItemViewModel[]>([])
     const page = ref(1)
     const size = ref(20)
@@ -19,6 +19,7 @@ export function useProfileLearning() {
     const selectedTutorialIds = ref<Set<number>>(new Set())
     const managing = ref(false)
     const loading = ref(false)
+    const loaded = ref(false)
     const error = ref<string | null>(null)
 
     const allSelected = computed(() => items.value.length > 0 && selectedTutorialIds.value.size === items.value.length)
@@ -40,6 +41,7 @@ export function useProfileLearning() {
             size.value = result.size
             total.value = result.total
             hasNext.value = result.hasNext
+            loaded.value = true
             selectedTutorialIds.value = new Set([...selectedTutorialIds.value].filter((id) => items.value.some((item) => item.tutorialId === id)))
         } catch {
             items.value = []
@@ -51,6 +53,11 @@ export function useProfileLearning() {
         } finally {
             loading.value = false
         }
+    }
+
+    async function loadOnce(): Promise<void> {
+        if (loaded.value || loading.value) return
+        await loadLearning(1)
     }
 
     function toggleSelect(tutorialId: number): void {
@@ -71,6 +78,7 @@ export function useProfileLearning() {
     async function deleteOne(tutorialId: number): Promise<void> {
         await deleteProfileLearning(tutorialId)
         await loadLearning()
+        await refreshProfile?.()
     }
 
     async function batchDelete(): Promise<void> {
@@ -79,17 +87,15 @@ export function useProfileLearning() {
         await batchDeleteProfileLearning(ids)
         clearSelection()
         await loadLearning()
+        await refreshProfile?.()
     }
 
     async function clearAll(): Promise<void> {
         await clearProfileLearning()
         clearSelection()
         await loadLearning()
+        await refreshProfile?.()
     }
-
-    onMounted(() => {
-        void loadLearning()
-    })
 
     return {
         items,
@@ -104,9 +110,11 @@ export function useProfileLearning() {
         selectedTutorialIds,
         managing,
         loading,
+        loaded,
         error,
         allSelected,
         loadLearning,
+        loadOnce,
         deleteOne,
         batchDelete,
         clearAll,

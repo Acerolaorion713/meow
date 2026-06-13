@@ -22,7 +22,7 @@ const activeTab = ref<ProfileTab>('learning')
 const profileTabs: ProfileTab[] = ['learning', 'saves', 'notes', 'submissions', 'settings']
 
 const center = useProfileCenter()
-const learning = useProfileLearning()
+const learning = useProfileLearning(center.refreshProfile)
 const tabs = useProfileTabs(center.refreshProfile)
 
 watch(
@@ -105,22 +105,31 @@ watch(
     { immediate: true },
 )
 
-watch(activeTab, (tab) => {
-    if (route.query.tab === tab) return
-    void router.replace({
-        path: route.path,
-        query: {
-            ...route.query,
-            tab,
-        },
-        hash: route.hash,
-    })
-})
+watch(
+    activeTab,
+    (tab) => {
+        if (tab === 'learning') void learning.loadOnce()
+        if (tab === 'saves') void tabs.loadSavesOnce()
+        if (tab === 'notes') void tabs.loadNotesOnce()
+        if (tab === 'submissions') void tabs.loadSubmissionsOnce()
+
+        if (route.query.tab === tab) return
+        void router.replace({
+            path: route.path,
+            query: {
+                ...route.query,
+                tab,
+            },
+            hash: route.hash,
+        })
+    },
+    { immediate: true },
+)
 </script>
 
 <template>
     <v-container fluid class="profile-page pa-0">
-        <template v-if="center.loading.value || !center.profile.value">
+        <template v-if="!center.profile.value">
             <div class="profile-cover-skeleton" />
             <div class="profile-content">
                 <v-card class="profile-summary-card pa-6" variant="flat">
