@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import DeactivateAccountDialog from '@/components/profile/DeactivateAccountDialog.vue'
+import ImageCropperDialog, { type ImageCropperConfirmPayload } from '@/components/common/ImageCropperDialog.vue'
 import PasswordDialog from '@/components/profile/PasswordDialog.vue'
 import type { ProfileHeaderViewModel } from '@/types/profile'
 
@@ -22,6 +23,8 @@ const emit = defineEmits<{
 
 const nickname = ref(props.profile.displayName)
 const avatarInput = ref<HTMLInputElement | null>(null)
+const avatarCropOpen = ref(false)
+const avatarCropFile = ref<File | null>(null)
 const passwordDialogOpen = ref(false)
 const deactivateDialogOpen = ref(false)
 const avatarPreviewUrl = computed(() => props.avatarUrlDraft ?? props.profile.avatarUrl)
@@ -40,8 +43,21 @@ function triggerAvatarUpload(): void {
 function handleAvatarUpload(event: Event): void {
     const input = event.target as HTMLInputElement
     const file = input.files?.[0]
-    if (file) emit('uploadAvatar', file)
+    if (file) {
+        avatarCropFile.value = file
+        avatarCropOpen.value = true
+    }
     input.value = ''
+}
+
+function confirmAvatarCrop(payload: ImageCropperConfirmPayload): void {
+    URL.revokeObjectURL(payload.previewUrl)
+    emit('uploadAvatar', payload.file)
+    avatarCropFile.value = null
+}
+
+function cancelAvatarCrop(): void {
+    avatarCropFile.value = null
 }
 
 function handlePasswordSubmit(currentPassword: string, newPassword: string): void {
@@ -157,6 +173,22 @@ function handleDeactivateSubmit(password: string, confirmText: string): void {
             :loading="loading"
             :error="error"
             @submit="handleDeactivateSubmit"
+        />
+
+        <ImageCropperDialog
+            v-model="avatarCropOpen"
+            :file="avatarCropFile"
+            title="调整头像"
+            confirm-text="使用头像"
+            purpose="avatar"
+            :aspect-ratio="1"
+            :output-width="512"
+            :output-height="512"
+            circular-preview
+            output-mime-type="image/png"
+            :quality="0.92"
+            @confirm="confirmAvatarCrop"
+            @cancel="cancelAvatarCrop"
         />
     </div>
 </template>
