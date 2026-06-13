@@ -4,6 +4,8 @@ import com.meow.auth.fixture.AuthTestDataFactory
 import com.meow.common.exception.ApiErrorCodes
 import com.meow.common.support.TestTokenHelper
 import com.meow.common.util.TestSql
+import com.meow.content.entity.Resources
+import com.meow.gateway.internal.mapper.content.ResourcesMapper
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -41,6 +43,9 @@ class ProfileApiTest {
 
     @Autowired
     private lateinit var testTokenHelper: TestTokenHelper
+
+    @Autowired
+    private lateinit var resourcesMapper: ResourcesMapper
 
     @AfterEach
     fun clearSecurity() {
@@ -195,6 +200,49 @@ class ProfileApiTest {
     // ══════════════════════════════════════════════
     // P0-3: avatarUrl 非法返回 40002
     // ══════════════════════════════════════════════
+
+    @Test
+    fun `PATCH profile profileBackgroundUrl null should clear background and preserve when omitted`() {
+        val user = authTestDataFactory.createUserWithPassword("bgapi1", "BgApi1", "bgapi1@test.com", "123456")
+        val accessToken = testTokenHelper.createAccessToken(user, 600)
+        val url = "/file/public/users/${user.id}/background.png"
+        resourcesMapper.insert(
+            Resources(
+                url = url,
+                resourceType = "IMAGE",
+                ownerType = "USER",
+                ownerId = user.id!!,
+                visibility = "PUBLIC",
+                status = "READY",
+                createdBy = user.id!!,
+            ),
+        )
+
+        mockMvc.perform(patch("/api/profile")
+            .header("Authorization", "Bearer $accessToken")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""{"profileBackgroundUrl": "$url"}"""))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.profileBackgroundUrl").value(url))
+
+        mockMvc.perform(patch("/api/profile")
+            .header("Authorization", "Bearer $accessToken")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""{"nickname": "BgApiNew"}"""))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.profileBackgroundUrl").value(url))
+
+        mockMvc.perform(get("/api/users/${user.id}"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.user.profileBackgroundUrl").value(url))
+
+        mockMvc.perform(patch("/api/profile")
+            .header("Authorization", "Bearer $accessToken")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""{"profileBackgroundUrl": null}"""))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.profileBackgroundUrl").isEmpty)
+    }
 
     @Test
     fun `PATCH profile avatarUrl not belonging to user should return 40002`() {

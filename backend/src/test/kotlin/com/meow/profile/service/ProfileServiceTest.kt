@@ -224,6 +224,98 @@ class ProfileServiceTest {
     }
 
     @Test
+    fun `updateProfile should bind clear and preserve profile background url`() {
+        val user = authTestDataFactory.createUserWithPassword("bg_profile", "Background", "bg_profile@test.com", "123456")
+        val url = "/file/public/users/${user.id}/background.png"
+        insertProfileBackgroundResource(user.id!!, url)
+        loginAs(user.id!!, user.username, user.role)
+
+        val bound = profileService.updateProfile(ProfileDtos.UpdateProfileRequest(profileBackgroundUrl = url))
+        val renamed = profileService.updateProfile(ProfileDtos.UpdateProfileRequest(nickname = "Background New"))
+        val cleared = profileService.updateProfile(ProfileDtos.UpdateProfileRequest(clearProfileBackground = true))
+
+        assertThat(bound.profileBackgroundUrl).isEqualTo(url)
+        assertThat(renamed.nickname).isEqualTo("Background New")
+        assertThat(renamed.profileBackgroundUrl).isEqualTo(url)
+        assertThat(cleared.profileBackgroundUrl).isNull()
+    }
+
+    @Test
+    fun `updateProfile should reject other user profile background url`() {
+        val user = authTestDataFactory.createUserWithPassword("bg_owner", "Owner", "bg_owner@test.com", "123456")
+        val other = authTestDataFactory.createUserWithPassword("bg_other", "Other", "bg_other@test.com", "123456")
+        val url = "/file/public/users/${user.id}/background.png"
+        resourcesMapper.insert(
+            Resources(
+                url = url,
+                resourceType = "IMAGE",
+                ownerType = "USER",
+                ownerId = other.id!!,
+                visibility = "PUBLIC",
+                status = "READY",
+                createdBy = other.id!!,
+            ),
+        )
+        loginAs(user.id!!, user.username, user.role)
+
+        val ex = assertThrows<BusinessException> {
+            profileService.updateProfile(ProfileDtos.UpdateProfileRequest(profileBackgroundUrl = url))
+        }
+
+        assertThat(ex.code).isEqualTo(ApiErrorCodes.FORBIDDEN)
+    }
+
+    @Test
+    fun `updateProfile should reject tutorial cover as profile background`() {
+        val user = authTestDataFactory.createUserWithPassword("bg_tutorial", "Tutorial", "bg_tutorial@test.com", "123456")
+        val community = createCommunity("Bg Tutorial", "bg-tutorial")
+        val tutorial = createTutorial(community.id!!, user.id!!, "Background Tutorial")
+        val url = "/file/public/users/${user.id}/background.jpg"
+        resourcesMapper.insert(
+            Resources(
+                url = url,
+                resourceType = "IMAGE",
+                ownerType = "TUTORIAL",
+                ownerId = tutorial.id!!,
+                visibility = "PUBLIC",
+                status = "READY",
+                createdBy = user.id!!,
+            ),
+        )
+        loginAs(user.id!!, user.username, user.role)
+
+        val ex = assertThrows<BusinessException> {
+            profileService.updateProfile(ProfileDtos.UpdateProfileRequest(profileBackgroundUrl = url))
+        }
+
+        assertThat(ex.code).isEqualTo(ApiErrorCodes.FORBIDDEN)
+    }
+
+    @Test
+    fun `updateProfile should reject non ready profile background`() {
+        val user = authTestDataFactory.createUserWithPassword("bg_pending", "Pending", "bg_pending@test.com", "123456")
+        val url = "/file/public/users/${user.id}/background.webp"
+        resourcesMapper.insert(
+            Resources(
+                url = url,
+                resourceType = "IMAGE",
+                ownerType = "USER",
+                ownerId = user.id!!,
+                visibility = "PUBLIC",
+                status = "CREATED",
+                createdBy = user.id!!,
+            ),
+        )
+        loginAs(user.id!!, user.username, user.role)
+
+        val ex = assertThrows<BusinessException> {
+            profileService.updateProfile(ProfileDtos.UpdateProfileRequest(profileBackgroundUrl = url))
+        }
+
+        assertThat(ex.code).isEqualTo(ApiErrorCodes.RESOURCE_NOT_READY)
+    }
+
+    @Test
     fun `updateProfile should reject invalid nickname length`() {
         val user = authTestDataFactory.createUserWithPassword("eve", "Eve", "eve@test.com", "123456")
         loginAs(user.id!!, user.username, user.role)
@@ -565,6 +657,23 @@ class ProfileServiceTest {
     }
 
     @Test
+    fun `getProfileOverview and getPublicProfile should return profile background url`() {
+        val user = authTestDataFactory.createUserWithPassword("public_bg", "Public Background", "public_bg@test.com", "123456")
+        val url = "/file/public/users/${user.id}/background.jpg"
+        insertProfileBackgroundResource(user.id!!, url)
+        loginAs(user.id!!, user.username, user.role)
+        val updated = profileService.updateProfile(ProfileDtos.UpdateProfileRequest(profileBackgroundUrl = url))
+        val overview = profileService.getProfileOverview()
+        SecurityContextHolder.clearContext()
+
+        val publicProfile = profileService.getPublicProfile(user.id!!)
+
+        assertThat(updated.profileBackgroundUrl).isEqualTo(url)
+        assertThat(overview.user.profileBackgroundUrl).isEqualTo(url)
+        assertThat(publicProfile.user.profileBackgroundUrl).isEqualTo(url)
+    }
+
+    @Test
     fun `getPublicProfile should return viewerState for authenticated viewer`() {
         val target = authTestDataFactory.createUserWithPassword("xena", "Xena", "xena@test.com", "123456")
         val viewer = authTestDataFactory.createUserWithPassword("yuri", "Yuri", "yuri@test.com", "123456")
@@ -728,5 +837,19 @@ class ProfileServiceTest {
         )
         tutorialsMapper.insert(t)
         return t
+    }
+
+    private fun insertProfileBackgroundResource(userId: Long, url: String) {
+        resourcesMapper.insert(
+            Resources(
+                url = url,
+                resourceType = "IMAGE",
+                ownerType = "USER",
+                ownerId = userId,
+                visibility = "PUBLIC",
+                status = "READY",
+                createdBy = userId,
+            ),
+        )
     }
 }
