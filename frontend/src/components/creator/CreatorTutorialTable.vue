@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { PageResponse } from '@/types/api'
 import type { AuthoringTutorialListItemDTO } from '@/types/creator'
 
@@ -61,9 +61,24 @@ function canPreview(item: AuthoringTutorialListItemDTO): boolean {
 }
 
 const visibleItems = computed(() => props.page.items.filter((item) => !isAdminDelisted(item)))
+const rejectReasonDialog = ref(false)
+const selectedRejectItem = ref<AuthoringTutorialListItemDTO | null>(null)
+const selectedRejectReason = computed(() => {
+    const reason = selectedRejectItem.value?.rejectedReason?.trim() ?? ''
+    return reason.length > 0 ? reason : '暂无驳回原因详情'
+})
 
 function editLabel(): string {
     return '继续编辑'
+}
+
+function canViewRejectReason(item: AuthoringTutorialListItemDTO): boolean {
+    return item.reviewStatus === 'REJECTED'
+}
+
+function openRejectReason(item: AuthoringTutorialListItemDTO): void {
+    selectedRejectItem.value = item
+    rejectReasonDialog.value = true
 }
 </script>
 
@@ -106,6 +121,19 @@ function editLabel(): string {
                         </td>
                         <td class="creator-row-actions">
                             <v-btn v-if="canEdit(item)" class="creator-action-btn creator-action-btn--edit" size="small" variant="flat" @click="emit('edit', item.id)">{{ editLabel() }}</v-btn>
+                            <v-tooltip v-if="canViewRejectReason(item)" text="查看驳回原因" location="top">
+                                <template #activator="{ props: activatorProps }">
+                                    <v-btn
+                                        v-bind="activatorProps"
+                                        class="creator-action-icon creator-action-icon--danger"
+                                        size="small"
+                                        variant="outlined"
+                                        icon="mdi-alert-circle-outline"
+                                        aria-label="查看驳回原因"
+                                        @click="openRejectReason(item)"
+                                    />
+                                </template>
+                            </v-tooltip>
                             <v-btn
                                 v-if="canPreview(item)"
                                 class="creator-action-icon creator-action-icon--muted"
@@ -133,5 +161,23 @@ function editLabel(): string {
                 </tbody>
             </table>
         </div>
+
+        <v-dialog v-model="rejectReasonDialog" width="min(560px, calc(100vw - 32px))">
+            <v-card class="creator-reject-dialog" variant="flat">
+                <div class="creator-reject-dialog__head">
+                    <div>
+                        <h3>驳回原因</h3>
+                        <p>{{ selectedRejectItem?.title }}</p>
+                    </div>
+                    <v-btn icon="mdi-close" variant="text" @click="rejectReasonDialog = false" />
+                </div>
+                <div class="creator-reject-dialog__body">
+                    {{ selectedRejectReason }}
+                </div>
+                <div class="creator-reject-dialog__actions">
+                    <v-btn color="primary" variant="flat" @click="rejectReasonDialog = false">知道了</v-btn>
+                </div>
+            </v-card>
+        </v-dialog>
     </v-card>
 </template>
