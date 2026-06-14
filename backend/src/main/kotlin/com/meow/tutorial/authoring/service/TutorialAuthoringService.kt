@@ -549,10 +549,10 @@ class TutorialAuthoringService(
         detail.primaryVideo?.takeIf { it.id == videoId } ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "video not found")
 
     private fun AuthoringTutorialDetailSnapshot.canEnterEditMode(): Boolean =
-        (status == "DRAFT" && reviewStatus in EDITABLE_REVIEW_STATUS) || (status == "PUBLISHED" && reviewStatus == "APPROVED")
+        status == "DRAFT" && reviewStatus in EDITABLE_REVIEW_STATUS
 
     private fun AuthoringTutorialDetailResponse.canEnterEditMode(): Boolean =
-        (status == "DRAFT" && reviewStatus in EDITABLE_REVIEW_STATUS) || (status == "PUBLISHED" && reviewStatus == "APPROVED")
+        status == "DRAFT" && reviewStatus in EDITABLE_REVIEW_STATUS
 
     private fun validateSourceContent(value: String?): String {
         val text = value ?: throw invalid("content is required")
@@ -562,7 +562,8 @@ class TutorialAuthoringService(
 
     private fun validateSourceForSubmit(tutorialId: Long) {
         val detail = detail(tutorialId)
-        val sourceUrl = detail.sourceUrl ?: return
+        val sourceUrl = detail.sourceUrl?.takeIf { it.isNotBlank() }
+            ?: throw BusinessException(ApiErrorCodes.PARAM_INVALID, "source is required")
         val text = storageObjectClient.readText(sourceUrl, MAX_SOURCE_BYTES)
         val result = validateMarkdown(text, detail.validationContext(enforceReadyVideo = true))
         if (result.errors.isNotEmpty()) {
@@ -827,7 +828,7 @@ class TutorialAuthoringService(
         val TUTORIAL_STATUSES = setOf("DRAFT", "PUBLISHED", "ARCHIVED", "DELETED")
         val REVIEW_STATUSES = setOf("DRAFT", "PENDING_REVIEW", "APPROVED", "REJECTED", "WITHDRAWN")
         const val MAX_SOURCE_BYTES = 1024 * 1024L
-        val EDITABLE_REVIEW_STATUS = setOf("DRAFT", "REJECTED", "WITHDRAWN")
+        val EDITABLE_REVIEW_STATUS = setOf("DRAFT", "WITHDRAWN")
         val SORTS = setOf("UPDATED_DESC", "CREATED_DESC", "PUBLISHED_DESC")
         val METADATA_TIMESTAMP = Regex("""\s*(\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?)\s*-\s*(\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?)\s*""")
     }

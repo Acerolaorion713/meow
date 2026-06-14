@@ -246,8 +246,8 @@ class TutorialAuthoringApiTest {
         val tutorialId = createDraft(author, community.id!!)
 
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
-            .andExpect(status().isConflict)
-            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_NOT_READY))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PARAM_INVALID))
 
         uploadTutorialSource(author, tutorialId)
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
@@ -281,6 +281,14 @@ class TutorialAuthoringApiTest {
             .andExpect(jsonPath("$.data.updatedAt").exists())
         assertThat(reviewRecordsMapper.countByTutorialIdAndAction(tutorialId, "SUBMIT")).isEqualTo(1)
 
+        mockMvc.perform(get("/api/admin/reviews?view=PENDING_REVIEW&page=1&size=20").header("Authorization", bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.items[?(@.id == $tutorialId)]").exists())
+
+        mockMvc.perform(get("/api/admin/reviews/overview").header("Authorization", bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.pendingCount").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
+
         mockMvc.perform(
             post("/api/tutorials/$tutorialId/review/reject")
                 .header("Authorization", bearer(admin))
@@ -300,6 +308,31 @@ class TutorialAuthoringApiTest {
             .andExpect(jsonPath("$.data.id").value(tutorialId))
             .andExpect(jsonPath("$.data.reviewStatus").value("REJECTED"))
             .andExpect(jsonPath("$.data.rejectedReason").value("needs changes"))
+
+        mockMvc.perform(post("/api/tutorials/$tutorialId/withdraw-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DRAFT"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("WITHDRAWN"))
+        assertThat(reviewRecordsMapper.countByTutorialIdAndAction(tutorialId, "WITHDRAW")).isEqualTo(1)
+    }
+
+    @Test
+    fun pendingReviewShouldWithdrawToEditableDraft() {
+        val author = user("pending_withdraw_author")
+        val admin = user("pending_withdraw_admin").apply { role = "ADMIN" }
+        val ids = publishReadyTutorial(author, admin, "Pending Withdraw Seed")
+
+        mockMvc.perform(post("/api/tutorials/${ids.tutorialId}/withdraw-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+
+        mockMvc.perform(post("/api/tutorials/${ids.tutorialId}/submit-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.reviewStatus").value("PENDING_REVIEW"))
+
+        mockMvc.perform(post("/api/tutorials/${ids.tutorialId}/withdraw-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DRAFT"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("WITHDRAWN"))
     }
 
     @Test
@@ -360,11 +393,25 @@ class TutorialAuthoringApiTest {
     }
 
     @Test
-    fun publishedApprovedTutorialShouldBecomeWithdrawnDraftWhenTitleIsSaved() {
+    fun publishedApprovedTutorialShouldRequireWithdrawReviewBeforeTitleIsSaved() {
         val author = user("published_edit_author")
         val admin = user("published_edit_admin").apply { role = "ADMIN" }
         val ids = publishReadyTutorial(author, admin, "Published Title Save")
-        val publishedAt = tutorialsMapper.findById(ids.tutorialId)?.publishedAt
+
+        mockMvc.perform(
+            patch("/api/tutorials/${ids.tutorialId}")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"title":"Edited Published Title","summary":"Edited summary"}"""),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.STATUS_INVALID))
+
+        mockMvc.perform(post("/api/tutorials/${ids.tutorialId}/withdraw-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DRAFT"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("WITHDRAWN"))
+            .andExpect(jsonPath("$.data.publishedAt").isEmpty)
 
         mockMvc.perform(
             patch("/api/tutorials/${ids.tutorialId}")
@@ -378,7 +425,7 @@ class TutorialAuthoringApiTest {
             .andExpect(jsonPath("$.data.reviewStatus").value("WITHDRAWN"))
 
         val updated = tutorialsMapper.findById(ids.tutorialId)
-        assertThat(updated?.publishedAt).isEqualTo(publishedAt)
+        assertThat(updated?.publishedAt).isNull()
         assertThat(tutorialsMapper.countPublishedCandidates("Edited Published Title")).isZero()
     }
 
@@ -468,10 +515,24 @@ class TutorialAuthoringApiTest {
     }
 
     @Test
-    fun publishedApprovedTutorialShouldBecomeWithdrawnDraftWhenSourceIsSaved() {
+    fun publishedApprovedTutorialShouldRequireWithdrawReviewBeforeSourceIsSaved() {
         val author = user("published_source_author")
         val admin = user("published_source_admin").apply { role = "ADMIN" }
         val ids = publishReadyTutorial(author, admin, "Published Source Save")
+
+        mockMvc.perform(
+            put("/api/me/tutorials/${ids.tutorialId}/source")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":"## Step 1\n[00:00 - 00:01]\nUpdated"}"""),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.STATUS_INVALID))
+
+        mockMvc.perform(post("/api/tutorials/${ids.tutorialId}/withdraw-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DRAFT"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("WITHDRAWN"))
 
         mockMvc.perform(
             put("/api/me/tutorials/${ids.tutorialId}/source")
@@ -488,10 +549,18 @@ class TutorialAuthoringApiTest {
     }
 
     @Test
-    fun publishedApprovedTutorialShouldBecomeWithdrawnDraftWhenVideoOrCoverUploadCompletes() {
+    fun publishedApprovedTutorialShouldRequireWithdrawReviewBeforeVideoOrCoverUpload() {
         val author = user("published_upload_author")
         val admin = user("published_upload_admin").apply { role = "ADMIN" }
         val ids = publishReadyTutorial(author, admin, "Published Upload Save")
+
+        createUploadSessionShouldFail(author, sourceVideoPayload(ids.tutorialId, "replacement.mp4"), ApiErrorCodes.STATUS_INVALID)
+        createUploadSessionShouldFail(author, coverPayload(ids.tutorialId), ApiErrorCodes.STATUS_INVALID)
+
+        mockMvc.perform(post("/api/tutorials/${ids.tutorialId}/withdraw-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DRAFT"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("WITHDRAWN"))
 
         val replacement = createUploadSession(author, sourceVideoPayload(ids.tutorialId, "replacement.mp4"))
         completeUpload(author, replacement["uploadSessionId"].asText(), replacement["uploadUrl"].asText(), StorageObjectHead(123, VALID_SHA256, "video/mp4"))
@@ -507,14 +576,6 @@ class TutorialAuthoringApiTest {
         assertThat(video?.width).isNull()
         assertThat(video?.height).isNull()
         assertThat(video?.mediaCompletedAt).isNull()
-
-        contentJdbc.update("UPDATE tutorials SET status = 'PUBLISHED', review_status = 'APPROVED' WHERE id = ?", ids.tutorialId)
-        val cover = createUploadSession(author, coverPayload(ids.tutorialId))
-        completeUpload(author, cover["uploadSessionId"].asText(), cover["uploadUrl"].asText(), StorageObjectHead(12, VALID_SHA256, "image/png"))
-        val tutorialAfterCover = tutorialsMapper.findById(ids.tutorialId)
-        assertThat(tutorialAfterCover?.coverUrl).isEqualTo(cover["uploadUrl"].asText())
-        assertThat(tutorialAfterCover?.status).isEqualTo("DRAFT")
-        assertThat(tutorialAfterCover?.reviewStatus).isEqualTo("WITHDRAWN")
     }
 
     @Test
@@ -533,6 +594,20 @@ class TutorialAuthoringApiTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"summary":"Ready to resubmit"}"""),
         )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.STATUS_INVALID))
+
+        mockMvc.perform(post("/api/tutorials/${ids.tutorialId}/withdraw-review").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DRAFT"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("WITHDRAWN"))
+
+        mockMvc.perform(
+            patch("/api/tutorials/${ids.tutorialId}")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"summary":"Ready to resubmit"}"""),
+        )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.status").value("DRAFT"))
             .andExpect(jsonPath("$.data.reviewStatus").value("WITHDRAWN"))
@@ -544,7 +619,7 @@ class TutorialAuthoringApiTest {
     }
 
     @Test
-    fun publishedApprovedTutorialShouldStillRejectNonAuthorButAllowAdminEdit() {
+    fun publishedApprovedTutorialShouldStillRejectNonAuthorAndRequireAdminWithdrawBeforeEdit() {
         val author = user("published_owner")
         val other = user("published_other")
         val admin = user("published_admin").apply { role = "ADMIN" }
@@ -557,6 +632,20 @@ class TutorialAuthoringApiTest {
                 .content("""{"title":"Forbidden edit"}"""),
         )
             .andExpect(status().isForbidden)
+
+        mockMvc.perform(
+            patch("/api/tutorials/${ids.tutorialId}")
+                .header("Authorization", bearer(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"title":"Admin edited"}"""),
+        )
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.STATUS_INVALID))
+
+        mockMvc.perform(post("/api/tutorials/${ids.tutorialId}/withdraw-review").header("Authorization", bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.status").value("DRAFT"))
+            .andExpect(jsonPath("$.data.reviewStatus").value("WITHDRAWN"))
 
         mockMvc.perform(
             patch("/api/tutorials/${ids.tutorialId}")

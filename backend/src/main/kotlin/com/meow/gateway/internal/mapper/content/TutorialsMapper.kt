@@ -193,6 +193,23 @@ interface TutorialsMapper {
     )
     fun withdrawToDraft(@Param("tutorialId") tutorialId: Long, @Param("now") now: OffsetDateTime): Int
 
+    @Update(
+        """
+        UPDATE tutorials
+        SET status = 'DRAFT',
+            review_status = 'WITHDRAWN',
+            deleted_at = NULL,
+            published_at = NULL,
+            updated_at = #{now}
+        WHERE id = #{tutorialId}
+          AND (
+            (status = 'DRAFT' AND review_status IN ('PENDING_REVIEW', 'REJECTED', 'APPROVED'))
+            OR (status = 'PUBLISHED' AND review_status = 'APPROVED')
+          )
+        """
+    )
+    fun withdrawReviewToDraft(@Param("tutorialId") tutorialId: Long, @Param("now") now: OffsetDateTime): Int
+
     @Update("UPDATE tutorials SET review_status = 'REJECTED', rejected_reason = #{reason}, reviewed_by = #{actorUserId}, reviewed_at = #{now}, updated_at = #{now} WHERE id = #{tutorialId}")
     fun rejectReview(
         @Param("tutorialId") tutorialId: Long,
