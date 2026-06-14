@@ -5,6 +5,7 @@ defineProps<{
     unreviewedCount: number
     hasStructureWarning: boolean
     issueCount: number
+    loading?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -34,8 +35,8 @@ const emit = defineEmits<{
                 <span>当前仍存在结构警告，请先确认是否需要修复。</span>
             </div>
             <div class="admin-modal-actions">
-                <v-btn class="admin-modal-cancel" variant="flat" @click="emit('update:modelValue', false)">取消</v-btn>
-                <v-btn class="admin-modal-confirm admin-modal-confirm--success" variant="flat" @click="emit('confirm')">确认通过</v-btn>
+                <v-btn class="admin-modal-cancel" variant="flat" :disabled="loading" @click="emit('update:modelValue', false)">取消</v-btn>
+                <v-btn class="admin-modal-confirm admin-modal-confirm--success" variant="flat" :loading="loading" @click="emit('confirm')">确认通过</v-btn>
             </div>
         </v-card>
     </v-dialog>
