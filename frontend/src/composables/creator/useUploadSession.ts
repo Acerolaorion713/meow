@@ -121,5 +121,11 @@ export function useUploadSession(tutorialId: () => string | number, primaryVideo
         progress.value = 0
     }
 
-    return { progress, status, error, upload, cancel }
+    function reset(): void {
+        status.value = 'IDLE'
+        progress.value = 0
+        error.value = null
+    }
+
+    return { progress, status, error, upload, cancel, reset }
 }

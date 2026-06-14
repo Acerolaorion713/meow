@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { creatorRepository } from '@/api/creator'
 import { useTranscodeStatus } from '@/composables/creator'
@@ -15,10 +15,24 @@ export function useCreatorUpload() {
     const primaryVideoId = computed(() => detail.value?.primaryVideo?.id ?? null)
     const uploadSession = useUploadSession(() => tutorialId.value, () => primaryVideoId.value)
     const transcodeStatus = useTranscodeStatus()
+    let activeTutorialId = tutorialId.value
+
+    function resetTransientState(): void {
+        uploadSession.reset()
+        transcodeStatus.reset()
+    }
+
+    watch(tutorialId, (nextTutorialId) => {
+        if (nextTutorialId === activeTutorialId) return
+        activeTutorialId = nextTutorialId
+        detail.value = null
+        resetTransientState()
+    })
 
     async function loadDetail(): Promise<void> {
         if (!tutorialId.value) {
             detail.value = null
+            resetTransientState()
             error.value = '上传信息加载失败'
             return
         }
@@ -64,5 +78,6 @@ export function useCreatorUpload() {
         uploadFile,
         startTranscode,
         cancel,
+        resetTransientState,
     }
 }

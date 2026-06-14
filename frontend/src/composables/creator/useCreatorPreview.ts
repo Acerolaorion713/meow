@@ -87,7 +87,7 @@ export function useCreatorPreview() {
                 try {
                     sourceText = await loadSourceText(dto.source.url)
                 } catch {
-                    nextBlockers.push(SOURCE_LOAD_ERROR)
+                    primaryErrorMessage.value = SOURCE_LOAD_ERROR
                 }
             }
             blockers.value = nextBlockers

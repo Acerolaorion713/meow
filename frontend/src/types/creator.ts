@@ -59,6 +59,7 @@ export interface AuthoringVideoDTO {
     id: number | string
     status: VideoStatus
     playbackType: VideoPlaybackType
+    sourceUrl?: string | null
     playbackUrl: string | null
     posterUrl: string | null
     durationMs: number | null
@@ -70,7 +71,9 @@ export interface AuthoringVideoTrackDTO {
     kind: VideoTrackKind
     language: string
     label: string
-    url: string
+    url?: string | null
+    rawUrl?: string | null
+    vttUrl?: string | null
     status: VideoTrackStatus
 }
 
@@ -153,5 +156,7 @@ export interface CreatorUploadCardViewModel {
     required: boolean
     icon: string
     hint: string
+    fileName?: string | null
+    previewUrl?: string | null
     state?: 'EMPTY' | 'UPLOADING' | 'READY' | 'FAILED' | 'CANCELED'
 }

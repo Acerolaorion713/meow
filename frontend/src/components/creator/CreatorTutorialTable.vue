@@ -11,6 +11,7 @@ const emit = defineEmits<{
     edit: [id: string | number]
     preview: [id: string | number]
     withdraw: [id: string | number]
+    delete: [id: string | number]
 }>()
 
 function statusColor(item: AuthoringTutorialListItemDTO): string {
@@ -43,8 +44,12 @@ function canWithdraw(item: AuthoringTutorialListItemDTO): boolean {
     return (
         item.authorOwned !== false &&
         !item.deletedAt &&
-        (item.reviewStatus === 'PENDING_REVIEW' || (item.status === 'PUBLISHED' && item.reviewStatus === 'APPROVED'))
+        (item.reviewStatus === 'PENDING_REVIEW' || item.reviewStatus === 'REJECTED' || item.reviewStatus === 'APPROVED' || item.status === 'PUBLISHED')
     )
+}
+
+function canDeleteDraft(item: AuthoringTutorialListItemDTO): boolean {
+    return item.authorOwned !== false && item.status === 'DRAFT' && ['DRAFT', 'WITHDRAWN', 'REJECTED'].includes(item.reviewStatus)
 }
 
 function isAdminDelisted(item: AuthoringTutorialListItemDTO): boolean {
@@ -53,7 +58,7 @@ function isAdminDelisted(item: AuthoringTutorialListItemDTO): boolean {
 
 function canEdit(item: AuthoringTutorialListItemDTO): boolean {
     if (isAdminDelisted(item)) return false
-    return item.canEdit !== false
+    return item.canEdit !== false && item.reviewStatus !== 'REJECTED'
 }
 
 function canPreview(item: AuthoringTutorialListItemDTO): boolean {
@@ -74,6 +79,11 @@ function editLabel(): string {
 
 function canViewRejectReason(item: AuthoringTutorialListItemDTO): boolean {
     return item.reviewStatus === 'REJECTED'
+}
+
+function withdrawLabel(item: AuthoringTutorialListItemDTO): string {
+    if (item.status === 'PUBLISHED' || item.reviewStatus === 'APPROVED') return '撤回为草稿'
+    return item.reviewStatus === 'REJECTED' ? '撤回草稿' : '撤回审核'
 }
 
 function openRejectReason(item: AuthoringTutorialListItemDTO): void {
@@ -121,6 +131,7 @@ function openRejectReason(item: AuthoringTutorialListItemDTO): void {
                         </td>
                         <td class="creator-row-actions">
                             <v-btn v-if="canEdit(item)" class="creator-action-btn creator-action-btn--edit" size="small" variant="flat" @click="emit('edit', item.id)">{{ editLabel() }}</v-btn>
+                            <v-btn v-else-if="canWithdraw(item)" class="creator-action-btn creator-action-btn--warning" size="small" variant="flat" @click="emit('withdraw', item.id)">{{ withdrawLabel(item) }}</v-btn>
                             <v-tooltip v-if="canViewRejectReason(item)" text="查看驳回原因" location="top">
                                 <template #activator="{ props: activatorProps }">
                                     <v-btn
@@ -143,7 +154,20 @@ function openRejectReason(item: AuthoringTutorialListItemDTO): void {
                                 aria-label="预览"
                                 @click="emit('preview', item.id)"
                             />
-                            <v-tooltip v-if="canWithdraw(item)" text="撤回为草稿" location="top">
+                            <v-tooltip v-if="false && canWithdraw(item) && item.reviewStatus !== 'REJECTED'" text="撤回审核" location="top">
+                                <template #activator="{ props: activatorProps }">
+                                    <v-btn
+                                        v-bind="activatorProps"
+                                        class="creator-action-icon creator-action-icon--danger"
+                                        size="small"
+                                        variant="outlined"
+                                        icon="mdi-undo-variant"
+                                        aria-label="撤回审核"
+                                        @click="emit('withdraw', item.id)"
+                                    />
+                                </template>
+                            </v-tooltip>
+                            <v-tooltip v-if="canDeleteDraft(item)" text="删除草稿" location="top">
                                 <template #activator="{ props: activatorProps }">
                                     <v-btn
                                         v-bind="activatorProps"
@@ -151,8 +175,8 @@ function openRejectReason(item: AuthoringTutorialListItemDTO): void {
                                         size="small"
                                         variant="outlined"
                                         icon="mdi-delete-outline"
-                                        aria-label="撤回为草稿"
-                                        @click="emit('withdraw', item.id)"
+                                        aria-label="删除草稿"
+                                        @click="emit('delete', item.id)"
                                     />
                                 </template>
                             </v-tooltip>

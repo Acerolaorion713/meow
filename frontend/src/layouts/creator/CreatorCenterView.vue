@@ -1,11 +1,21 @@
 ﻿<script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { getCommunityPageApi } from '@/api/community'
 import { creatorRepository } from '@/api/creator'
 import CreatorListToolbar from '@/components/creator/CreatorListToolbar.vue'
 import CreatorTutorialTable from '@/components/creator/CreatorTutorialTable.vue'
 import { useCreatorTutorials } from '@/composables/creator'
 import { getApiErrorMessage } from '@/utils/api'
+import {
+    clearCreatorDraftStep,
+    readCreatorDraftStep,
+    resolveCreatorDraftEntryStep,
+    resolveCreatorStepRoute,
+    TEMP_CREATOR_SUMMARY,
+    TEMP_CREATOR_TITLE,
+    writeCreatorDraftStep,
+} from '@/utils/creatorFlow'
 import type { AuthoringStatusFilter } from '@/types/creator'
 import '@/styles/creator.scss'
 
@@ -17,7 +27,15 @@ const notification = reactive({
     color: 'success',
     message: '',
 })
+const creating = ref(false)
+const continuingId = ref<string | number | null>(null)
 const withdrawDialog = reactive({
+    show: false,
+    tutorialId: null as string | number | null,
+    loading: false,
+    kind: 'pending' as 'pending' | 'rejected' | 'published',
+})
+const deleteDialog = reactive({
     show: false,
     tutorialId: null as string | number | null,
     loading: false,
@@ -33,8 +51,51 @@ const statuses: { value: AuthoringStatusFilter; label: string }[] = [
     { value: 'WITHDRAWN', label: '已撤回' },
 ]
 
-function goEdit(id: string | number): void {
-    void router.push(`/creator/${String(id)}/edit`)
+function notifyError(message: string): void {
+    notification.color = 'error'
+    notification.message = message
+    notification.show = true
+}
+
+async function createSubmission(): Promise<void> {
+    if (creating.value) return
+    creating.value = true
+    try {
+        const communityPage = await getCommunityPageApi({ view: 'ALL', page: 1, size: 1 })
+        const communityId = communityPage.items[0]?.id
+        if (communityId == null) {
+            notifyError('暂时没有可投稿的社区')
+            return
+        }
+        const tutorial = await creatorRepository.createTutorial({
+            title: TEMP_CREATOR_TITLE,
+            summary: TEMP_CREATOR_SUMMARY,
+            communityId,
+        })
+        writeCreatorDraftStep(tutorial.id, 'UPLOAD')
+        await router.push(resolveCreatorStepRoute(tutorial.id, 'UPLOAD'))
+    } catch (caught) {
+        notifyError(getApiErrorMessage(caught, '新建投稿失败，请稍后再试'))
+    } finally {
+        creating.value = false
+    }
+}
+
+async function goEdit(id: string | number): Promise<void> {
+    continuingId.value = id
+    try {
+        const detail = await creatorRepository.getTutorial(id)
+        const step = resolveCreatorDraftEntryStep(detail, readCreatorDraftStep(id))
+        if (step === 'WITHDRAW_REQUIRED') {
+            withdrawReview(id)
+            return
+        }
+        await router.push(resolveCreatorStepRoute(id, step))
+    } catch (caught) {
+        notifyError(getApiErrorMessage(caught, '暂时无法打开该投稿，请稍后再试'))
+    } finally {
+        continuingId.value = null
+    }
 }
 
 function goPreview(id: string | number): void {
@@ -42,17 +103,29 @@ function goPreview(id: string | number): void {
 }
 
 function withdrawReview(id: string | number): void {
+    const item = page.value.items.find((item) => String(item.id) === String(id))
     withdrawDialog.tutorialId = id
+    withdrawDialog.kind = item?.reviewStatus === 'REJECTED'
+        ? 'rejected'
+        : item?.reviewStatus === 'APPROVED' || item?.status === 'PUBLISHED'
+          ? 'published'
+          : 'pending'
     withdrawDialog.show = true
+}
+
+function deleteDraft(id: string | number): void {
+    deleteDialog.tutorialId = id
+    deleteDialog.show = true
 }
 
 async function confirmWithdrawToDraft(): Promise<void> {
     if (withdrawDialog.tutorialId === null) return
     withdrawDialog.loading = true
     try {
-        await creatorRepository.withdrawToDraft(withdrawDialog.tutorialId)
+        await creatorRepository.withdrawReview(withdrawDialog.tutorialId)
+        clearCreatorDraftStep(withdrawDialog.tutorialId)
         notification.color = 'success'
-        notification.message = '已撤回为草稿'
+        notification.message = '草稿已撤回，可以继续编辑。'
         notification.show = true
         withdrawDialog.show = false
         await load()
@@ -64,6 +137,26 @@ async function confirmWithdrawToDraft(): Promise<void> {
         withdrawDialog.loading = false
     }
 }
+
+async function confirmDeleteDraft(): Promise<void> {
+    if (deleteDialog.tutorialId === null) return
+    deleteDialog.loading = true
+    try {
+        await creatorRepository.deleteDraft(deleteDialog.tutorialId)
+        clearCreatorDraftStep(deleteDialog.tutorialId)
+        notification.color = 'success'
+        notification.message = '草稿已删除。'
+        notification.show = true
+        deleteDialog.show = false
+        await load()
+    } catch (error) {
+        notification.color = 'error'
+        notification.message = getApiErrorMessage(error, '当前暂时无法删除草稿，请稍后再试')
+        notification.show = true
+    } finally {
+        deleteDialog.loading = false
+    }
+}
 </script>
 
 <template>
@@ -73,7 +166,7 @@ async function confirmWithdrawToDraft(): Promise<void> {
                 <h1 class="text-h4 font-weight-bold">创作中心</h1>
                 <p class="meow-muted mt-1">管理您的所有视频教程投稿</p>
             </div>
-            <v-btn color="primary" class="creator-primary-btn" prepend-icon="mdi-plus" @click="router.push('/creator/new')">新建投稿</v-btn>
+            <v-btn color="primary" class="creator-primary-btn" prepend-icon="mdi-plus" :loading="creating" @click="createSubmission">新建投稿</v-btn>
         </section>
 
         <CreatorListToolbar v-model:keyword-draft="keywordDraft" :status="status" :statuses="statuses" @filter="updateFilters" />
@@ -101,6 +194,7 @@ async function confirmWithdrawToDraft(): Promise<void> {
             @edit="goEdit"
             @preview="goPreview"
             @withdraw="withdrawReview"
+            @delete="deleteDraft"
         />
 
         <div v-if="!loading && page.total > page.size" class="creator-pagination">
@@ -118,17 +212,45 @@ async function confirmWithdrawToDraft(): Promise<void> {
 
         <v-dialog v-model="withdrawDialog.show" max-width="460">
             <v-card class="creator-confirm-dialog" variant="flat">
-                <v-card-title>撤回为草稿</v-card-title>
+                <v-card-title>
+                    {{
+                        withdrawDialog.kind === 'published'
+                            ? '确认撤回已发布作品？'
+                            : withdrawDialog.kind === 'rejected'
+                              ? '确认撤回这个未通过的投稿？'
+                              : '确认撤回审核？'
+                    }}
+                </v-card-title>
                 <v-card-text>
-                    <p>撤回后，该教程将回到草稿状态。</p>
-                    <p>如果教程正在审核，管理员将不再看到该审核项。</p>
-                    <p>如果教程已经发布，普通用户将无法继续访问。</p>
-                    <p>后续需要重新提交审核。</p>
+                    <template v-if="withdrawDialog.kind === 'published'">
+                        <p>撤回后，该作品将从公开页面下线，并回到草稿状态。你需要修改后重新提交审核。</p>
+                    </template>
+                    <template v-else-if="withdrawDialog.kind === 'rejected'">
+                        <p>撤回后，该投稿将回到可编辑草稿状态，你可以修改内容后重新提交审核。</p>
+                    </template>
+                    <template v-else>
+                        <p>撤回后，该投稿将回到草稿状态，你可以继续修改后重新提交审核。</p>
+                    </template>
                 </v-card-text>
                 <v-card-actions>
                     <v-spacer />
                     <v-btn variant="text" :disabled="withdrawDialog.loading" @click="withdrawDialog.show = false">取消</v-btn>
                     <v-btn color="error" variant="flat" :loading="withdrawDialog.loading" @click="confirmWithdrawToDraft">确认撤回</v-btn>
+                </v-card-actions>
+            </v-card>
+        </v-dialog>
+
+        <v-dialog v-model="deleteDialog.show" max-width="460">
+            <v-card class="creator-confirm-dialog" variant="flat">
+                <v-card-title>确认删除这个草稿？</v-card-title>
+                <v-card-text>
+                    <p>删除后，该投稿将从创作中心列表中移除。</p>
+                    <p>已上传的视频、封面、Markdown 和字幕将不再作为该投稿内容使用。</p>
+                </v-card-text>
+                <v-card-actions>
+                    <v-spacer />
+                    <v-btn variant="text" :disabled="deleteDialog.loading" @click="deleteDialog.show = false">取消</v-btn>
+                    <v-btn color="error" variant="flat" :loading="deleteDialog.loading" @click="confirmDeleteDraft">确认删除</v-btn>
                 </v-card-actions>
             </v-card>
         </v-dialog>

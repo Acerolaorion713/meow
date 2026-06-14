@@ -49,6 +49,26 @@ a {
     color: rgba(var(--v-theme-on-surface-variant), 1);
 }
 
+.v-pagination .v-btn {
+    color: rgb(var(--v-theme-on-surface)) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.v-pagination .v-btn:hover {
+    background: rgba(var(--v-theme-primary), 0.06) !important;
+}
+
+.v-pagination .v-pagination__item--is-active .v-btn {
+    color: rgb(var(--v-theme-on-primary)) !important;
+    background: rgb(var(--v-theme-primary)) !important;
+}
+
+.v-pagination .v-pagination__prev .v-btn,
+.v-pagination .v-pagination__next .v-btn {
+    color: rgb(var(--v-theme-on-surface-variant)) !important;
+}
+
 .fade-enter-active,
 .fade-leave-active {
     transition: opacity 0.2s ease;

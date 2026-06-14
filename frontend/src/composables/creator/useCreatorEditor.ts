@@ -24,7 +24,13 @@ export function useCreatorEditor() {
         loading.value = true
         error.value = null
         try {
-            const [detailData, sourceData] = await Promise.all([creatorRepository.getTutorial(tutorialId.value), creatorRepository.getSource(tutorialId.value)])
+            const detailData = await creatorRepository.getTutorial(tutorialId.value)
+            let sourceData = ''
+            try {
+                sourceData = await creatorRepository.getSource(tutorialId.value)
+            } catch {
+                sourceData = ''
+            }
             detail.value = detailData
             source.value = normalizeCreatorMarkdownSource(sourceData, detailData.title)
         } catch {
