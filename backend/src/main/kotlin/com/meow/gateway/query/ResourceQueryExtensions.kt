@@ -61,6 +61,7 @@ data class ResourceSnapshot(
     val createdBy: Long,
     val createdAt: OffsetDateTime?,
     val updatedAt: OffsetDateTime?,
+    val deletedAt: OffsetDateTime?,
 )
 
 fun DataQuery.findTutorialForUpload(query: FindUploadTutorialQuery): UploadTutorialSnapshot? =

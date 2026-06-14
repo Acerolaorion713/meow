@@ -22,7 +22,7 @@ const activeTab = ref<ProfileTab>('learning')
 const profileTabs: ProfileTab[] = ['learning', 'saves', 'notes', 'submissions', 'settings']
 
 const center = useProfileCenter()
-const learning = useProfileLearning()
+const learning = useProfileLearning(center.refreshProfile)
 const tabs = useProfileTabs(center.refreshProfile)
 
 watch(
@@ -72,6 +72,15 @@ function updateNotesPage(nextPage: number): void {
     void tabs.loadNotes(nextPage)
 }
 
+function updateNotesKeyword(keyword: string): void {
+    tabs.notesKeyword.value = keyword
+    void tabs.loadNotes(1)
+}
+
+function handleNotesManaging(value: boolean): void {
+    tabs.setNotesManaging(value)
+}
+
 function updateSubmissionsPage(nextPage: number): void {
     void tabs.loadSubmissions(nextPage)
 }
@@ -96,22 +105,31 @@ watch(
     { immediate: true },
 )
 
-watch(activeTab, (tab) => {
-    if (route.query.tab === tab) return
-    void router.replace({
-        path: route.path,
-        query: {
-            ...route.query,
-            tab,
-        },
-        hash: route.hash,
-    })
-})
+watch(
+    activeTab,
+    (tab) => {
+        if (tab === 'learning') void learning.loadOnce()
+        if (tab === 'saves') void tabs.loadSavesOnce()
+        if (tab === 'notes') void tabs.loadNotesOnce()
+        if (tab === 'submissions') void tabs.loadSubmissionsOnce()
+
+        if (route.query.tab === tab) return
+        void router.replace({
+            path: route.path,
+            query: {
+                ...route.query,
+                tab,
+            },
+            hash: route.hash,
+        })
+    },
+    { immediate: true },
+)
 </script>
 
 <template>
     <v-container fluid class="profile-page pa-0">
-        <template v-if="center.loading.value || !center.profile.value">
+        <template v-if="!center.profile.value">
             <div class="profile-cover-skeleton" />
             <div class="profile-content">
                 <v-card class="profile-summary-card pa-6" variant="flat">
@@ -202,9 +220,20 @@ watch(activeTab, (tab) => {
                             :error="tabs.notesError.value"
                             :page="tabs.notesPage.value"
                             :page-count="tabs.notesPageCount.value"
+                            :keyword="tabs.notesKeyword.value"
+                            :managing="tabs.notesManaging.value"
+                            :selected-ids="tabs.selectedNoteTutorialIds.value"
+                            :all-selected="tabs.allNotesSelected.value"
                             @open-tutorial="openTutorial"
                             @reload="tabs.loadNotes"
                             @update-page="updateNotesPage"
+                            @update-keyword="updateNotesKeyword"
+                            @update-managing="handleNotesManaging"
+                            @toggle-select="tabs.toggleNoteSelection"
+                            @toggle-select-all="tabs.toggleSelectAllNotes"
+                            @delete-one="tabs.removeNote"
+                            @batch-delete="tabs.batchRemoveNotes"
+                            @clear-all="tabs.clearAllNotes"
                         />
                     </v-window-item>
 

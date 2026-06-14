@@ -39,6 +39,9 @@ services:
       - ./:/src:ro
       - ./.deploy/artifacts:/artifacts
       - ./docker/entrypoint.sh:/usr/local/bin/meow-entrypoint:ro
+      - go_build_cache:/root/.cache/go-build
+      - go_pkg_mod:/root/go/pkg/mod
+      - maven_m2:/root/.m2
       - pnpm_store:/root/.local/share/pnpm/store
 
 
@@ -86,4 +89,7 @@ services:
       - ./.deploy/test-data/media:/deploy/data/media
 
 volumes:
+  go_build_cache:
+  go_pkg_mod:
+  maven_m2:
   pnpm_store:

@@ -347,6 +347,55 @@ class P0PlaybackHomeApiTest {
     }
 
     @Test
+    fun profileNotesSupportDeleteBatchDeleteAndClear() {
+        val first = seedPublishedReadyTutorial()
+        val second = seedPublishedReadyTutorial()
+        val third = seedPublishedReadyTutorial()
+        val viewer = authFactory.createUserWithPassword("note_manage_${System.nanoTime()}", "Note Manager", "note_manage_${System.nanoTime()}@test.com", "123456")
+        val token = bearer(viewer)
+
+        listOf(first.tutorialId, second.tutorialId, third.tutorialId).forEachIndexed { index, tutorialId ->
+            mockMvc.perform(
+                put("/api/tutorials/$tutorialId/note")
+                    .header("Authorization", token)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""{"content":"note ${index + 1}","contentType":"MARKDOWN"}"""),
+            )
+                .andExpect(status().isOk)
+        }
+
+        mockMvc.perform(delete("/api/profile/notes/tutorials/${first.tutorialId}").header("Authorization", token))
+            .andExpect(status().isOk)
+
+        mockMvc.perform(get("/api/profile/notes").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(2))
+            .andExpect(jsonPath("$.data.items[?(@.tutorialId == ${first.tutorialId})]").doesNotExist())
+
+        mockMvc.perform(
+            post("/api/profile/notes/batch-delete")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"tutorialIds":[${second.tutorialId}]}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.deletedCount").value(1))
+
+        mockMvc.perform(get("/api/profile/notes").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(1))
+            .andExpect(jsonPath("$.data.items[0].tutorialId").value(third.tutorialId))
+
+        mockMvc.perform(delete("/api/profile/notes").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.deletedCount").value(1))
+
+        mockMvc.perform(get("/api/profile/notes").header("Authorization", token))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(0))
+    }
+
+    @Test
     fun commentDeleteSupportsAuthorAdminAndSubtreeRemoval() {
         val seed = seedPublishedReadyTutorial()
         val author = authFactory.createUserWithPassword("comment_author_${System.nanoTime()}", "Comment Author", "comment_author_${System.nanoTime()}@test.com", "123456")

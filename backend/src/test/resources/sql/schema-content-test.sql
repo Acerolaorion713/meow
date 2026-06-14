@@ -193,13 +193,14 @@ CREATE TABLE IF NOT EXISTS resource_upload_sessions (
     CONSTRAINT chk_resource_upload_sessions_url CHECK (url LIKE '/file/%'),
     CONSTRAINT chk_resource_upload_sessions_size_bytes CHECK (size_bytes IS NULL OR size_bytes >= 0),
     CONSTRAINT chk_resource_upload_sessions_status CHECK (status IN ('CREATED', 'COMPLETED', 'EXPIRED', 'CANCELED', 'FAILED')),
-    CONSTRAINT chk_resource_upload_sessions_purpose CHECK (purpose IN ('upload_cover', 'upload_avatar', 'upload_source_video', 'upload_tutorial_source', 'upload_subtitle')),
+    CONSTRAINT chk_resource_upload_sessions_purpose CHECK (purpose IN ('upload_cover', 'upload_avatar', 'upload_profile_background', 'upload_source_video', 'upload_tutorial_source', 'upload_subtitle')),
     CONSTRAINT chk_resource_upload_sessions_resource_type CHECK (resource_type IN ('IMAGE', 'VIDEO', 'TUTORIAL_SOURCE', 'SUBTITLE', 'AVATAR')),
     CONSTRAINT chk_resource_upload_sessions_owner_type CHECK (owner_type IN ('USER', 'COMMUNITY', 'TUTORIAL', 'VIDEO')),
     CONSTRAINT chk_resource_upload_sessions_combo CHECK (
         (resource_type = 'IMAGE' AND owner_type = 'TUTORIAL' AND purpose = 'upload_cover') OR
         (resource_type = 'IMAGE' AND owner_type = 'COMMUNITY' AND purpose = 'upload_cover') OR
         (resource_type = 'AVATAR' AND owner_type = 'USER' AND purpose = 'upload_avatar') OR
+        (resource_type = 'IMAGE' AND owner_type = 'USER' AND purpose = 'upload_profile_background') OR
         (resource_type = 'VIDEO' AND owner_type = 'VIDEO' AND purpose = 'upload_source_video') OR
         (resource_type = 'TUTORIAL_SOURCE' AND owner_type = 'TUTORIAL' AND purpose = 'upload_tutorial_source') OR
         (resource_type = 'SUBTITLE' AND owner_type = 'VIDEO' AND purpose = 'upload_subtitle')

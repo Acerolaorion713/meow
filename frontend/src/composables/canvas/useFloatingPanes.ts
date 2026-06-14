@@ -24,7 +24,8 @@ export function useFloatingPanes(input: {
     layout: Ref<CanvasLayoutNode | null>
     activePane: Ref<CanvasWidgetKey>
     paneStates: Ref<Record<CanvasWidgetKey, CanvasPaneState>>
-    insertPaneToDefaultArea: (key: CanvasWidgetKey) => void
+    insertPaneToDefaultArea: (key: CanvasWidgetKey) => boolean
+    rememberPanePlacement?: (key: CanvasWidgetKey) => void
 }) {
     const floatingBounds = ref({
         left: 8,
@@ -83,10 +84,16 @@ export function useFloatingPanes(input: {
             bringToFront(key)
             return
         }
-        input.insertPaneToDefaultArea(key)
+        const inserted = input.insertPaneToDefaultArea(key)
+        if (!inserted) {
+            input.paneStates.value[key].mode = 'floating'
+            input.paneStates.value[key].floating = clampFloatingRect(key, input.paneStates.value[key].floating)
+            bringToFront(key)
+        }
     }
 
     function closePane(key: CanvasWidgetKey): void {
+        input.rememberPanePlacement?.(key)
         input.paneStates.value[key].visible = false
         const existing = findWidgetNode(input.layout.value, key)
         if (existing && input.layout.value) {
@@ -106,6 +113,7 @@ export function useFloatingPanes(input: {
     }
 
     function unpinPane(key: CanvasWidgetKey): void {
+        input.rememberPanePlacement?.(key)
         const existing = findWidgetNode(input.layout.value, key)
         if (existing && input.layout.value) {
             input.layout.value = removeNode(input.layout.value, existing.id)
@@ -119,7 +127,11 @@ export function useFloatingPanes(input: {
     function pinPane(key: CanvasWidgetKey): void {
         input.paneStates.value[key].visible = true
         input.paneStates.value[key].mode = 'pinned'
-        input.insertPaneToDefaultArea(key)
+        const inserted = input.insertPaneToDefaultArea(key)
+        if (!inserted) {
+            input.paneStates.value[key].mode = 'floating'
+            bringToFront(key)
+        }
     }
 
     function maximizePane(key: CanvasWidgetKey): void {
@@ -148,6 +160,7 @@ export function useFloatingPanes(input: {
 
         const existing = findWidgetNode(input.layout.value, key)
         if (existing && input.layout.value) {
+            input.rememberPanePlacement?.(key)
             input.layout.value = removeNode(input.layout.value, existing.id)
         }
 

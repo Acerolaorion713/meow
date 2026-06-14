@@ -61,6 +61,7 @@ export function useCreatorPreviewCanvas(workspace: Ref<CanvasWorkspaceViewModel 
         draggingNodeId,
         hasWorkspace,
         insertPaneToDefaultArea,
+        rememberPanePlacement,
         handleDrop,
         handleResize,
         applyPreset,
@@ -82,6 +83,7 @@ export function useCreatorPreviewCanvas(workspace: Ref<CanvasWorkspaceViewModel 
         activePane,
         paneStates,
         insertPaneToDefaultArea,
+        rememberPanePlacement,
     })
 
     hubPosition.value = { edge: 'right', offset: Math.max(180, Math.round(window.innerHeight * 0.7)) }
@@ -133,6 +135,7 @@ export function useCreatorPreviewCanvas(workspace: Ref<CanvasWorkspaceViewModel 
         layout,
         activePane,
         draggingNodeId,
+        paneStates,
         hasWorkspace,
         handleDrop,
         handleResize,

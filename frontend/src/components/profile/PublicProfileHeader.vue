@@ -16,7 +16,9 @@ const emit = defineEmits<{
 </script>
 
 <template>
-    <div class="profile-cover public-profile-cover" />
+    <div class="profile-cover public-profile-cover">
+        <v-img v-if="profile.profileBackgroundUrl" :src="profile.profileBackgroundUrl" cover class="profile-cover-img" />
+    </div>
 
     <div class="profile-content">
         <v-card class="profile-summary-card pa-5 pa-sm-7" variant="flat">

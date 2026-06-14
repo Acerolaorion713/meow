@@ -54,6 +54,7 @@ const {
     draggingNodeId,
     hasWorkspace,
     insertPaneToDefaultArea,
+    rememberPanePlacement,
     handleDrop,
     handleResize,
     applyPreset,
@@ -77,6 +78,7 @@ const {
     activePane,
     paneStates,
     insertPaneToDefaultArea,
+    rememberPanePlacement,
 })
 
 const commentsOpen = computed(() => paneStates.value.comments.visible)
@@ -157,6 +159,7 @@ useCanvasPersistence({
                 :active-pane="activePane"
                 :comments-open="commentsOpen"
                 :dragging-node-id="draggingNodeId"
+                :player-pane="paneStates.player"
                 :floating-panes="floatingPanes"
                 :floating-bounds="floatingBounds"
                 :open-widget-list="openWidgetList"

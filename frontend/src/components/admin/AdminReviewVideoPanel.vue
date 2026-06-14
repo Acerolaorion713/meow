@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import PlyrPlayer from '@/components/player/PlyrPlayer.vue'
+import PlyrPlayer, { type PlayerStepMarker } from '@/components/player/PlyrPlayer.vue'
 import type { AdminReviewVideoDTO } from '@/types/adminReview'
 import { resolveFileUrl } from '@/utils/fileUrl'
 
 defineProps<{
     video: AdminReviewVideoDTO
     pendingSeekMs: number | null
+    stepMarkers?: PlayerStepMarker[]
 }>()
 
 const emit = defineEmits<{
@@ -35,6 +36,8 @@ defineExpose({
             :poster="video.posterUrl ? resolveFileUrl(video.posterUrl) : undefined"
             :tracks="video.tracks.map((track) => ({ kind: 'subtitles', label: track.label, srclang: track.srclang, src: resolveFileUrl(track.url), default: true }))"
             :pending-seek-ms="pendingSeekMs"
+            :step-markers="stepMarkers"
+            :duration-ms="video.durationMs"
             @time-update="emit('timeUpdate', $event)"
             @pending-seek-handled="emit('pendingSeekHandled')"
         />

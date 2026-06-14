@@ -12,10 +12,16 @@ import com.meow.gateway.transaction.BatchDeleteWatchHistoryCommand
 import com.meow.gateway.transaction.BatchDeleteWatchHistoryResult
 import com.meow.gateway.transaction.ClearLearningProgressCommand
 import com.meow.gateway.transaction.ClearLearningProgressResult
+import com.meow.gateway.transaction.ClearProfileNotesCommand
+import com.meow.gateway.transaction.ClearProfileNotesResult
 import com.meow.gateway.transaction.ClearWatchHistoryCommand
 import com.meow.gateway.transaction.ClearWatchHistoryResult
+import com.meow.gateway.transaction.DeleteProfileNoteCommand
+import com.meow.gateway.transaction.DeleteProfileNoteResult
 import com.meow.gateway.transaction.DeleteLearningProgressCommand
 import com.meow.gateway.transaction.DeleteLearningProgressResult
+import com.meow.gateway.transaction.BatchDeleteProfileNotesCommand
+import com.meow.gateway.transaction.BatchDeleteProfileNotesResult
 import com.meow.gateway.transaction.SetTutorialLikeCommand
 import com.meow.gateway.transaction.SetTutorialNoteCommand
 import com.meow.gateway.transaction.SetTutorialNoteResult
@@ -174,6 +180,21 @@ class RecordTxExecutor(
     fun clearLearningProgress(command: ClearLearningProgressCommand): ClearLearningProgressResult = inTransaction {
         val deleted = progressMapper.deleteByUserId(command.userId)
         ClearLearningProgressResult.Deleted(deleted.toLong())
+    }
+
+    fun deleteProfileNote(command: DeleteProfileNoteCommand): DeleteProfileNoteResult = inTransaction {
+        val deleted = userNotesMapper.deleteByUserAndTutorial(command.userId, command.tutorialId)
+        DeleteProfileNoteResult.Deleted(deleted.toLong())
+    }
+
+    fun batchDeleteProfileNotes(command: BatchDeleteProfileNotesCommand): BatchDeleteProfileNotesResult = inTransaction {
+        val deleted = userNotesMapper.deleteByUserIdAndTutorialIds(command.userId, command.tutorialIds)
+        BatchDeleteProfileNotesResult.Deleted(deleted.toLong())
+    }
+
+    fun clearProfileNotes(command: ClearProfileNotesCommand): ClearProfileNotesResult = inTransaction {
+        val deleted = userNotesMapper.deleteByUserId(command.userId)
+        ClearProfileNotesResult.Deleted(deleted.toLong())
     }
 
     fun deleteWatchHistory(command: DeleteWatchHistoryCommand): DeleteWatchHistoryResult = inTransaction {

@@ -35,6 +35,7 @@ export interface AuthoringTutorialListItemDTO {
     summary: string
     status: TutorialStatus
     reviewStatus: TutorialReviewStatus
+    rejectedReason?: string | null
     community: { id: number | string; name: string; slug: string }
     coverUrl: string | null
     primaryVideo: AuthoringVideoDTO | null

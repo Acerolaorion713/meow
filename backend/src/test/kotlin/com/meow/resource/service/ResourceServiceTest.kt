@@ -352,6 +352,68 @@ class ResourceServiceTest {
     }
 
     @Test
+    fun createProfileBackgroundUploadSessionShouldCreatePublicUserImage() {
+        val user = authTestDataFactory.createUserWithPassword("bg_user", "Background User", "bg_user@test.com", "123456")
+        login(user.id!!)
+
+        val session = resourceService.createUploadSession(profileBackgroundRequest(user.id!!, contentType = "image/jpeg"))
+
+        val resource = resourcesMapper.findByUrl(session.uploadUrl)
+        val uploadSession = uploadSessionsMapper.findById(session.uploadSessionId)
+        assertThat(session.uploadUrl).isEqualTo("/file/public/users/${user.id}/background.jpg")
+        assertThat(session.ownerType).isEqualTo("USER")
+        assertThat(session.ownerId).isEqualTo(user.id)
+        assertThat(resource?.resourceType).isEqualTo("IMAGE")
+        assertThat(resource?.ownerType).isEqualTo("USER")
+        assertThat(resource?.ownerId).isEqualTo(user.id)
+        assertThat(resource?.visibility).isEqualTo("PUBLIC")
+        assertThat(resource?.status).isEqualTo("CREATED")
+        assertThat(uploadSession?.purpose).isEqualTo("upload_profile_background")
+    }
+
+    @Test
+    fun createProfileBackgroundUploadSessionShouldRejectInvalidOwnerTypeAndContentType() {
+        val user = authTestDataFactory.createUserWithPassword("bg_invalid", "Invalid", "bg_invalid@test.com", "123456")
+        val other = authTestDataFactory.createUserWithPassword("bg_invalid_other", "Other", "bg_invalid_other@test.com", "123456")
+        login(user.id!!)
+
+        val ownerError = assertThrows<BusinessException> {
+            resourceService.createUploadSession(profileBackgroundRequest(other.id!!))
+        }
+        val typeError = assertThrows<BusinessException> {
+            resourceService.createUploadSession(profileBackgroundRequest(user.id!!).copy(resourceType = "AVATAR"))
+        }
+        val contentTypeError = assertThrows<BusinessException> {
+            resourceService.createUploadSession(profileBackgroundRequest(user.id!!, contentType = "image/gif"))
+        }
+
+        assertThat(ownerError.code).isEqualTo(ApiErrorCodes.FORBIDDEN)
+        assertThat(typeError.code).isEqualTo(ApiErrorCodes.PARAM_INVALID)
+        assertThat(contentTypeError.code).isEqualTo(ApiErrorCodes.PARAM_INVALID)
+    }
+
+    @Test
+    fun completeProfileBackgroundUploadShouldNotBindUntilProfilePatch() {
+        val user = authTestDataFactory.createUserWithPassword("bg_complete", "Background Complete", "bg_complete@test.com", "123456")
+        login(user.id!!)
+        val session = resourceService.createUploadSession(profileBackgroundRequest(user.id!!, contentType = "image/webp", sha256 = "bg-sha"))
+        `when`(storageHeadClient.head(session.uploadUrl)).thenReturn(StorageObjectHead(10, "bg-sha", "image/webp"))
+
+        val completed = resourceService.completeUploadSession(session.uploadSessionId)
+
+        val resource = resourcesMapper.findByUrl(session.uploadUrl)
+        assertThat(completed.status).isEqualTo("COMPLETED")
+        assertThat(resource?.status).isEqualTo("READY")
+        assertThat(resource?.visibility).isEqualTo("PUBLIC")
+        assertThat(userMapper.findById(user.id!!)?.profileBackgroundUrl).isNull()
+
+        val updated = profileService.updateProfile(ProfileDtos.UpdateProfileRequest(profileBackgroundUrl = session.uploadUrl))
+
+        assertThat(updated.profileBackgroundUrl).isEqualTo(session.uploadUrl)
+        assertThat(userMapper.findById(user.id!!)?.profileBackgroundUrl).isEqualTo(session.uploadUrl)
+    }
+
+    @Test
     fun completeUploadShouldRejectSizeAndShaMismatch() {
         val ids = seedTutorial()
         login(ids.userId)
@@ -466,6 +528,21 @@ class ResourceServiceTest {
         fileName = "tutorial.md",
         contentType = "text/markdown",
         sizeBytes = sizeBytes,
+        sha256 = sha256,
+    )
+
+    private fun profileBackgroundRequest(
+        userId: Long,
+        contentType: String = "image/png",
+        sha256: String = "background-sha",
+    ) = CreateUploadSessionRequest(
+        resourceType = "IMAGE",
+        ownerType = "USER",
+        ownerId = userId,
+        purpose = "upload_profile_background",
+        fileName = "background.png",
+        contentType = contentType,
+        sizeBytes = 10,
         sha256 = sha256,
     )
 

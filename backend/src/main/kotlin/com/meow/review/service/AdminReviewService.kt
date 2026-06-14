@@ -216,7 +216,7 @@ class AdminReviewService(
     private fun users(ids: Set<Long>): Map<Long, UserAccountSnapshot> =
         if (ids.isEmpty()) emptyMap() else dataGateway.query.findUsersByIds(FindUsersByIdsQuery(ids))
 
-    private fun missingUser(id: Long) = UserAccountSnapshot(id, "unknown", "unknown", "", null, "", "", 0, null, null)
+    private fun missingUser(id: Long) = UserAccountSnapshot(id, "unknown", "unknown", "", null, null, "", "", 0, null, null)
 
     private fun AdminReviewTutorialSnapshot.reviewActorIds(): List<Long> =
         dataGateway.query.listAdminReviewRecords(ListAdminReviewRecordsQuery(id)).map { it.actorUserId }

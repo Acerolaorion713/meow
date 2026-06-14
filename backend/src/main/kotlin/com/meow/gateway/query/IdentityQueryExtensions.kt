@@ -22,6 +22,7 @@ data class UserAccountSnapshot(
     val nickname: String,
     val email: String,
     val avatarUrl: String?,
+    val profileBackgroundUrl: String?,
     val role: String,
     val status: String,
     val level: Int,

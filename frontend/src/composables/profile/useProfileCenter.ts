@@ -5,6 +5,7 @@ import {
     getProfileHeader,
     getProfileLikes,
 } from '@/api/profile'
+import { useProfileBackground } from '@/composables/profile/useProfileBackground'
 import type {
     ProfileDetailDialogType,
     ProfileFollowingCommunityViewModel,
@@ -13,33 +14,12 @@ import type {
     ProfileLikeItemViewModel,
 } from '@/types/profile'
 
-const LOCAL_COVER_KEY_PREFIX = 'meow.profile.localCover'
-
-function localCoverKey(userId: number | string): string {
-    return `${LOCAL_COVER_KEY_PREFIX}:${String(userId)}`
-}
-
-function readFileAsDataUrl(file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader()
-        reader.addEventListener('load', () => {
-            const result = reader.result
-            resolve(typeof result === 'string' ? result : '')
-        })
-        reader.addEventListener('error', () => {
-            reject(new Error('本地封面读取失败'))
-        })
-        reader.readAsDataURL(file)
-    })
-}
-
 export function useProfileCenter() {
+    const background = useProfileBackground()
     const profile = ref<ProfileHeaderViewModel | null>(null)
     const loading = ref(false)
+    const loaded = ref(false)
     const error = ref<string | null>(null)
-
-    const localCoverUrl = ref<string | null>(null)
-    const coverError = ref<string | null>(null)
 
     const activeDialog = ref<ProfileDetailDialogType | null>(null)
     const likes = ref<ProfileLikeItemViewModel[]>([])
@@ -60,7 +40,7 @@ export function useProfileCenter() {
         error.value = null
         try {
             profile.value = await getProfileHeader()
-            loadLocalCover(profile.value.id)
+            loaded.value = true
         } catch {
             error.value = '个人中心加载失败，请稍后重试'
         } finally {
@@ -68,34 +48,29 @@ export function useProfileCenter() {
         }
     }
 
-    function loadLocalCover(userId?: number | string): void {
-        if (!userId) {
-            localCoverUrl.value = null
-            return
-        }
-        localCoverUrl.value = localStorage.getItem(localCoverKey(userId))
+    async function loadOnce(): Promise<void> {
+        if (loaded.value || loading.value) return
+        await refreshProfile()
     }
 
     async function uploadLocalCover(file: File): Promise<void> {
         if (!profile.value) {
-            coverError.value = '本地封面保存失败'
+            background.backgroundError.value = '背景图上传失败'
             return
         }
-        coverError.value = null
-        try {
-            const dataUrl = await readFileAsDataUrl(file)
-            localStorage.setItem(localCoverKey(profile.value.id), dataUrl)
-            localCoverUrl.value = dataUrl
-        } catch {
-            coverError.value = '本地封面保存失败，请稍后重试'
+        const updated = await background.uploadBackground(profile.value.id, file)
+        if (updated) {
+            profile.value = updated
+            loaded.value = true
         }
     }
 
-    function resetLocalCover(): void {
-        if (profile.value) {
-            localStorage.removeItem(localCoverKey(profile.value.id))
+    async function resetLocalCover(): Promise<void> {
+        const updated = await background.resetBackground()
+        if (updated) {
+            profile.value = updated
+            loaded.value = true
         }
-        localCoverUrl.value = null
     }
 
     async function openLikes(): Promise<void> {
@@ -143,16 +118,18 @@ export function useProfileCenter() {
     }
 
     onMounted(() => {
-        void refreshProfile()
+        void loadOnce()
     })
 
     return {
         profile,
         loading,
+        loaded,
         error,
+        loadOnce,
         refreshProfile,
-        localCoverUrl,
-        coverError,
+        localCoverUrl: computed(() => profile.value?.profileBackgroundUrl ?? null),
+        coverError: background.backgroundError,
         uploadLocalCover,
         resetLocalCover,
         activeDialog,

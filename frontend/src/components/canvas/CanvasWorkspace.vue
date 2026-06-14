@@ -27,6 +27,7 @@ defineProps<{
     activePane: CanvasWidgetKey
     commentsOpen: boolean
     draggingNodeId: string | null
+    playerPane: CanvasPaneState
     floatingPanes: CanvasPaneState[]
     floatingBounds: { left: number; top: number; right: number; bottom: number }
     openWidgetList: CanvasWidgetKey[]
@@ -94,6 +95,7 @@ const emit = defineEmits<{
             :active-pane="activePane"
             :comments-open="commentsOpen"
             :dragging-node-id="draggingNodeId"
+            :player-pane="playerPane"
             :floating-panes="floatingPanes"
             :floating-bounds="floatingBounds"
             :open-widget-list="openWidgetList"

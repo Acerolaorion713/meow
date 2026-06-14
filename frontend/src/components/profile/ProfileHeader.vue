@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import ImageCropperDialog from '@/components/common/ImageCropperDialog.vue'
 import ProfileStats from '@/components/profile/ProfileStats.vue'
+import type { ImageCropperConfirmPayload } from '@/types/imageCropper'
 import type { ProfileDetailDialogType, ProfileHeaderViewModel, ProfileTab } from '@/types/profile'
 
 defineProps<{
@@ -18,6 +20,8 @@ const emit = defineEmits<{
 }>()
 
 const coverInput = ref<HTMLInputElement | null>(null)
+const coverCropOpen = ref(false)
+const coverCropFile = ref<File | null>(null)
 
 function triggerCoverUpload(): void {
     coverInput.value?.click()
@@ -26,8 +30,21 @@ function triggerCoverUpload(): void {
 function handleCoverUpload(event: Event): void {
     const input = event.target as HTMLInputElement
     const file = input.files?.[0]
-    if (file) emit('uploadCover', file)
+    if (file) {
+        coverCropFile.value = file
+        coverCropOpen.value = true
+    }
     input.value = ''
+}
+
+function confirmCoverCrop(payload: ImageCropperConfirmPayload): void {
+    URL.revokeObjectURL(payload.previewUrl)
+    emit('uploadCover', payload.file)
+    coverCropFile.value = null
+}
+
+function cancelCoverCrop(): void {
+    coverCropFile.value = null
 }
 </script>
 
@@ -53,9 +70,6 @@ function handleCoverUpload(event: Event): void {
                     @click="emit('resetCover')"
                 />
             </div>
-            <div class="profile-cover-hint">
-                本地封面：仅保存在当前设备，不会同步，也不会展示给其他用户。
-            </div>
             <v-alert
                 v-if="coverError"
                 type="error"
@@ -67,6 +81,21 @@ function handleCoverUpload(event: Event): void {
             </v-alert>
         </div>
     </div>
+
+    <ImageCropperDialog
+        v-model="coverCropOpen"
+        :file="coverCropFile"
+        title="调整个人中心背景"
+        confirm-text="使用背景"
+        purpose="profile-background"
+        :aspect-ratio="4 / 1"
+        :output-width="1600"
+        :output-height="400"
+        output-mime-type="image/jpeg"
+        :quality="0.9"
+        @confirm="confirmCoverCrop"
+        @cancel="cancelCoverCrop"
+    />
 
     <div class="profile-content">
         <v-card class="profile-summary-card pa-5 pa-sm-7" variant="flat">

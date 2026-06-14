@@ -14,6 +14,7 @@ data class ProfileDtos(
         val nickname: String,
         val email: String,
         val avatarUrl: String?,
+        val profileBackgroundUrl: String?,
         val role: String,
         val status: String,
         val level: Int,
@@ -43,6 +44,7 @@ data class ProfileDtos(
         val username: String,
         val nickname: String,
         val avatarUrl: String?,
+        val profileBackgroundUrl: String?,
         val level: Int,
         val createdAt: String?,
     )
@@ -69,7 +71,9 @@ data class ProfileDtos(
     data class UpdateProfileRequest(
         val nickname: String? = null,
         val avatarUrl: String? = null,
+        val profileBackgroundUrl: String? = null,
         val clearAvatar: Boolean = false,
+        val clearProfileBackground: Boolean = false,
     )
 
     data class ChangePasswordRequest(
@@ -87,6 +91,10 @@ data class ProfileDtos(
     )
 
     data class BatchDeleteHistoryRequest(
+        val tutorialIds: List<Long> = emptyList(),
+    )
+
+    data class BatchDeleteNotesRequest(
         val tutorialIds: List<Long> = emptyList(),
     )
 

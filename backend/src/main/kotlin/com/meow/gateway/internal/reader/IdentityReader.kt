@@ -60,6 +60,7 @@ class IdentityReader(
             nickname = nickname,
             email = email,
             avatarUrl = avatarUrl,
+            profileBackgroundUrl = profileBackgroundUrl,
             role = role,
             status = status,
             level = level,

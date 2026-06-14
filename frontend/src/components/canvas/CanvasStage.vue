@@ -3,6 +3,7 @@ import CanvasFloatingHub from '@/components/canvas/CanvasFloatingHub.vue'
 import CanvasPaneRenderer from '@/components/canvas/CanvasPaneRenderer.vue'
 import CanvasTileNode from '@/components/canvas/CanvasTileNode.vue'
 import FloatingLayer from '@/components/canvas/FloatingLayer.vue'
+import StablePlayerHost from '@/components/canvas/StablePlayerHost.vue'
 import type {
     CanvasDropEdge,
     CanvasFloatingRect,
@@ -22,6 +23,7 @@ defineProps<{
     activePane: CanvasWidgetKey
     commentsOpen: boolean
     draggingNodeId: string | null
+    playerPane: CanvasPaneState
     floatingPanes: CanvasPaneState[]
     floatingBounds: { left: number; top: number; right: number; bottom: number }
     openWidgetList: CanvasWidgetKey[]
@@ -70,22 +72,7 @@ const emit = defineEmits<{
                 @resize="emit('resize', $event)"
             >
                 <template #player>
-                    <CanvasPaneRenderer
-                        pane="player"
-                        :mode="mode"
-                        :readonly="readonly"
-                        :disable-progress="disableProgress"
-                        :disable-interactions="disableInteractions"
-                        :active-page="activePage"
-                        :active-pane="activePane"
-                        :comments-open="commentsOpen"
-                        :tldr-mode="tldrMode"
-                        :tutorial-hint="tutorialHint"
-                        @update:active-page="emit('updateActivePage', $event)"
-                        @update:tldr-mode="emit('updateTldrMode', $event)"
-                        @seek-step="emit('seekStep', $event)"
-                        @back-to-current-step="emit('backToCurrentStep')"
-                    />
+                    <div class="canvas-player-anchor" data-canvas-player-anchor="pinned" />
                 </template>
 
                 <template #tutorial>
@@ -178,22 +165,7 @@ const emit = defineEmits<{
         @update-rect="(key, rect) => emit('updateFloatingRect', key, rect)"
     >
         <template #player>
-            <CanvasPaneRenderer
-                pane="player"
-                :mode="mode"
-                :readonly="readonly"
-                :disable-progress="disableProgress"
-                :disable-interactions="disableInteractions"
-                :active-page="activePage"
-                :active-pane="activePane"
-                :comments-open="commentsOpen"
-                :tldr-mode="tldrMode"
-                :tutorial-hint="tutorialHint"
-                @update:active-page="emit('updateActivePage', $event)"
-                @update:tldr-mode="emit('updateTldrMode', $event)"
-                @seek-step="emit('seekStep', $event)"
-                @back-to-current-step="emit('backToCurrentStep')"
-            />
+            <div class="canvas-player-anchor" data-canvas-player-anchor="floating" />
         </template>
 
         <template #tutorial>
@@ -273,6 +245,14 @@ const emit = defineEmits<{
         </template>
     </FloatingLayer>
 
+    <StablePlayerHost
+        :player-pane="playerPane"
+        :layout="layout"
+        :mode="mode"
+        :readonly="readonly"
+        :disable-progress="disableProgress"
+    />
+
     <CanvasFloatingHub
         :position="hubPosition"
         :open-widgets="openWidgetList"
@@ -281,3 +261,12 @@ const emit = defineEmits<{
         @preset="emit('preset', $event)"
     />
 </template>
+
+<style scoped>
+.canvas-player-anchor {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+}
+</style>

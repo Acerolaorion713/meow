@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProfileListState from '@/components/profile/ProfileListState.vue'
 import type { ProfileLearningItemViewModel } from '@/types/profile'
 
 defineProps<{
@@ -77,21 +78,17 @@ function handleCardKeydown(event: KeyboardEvent, id: number, managing: boolean):
             </template>
         </div>
 
-        <v-alert v-if="error" type="error" variant="tonal">
-            <div class="d-flex align-center justify-space-between ga-4">
-                <span>{{ error }}</span>
-                <v-btn variant="text" color="error" @click="emit('reload')">重试</v-btn>
-            </div>
-        </v-alert>
-
-        <v-skeleton-loader v-if="loading" type="list-item-avatar-three-line@3" />
-
-        <v-card v-else-if="!items.length" class="profile-empty-state pa-10" variant="flat">
-            <v-icon icon="mdi-book-open-page-variant-outline" size="42" />
-            <p>暂无学习记录</p>
-        </v-card>
-
-        <template v-else>
+        <ProfileListState
+            :loading="loading"
+            :error="error"
+            :empty="!items.length"
+            empty-icon="mdi-book-open-page-variant-outline"
+            empty-title="暂无学习记录"
+            :page="page"
+            :page-count="pageCount"
+            @retry="emit('reload')"
+            @update-page="emit('updatePage', $event)"
+        >
             <v-card
                 v-for="item in items"
                 :key="item.tutorialId"
@@ -168,15 +165,6 @@ function handleCardKeydown(event: KeyboardEvent, id: number, managing: boolean):
                     </div>
                 </div>
             </v-card>
-        </template>
-
-        <div v-if="pageCount > 1" class="profile-list-pagination">
-            <v-pagination
-                :model-value="page"
-                :length="pageCount"
-                rounded="circle"
-                @update:model-value="emit('updatePage', $event)"
-            />
-        </div>
+        </ProfileListState>
     </div>
 </template>

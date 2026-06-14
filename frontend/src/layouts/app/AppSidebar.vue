@@ -18,7 +18,7 @@ interface SidebarLink {
     requiresAdmin?: boolean
 }
 
-function profileTabLink(tab: Exclude<ProfileTab, 'notes'>): { path: string; query: Record<string, string> } {
+function profileTabLink(tab: ProfileTab): { path: string; query: Record<string, string> } {
     return {
         path: '/profile',
         query: { tab },
@@ -57,6 +57,14 @@ const quickAccessLinks: SidebarLink[] = [
         activeIcon: 'mdi-bookmark',
         to: profileTabLink('saves'),
         match: 'saves',
+        requiresAuth: true,
+    },
+    {
+        title: '我的笔记',
+        icon: 'mdi-note-text-outline',
+        activeIcon: 'mdi-note-text',
+        to: profileTabLink('notes'),
+        match: 'notes',
         requiresAuth: true,
     },
     {
@@ -112,6 +120,7 @@ const activeKey = computed(() => {
     if (route.path === '/profile') {
         const tab = typeof route.query.tab === 'string' ? route.query.tab : 'learning'
         if (tab === 'saves') return 'saves'
+        if (tab === 'notes') return 'notes'
         if (tab === 'submissions') return 'submissions'
         if (tab === 'settings') return 'profile'
         return 'learning'

@@ -23,6 +23,7 @@ import com.meow.gateway.transaction.CancelUploadSessionResult
 import com.meow.gateway.transaction.CompleteUploadSessionCommand
 import com.meow.gateway.transaction.CompleteUploadSessionResult
 import com.meow.gateway.transaction.CreateAvatarUploadSessionCommand
+import com.meow.gateway.transaction.CreateProfileBackgroundUploadSessionCommand
 import com.meow.gateway.transaction.CreateSourceVideoUploadSessionCommand
 import com.meow.gateway.transaction.CreateSubtitleUploadSessionCommand
 import com.meow.gateway.transaction.CreateTutorialAssetUploadSessionCommand
@@ -32,6 +33,7 @@ import com.meow.gateway.transaction.DeleteResourceResult
 import com.meow.gateway.transaction.cancelUploadSession
 import com.meow.gateway.transaction.completeUploadSession
 import com.meow.gateway.transaction.createAvatarUploadSession
+import com.meow.gateway.transaction.createProfileBackgroundUploadSession
 import com.meow.gateway.transaction.createSourceVideoUploadSession
 import com.meow.gateway.transaction.createSubtitleUploadSession
 import com.meow.gateway.transaction.createTutorialAssetUploadSession
@@ -183,6 +185,29 @@ class ResourceService(
                 val uploadUrl = "/file/public/avatars/${request.ownerId}/avatar.$ext"
                 dataGateway.transaction.createAvatarUploadSession(
                     CreateAvatarUploadSessionCommand(
+                        uploadSessionId = uploadSessionId,
+                        userId = userId,
+                        ownerUserId = request.ownerId,
+                        uploadUrl = uploadUrl,
+                        fileName = request.fileName,
+                        contentType = request.contentType,
+                        sizeBytes = request.sizeBytes,
+                        sha256 = request.sha256,
+                        writeTokenExpiresAt = tokenExpiresAt,
+                        expiresAt = expiresAt,
+                    )
+                )
+            }
+            PURPOSE_PROFILE_BACKGROUND -> {
+                requireParam(request.resourceType == "IMAGE" && request.ownerType == "USER")
+                if (request.ownerId != userId) throw BusinessException(ApiErrorCodes.FORBIDDEN, "forbidden")
+                dataGateway.query.findUserById(FindUserByIdQuery(request.ownerId))
+                    ?: throw BusinessException(ApiErrorCodes.NOT_FOUND, "owner not found")
+                val ext = profileBackgroundExt(request.contentType)
+                request.sizeBytes?.let { requireParam(it <= MAX_PROFILE_BACKGROUND_BYTES) }
+                val uploadUrl = "/file/public/users/$userId/background.$ext"
+                dataGateway.transaction.createProfileBackgroundUploadSession(
+                    CreateProfileBackgroundUploadSessionCommand(
                         uploadSessionId = uploadSessionId,
                         userId = userId,
                         ownerUserId = request.ownerId,
@@ -427,6 +452,14 @@ class ResourceService(
         return normalized
     }
 
+    private fun profileBackgroundExt(contentType: String?): String =
+        when (contentType?.substringBefore(';')?.trim()?.lowercase()) {
+            "image/jpeg" -> "jpg"
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            else -> throw BusinessException(ApiErrorCodes.PARAM_INVALID, "profile background contentType is invalid")
+        }
+
     private fun parseFileUrl(url: String): Pair<String, String> {
         val rest = url.removePrefix("/file/")
         return rest.substringBefore('/') to rest.substringAfter('/')
@@ -442,7 +475,9 @@ class ResourceService(
         const val PURPOSE_TUTORIAL_SOURCE = "upload_tutorial_source"
         const val PURPOSE_COVER = "upload_cover"
         const val PURPOSE_AVATAR = "upload_avatar"
+        const val PURPOSE_PROFILE_BACKGROUND = "upload_profile_background"
         const val MAX_VTT_BYTES = 1024 * 1024L
+        const val MAX_PROFILE_BACKGROUND_BYTES = 5 * 1024 * 1024L
         val LANGUAGE_REGEX = Regex("[a-zA-Z0-9_-]+")
         val EXT_REGEX = Regex("[a-z0-9]{1,12}")
         val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp", "gif")

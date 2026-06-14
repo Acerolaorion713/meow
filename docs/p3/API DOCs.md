@@ -2125,6 +2125,7 @@ SUBTITLE
 ```text
 upload_cover
 upload_avatar
+upload_profile_background
 upload_source_video
 upload_tutorial_source
 upload_subtitle
@@ -2142,6 +2143,7 @@ media_output_write
 | --------------- | --------- | ---------------------- |
 | IMAGE           | TUTORIAL  | upload_cover           |
 | AVATAR          | USER      | upload_avatar          |
+| IMAGE           | USER      | upload_profile_background |
 | VIDEO           | TUTORIAL  | upload_source_video    |
 | TUTORIAL_SOURCE | TUTORIAL  | upload_tutorial_source |
 | SUBTITLE        | TUTORIAL  | upload_subtitle        |

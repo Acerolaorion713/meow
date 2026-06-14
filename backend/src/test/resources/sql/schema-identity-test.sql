@@ -4,13 +4,15 @@ CREATE TABLE IF NOT EXISTS users (
     nickname VARCHAR(50) NOT NULL,
     email VARCHAR(100) NOT NULL UNIQUE,
     avatar_url VARCHAR(255),
+    profile_background_url VARCHAR(512),
     role VARCHAR(20) NOT NULL DEFAULT 'USER',
     status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
     level INTEGER NOT NULL DEFAULT 1,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_users_role CHECK (role IN ('USER', 'CREATOR', 'ADMIN')),
-    CONSTRAINT chk_users_status CHECK (status IN ('ACTIVE', 'DISABLED', 'LOCKED', 'BANNED'))
+    CONSTRAINT chk_users_status CHECK (status IN ('ACTIVE', 'DISABLED', 'LOCKED', 'BANNED')),
+    CONSTRAINT chk_users_profile_background_url CHECK (profile_background_url IS NULL OR profile_background_url LIKE '/file/%')
 );
 
 CREATE TABLE IF NOT EXISTS auth (

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProfileListState from '@/components/profile/ProfileListState.vue'
 import type { ProfileSaveItemViewModel } from '@/types/profile'
 
 defineProps<{
@@ -25,21 +26,19 @@ function handleKeydown(event: KeyboardEvent, id: number): void {
 
 <template>
     <div class="favorites-grid">
-        <v-alert v-if="error" type="error" variant="tonal" class="profile-grid-span">
-            <div class="d-flex align-center justify-space-between ga-4">
-                <span>{{ error }}</span>
-                <v-btn variant="text" color="error" @click="emit('reload')">重试</v-btn>
-            </div>
-        </v-alert>
-
-        <v-skeleton-loader v-if="loading" class="profile-grid-span" type="card@3" />
-
-        <v-card v-else-if="!saves.length" class="profile-empty-state profile-grid-span pa-10" variant="flat">
-            <v-icon icon="mdi-heart-outline" size="42" />
-            <p>暂无收藏教程</p>
-        </v-card>
-
-        <template v-else>
+        <ProfileListState
+            :loading="loading"
+            :error="error"
+            :empty="!saves.length"
+            empty-icon="mdi-heart-outline"
+            empty-title="暂无收藏教程"
+            :page="page"
+            :page-count="pageCount"
+            skeleton-type="card@3"
+            span
+            @retry="emit('reload')"
+            @update-page="emit('updatePage', $event)"
+        >
             <v-card
                 v-for="save in saves"
                 :key="save.tutorialId"
@@ -95,15 +94,6 @@ function handleKeydown(event: KeyboardEvent, id: number): void {
                     </div>
                 </div>
             </v-card>
-        </template>
-
-        <div v-if="pageCount > 1" class="profile-grid-pagination profile-grid-span">
-            <v-pagination
-                :model-value="page"
-                :length="pageCount"
-                rounded="circle"
-                @update:model-value="emit('updatePage', $event)"
-            />
-        </div>
+        </ProfileListState>
     </div>
 </template>

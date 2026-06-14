@@ -62,6 +62,15 @@ export async function uploadProfileAvatar(userId: number, file: File): Promise<R
     })
 }
 
+export async function uploadProfileBackground(userId: number, file: File): Promise<ResourceDTO> {
+    return resourceRepository.uploadResource(file, {
+        resourceType: 'IMAGE',
+        ownerType: 'USER',
+        ownerId: userId,
+        purpose: 'upload_profile_background',
+    })
+}
+
 export async function getProfileLearning(params: ProfileLearningQuery = {}): Promise<ProfileLearningPageViewModel> {
     return adaptProfileLearningPage(await profileApiRepository.getProfileLearning(params))
 }
@@ -80,6 +89,18 @@ export function clearProfileLearning(): Promise<{ deletedCount: number }> {
 
 export async function getProfileNotes(params: PageQuery = {}): Promise<ProfileNotesPageViewModel> {
     return adaptProfileNotesPage(await profileApiRepository.getProfileNotes(params))
+}
+
+export function deleteProfileNote(tutorialId: string | number): Promise<void> {
+    return profileApiRepository.deleteProfileNote(tutorialId)
+}
+
+export function batchDeleteProfileNotes(tutorialIds: (string | number)[]): Promise<{ deletedCount: number }> {
+    return profileApiRepository.batchDeleteProfileNotes(tutorialIds)
+}
+
+export function clearProfileNotes(): Promise<{ deletedCount: number }> {
+    return profileApiRepository.clearProfileNotes()
 }
 
 export async function getProfileSaves(params: ProfileSavesQuery = {}): Promise<ProfileSavesPageViewModel> {

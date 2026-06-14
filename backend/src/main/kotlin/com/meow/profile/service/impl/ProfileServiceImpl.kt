@@ -40,12 +40,17 @@ import com.meow.gateway.query.listProfileSubmissions
 import com.meow.gateway.query.listPublicTutorials
 import com.meow.gateway.transaction.BatchDeleteLearningProgressCommand
 import com.meow.gateway.transaction.BatchDeleteLearningProgressResult
+import com.meow.gateway.transaction.BatchDeleteProfileNotesCommand
+import com.meow.gateway.transaction.BatchDeleteProfileNotesResult
 import com.meow.gateway.transaction.BatchDeleteWatchHistoryCommand
 import com.meow.gateway.transaction.BatchDeleteWatchHistoryResult
 import com.meow.gateway.transaction.ClearLearningProgressCommand
 import com.meow.gateway.transaction.ClearLearningProgressResult
+import com.meow.gateway.transaction.ClearProfileNotesCommand
+import com.meow.gateway.transaction.ClearProfileNotesResult
 import com.meow.gateway.transaction.ClearWatchHistoryCommand
 import com.meow.gateway.transaction.ClearWatchHistoryResult
+import com.meow.gateway.transaction.DeleteProfileNoteCommand
 import com.meow.gateway.transaction.DeleteLearningProgressCommand
 import com.meow.gateway.transaction.DeleteWatchHistoryCommand
 import com.meow.gateway.transaction.DisableUserCommand
@@ -56,10 +61,13 @@ import com.meow.gateway.transaction.SetUserFollowCommand
 import com.meow.gateway.transaction.UpdateUserProfileCommand
 import com.meow.gateway.transaction.UpdateUserProfileResult
 import com.meow.gateway.transaction.batchDeleteLearningProgress
+import com.meow.gateway.transaction.batchDeleteProfileNotes
 import com.meow.gateway.transaction.batchDeleteWatchHistory
 import com.meow.gateway.transaction.clearLearningProgress
+import com.meow.gateway.transaction.clearProfileNotes
 import com.meow.gateway.transaction.clearWatchHistory
 import com.meow.gateway.transaction.deleteLearningProgress
+import com.meow.gateway.transaction.deleteProfileNote
 import com.meow.gateway.transaction.deleteWatchHistory
 import com.meow.gateway.transaction.disableUser
 import com.meow.gateway.transaction.resetUserPassword
@@ -130,9 +138,27 @@ class ProfileServiceImpl(
             }
             else -> currentUser.avatarUrl
         }
+        val hasProfileBackgroundUrl = request.clearProfileBackground || request.profileBackgroundUrl != null
+        val resolvedProfileBackgroundUrl: String? = when {
+            request.clearProfileBackground -> null
+            request.profileBackgroundUrl != null -> {
+                if (request.profileBackgroundUrl.isBlank()) {
+                    throw BusinessException(ApiErrorCodes.PARAM_INVALID, "profileBackgroundUrl is invalid")
+                }
+                validateProfileBackgroundUrl(userId, request.profileBackgroundUrl)
+                request.profileBackgroundUrl
+            }
+            else -> currentUser.profileBackgroundUrl
+        }
 
         val result = dataGateway.transaction.updateUserProfile(
-            UpdateUserProfileCommand(userId, resolvedNickname, resolvedAvatarUrl),
+            UpdateUserProfileCommand(
+                userId = userId,
+                nickname = resolvedNickname,
+                avatarUrl = resolvedAvatarUrl,
+                hasProfileBackgroundUrl = hasProfileBackgroundUrl,
+                profileBackgroundUrl = resolvedProfileBackgroundUrl,
+            ),
         )
         if (result == UpdateUserProfileResult.UserNotFound) {
             throw BusinessException(ApiErrorCodes.NOT_FOUND, "user not found")
@@ -251,6 +277,32 @@ class ProfileServiceImpl(
         val result = dataGateway.query.listProfileNotes(ListProfileNotesQuery(userId, keyword, page, size))
         val items = enrichNoteItems(result.items)
         return toPageResponse(result, items)
+    }
+
+    override fun deleteNote(tutorialId: Long) {
+        val userId = SecurityUtil.getCurrentUserId()
+        dataGateway.transaction.deleteProfileNote(DeleteProfileNoteCommand(userId, tutorialId))
+    }
+
+    override fun batchDeleteNotes(request: ProfileDtos.BatchDeleteNotesRequest): ProfileDtos.BatchDeleteResult {
+        val userId = SecurityUtil.getCurrentUserId()
+        if (request.tutorialIds.isEmpty()) {
+            return ProfileDtos.BatchDeleteResult(0)
+        }
+        val result = dataGateway.transaction.batchDeleteProfileNotes(
+            BatchDeleteProfileNotesCommand(userId, request.tutorialIds),
+        )
+        return when (result) {
+            is BatchDeleteProfileNotesResult.Deleted -> ProfileDtos.BatchDeleteResult(result.deletedCount)
+        }
+    }
+
+    override fun clearNotes(): ProfileDtos.BatchDeleteResult {
+        val userId = SecurityUtil.getCurrentUserId()
+        val result = dataGateway.transaction.clearProfileNotes(ClearProfileNotesCommand(userId))
+        return when (result) {
+            is ClearProfileNotesResult.Deleted -> ProfileDtos.BatchDeleteResult(result.deletedCount)
+        }
     }
 
     override fun listHistory(
@@ -404,6 +456,7 @@ class ProfileServiceImpl(
                 username = user.username,
                 nickname = user.nickname,
                 avatarUrl = user.avatarUrl,
+                profileBackgroundUrl = user.profileBackgroundUrl,
                 level = user.level,
                 createdAt = user.createdAt?.toString(),
             ),
@@ -532,11 +585,36 @@ class ProfileServiceImpl(
         }
     }
 
+    private fun validateProfileBackgroundUrl(userId: Long, profileBackgroundUrl: String) {
+        if (!profileBackgroundUrl.startsWith("/file/public/users/$userId/background.")) {
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "profileBackgroundUrl must start with /file/public/users/{userId}/background.")
+        }
+        val resource = dataGateway.query.findResourceByUrl(
+            FindResourceByUrlQuery(profileBackgroundUrl),
+        ) ?: throw BusinessException(ApiErrorCodes.PARAM_INVALID, "profile background resource not found")
+        if (resource.resourceType != "IMAGE") {
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "resource is not an IMAGE")
+        }
+        if (resource.ownerType != "USER" || resource.ownerId != userId) {
+            throw BusinessException(ApiErrorCodes.FORBIDDEN, "profile background does not belong to current user")
+        }
+        if (resource.visibility != "PUBLIC") {
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "profile background resource must be PUBLIC")
+        }
+        if (resource.status != "READY") {
+            throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "profile background resource is not READY")
+        }
+        if (resource.deletedAt != null) {
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, "profile background resource is deleted")
+        }
+    }
+
     // ── DTO Mapping ──
 
     private fun UserAccountSnapshot.toProfileUserResponse() = ProfileDtos.ProfileUserResponse(
         id = userId, username = username, nickname = nickname, email = email,
-        avatarUrl = avatarUrl, role = role, status = status, level = level,
+        avatarUrl = avatarUrl, profileBackgroundUrl = profileBackgroundUrl,
+        role = role, status = status, level = level,
         createdAt = createdAt?.toString(), updatedAt = updatedAt?.toString(),
     )
 

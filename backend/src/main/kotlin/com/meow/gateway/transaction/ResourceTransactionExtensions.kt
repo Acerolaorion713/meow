@@ -60,6 +60,19 @@ data class CreateAvatarUploadSessionCommand(
     val expiresAt: OffsetDateTime,
 )
 
+data class CreateProfileBackgroundUploadSessionCommand(
+    val uploadSessionId: String,
+    val userId: Long,
+    val ownerUserId: Long,
+    val uploadUrl: String,
+    val fileName: String?,
+    val contentType: String?,
+    val sizeBytes: Long?,
+    val sha256: String?,
+    val writeTokenExpiresAt: OffsetDateTime,
+    val expiresAt: OffsetDateTime,
+)
+
 data class UploadSessionCreatedResult(
     val uploadSessionId: String,
     val resourceId: Long,
@@ -159,6 +172,9 @@ fun DataTransaction.createTutorialAssetUploadSession(command: CreateTutorialAsse
 
 fun DataTransaction.createAvatarUploadSession(command: CreateAvatarUploadSessionCommand): CreateUploadSessionResult =
     resourceTxExecutor.createAvatarUploadSession(command)
+
+fun DataTransaction.createProfileBackgroundUploadSession(command: CreateProfileBackgroundUploadSessionCommand): CreateUploadSessionResult =
+    resourceTxExecutor.createProfileBackgroundUploadSession(command)
 
 fun DataTransaction.completeUploadSession(command: CompleteUploadSessionCommand): CompleteUploadSessionResult =
     resourceTxExecutor.completeUploadSession(command)

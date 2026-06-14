@@ -115,20 +115,44 @@ function cloneWithId(node: CanvasLayoutNode, id: string): CanvasLayoutNode {
     return node.type === 'window' ? { ...node, id } : { ...node, id }
 }
 
+function equalSizes(count: number): number[] {
+    return Array.from({ length: count }, () => 100 / count)
+}
+
+function normalizeSizes(sizes: number[] | undefined, count: number): number[] {
+    if (count <= 0) return []
+    if (sizes?.length !== count || sizes.some((size) => !Number.isFinite(size) || size < 0)) {
+        return equalSizes(count)
+    }
+
+    const total = sizes.reduce((sum, size) => sum + size, 0)
+    if (total <= 0) return equalSizes(count)
+    return sizes.map((size) => (size / total) * 100)
+}
+
 export function removeNode(node: CanvasLayoutNode, nodeId: string): CanvasLayoutNode | null {
     if (node.id === nodeId) return null
     if (node.type === 'window') return node
 
-    const children = node.children
-        .map((child) => removeNode(child, nodeId))
-        .filter((child): child is CanvasLayoutNode => Boolean(child))
+    const currentSizes = normalizeSizes(node.sizes, node.children.length)
+    const nextEntries = node.children
+        .map((child, index) => ({ child: removeNode(child, nodeId), size: currentSizes[index] ?? 0 }))
+        .filter((entry): entry is { child: CanvasLayoutNode; size: number } => Boolean(entry.child))
+    const children = nextEntries.map((entry) => entry.child)
 
     if (children.length === 0) return null
     if (children.length === 1) {
         const onlyChild = children[0]
         return onlyChild ?? null
     }
-    return { ...node, children }
+    return {
+        ...node,
+        sizes: normalizeSizes(
+            nextEntries.map((entry) => entry.size),
+            nextEntries.length,
+        ),
+        children,
+    }
 }
 
 function splitDirectionForEdge(edge: CanvasDropEdge): 'horizontal' | 'vertical' {
@@ -138,25 +162,33 @@ function splitDirectionForEdge(edge: CanvasDropEdge): 'horizontal' | 'vertical' 
 function normalizeLayout(node: CanvasLayoutNode): CanvasLayoutNode {
     if (node.type === 'window') return node
 
-    const children = node.children.map(normalizeLayout).flatMap((child) => {
-        if (child.type === 'split' && child.direction === node.direction) {
-            return child.children
-        }
-        return [child]
-    })
+    const children = node.children.map(normalizeLayout)
 
     if (children.length === 1) {
         const onlyChild = children[0]
         return onlyChild ?? node
     }
-    const sizes =
-        node.sizes?.length === children.length
-            ? node.sizes
-            : Array.from({ length: children.length }, () => 100 / children.length)
+    const sizes = normalizeSizes(node.sizes, children.length)
     return { ...node, sizes, children }
 }
 
-function insertNode(
+function normalizeLayoutLight(node: CanvasLayoutNode): CanvasLayoutNode {
+    if (node.type === 'window') return node
+
+    const children = node.children.map(normalizeLayoutLight)
+    if (children.length === 1) {
+        const onlyChild = children[0]
+        return onlyChild ?? node
+    }
+
+    return {
+        ...node,
+        children,
+        sizes: normalizeSizes(node.sizes, children.length),
+    }
+}
+
+function insertByWrappingTarget(
     node: CanvasLayoutNode,
     targetId: string,
     newNode: CanvasLayoutNode,
@@ -178,42 +210,9 @@ function insertNode(
 
     if (node.type === 'window') return node
 
-    const directIndex = node.children.findIndex((child) => child.id === targetId)
-    if (directIndex >= 0 && node.direction === splitDirectionForEdge(edge)) {
-        const nextChildren = [...node.children]
-        const source = cloneWithId(newNode, generateId())
-        const insertIndex = edge === 'top' || edge === 'left' ? directIndex : directIndex + 1
-        nextChildren.splice(insertIndex, 0, source)
-        return {
-            ...node,
-            sizes: Array.from({ length: nextChildren.length }, () => 100 / nextChildren.length),
-            children: nextChildren,
-        }
-    }
-
     return {
         ...node,
-        children: node.children.map((child) => insertNode(child, targetId, newNode, edge)),
-    }
-}
-
-function appendToRightmostColumn(node: CanvasLayoutNode, newNode: CanvasLayoutNode): CanvasLayoutNode {
-    if (node.type === 'split' && node.direction === 'horizontal' && node.children.length > 0) {
-        const lastIndex = node.children.length - 1
-        return {
-            ...node,
-            children: node.children.map((child, index) =>
-                index === lastIndex ? appendToRightmostColumn(child, newNode) : child,
-            ),
-        }
-    }
-
-    return {
-        type: 'split',
-        id: generateId(),
-        direction: 'horizontal',
-        sizes: [50, 50],
-        children: [node, newNode],
+        children: node.children.map((child) => insertByWrappingTarget(child, targetId, newNode, edge)),
     }
 }
 
@@ -246,24 +245,96 @@ function injectExistingWindowIds(node: CanvasLayoutNode, ids: Map<CanvasWidgetKe
     return { ...node, children: node.children.map((child) => injectExistingWindowIds(child, ids)) }
 }
 
+interface PanePlacement {
+    targetId: string
+    edge: CanvasDropEdge
+}
+
+const relatedPaneTargets: Partial<Record<CanvasWidgetKey, { key: CanvasWidgetKey; edge: CanvasDropEdge }>> = {
+    info: { key: 'player', edge: 'bottom' },
+    notes: { key: 'tutorial', edge: 'right' },
+    comments: { key: 'tutorial', edge: 'bottom' },
+}
+
+function oppositeEdgeForIndex(direction: 'horizontal' | 'vertical', before: boolean): CanvasDropEdge {
+    if (direction === 'horizontal') return before ? 'right' : 'left'
+    return before ? 'bottom' : 'top'
+}
+
+function placementForWidget(
+    node: CanvasLayoutNode | null,
+    key: CanvasWidgetKey,
+): PanePlacement | null {
+    if (!node || node.type === 'window') return null
+
+    const directIndex = node.children.findIndex((child) => child.type === 'window' && child.windowId === key)
+    if (directIndex >= 0) {
+        const previous = node.children[directIndex - 1]
+        if (previous) {
+            return { targetId: previous.id, edge: oppositeEdgeForIndex(node.direction, true) }
+        }
+
+        const next = node.children[directIndex + 1]
+        if (next) {
+            return { targetId: next.id, edge: oppositeEdgeForIndex(node.direction, false) }
+        }
+    }
+
+    for (const child of node.children) {
+        const placement = placementForWidget(child, key)
+        if (placement) return placement
+    }
+
+    return null
+}
+
 export function useCanvasLayout(paneStates: Ref<Record<CanvasWidgetKey, CanvasPaneState>>) {
     const layout = ref<CanvasLayoutNode | null>(loadStoredLayout())
     const activePane = ref<CanvasWidgetKey>('player')
     const draggingNodeId = ref<string | null>(null)
     const hasWorkspace = computed(() => layout.value !== null)
+    const lastClosedPlacements = new Map<CanvasWidgetKey, PanePlacement>()
 
-    function insertPaneToDefaultArea(key: CanvasWidgetKey): void {
-        if (findWidgetNode(layout.value, key)) return
+    function rememberPanePlacement(key: CanvasWidgetKey): void {
+        const placement = placementForWidget(layout.value, key)
+        if (placement) lastClosedPlacements.set(key, placement)
+    }
+
+    function insertPaneAtPlacement(key: CanvasWidgetKey, placement: PanePlacement): boolean {
+        if (!layout.value || findWidgetNode(layout.value, key) || !findNode(layout.value, placement.targetId)) return false
         const newNode: CanvasLayoutNode = { type: 'window', id: generateId(), windowId: key }
-        layout.value = layout.value ? appendToRightmostColumn(layout.value, newNode) : newNode
+        layout.value = normalizeLayoutLight(insertByWrappingTarget(layout.value, placement.targetId, newNode, placement.edge))
         activePane.value = key
+        return true
+    }
+
+    function insertPaneToDefaultArea(key: CanvasWidgetKey): boolean {
+        if (findWidgetNode(layout.value, key)) return true
+        if (!layout.value) {
+            layout.value = { type: 'window', id: generateId(), windowId: key }
+            activePane.value = key
+            return true
+        }
+
+        const previousPlacement = lastClosedPlacements.get(key)
+        if (previousPlacement && insertPaneAtPlacement(key, previousPlacement)) return true
+
+        const related = relatedPaneTargets[key]
+        if (related) {
+            const target = findWidgetNode(layout.value, related.key)
+            if (target && insertPaneAtPlacement(key, { targetId: target.id, edge: related.edge })) return true
+        }
+
+        return false
     }
 
     function closePane(key: CanvasWidgetKey): void {
+        rememberPanePlacement(key)
         paneStates.value[key].visible = false
         const existing = findWidgetNode(layout.value, key)
         if (existing && layout.value) {
-            layout.value = removeNode(layout.value, existing.id)
+            const nextLayout = removeNode(layout.value, existing.id)
+            layout.value = nextLayout ? normalizeLayoutLight(nextLayout) : null
         }
         const nextActive = [...collectWidgets(layout.value)][0]
         if (activePane.value === key && nextActive) activePane.value = nextActive
@@ -286,7 +357,7 @@ export function useCanvasLayout(paneStates: Ref<Record<CanvasWidgetKey, CanvasPa
         }
 
         if (!findNode(withoutSource, payload.targetNodeId)) return
-        layout.value = normalizeLayout(insertNode(withoutSource, payload.targetNodeId, source, payload.edge))
+        layout.value = normalizeLayoutLight(insertByWrappingTarget(withoutSource, payload.targetNodeId, source, payload.edge))
         activePane.value = source.windowId
         draggingNodeId.value = null
     }
@@ -322,6 +393,7 @@ export function useCanvasLayout(paneStates: Ref<Record<CanvasWidgetKey, CanvasPa
         draggingNodeId,
         hasWorkspace,
         insertPaneToDefaultArea,
+        rememberPanePlacement,
         closePane,
         handleDrop,
         handleResize,

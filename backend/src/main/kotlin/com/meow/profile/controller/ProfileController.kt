@@ -35,13 +35,12 @@ class ProfileController(
         servletRequest: HttpServletRequest,
     ): ApiResponse<ProfileDtos.ProfileUserResponse> {
         val avatarUrlPresent = body.has("avatarUrl")
+        val profileBackgroundUrlPresent = body.has("profileBackgroundUrl")
         val request = objectMapper.treeToValue(body, ProfileDtos.UpdateProfileRequest::class.java)
-        val effectiveRequest = if (avatarUrlPresent && request.avatarUrl == null) {
-            // Frontend sent {"avatarUrl": null} explicitly → clear avatar
-            request.copy(clearAvatar = true)
-        } else {
-            request
-        }
+        val effectiveRequest = request.copy(
+            clearAvatar = avatarUrlPresent && request.avatarUrl == null,
+            clearProfileBackground = profileBackgroundUrlPresent && request.profileBackgroundUrl == null,
+        )
         return ApiResponse.success(profileService.updateProfile(effectiveRequest))
     }
 
@@ -88,6 +87,20 @@ class ProfileController(
         @RequestParam(required = false) keyword: String?,
     ): ApiResponse<ProfileDtos.PageResponse<ProfileDtos.ProfileNoteItem>> =
         ApiResponse.success(profileService.listNotes(page, size, keyword))
+
+    @DeleteMapping("/notes/tutorials/{tutorialId}")
+    fun deleteNote(@PathVariable tutorialId: Long): ApiResponse<Void> {
+        profileService.deleteNote(tutorialId)
+        return ApiResponse.success("success")
+    }
+
+    @PostMapping("/notes/batch-delete")
+    fun batchDeleteNotes(@Valid @RequestBody request: ProfileDtos.BatchDeleteNotesRequest): ApiResponse<ProfileDtos.BatchDeleteResult> =
+        ApiResponse.success(profileService.batchDeleteNotes(request))
+
+    @DeleteMapping("/notes")
+    fun clearNotes(): ApiResponse<ProfileDtos.BatchDeleteResult> =
+        ApiResponse.success(profileService.clearNotes())
 
     @GetMapping("/history")
     fun listHistory(
