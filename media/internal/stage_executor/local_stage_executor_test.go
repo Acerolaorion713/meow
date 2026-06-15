@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,17 +17,28 @@ import (
 )
 
 type cancellationStageStore struct {
+	mu              sync.RWMutex
 	statusByStageID map[string]pipeline_model.StageStatus
 }
 
 func (s *cancellationStageStore) UpdateStageStatus(stageID string, status pipeline_model.StageStatus) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.statusByStageID[stageID] = status
 	return nil
 }
 
 func (s *cancellationStageStore) UpdateStageStatusWithError(stageID string, status pipeline_model.StageStatus, errorMessage string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.statusByStageID[stageID] = status
 	return nil
+}
+
+func (s *cancellationStageStore) Status(stageID string) pipeline_model.StageStatus {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.statusByStageID[stageID]
 }
 
 type fakeLocalFfmpeg struct {
@@ -215,7 +227,7 @@ func TestLocalStageExecutorCancellationDoesNotMarkFailed(t *testing.T) {
 
 	deadline := time.After(2 * time.Second)
 	for {
-		if store.statusByStageID[stage.StageID] == pipeline_model.STAGE_STATUS_RUNNING {
+		if store.Status(stage.StageID) == pipeline_model.STAGE_STATUS_RUNNING {
 			break
 		}
 		select {
@@ -229,7 +241,7 @@ func TestLocalStageExecutorCancellationDoesNotMarkFailed(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("RunStage() error = %v, want context.Canceled", err)
 	}
-	if store.statusByStageID[stage.StageID] == pipeline_model.STAGE_STATUS_FAILED {
+	if store.Status(stage.StageID) == pipeline_model.STAGE_STATUS_FAILED {
 		t.Fatal("stage was incorrectly marked FAILED on cancellation")
 	}
 }
