@@ -8,7 +8,9 @@ defineProps<{
     loading: boolean
     error: string | null
     page: number
-    pageCount: number
+    total: number
+    size: number
+    hasNext: boolean
 }>()
 
 const emit = defineEmits<{
@@ -34,7 +36,9 @@ function handleKeydown(event: KeyboardEvent, id: number): void {
             empty-icon="mdi-heart-outline"
             empty-title="暂无收藏教程"
             :page="page"
-            :page-count="pageCount"
+            :total="total"
+            :size="size"
+            :has-next="hasNext"
             skeleton-type="card@3"
             span
             @retry="emit('reload')"

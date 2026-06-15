@@ -7,10 +7,12 @@ import {
 } from '@/api/profile'
 import type { LearningStatus, ProfileLearningItemViewModel, ProfileLearningSort } from '@/types/profile'
 
+const PROFILE_LEARNING_PAGE_SIZE = 5
+
 export function useProfileLearning(refreshProfile?: () => Promise<void>) {
     const items = ref<ProfileLearningItemViewModel[]>([])
     const page = ref(1)
-    const size = ref(20)
+    const size = ref(PROFILE_LEARNING_PAGE_SIZE)
     const total = ref(0)
     const hasNext = ref(false)
     const status = ref<LearningStatus | undefined>()
@@ -36,9 +38,8 @@ export function useProfileLearning(refreshProfile?: () => Promise<void>) {
                 sort: sort.value,
                 keyword: keyword.value || undefined,
             })
-            items.value = result.items
+            items.value = result.items.slice(0, size.value)
             page.value = result.page
-            size.value = result.size
             total.value = result.total
             hasNext.value = result.hasNext
             loaded.value = true

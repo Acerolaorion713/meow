@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import AppPagination from '@/components/common/AppPagination.vue'
 import type {
     ProfileDetailDialogType,
     ProfileFollowingCommunityViewModel,
@@ -12,6 +13,15 @@ const props = defineProps<{
     likes: ProfileLikeItemViewModel[]
     followingUsers: ProfileFollowingUserViewModel[]
     followingCommunities: ProfileFollowingCommunityViewModel[]
+    likesPage: number
+    likesTotal: number
+    likesSize: number
+    followingUsersPage: number
+    followingUsersTotal: number
+    followingUsersSize: number
+    followingCommunitiesPage: number
+    followingCommunitiesTotal: number
+    followingCommunitiesSize: number
     loading: boolean
     error: string | null
 }>()
@@ -21,6 +31,7 @@ const emit = defineEmits<{
     openTutorial: [id: number]
     openUser: [id: number]
     openCommunity: [id: number]
+    updatePage: [page: number]
 }>()
 
 const isOpen = computed({
@@ -35,6 +46,29 @@ const title = computed(() => {
     if (props.activeDialog === 'followingUsers') return '关注用户'
     if (props.activeDialog === 'followingCommunities') return '关注社区'
     return ''
+})
+
+const pagination = computed(() => {
+    if (props.activeDialog === 'likes') {
+        return { page: props.likesPage, total: props.likesTotal, size: props.likesSize, empty: props.likes.length === 0 }
+    }
+    if (props.activeDialog === 'followingUsers') {
+        return {
+            page: props.followingUsersPage,
+            total: props.followingUsersTotal,
+            size: props.followingUsersSize,
+            empty: props.followingUsers.length === 0,
+        }
+    }
+    if (props.activeDialog === 'followingCommunities') {
+        return {
+            page: props.followingCommunitiesPage,
+            total: props.followingCommunitiesTotal,
+            size: props.followingCommunitiesSize,
+            empty: props.followingCommunities.length === 0,
+        }
+    }
+    return null
 })
 
 function handleActivate(
@@ -125,6 +159,17 @@ function handleActivate(
                 </v-list-item>
                 <v-list-item v-if="!followingCommunities.length" title="暂无关注社区" />
             </v-list>
+
+            <div v-if="!loading && !error && pagination && !pagination.empty && pagination.total > pagination.size" class="profile-dialog-pagination">
+                <AppPagination
+                    :page="pagination.page"
+                    :total="pagination.total"
+                    :size="pagination.size"
+                    :disabled="loading"
+                    aria-label="个人中心详情分页"
+                    @update:page="emit('updatePage', $event)"
+                />
+            </div>
         </v-card>
     </v-dialog>
 </template>

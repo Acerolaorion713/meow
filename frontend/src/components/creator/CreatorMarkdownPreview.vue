@@ -23,6 +23,7 @@ const emit = defineEmits<{
             :current-time="currentTime"
             :active-page="activePage"
             :tldr-mode="tldrMode"
+            pagination-mode="pages"
             @update:active-page="emit('update:activePage', $event)"
             @update:tldr-mode="emit('update:tldrMode', $event)"
             @seek-step="emit('seekStep', $event)"

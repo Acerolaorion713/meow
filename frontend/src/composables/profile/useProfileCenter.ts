@@ -14,6 +14,8 @@ import type {
     ProfileLikeItemViewModel,
 } from '@/types/profile'
 
+const DETAIL_PAGE_SIZE = 5
+
 export function useProfileCenter() {
     const background = useProfileBackground()
     const profile = ref<ProfileHeaderViewModel | null>(null)
@@ -23,8 +25,17 @@ export function useProfileCenter() {
 
     const activeDialog = ref<ProfileDetailDialogType | null>(null)
     const likes = ref<ProfileLikeItemViewModel[]>([])
+    const likesPage = ref(1)
+    const likesSize = ref(DETAIL_PAGE_SIZE)
+    const likesTotal = ref(0)
     const followingUsers = ref<ProfileFollowingUserViewModel[]>([])
+    const followingUsersPage = ref(1)
+    const followingUsersSize = ref(DETAIL_PAGE_SIZE)
+    const followingUsersTotal = ref(0)
     const followingCommunities = ref<ProfileFollowingCommunityViewModel[]>([])
+    const followingCommunitiesPage = ref(1)
+    const followingCommunitiesSize = ref(DETAIL_PAGE_SIZE)
+    const followingCommunitiesTotal = ref(0)
     const dialogLoading = ref(false)
     const dialogError = ref<string | null>(null)
 
@@ -73,12 +84,15 @@ export function useProfileCenter() {
         }
     }
 
-    async function openLikes(): Promise<void> {
-        activeDialog.value = 'likes'
+    async function loadLikes(nextPage = likesPage.value): Promise<void> {
         dialogLoading.value = true
         dialogError.value = null
         try {
-            likes.value = (await getProfileLikes({ page: 1, size: 5 })).items
+            const result = await getProfileLikes({ page: nextPage, size: likesSize.value })
+            likes.value = result.items
+            likesPage.value = result.page
+            likesSize.value = result.size
+            likesTotal.value = result.total
         } catch {
             dialogError.value = '点赞列表加载失败，请稍后重试'
         } finally {
@@ -86,12 +100,20 @@ export function useProfileCenter() {
         }
     }
 
-    async function openFollowingUsers(): Promise<void> {
-        activeDialog.value = 'followingUsers'
+    async function openLikes(): Promise<void> {
+        activeDialog.value = 'likes'
+        await loadLikes(1)
+    }
+
+    async function loadFollowingUsers(nextPage = followingUsersPage.value): Promise<void> {
         dialogLoading.value = true
         dialogError.value = null
         try {
-            followingUsers.value = (await getProfileFollowingUsers({ page: 1, size: 5 })).items
+            const result = await getProfileFollowingUsers({ page: nextPage, size: followingUsersSize.value })
+            followingUsers.value = result.items
+            followingUsersPage.value = result.page
+            followingUsersSize.value = result.size
+            followingUsersTotal.value = result.total
         } catch {
             dialogError.value = '关注用户加载失败，请稍后重试'
         } finally {
@@ -99,17 +121,30 @@ export function useProfileCenter() {
         }
     }
 
-    async function openFollowingCommunities(): Promise<void> {
-        activeDialog.value = 'followingCommunities'
+    async function openFollowingUsers(): Promise<void> {
+        activeDialog.value = 'followingUsers'
+        await loadFollowingUsers(1)
+    }
+
+    async function loadFollowingCommunities(nextPage = followingCommunitiesPage.value): Promise<void> {
         dialogLoading.value = true
         dialogError.value = null
         try {
-            followingCommunities.value = (await getProfileFollowingCommunities({ page: 1, size: 5 })).items
+            const result = await getProfileFollowingCommunities({ page: nextPage, size: followingCommunitiesSize.value })
+            followingCommunities.value = result.items
+            followingCommunitiesPage.value = result.page
+            followingCommunitiesSize.value = result.size
+            followingCommunitiesTotal.value = result.total
         } catch {
             dialogError.value = '关注社区加载失败，请稍后重试'
         } finally {
             dialogLoading.value = false
         }
+    }
+
+    async function openFollowingCommunities(): Promise<void> {
+        activeDialog.value = 'followingCommunities'
+        await loadFollowingCommunities(1)
     }
 
     function closeDialog(): void {
@@ -134,13 +169,25 @@ export function useProfileCenter() {
         resetLocalCover,
         activeDialog,
         likes,
+        likesPage,
+        likesSize,
+        likesTotal,
         followingUsers,
+        followingUsersPage,
+        followingUsersSize,
+        followingUsersTotal,
         followingCommunities,
+        followingCommunitiesPage,
+        followingCommunitiesSize,
+        followingCommunitiesTotal,
         dialogTitle,
         dialogLoading,
         dialogError,
+        loadLikes,
         openLikes,
+        loadFollowingUsers,
         openFollowingUsers,
+        loadFollowingCommunities,
         openFollowingCommunities,
         closeDialog,
     }

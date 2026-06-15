@@ -11,7 +11,9 @@ defineProps<{
     selectedIds: Set<number>
     allSelected: boolean
     page: number
-    pageCount: number
+    total: number
+    size: number
+    hasNext: boolean
 }>()
 
 const emit = defineEmits<{
@@ -86,7 +88,9 @@ function handleCardKeydown(event: KeyboardEvent, id: number, managing: boolean):
             empty-icon="mdi-book-open-page-variant-outline"
             empty-title="暂无学习记录"
             :page="page"
-            :page-count="pageCount"
+            :total="total"
+            :size="size"
+            :has-next="hasNext"
             @retry="emit('reload')"
             @update-page="emit('updatePage', $event)"
         >

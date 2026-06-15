@@ -85,6 +85,12 @@ function updateSubmissionsPage(nextPage: number): void {
     void tabs.loadSubmissions(nextPage)
 }
 
+function updateDetailPage(nextPage: number): void {
+    if (center.activeDialog.value === 'likes') void center.loadLikes(nextPage)
+    if (center.activeDialog.value === 'followingUsers') void center.loadFollowingUsers(nextPage)
+    if (center.activeDialog.value === 'followingCommunities') void center.loadFollowingCommunities(nextPage)
+}
+
 function handleAvatarUpload(file: File): void {
     if (!center.profile.value) return
     void tabs.uploadAvatar(center.profile.value.id, file)
@@ -108,10 +114,10 @@ watch(
 watch(
     activeTab,
     (tab) => {
-        if (tab === 'learning') void learning.loadOnce()
-        if (tab === 'saves') void tabs.loadSavesOnce()
-        if (tab === 'notes') void tabs.loadNotesOnce()
-        if (tab === 'submissions') void tabs.loadSubmissionsOnce()
+        if (tab === 'learning') void (learning.page.value === 1 ? learning.loadOnce() : learning.loadLearning(1))
+        if (tab === 'saves') void (tabs.savesPage.value === 1 ? tabs.loadSavesOnce() : tabs.loadSaves(1))
+        if (tab === 'notes') void (tabs.notesPage.value === 1 ? tabs.loadNotesOnce() : tabs.loadNotes(1))
+        if (tab === 'submissions') void (tabs.submissionsPage.value === 1 ? tabs.loadSubmissionsOnce() : tabs.loadSubmissions(1))
 
         if (route.query.tab === tab) return
         void router.replace({
@@ -186,7 +192,9 @@ watch(
                             :selected-ids="learning.selectedTutorialIds.value"
                             :all-selected="learning.allSelected.value"
                             :page="learning.page.value"
-                            :page-count="learning.pageCount.value"
+                            :total="learning.total.value"
+                            :size="learning.size.value"
+                            :has-next="learning.hasNext.value"
                             @open-tutorial="openTutorial"
                             @reload="learning.loadLearning"
                             @update-managing="handleLearningManaging"
@@ -205,7 +213,9 @@ watch(
                             :loading="tabs.savesLoading.value"
                             :error="tabs.savesError.value"
                             :page="tabs.savesPage.value"
-                            :page-count="tabs.savesPageCount.value"
+                            :total="tabs.savesTotal.value"
+                            :size="tabs.savesSize.value"
+                            :has-next="tabs.savesHasNext.value"
                             @open-tutorial="openTutorial"
                             @reload="tabs.loadSaves"
                             @unsave="tabs.unsave"
@@ -219,7 +229,9 @@ watch(
                             :loading="tabs.notesLoading.value"
                             :error="tabs.notesError.value"
                             :page="tabs.notesPage.value"
-                            :page-count="tabs.notesPageCount.value"
+                            :total="tabs.notesTotal.value"
+                            :size="tabs.notesSize.value"
+                            :has-next="tabs.notesHasNext.value"
                             :keyword="tabs.notesKeyword.value"
                             :managing="tabs.notesManaging.value"
                             :selected-ids="tabs.selectedNoteTutorialIds.value"
@@ -243,7 +255,9 @@ watch(
                             :loading="tabs.submissionsLoading.value"
                             :error="tabs.submissionsError.value"
                             :page="tabs.submissionsPage.value"
-                            :page-count="tabs.submissionsPageCount.value"
+                            :total="tabs.submissionsTotal.value"
+                            :size="tabs.submissionsSize.value"
+                            :has-next="tabs.submissionsHasNext.value"
                             @reload="tabs.loadSubmissions"
                             @update-page="updateSubmissionsPage"
                         />
@@ -270,14 +284,24 @@ watch(
         <ProfileDetailDialog
             :active-dialog="center.activeDialog.value"
             :likes="center.likes.value"
+            :likes-page="center.likesPage.value"
+            :likes-total="center.likesTotal.value"
+            :likes-size="center.likesSize.value"
             :following-users="center.followingUsers.value"
+            :following-users-page="center.followingUsersPage.value"
+            :following-users-total="center.followingUsersTotal.value"
+            :following-users-size="center.followingUsersSize.value"
             :following-communities="center.followingCommunities.value"
+            :following-communities-page="center.followingCommunitiesPage.value"
+            :following-communities-total="center.followingCommunitiesTotal.value"
+            :following-communities-size="center.followingCommunitiesSize.value"
             :loading="center.dialogLoading.value"
             :error="center.dialogError.value"
             @close="center.closeDialog"
             @open-tutorial="openTutorial"
             @open-user="openUser"
             @open-community="openCommunity"
+            @update-page="updateDetailPage"
         />
     </v-container>
 </template>

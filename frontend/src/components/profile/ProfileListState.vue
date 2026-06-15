@@ -1,5 +1,8 @@
 <script setup lang="ts">
-defineProps<{
+import { computed } from 'vue'
+import AppPagination from '@/components/common/AppPagination.vue'
+
+const props = defineProps<{
     loading: boolean
     error: string | null
     empty: boolean
@@ -7,7 +10,9 @@ defineProps<{
     emptyTitle: string
     emptyText?: string
     page?: number
-    pageCount?: number
+    total?: number
+    size?: number
+    hasNext?: boolean
     skeletonType?: string
     span?: boolean
     errorType?: 'error' | 'warning'
@@ -17,6 +22,15 @@ const emit = defineEmits<{
     retry: []
     updatePage: [page: number]
 }>()
+
+const effectiveSize = computed(() => Math.max(1, props.size ?? 1))
+const effectivePage = computed(() => Math.max(1, props.page ?? 1))
+const effectiveTotal = computed(() => {
+    const declaredTotal = Math.max(0, props.total ?? 0)
+    const minimumTotal = (effectivePage.value - 1) * effectiveSize.value + (props.hasNext ? effectiveSize.value + 1 : 1)
+    return Math.max(declaredTotal, minimumTotal)
+})
+const showPagination = computed(() => !props.loading && !props.error && !props.empty && effectiveTotal.value > effectiveSize.value)
 </script>
 
 <template>
@@ -45,12 +59,14 @@ const emit = defineEmits<{
         <slot />
     </template>
 
-    <div v-if="!loading && !error && !empty && (pageCount ?? 1) > 1" class="profile-list-pagination" :class="{ 'profile-grid-span': span }">
-        <v-pagination
-            :model-value="page ?? 1"
-            :length="pageCount"
-            rounded="circle"
-            @update:model-value="emit('updatePage', $event)"
+    <div v-if="showPagination" class="profile-list-pagination" :class="{ 'profile-grid-span': span }">
+        <AppPagination
+            :page="effectivePage"
+            :total="effectiveTotal"
+            :size="effectiveSize"
+            :disabled="loading"
+            aria-label="个人中心列表分页"
+            @update:page="emit('updatePage', $event)"
         />
     </div>
 </template>

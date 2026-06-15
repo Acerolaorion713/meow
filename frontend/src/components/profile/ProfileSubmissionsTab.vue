@@ -10,7 +10,9 @@ defineProps<{
     loading: boolean
     error: string | null
     page: number
-    pageCount: number
+    total: number
+    size: number
+    hasNext: boolean
 }>()
 
 const emit = defineEmits<{
@@ -81,7 +83,9 @@ function isPublished(submission: ProfileSubmissionItemViewModel): boolean {
             empty-icon="mdi-cloud-upload-outline"
             empty-title="暂无投稿"
             :page="page"
-            :page-count="pageCount"
+            :total="total"
+            :size="size"
+            :has-next="hasNext"
             @retry="emit('reload')"
             @update-page="emit('updatePage', $event)"
         >
