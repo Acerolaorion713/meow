@@ -193,7 +193,7 @@ describe('admin delisted governance UI', () => {
                 reviewedCount: 0,
                 draftCount: 0,
                 approveDisabled: true,
-                mode: 'delisted',
+                actionMode: 'delisted',
                 restoreLoading: false,
             },
             global: { stubs: globalStubs },
