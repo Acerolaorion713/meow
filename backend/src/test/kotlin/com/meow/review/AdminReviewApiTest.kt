@@ -113,7 +113,8 @@ class AdminReviewApiTest {
             .andExpect(jsonPath("$.data.video.tracks[0].url").value(org.hamcrest.Matchers.containsString("?expires=")))
             .andExpect(jsonPath("$.data.structureCheck.markdown.status").value("SUCCESS"))
             .andExpect(jsonPath("$.data.structureCheck.steps.total").value(2))
-            .andExpect(jsonPath("$.data.structureCheck.issues[?(@.code=='STEP_TIMESTAMP_GAP')]").exists())
+            .andExpect(jsonPath("$.data.structureCheck.steps.gaps").value(0))
+            .andExpect(jsonPath("$.data.structureCheck.issues[?(@.code=='STEP_TIMESTAMP_GAP')]").doesNotExist())
             .andExpect(jsonPath("$.data.reviewRecords[0].action").value("SUBMIT"))
 
         mockMvc.perform(get("/api/admin/reviews/${pending.tutorialId}/structure-check").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
@@ -159,8 +160,22 @@ class AdminReviewApiTest {
         mockMvc.perform(get("/api/admin/reviews/${tutorial.tutorialId}/structure-check").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.steps.overlapped").value(1))
-            .andExpect(jsonPath("$.data.issues[?(@.code=='STEP_TIMESTAMP_OVERLAP')]").exists())
+            .andExpect(jsonPath("$.data.issues[?(@.code=='STEP_TIME_OVERLAP')]").exists())
             .andExpect(jsonPath("$.data.parsedSteps[1].timestamp.status").value("PARSED"))
+    }
+
+    @Test
+    fun adminReviewStructureCheckShouldAllowAdjacentAndDistantSteps() {
+        val admin = user("admin", UserRole.ADMIN)
+        val creator = user("creator", UserRole.CREATOR)
+        val tutorial = seedReviewTutorial(admin, creator, "PENDING_REVIEW", "Adjacent", markdown = ADJACENT_AND_DISTANT_MARKDOWN)
+
+        mockMvc.perform(get("/api/admin/reviews/${tutorial.tutorialId}/structure-check").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.steps.overlapped").value(0))
+            .andExpect(jsonPath("$.data.steps.gaps").value(0))
+            .andExpect(jsonPath("$.data.issues[?(@.code=='STEP_TIME_OVERLAP')]").doesNotExist())
+            .andExpect(jsonPath("$.data.issues[?(@.code=='STEP_TIMESTAMP_GAP')]").doesNotExist())
     }
 
     @Test
@@ -469,6 +484,26 @@ class AdminReviewApiTest {
             ---
             ## Step 2
             Second.
+        """.trimIndent()
+        val ADJACENT_AND_DISTANT_MARKDOWN = """
+            ---
+            00:00:00.000 - 00:00:05.000
+            >- First brief <-
+            ---
+            ## Step 1
+            First.
+            ---
+            00:00:05.000 - 00:00:10.000
+            >- Second brief <-
+            ---
+            ## Step 2
+            Second.
+            ---
+            00:00:30.000 - 00:00:40.000
+            >- Third brief <-
+            ---
+            ## Step 3
+            Third.
         """.trimIndent()
     }
 }

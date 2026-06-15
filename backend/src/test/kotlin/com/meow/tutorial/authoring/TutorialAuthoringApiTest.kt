@@ -309,11 +309,19 @@ class TutorialAuthoringApiTest {
             .andExpect(jsonPath("$.data.reviewStatus").value("REJECTED"))
             .andExpect(jsonPath("$.data.rejectedReason").value("needs changes"))
 
+        mockMvc.perform(delete("/api/tutorials/$tutorialId").header("Authorization", bearer(author)))
+            .andExpect(status().isConflict)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.STATUS_INVALID))
+            .andExpect(jsonPath("$.message").value("only draft or withdrawn tutorial can be deleted"))
+
         mockMvc.perform(post("/api/tutorials/$tutorialId/withdraw-review").header("Authorization", bearer(author)))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.status").value("DRAFT"))
             .andExpect(jsonPath("$.data.reviewStatus").value("WITHDRAWN"))
         assertThat(reviewRecordsMapper.countByTutorialIdAndAction(tutorialId, "WITHDRAW")).isEqualTo(1)
+
+        mockMvc.perform(delete("/api/tutorials/$tutorialId").header("Authorization", bearer(author)))
+            .andExpect(status().isOk)
     }
 
     @Test
@@ -782,6 +790,30 @@ class TutorialAuthoringApiTest {
             .andExpect(jsonPath("$.data.stepCount").value(1))
             .andExpect(jsonPath("$.data.errors").isEmpty())
 
+        val zeroLengthContent = objectMapper.writeValueAsString(
+            """
+            # 标题
+
+            ---
+            元信息
+            00:00:00.000 - 00:00:00.000
+            >- 第一步省流部分 <-
+            ---
+
+            ## 第一步
+            当前教程暂未填写详细文本内容，你可以在这里补充操作步骤、说明或要点。
+            """.trimIndent(),
+        )
+        mockMvc.perform(
+            post("/api/me/tutorials/$tutorialId/source/validate")
+                .header("Authorization", bearer(author))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"content":$zeroLengthContent}"""),
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.valid").value(true))
+            .andExpect(jsonPath("$.data.errors").isEmpty())
+
         val legacyContent = objectMapper.writeValueAsString("## Step 1\n[00:00 - 00:01]\nHello")
         mockMvc.perform(
             post("/api/me/tutorials/$tutorialId/source/validate")
@@ -817,7 +849,7 @@ class TutorialAuthoringApiTest {
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.valid").value(false))
-            .andExpect(jsonPath("$.data.errors[0].code").value("TIMESTAMP_FORMAT_INVALID"))
+            .andExpect(jsonPath("$.data.errors[0].code").value("STEP_TIME_FORMAT_INVALID"))
             .andExpect(jsonPath("$.data.errors[0].line").value(2))
             .andExpect(jsonPath("$.data.errors[0].stepIndex").value(0))
             .andExpect(jsonPath("$.data.errors[0].stepTitle").value("Step 1"))
@@ -839,7 +871,7 @@ class TutorialAuthoringApiTest {
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.valid").value(false))
-            .andExpect(jsonPath("$.data.errors[0].code").value("TIMESTAMP_RANGE_INVALID"))
+            .andExpect(jsonPath("$.data.errors[0].code").value("STEP_TIME_REVERSED"))
     }
 
     @Test
@@ -870,7 +902,7 @@ class TutorialAuthoringApiTest {
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.valid").value(false))
-            .andExpect(jsonPath("$.data.errors[0].code").value("TIMESTAMP_EXCEEDS_DURATION"))
+            .andExpect(jsonPath("$.data.errors[0].code").value("STEP_TIME_EXCEEDS_VIDEO_DURATION"))
             .andExpect(jsonPath("$.data.hints[0].code").value("STEP_BRIEF_EMPTY"))
             .andExpect(jsonPath("$.data.hints[0].stepIndex").value(0))
             .andExpect(jsonPath("$.data.hints[0].stepTitle").value("Step 1"))
@@ -953,7 +985,7 @@ class TutorialAuthoringApiTest {
     }
 
     @Test
-    fun previewWorkspaceShouldRequirePlaybackUrlAndDurationWhenVideoReady() {
+    fun previewWorkspaceShouldRequirePlaybackUrlWhenVideoReadyButAllowMissingDuration() {
         val author = user("preview_require_author")
         val community = communityFactory.createCommunity("Authoring Preview Require", "authoring-preview-require", author.id!!)
         val tutorialId = createDraft(author, community.id!!)
@@ -967,8 +999,9 @@ class TutorialAuthoringApiTest {
 
         contentJdbc.update("UPDATE videos SET status = 'READY', playback_url = ?, duration_ms = NULL WHERE id = ?", "/file/public/videos/$videoId/hls/master.m3u8", videoId)
         mockMvc.perform(get("/api/me/tutorials/$tutorialId/preview-workspace").header("Authorization", bearer(author)))
-            .andExpect(status().isConflict)
-            .andExpect(jsonPath("$.code").value(ApiErrorCodes.RESOURCE_NOT_READY))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.video.playbackUrl").value("/file/public/videos/$videoId/hls/master.m3u8"))
+            .andExpect(jsonPath("$.data.video.durationMs").value(org.hamcrest.Matchers.nullValue()))
 
         contentJdbc.update("UPDATE videos SET status = 'READY', playback_url = ?, duration_ms = 1000 WHERE id = ?", "/file/public/videos/$videoId/hls/master.m3u8", videoId)
         mockMvc.perform(get("/api/me/tutorials/$tutorialId/preview-workspace").header("Authorization", bearer(author)))
@@ -1054,7 +1087,11 @@ class TutorialAuthoringApiTest {
             """.trimIndent(),
         )
         val videoId = uploadSourceVideo(author, tutorialId)
-        contentJdbc.update("UPDATE videos SET status = 'READY', duration_ms = 28433 WHERE id = ?", videoId)
+        contentJdbc.update(
+            "UPDATE videos SET status = 'READY', playback_url = ?, duration_ms = 28433 WHERE id = ?",
+            "/file/public/videos/$videoId/hls/master.m3u8",
+            videoId,
+        )
 
         mockMvc.perform(post("/api/tutorials/$tutorialId/submit-review").header("Authorization", bearer(author)))
             .andExpect(status().isOk)
