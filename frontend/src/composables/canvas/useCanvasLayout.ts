@@ -159,19 +159,6 @@ function splitDirectionForEdge(edge: CanvasDropEdge): 'horizontal' | 'vertical' 
     return edge === 'left' || edge === 'right' ? 'horizontal' : 'vertical'
 }
 
-function normalizeLayout(node: CanvasLayoutNode): CanvasLayoutNode {
-    if (node.type === 'window') return node
-
-    const children = node.children.map(normalizeLayout)
-
-    if (children.length === 1) {
-        const onlyChild = children[0]
-        return onlyChild ?? node
-    }
-    const sizes = normalizeSizes(node.sizes, children.length)
-    return { ...node, sizes, children }
-}
-
 function normalizeLayoutLight(node: CanvasLayoutNode): CanvasLayoutNode {
     if (node.type === 'window') return node
 

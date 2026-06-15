@@ -69,7 +69,7 @@ function parseTimeRangeFromPlainText(raw: string, errorLine: number): TimeRange 
     if (timestampToMilliseconds(range.end) < timestampToMilliseconds(range.start)) {
         throw new CompilerError(
             'VALIDATION_ERROR',
-            `End timestamp must be after start timestamp: ${raw}`,
+            `结束时间不能早于开始时间：${raw}`,
             {
                 line: errorLine,
             },
@@ -111,7 +111,7 @@ function parseTimeRangeInBrackets(raw: string, errorLine: number): TimeRange {
     if (timestampToMilliseconds(range.end) < timestampToMilliseconds(range.start)) {
         throw new CompilerError(
             'VALIDATION_ERROR',
-            `End timestamp must be after start timestamp: ${matched[0]}`,
+            `结束时间不能早于开始时间：${matched[0]}`,
             {
                 line: errorLine,
             },
