@@ -79,7 +79,7 @@ export function useAdminStructureCheck(detail: Ref<AdminReviewDetailDTO | null>)
     const hasBlockingStructureError = computed(() => detail.value?.structureCheck.issues.some((issue) => issue.level === 'ERROR') ?? false)
     const hasSubtitle = computed(() => (detail.value?.video.tracks.length ?? 0) > 0)
     const missingTimestampSteps = computed(() =>
-        detail.value?.structureCheck.parsedSteps.filter((step) => step.timestamp.startMs === null || step.timestamp.endMs === null) ?? [],
+        detail.value?.structureCheck.parsedSteps.filter((step) => step.timestamp.status === 'MISSING') ?? [],
     )
     const displayedStructureIssues = computed(
         () =>

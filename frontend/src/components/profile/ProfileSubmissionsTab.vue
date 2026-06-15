@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ProfileListState from '@/components/profile/ProfileListState.vue'
+import { PLACEHOLDER_COVER } from '@/config/assets'
 import type { ProfileSubmissionItemViewModel } from '@/types/profile'
 
 defineProps<{
@@ -90,7 +91,7 @@ function isPublished(submission: ProfileSubmissionItemViewModel): boolean {
                 class="submission-item-card pa-4 pa-sm-5"
                 variant="flat"
             >
-                <v-img :src="submission.coverUrl || undefined" cover class="submission-cover" />
+                <v-img :src="submission.coverUrl || PLACEHOLDER_COVER" cover class="submission-cover" />
                 <div class="submission-body">
                     <div class="submission-title-row">
                         <h3>{{ submission.title }}</h3>

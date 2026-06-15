@@ -39,15 +39,26 @@ defineProps<{
             </div>
             <div :class="['admin-check-item', hasSubtitle ? 'admin-check-item--success' : 'admin-check-item--info']">
                 <v-icon :icon="hasSubtitle ? 'mdi-check-circle-outline' : 'mdi-information-outline'" size="18" />
-                <span>{{ hasSubtitle ? '字幕已上传并可用' : '未上传字幕，但不阻塞发布' }}</span>
+                <span>{{ hasSubtitle ? '字幕已上传并可用' : '未上传字幕，发布后不会显示字幕开关' }}</span>
             </div>
             <div
-                v-for="issue in groupedStructureIssues"
-                :key="issue.code"
-                :class="['admin-check-item', issue.level === 'ERROR' ? 'admin-check-item--error' : 'admin-check-item--warning']"
+                v-for="(issue, index) in displayedStructureIssues"
+                :key="`${issue.code}-${issue.stepIndex ?? 'all'}-${index}`"
+                :class="[
+                    'admin-check-item',
+                    issue.level === 'ERROR' ? 'admin-check-item--error' : issue.level === 'INFO' ? 'admin-check-item--info' : 'admin-check-item--warning',
+                ]"
             >
-                <v-icon :icon="issue.level === 'ERROR' ? 'mdi-close-circle-outline' : 'mdi-alert-outline'" size="18" />
-                <span>{{ issue.displayText }}</span>
+                <v-icon
+                    :icon="issue.level === 'ERROR' ? 'mdi-close-circle-outline' : issue.level === 'INFO' ? 'mdi-information-outline' : 'mdi-alert-outline'"
+                    size="18"
+                />
+                <span>
+                    <b v-if="issue.stepIndex !== null && issue.stepIndex !== undefined">第 {{ formatDisplayStep(issue.stepIndex) }} 步</b>
+                    <template v-if="issue.stepTitle">《{{ issue.stepTitle }}》</template>
+                    {{ issue.message }}
+                    <small v-if="issue.suggestion" class="d-block mt-1">{{ issue.suggestion }}</small>
+                </span>
             </div>
         </div>
         <div class="admin-check-summary">

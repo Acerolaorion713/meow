@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { adminReviewRepository } from '@/api/admin'
 import { useAdminReviews } from '@/composables/admin'
 import { getApiErrorMessage } from '@/utils/api'
+import { resolveFileUrl } from '@/utils/fileUrl'
 import type { AdminReviewListItemDTO, AdminReviewView } from '@/types/adminReview'
 import { PLACEHOLDER_COVER } from '@/config/assets'
 import SearchHistoryCombobox from '@/components/common/SearchHistoryCombobox.vue'
@@ -111,6 +112,10 @@ function saveSearchHistory(): void {
 
 function openReview(id: string | number): void {
     void router.push(`/admin/reviews/${String(id)}`)
+}
+
+function reviewCoverUrl(item: AdminReviewListItemDTO): string {
+    return resolveFileUrl(item.coverUrl ?? item.primaryVideo.posterUrl ?? PLACEHOLDER_COVER)
 }
 
 function requestDelist(item: AdminReviewListItemDTO): void {
@@ -248,7 +253,7 @@ function handleReviewCardKeydown(event: KeyboardEvent, id: string | number): voi
                 @keydown="handleReviewCardKeydown($event, item.id)"
             >
                 <div class="review-cover">
-                    <v-img cover :src="item.coverUrl ?? PLACEHOLDER_COVER" />
+                    <v-img cover :src="reviewCoverUrl(item)" />
                     <div class="review-duration">
                         <v-icon icon="mdi-play-circle-outline" size="13" />
                         {{ formatDuration(item.primaryVideo.durationMs) }}

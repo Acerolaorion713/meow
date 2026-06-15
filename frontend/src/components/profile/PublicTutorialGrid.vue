@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PublicTutorialItemViewModel } from '@/types/profile'
+import { PLACEHOLDER_COVER } from '@/config/assets'
 
 defineProps<{
     tutorials: PublicTutorialItemViewModel[]
@@ -50,7 +51,7 @@ function handleKeydown(event: KeyboardEvent, id: number): void {
                 @click="emit('openTutorial', tutorial.id)"
                 @keydown="handleKeydown($event, tutorial.id)"
             >
-                <v-img :src="tutorial.coverUrl || undefined" cover aspect-ratio="16/9">
+                <v-img :src="tutorial.coverUrl || PLACEHOLDER_COVER" cover aspect-ratio="16/9">
                     <v-chip class="ma-3" size="small" color="black">{{ tutorial.communityName }}</v-chip>
                 </v-img>
                 <div class="pa-4">
