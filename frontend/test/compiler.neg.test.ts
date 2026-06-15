@@ -91,7 +91,7 @@ describe('compiler negative and recovery suite', () => {
 
         const error = captureCompilerError(() => compileSteps(source))
         expect(error.code).toBe('VALIDATION_ERROR')
-        expect(error.message).toContain('End timestamp must be after start timestamp')
+        expect(error.message).toContain('结束时间不能早于开始时间')
     })
 
     it('throws MATCH_COUNT_MISMATCH when meta and content counts diverge', () => {
