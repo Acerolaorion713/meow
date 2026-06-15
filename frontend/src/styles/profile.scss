@@ -411,6 +411,12 @@ button.profile-stat:hover {
     padding: 8px;
 }
 
+.profile-dialog-pagination {
+    display: flex;
+    justify-content: center;
+    padding: 8px 12px 14px;
+}
+
 .profile-list {
     display: flex;
     flex-direction: column;

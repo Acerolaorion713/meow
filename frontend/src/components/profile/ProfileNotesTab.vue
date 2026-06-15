@@ -8,7 +8,9 @@ defineProps<{
     loading?: boolean
     error?: string | null
     page?: number
-    pageCount?: number
+    total?: number
+    size?: number
+    hasNext?: boolean
     keyword?: string
     managing?: boolean
     selectedIds?: number[]
@@ -110,7 +112,9 @@ function contentTypeText(contentType: ProfileNoteItemViewModel['contentType']): 
                 empty-title="还没有学习笔记"
                 empty-text="在教程工作台记录过的笔记会汇总到这里，方便你回看自己的重点和操作记录。"
                 :page="page ?? 1"
-                :page-count="pageCount ?? 1"
+                :total="total ?? 0"
+                :size="size ?? 1"
+                :has-next="hasNext ?? false"
                 skeleton-type="card@3"
                 span
                 @retry="emit('reload')"

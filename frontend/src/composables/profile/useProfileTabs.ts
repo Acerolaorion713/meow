@@ -23,12 +23,15 @@ import type {
     TutorialStatus,
 } from '@/types/profile'
 
+const PROFILE_LIST_PAGE_SIZE = 5
+const PROFILE_NOTES_PAGE_SIZE = 4
+
 export function useProfileTabs(refreshProfile: () => Promise<void>) {
     const authStore = useAuthStore()
 
     const saves = ref<ProfileSaveItemViewModel[]>([])
     const savesPage = ref(1)
-    const savesSize = ref(20)
+    const savesSize = ref(PROFILE_LIST_PAGE_SIZE)
     const savesTotal = ref(0)
     const savesHasNext = ref(false)
     const savesSort = ref<ProfileSavesSort>('CREATED_DESC')
@@ -39,7 +42,7 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
 
     const notes = ref<ProfileNoteItemViewModel[]>([])
     const notesPage = ref(1)
-    const notesSize = ref(20)
+    const notesSize = ref(PROFILE_NOTES_PAGE_SIZE)
     const notesTotal = ref(0)
     const notesHasNext = ref(false)
     const notesKeyword = ref('')
@@ -51,7 +54,7 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
 
     const submissions = ref<ProfileSubmissionItemViewModel[]>([])
     const submissionsPage = ref(1)
-    const submissionsSize = ref(20)
+    const submissionsSize = ref(PROFILE_LIST_PAGE_SIZE)
     const submissionsTotal = ref(0)
     const submissionsHasNext = ref(false)
     const submissionsStatus = ref<TutorialStatus | undefined>()
@@ -82,9 +85,8 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
                 sort: savesSort.value,
                 keyword: savesKeyword.value || undefined,
             })
-            saves.value = result.items
+            saves.value = result.items.slice(0, savesSize.value)
             savesPage.value = result.page
-            savesSize.value = result.size
             savesTotal.value = result.total
             savesHasNext.value = result.hasNext
             savesLoaded.value = true
@@ -119,9 +121,8 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
                 size: notesSize.value,
                 keyword: notesKeyword.value || undefined,
             })
-            notes.value = result.items
+            notes.value = result.items.slice(0, notesSize.value)
             notesPage.value = result.page
-            notesSize.value = result.size
             notesTotal.value = result.total
             notesHasNext.value = result.hasNext
             notesLoaded.value = true
@@ -191,9 +192,8 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
                 sort: submissionsSort.value,
                 keyword: submissionsKeyword.value || undefined,
             })
-            submissions.value = result.items
+            submissions.value = result.items.slice(0, submissionsSize.value)
             submissionsPage.value = result.page
-            submissionsSize.value = result.size
             submissionsTotal.value = result.total
             submissionsHasNext.value = result.hasNext
             submissionsLoaded.value = true
