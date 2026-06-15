@@ -33,6 +33,10 @@ export interface PlayerTutorialStep {
 
 const STEP_TIME_RANGE_RE = /^\s*(\d{2}:\d{2}:\d{2}\.\d{3})\s*-\s*(\d{2}:\d{2}:\d{2}\.\d{3})\s*$/m
 
+function formatStepLabel(step: { title?: string }, index: number): string {
+    return `第 ${String(index + 1)} 步${step.title ? `《${step.title}》` : ''}`
+}
+
 function extractStepTimes(step: { metaRaw: string; startMs?: number; endMs?: number }) {
     if (typeof step.startMs === 'number' && typeof step.endMs === 'number') {
         return { startMs: step.startMs, endMs: step.endMs }
@@ -105,12 +109,12 @@ export const useTutorialPlayerStore = defineStore('tutorialPlayer', {
                     try {
                         const times = extractStepTimes(step)
                         if (!times) {
-                            this.stepTimeWarnings.push(`Step ${String(index + 1)} is missing a video time range.`)
+                            this.stepTimeWarnings.push(`${formatStepLabel(step, index)}缺少视频时间范围。请在对应元信息块中添加 HH:mm:ss.SSS - HH:mm:ss.SSS。`)
                             return []
                         }
-                        if (times.endMs <= times.startMs) {
+                        if (times.endMs < times.startMs) {
                             this.stepTimeWarnings.push(
-                                `Step ${String(index + 1)} end time must be after start time.`,
+                                `${formatStepLabel(step, index)}的时间戳不合法：结束时间早于开始时间。请将结束时间调整为大于或等于开始时间。`,
                             )
                             return []
                         }
@@ -125,16 +129,16 @@ export const useTutorialPlayerStore = defineStore('tutorialPlayer', {
                             },
                         ]
                     } catch {
-                        this.stepTimeWarnings.push(`Step ${String(index + 1)} has an invalid time range.`)
+                        this.stepTimeWarnings.push(`${formatStepLabel(step, index)}的时间戳无法解析。请使用 HH:mm:ss.SSS - HH:mm:ss.SSS 格式。`)
                         return []
                     }
                 })
             } catch (error) {
                 this.rawMarkdown = ''
                 if (error instanceof TutorialCompileError) {
-                    this.compileError = new TutorialCompileError('教程内容解析失败，请稍后重试', error.lineNumber)
+                    this.compileError = new TutorialCompileError(error.message, error.lineNumber)
                 } else {
-                    this.loadError = '教程内容解析失败，请稍后重试'
+                    this.loadError = '教程内容解析失败，请检查 Markdown 格式。'
                 }
             } finally {
                 this.tutorialReady = true

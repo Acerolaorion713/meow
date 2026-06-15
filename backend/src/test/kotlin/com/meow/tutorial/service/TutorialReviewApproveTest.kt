@@ -12,6 +12,7 @@ import com.meow.gateway.internal.mapper.content.ResourcesMapper
 import com.meow.gateway.internal.mapper.content.TutorialReviewRecordsMapper
 import com.meow.gateway.internal.mapper.content.TutorialsMapper
 import com.meow.gateway.internal.mapper.content.VideosMapper
+import com.meow.resource.service.StorageObjectClient
 import com.meow.security.LoginUser
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -42,6 +43,7 @@ class TutorialReviewApproveTest {
     @Autowired private lateinit var videosMapper: VideosMapper
     @Autowired private lateinit var resourcesMapper: ResourcesMapper
     @Autowired private lateinit var reviewRecordsMapper: TutorialReviewRecordsMapper
+    @Autowired private lateinit var storageObjectClient: StorageObjectClient
     @Autowired @Qualifier("contentJdbcTemplate") private lateinit var contentJdbc: JdbcTemplate
 
     @AfterEach
@@ -128,6 +130,17 @@ class TutorialReviewApproveTest {
         tutorialsMapper.insert(tutorial)
         if (sourceReady) {
             contentJdbc.update("UPDATE tutorials SET source_url = ? WHERE id = ?", sourceUrl, tutorial.id!!)
+            storageObjectClient.putText(
+                sourceUrl,
+                "text/markdown",
+                """
+                ---
+                00:00:00.000 - 00:00:01.000
+                ---
+                ## Step 1
+                Do it
+                """.trimIndent(),
+            )
             resourcesMapper.insert(
                 Resources(
                     url = sourceUrl,

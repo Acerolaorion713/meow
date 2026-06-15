@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import PlyrPlayer from '@/components/player/PlyrPlayer.vue'
 import { resolveFileUrl } from '@/utils/fileUrl'
 import type { AuthoringTutorialDetailDTO } from '@/types/creator'
 
-defineProps<{
+const props = defineProps<{
     detail: AuthoringTutorialDetailDTO | null
     pendingSeekMs: number | null
     videoStatus: string
@@ -16,6 +16,11 @@ const emit = defineEmits<{
 }>()
 
 const playerRef = ref<{ seekToMs: (ms: number) => void; play: () => void } | null>(null)
+const subtitleTracks = computed(() =>
+    props.detail?.tracks
+        .filter((track) => track.kind === 'SUBTITLE' && track.status === 'READY' && Boolean(track.vttUrl ?? track.url))
+        .map((track) => ({ kind: 'subtitles' as const, label: track.label, srclang: track.language, src: resolveFileUrl(track.vttUrl ?? track.url), default: true })) ?? [],
+)
 
 defineExpose({
     seekToMs(ms: number) {
@@ -36,7 +41,7 @@ defineExpose({
                 :src="resolveFileUrl(detail.primaryVideo.playbackUrl)"
                 :type="detail.primaryVideo.playbackType === 'HLS' ? 'application/vnd.apple.mpegurl' : 'video/mp4'"
                 :poster="detail.primaryVideo.posterUrl ? resolveFileUrl(detail.primaryVideo.posterUrl) : undefined"
-                :tracks="detail.tracks.map((track) => ({ kind: 'subtitles', label: track.label, srclang: track.language, src: resolveFileUrl(track.url), default: true }))"
+                :tracks="subtitleTracks"
                 :pending-seek-ms="pendingSeekMs"
                 @time-update="emit('timeUpdate', $event)"
                 @pending-seek-handled="emit('pendingSeekHandled')"

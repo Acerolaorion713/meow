@@ -442,6 +442,9 @@ class ResourceTxExecutor(
         if (sourceUrl.isNullOrBlank() || resourcesMapper.findByUrl(sourceUrl)?.status != "READY") {
             return@inTransaction ApproveTutorialReviewResult.SourceNotReady
         }
+        if (videoTracksMapper.listByVideoId(videoId).any { it.kind == "SUBTITLE" && (!it.rawUrl.isNullOrBlank() || !it.vttUrl.isNullOrBlank()) && it.status != "READY" }) {
+            return@inTransaction ApproveTutorialReviewResult.SubtitleInvalid
+        }
         val record = TutorialReviewRecords(
             tutorialId = command.tutorialId,
             communityId = tutorial.communityId,
@@ -513,21 +516,14 @@ class ResourceTxExecutor(
         }
 
     private fun enterEditModeIfPublished(tutorial: com.meow.content.entity.Tutorials, now: OffsetDateTime, tx: TransactionStatus): Boolean {
-        if (!tutorial.canEnterAuthoringEditMode()) return false
-        if (tutorial.status != "PUBLISHED" || tutorial.reviewStatus != "APPROVED") return true
-        val updated = tutorialsMapper.markPublishedAsDraftForEdit(requireNotNull(tutorial.id), now)
-        if (updated == 0) {
-            tx.setRollbackOnly()
-            return false
-        }
-        return true
+        return tutorial.canEnterAuthoringEditMode()
     }
 
     private fun com.meow.content.entity.Tutorials.canEnterAuthoringEditMode(): Boolean =
-        isAuthoringEditableDraft() || (status == "PUBLISHED" && reviewStatus == "APPROVED")
+        isAuthoringEditableDraft()
 
     private fun com.meow.content.entity.Tutorials.isAuthoringEditableDraft(): Boolean =
-        status == "DRAFT" && reviewStatus in setOf("DRAFT", "REJECTED", "WITHDRAWN")
+        status == "DRAFT" && reviewStatus in setOf("DRAFT", "WITHDRAWN")
 
     private companion object {
         val VTT_CONTENT_TYPES = setOf("text/vtt", "text/x-vtt")

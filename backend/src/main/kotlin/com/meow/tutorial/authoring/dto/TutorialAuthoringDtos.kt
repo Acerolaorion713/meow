@@ -49,6 +49,8 @@ data class AuthoringVideoSummaryDTO(
     val status: String,
     val playbackType: String?,
     val durationMs: Long?,
+    val playbackUrl: String? = null,
+    val posterUrl: String? = null,
 )
 
 data class AuthoringTutorialListItemDTO(
@@ -167,6 +169,7 @@ data class ValidationIssueDTO(
     val severity: String,
     val stepIndex: Int? = null,
     val stepTitle: String? = null,
+    val suggestion: String? = null,
 )
 
 data class AuthoringPipelineDTO(

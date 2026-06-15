@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ProfileListState from '@/components/profile/ProfileListState.vue'
+import { PLACEHOLDER_COVER } from '@/config/assets'
 import type { ProfileNoteItemViewModel } from '@/types/profile'
 
 defineProps<{
@@ -130,7 +131,7 @@ function contentTypeText(contentType: ProfileNoteItemViewModel['contentType']): 
                     <div v-if="managing" class="learning-select note-select">
                         <v-icon :icon="selectedIds?.includes(note.tutorialId) ? 'mdi-checkbox-marked' : 'mdi-checkbox-blank-outline'" color="primary" />
                     </div>
-                    <v-img :src="note.coverUrl || undefined" cover aspect-ratio="16/9" class="note-card__media">
+                    <v-img :src="note.coverUrl || PLACEHOLDER_COVER" cover aspect-ratio="16/9" class="note-card__media">
                         <div class="note-card__overlay">
                             <v-chip size="small" color="black" variant="flat">{{ note.communityName }}</v-chip>
                             <v-chip size="small" variant="flat" color="primary">{{ contentTypeText(note.contentType) }}</v-chip>

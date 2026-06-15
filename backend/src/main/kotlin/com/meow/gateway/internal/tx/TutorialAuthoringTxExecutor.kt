@@ -149,11 +149,15 @@ class TutorialAuthoringTxExecutor(
         if (!canAct(command.actorUserId, command.actorIsAdmin, tutorial)) {
             return@inTransaction TutorialDraftMutationResult.Forbidden
         }
-        if (tutorial.reviewStatus != "PENDING_REVIEW") {
+        val allowed = (tutorial.status == "DRAFT" && tutorial.reviewStatus in setOf("PENDING_REVIEW", "REJECTED")) ||
+            (tutorial.status == "PUBLISHED" && tutorial.reviewStatus == "APPROVED")
+        if (!allowed) {
             return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
         }
         val now = OffsetDateTime.now()
-        tutorialsMapper.markReviewWithdrawn(command.tutorialId, now)
+        if (tutorialsMapper.withdrawReviewToDraft(command.tutorialId, now) == 0) {
+            return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
+        }
         reviewRecordsMapper.insert(
             TutorialReviewRecords(
                 tutorialId = command.tutorialId,
@@ -162,7 +166,8 @@ class TutorialAuthoringTxExecutor(
                 action = "WITHDRAW",
             )
         )
-        success(command.tutorialId, tutorial.primaryVideoId, tutorial.status, "WITHDRAWN")
+        val updated = requireNotNull(tutorialsMapper.findById(command.tutorialId))
+        success(updated)
     }
 
     fun withdrawTutorialToDraft(command: WithdrawTutorialToDraftCommand): TutorialDraftMutationResult = inTransaction {
@@ -174,7 +179,7 @@ class TutorialAuthoringTxExecutor(
         if (tutorial.status in setOf("DELETED", "ARCHIVED") || tutorial.deletedAt != null) {
             return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
         }
-        val allowed = (tutorial.status == "DRAFT" && tutorial.reviewStatus in setOf("DRAFT", "REJECTED", "WITHDRAWN", "PENDING_REVIEW")) ||
+        val allowed = (tutorial.status == "DRAFT" && tutorial.reviewStatus in setOf("DRAFT", "REJECTED", "WITHDRAWN", "PENDING_REVIEW", "APPROVED")) ||
             (tutorial.status == "PUBLISHED" && tutorial.reviewStatus == "APPROVED")
         if (!allowed) {
             return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
@@ -258,7 +263,8 @@ class TutorialAuthoringTxExecutor(
         if (!canAct(command.actorUserId, command.actorIsAdmin, tutorial)) {
             return@inTransaction TutorialDraftMutationResult.Forbidden
         }
-        if (tutorial.status in setOf("PUBLISHED", "ARCHIVED", "DELETED") || tutorial.reviewStatus in setOf("PENDING_REVIEW", "APPROVED")) {
+        val allowed = tutorial.status == "DRAFT" && tutorial.reviewStatus in setOf("DRAFT", "WITHDRAWN")
+        if (!allowed) {
             return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
         }
         tutorialsMapper.softDelete(command.tutorialId, OffsetDateTime.now())
@@ -307,14 +313,11 @@ class TutorialAuthoringTxExecutor(
     private fun isEditableDraft(tutorial: Tutorials): Boolean =
         tutorial.status == "DRAFT" && tutorial.reviewStatus in EDITABLE_REVIEW_STATUS
 
-    private fun isPublishedApproved(tutorial: Tutorials): Boolean =
-        tutorial.status == "PUBLISHED" && tutorial.reviewStatus == "APPROVED"
-
     private fun canEnterEditMode(tutorial: Tutorials): Boolean =
-        isEditableDraft(tutorial) || isPublishedApproved(tutorial)
+        isEditableDraft(tutorial)
 
     private fun enterEditModeIfPublished(tutorial: Tutorials, now: OffsetDateTime): Boolean =
-        !isPublishedApproved(tutorial) || tutorialsMapper.markPublishedAsDraftForEdit(requireNotNull(tutorial.id), now) > 0
+        tutorial.status == "DRAFT" && tutorial.reviewStatus in EDITABLE_REVIEW_STATUS
 
     private fun success(tutorialId: Long, primaryVideoId: Long?, status: String, reviewStatus: String): TutorialDraftMutationResult.Succeeded =
         TutorialDraftMutationResult.Succeeded(TutorialDraftMutationSnapshot(tutorialId, primaryVideoId, status, reviewStatus))
@@ -335,7 +338,7 @@ class TutorialAuthoringTxExecutor(
         ?: throw IllegalStateException("content transaction returned null")
 
     private companion object {
-        val EDITABLE_REVIEW_STATUS = setOf("DRAFT", "REJECTED", "WITHDRAWN")
-        val SUBMITTABLE_REVIEW_STATUS = setOf("DRAFT", "REJECTED", "WITHDRAWN")
+        val EDITABLE_REVIEW_STATUS = setOf("DRAFT", "WITHDRAWN")
+        val SUBMITTABLE_REVIEW_STATUS = setOf("DRAFT", "WITHDRAWN")
     }
 }

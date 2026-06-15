@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ProfileListState from '@/components/profile/ProfileListState.vue'
+import { PLACEHOLDER_COVER } from '@/config/assets'
 import type { ProfileLearningItemViewModel } from '@/types/profile'
 
 defineProps<{
@@ -105,7 +106,7 @@ function handleCardKeydown(event: KeyboardEvent, id: number, managing: boolean):
                     <v-icon :icon="selectedIds.has(item.tutorialId) ? 'mdi-checkbox-marked' : 'mdi-checkbox-blank-outline'" color="primary" />
                 </div>
 
-                <v-img :src="item.coverUrl || undefined" cover class="learning-cover">
+                <v-img :src="item.coverUrl || PLACEHOLDER_COVER" cover class="learning-cover">
                     <div class="learning-progress-badge">{{ item.progress }}%</div>
                 </v-img>
 

@@ -53,12 +53,26 @@ export interface AuthoringTutorialListItemDTO {
 export interface AuthoringTutorialDetailDTO extends AuthoringTutorialListItemDTO {
     createdAt: string
     tracks: AuthoringVideoTrackDTO[]
+    source?: AuthoringResourceRefDTO | null
+    sourceUrl?: string | null
+    publicSourceUrl?: string | null
+}
+
+export interface AuthoringResourceRefDTO {
+    resourceId?: number | string | null
+    url: string
+    resourceType?: string | null
+    status?: string | null
+    contentType?: string | null
+    sha256?: string | null
+    updatedAt?: string | null
 }
 
 export interface AuthoringVideoDTO {
     id: number | string
     status: VideoStatus
     playbackType: VideoPlaybackType
+    sourceUrl?: string | null
     playbackUrl: string | null
     posterUrl: string | null
     durationMs: number | null
@@ -70,14 +84,20 @@ export interface AuthoringVideoTrackDTO {
     kind: VideoTrackKind
     language: string
     label: string
-    url: string
+    url?: string | null
+    rawUrl?: string | null
+    vttUrl?: string | null
     status: VideoTrackStatus
 }
 
 export interface SourceValidationIssueDTO {
     code: string
     message: string
+    line?: number | null
+    severity?: 'ERROR' | 'WARNING' | 'INFO'
     stepIndex?: number | null
+    stepTitle?: string | null
+    suggestion?: string | null
 }
 
 export interface SourceValidationDTO {
@@ -153,5 +173,7 @@ export interface CreatorUploadCardViewModel {
     required: boolean
     icon: string
     hint: string
+    fileName?: string | null
+    previewUrl?: string | null
     state?: 'EMPTY' | 'UPLOADING' | 'READY' | 'FAILED' | 'CANCELED'
 }

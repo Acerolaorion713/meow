@@ -164,7 +164,7 @@ function go(delta: number): void {
 }
 
 function seekCurrentStep(): void {
-    if (!currentStep.value || currentStep.value.timeEndMs <= currentStep.value.timeStartMs) {
+    if (!currentStep.value || currentStep.value.timeEndMs < currentStep.value.timeStartMs) {
         stepHint.value = '当前步骤没有绑定视频时间'
         return
     }

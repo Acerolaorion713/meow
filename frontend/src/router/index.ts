@@ -160,7 +160,7 @@ export function buildAuthModalLocation(sourceRoute: AuthRouteLike, redirect = so
     return {
         path: sourceRoute.path,
         query: {
-            ...(sourceRoute.query ?? {}),
+            ...sourceRoute.query,
             auth: '1',
             redirect,
         },

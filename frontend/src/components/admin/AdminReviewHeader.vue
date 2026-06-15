@@ -6,7 +6,10 @@ defineProps<{
     draftCount: number
     approveDisabled: boolean
     approveDisabledReason?: string
-    mode?: 'review' | 'delisted'
+    actionMode?: 'review' | 'takeDown' | 'delisted' | 'none'
+    approveLoading?: boolean
+    rejectLoading?: boolean
+    takeDownLoading?: boolean
     restoreLoading?: boolean
 }>()
 
@@ -14,6 +17,7 @@ const emit = defineEmits<{
     back: []
     reject: []
     approve: []
+    takeDown: []
     restore: []
 }>()
 </script>
@@ -31,26 +35,63 @@ const emit = defineEmits<{
             <span class="admin-review-count">已审核 {{ reviewedCount }} / {{ draftCount }} 步</span>
         </div>
         <div class="admin-review-top-actions">
-            <template v-if="mode === 'delisted'">
+            <template v-if="actionMode === 'delisted'">
                 <span class="admin-review-status admin-status--delisted">
                     <v-icon icon="mdi-delete-clock-outline" size="16" />
                     已下架
                 </span>
-                <v-btn class="admin-review-approve-btn" color="primary" variant="flat" prepend-icon="mdi-restore" :loading="restoreLoading" @click="emit('restore')">
+                <v-btn
+                    class="admin-review-approve-btn"
+                    color="primary"
+                    variant="flat"
+                    prepend-icon="mdi-restore"
+                    :loading="restoreLoading"
+                    :disabled="approveLoading || rejectLoading || takeDownLoading"
+                    @click="emit('restore')"
+                >
                     恢复上架
                 </v-btn>
             </template>
-            <template v-else>
-                <v-btn class="admin-review-reject-btn" variant="outlined" prepend-icon="mdi-close-circle-outline" @click="emit('reject')">驳回</v-btn>
+            <template v-else-if="actionMode === 'review'">
+                <v-btn
+                    class="admin-review-reject-btn"
+                    variant="outlined"
+                    prepend-icon="mdi-close-circle-outline"
+                    :loading="rejectLoading"
+                    :disabled="approveLoading || takeDownLoading"
+                    @click="emit('reject')"
+                >
+                    驳回
+                </v-btn>
                 <v-tooltip :disabled="!approveDisabledReason" :text="approveDisabledReason" location="top">
                     <template #activator="{ props }">
                         <span v-bind="props">
-                            <v-btn class="admin-review-approve-btn" variant="flat" prepend-icon="mdi-check" :disabled="approveDisabled" @click="emit('approve')">
+                            <v-btn
+                                class="admin-review-approve-btn"
+                                variant="flat"
+                                prepend-icon="mdi-check"
+                                :loading="approveLoading"
+                                :disabled="approveDisabled || rejectLoading || takeDownLoading"
+                                @click="emit('approve')"
+                            >
                                 通过
                             </v-btn>
                         </span>
                     </template>
                 </v-tooltip>
+            </template>
+            <template v-else-if="actionMode === 'takeDown'">
+                <v-btn
+                    class="admin-review-reject-btn"
+                    color="error"
+                    variant="outlined"
+                    prepend-icon="mdi-delete-outline"
+                    :loading="takeDownLoading"
+                    :disabled="approveLoading || rejectLoading"
+                    @click="emit('takeDown')"
+                >
+                    下架
+                </v-btn>
             </template>
         </div>
     </header>

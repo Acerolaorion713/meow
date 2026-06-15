@@ -16,9 +16,13 @@ export class ApiRequestError extends Error {
 
 export function getApiErrorMessage(error: unknown, fallback = '操作失败，请稍后重试'): string {
     if (error instanceof ApiRequestError) {
-        if (error.code === 40302) return '当前用户状态不可用，无法继续该操作。'
-        if (error.code === 40920) return '当前用户被封禁，暂时无法登录。'
-        if (error.code === 40936) return '资源尚未就绪，暂不能恢复上架。'
+        if (error.code === 40300) return '你没有权限执行该操作。'
+        if (error.code === 40302) return '当前账号状态不可用，无法继续该操作。'
+        if (error.code === 40303) return '账号已被锁定。'
+        if (error.code === 40400) return '投稿不存在或已被删除。'
+        if (error.code === 40920) return '当前投稿状态不允许该操作，请刷新后重试。'
+        if (error.code === 40936) return '资源尚未就绪，请稍后再试。'
+        if (error.code === 40937) return '资源仍在处理中，请稍后再试。'
     }
 
     if (error instanceof Error && error.message) {

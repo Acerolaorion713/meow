@@ -4,7 +4,7 @@ import type { TutorialReviewStatus, TutorialStatus, VideoPlaybackType, VideoTrac
 export type AdminReviewView = 'ALL' | 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'DELISTED'
 export type AdminReviewStatusFilter = AdminReviewView
 export type AdminReviewSort = 'SUBMITTED_DESC' | 'SUBMITTED_ASC'
-export type StructureIssueLevel = 'ERROR' | 'WARNING'
+export type StructureIssueLevel = 'ERROR' | 'WARNING' | 'INFO'
 export type StepAuditStatus = 'UNREVIEWED' | 'APPROVED' | 'ISSUE'
 export type StepIssueType = 'CONTENT' | 'TIMING' | 'STRUCTURE' | 'SUBTITLE' | 'OTHER'
 
@@ -35,6 +35,7 @@ export interface AdminReviewListItemDTO {
         id: number | string
         playbackType: VideoPlaybackType
         durationMs: number
+        posterUrl?: string | null
     }
     hasSource: boolean
     hasSubtitle: boolean
@@ -94,6 +95,14 @@ export interface AdminStructureIssueDTO {
     code: string
     message: string
     stepIndex?: number | null
+    stepTitle?: string | null
+    startTime?: string | null
+    endTime?: string | null
+    relatedStepIndex?: number | null
+    relatedStepTitle?: string | null
+    relatedStartTime?: string | null
+    relatedEndTime?: string | null
+    suggestion?: string | null
 }
 
 export interface AdminParsedStepDTO {
@@ -102,6 +111,7 @@ export interface AdminParsedStepDTO {
     timestamp: {
         startMs: number | null
         endMs: number | null
+        status?: string
     }
     brief: string | null
     issues: AdminStructureIssueDTO[]

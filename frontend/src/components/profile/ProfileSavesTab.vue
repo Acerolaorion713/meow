@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ProfileListState from '@/components/profile/ProfileListState.vue'
+import { PLACEHOLDER_COVER } from '@/config/assets'
 import type { ProfileSaveItemViewModel } from '@/types/profile'
 
 defineProps<{
@@ -49,7 +50,7 @@ function handleKeydown(event: KeyboardEvent, id: number): void {
                 @click="emit('openTutorial', save.tutorialId)"
                 @keydown="handleKeydown($event, save.tutorialId)"
             >
-                <v-img :src="save.coverUrl || undefined" cover aspect-ratio="16/9">
+                <v-img :src="save.coverUrl || PLACEHOLDER_COVER" cover aspect-ratio="16/9">
                     <div class="favorite-media-actions">
                         <v-btn
                             icon="mdi-heart"

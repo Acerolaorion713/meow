@@ -8,6 +8,7 @@ defineProps<{
     rejectType: string
     rejectTypes: { title: string; value: string }[]
     issueDrafts: StepAuditDraft[]
+    loading?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -26,7 +27,7 @@ const emit = defineEmits<{
                     <v-icon icon="mdi-close-circle-outline" size="26" />
                     驳回教程
                 </h2>
-                <v-btn icon="mdi-close" variant="text" density="comfortable" @click="emit('update:modelValue', false)" />
+                <v-btn icon="mdi-close" variant="text" density="comfortable" :disabled="loading" @click="emit('update:modelValue', false)" />
             </div>
             <div class="admin-reject-form">
                 <label>驳回原因类型</label>
@@ -40,6 +41,7 @@ const emit = defineEmits<{
                     variant="outlined"
                     density="comfortable"
                     menu-icon="mdi-chevron-down"
+                    :disabled="loading"
                     @update:model-value="emit('update:rejectType', String($event))"
                 />
 
@@ -59,12 +61,13 @@ const emit = defineEmits<{
                     hide-details
                     variant="outlined"
                     placeholder="说明该教程未通过审核的原因..."
+                    :disabled="loading"
                     @update:model-value="emit('update:rejectReason', String($event))"
                 />
             </div>
             <div class="admin-modal-actions">
-                <v-btn class="admin-modal-cancel" variant="flat" @click="emit('update:modelValue', false)">取消</v-btn>
-                <v-btn class="admin-modal-confirm admin-modal-confirm--error" variant="flat" @click="emit('confirm')">确认驳回</v-btn>
+                <v-btn class="admin-modal-cancel" variant="flat" :disabled="loading" @click="emit('update:modelValue', false)">取消</v-btn>
+                <v-btn class="admin-modal-confirm admin-modal-confirm--error" variant="flat" :loading="loading" @click="emit('confirm')">确认驳回</v-btn>
             </div>
         </v-card>
     </v-dialog>
