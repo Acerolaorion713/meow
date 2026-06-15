@@ -713,14 +713,17 @@ class P0PlaybackHomeApiTest {
 
     @Test
     fun publicEntrypointsShouldAllowHistoricalReadyVideosWithoutDuration() {
-        val nullDuration = seedPublishedReadyTutorial()
-        val zeroDuration = seedPublishedReadyTutorial()
+        val unique = "historical-duration-${System.nanoTime()}"
+        val author = authFactory.createUserWithPassword("p0_duration_$unique", "Duration Author", "p0_duration_$unique@test.com", "123456")
+        val community = communityFactory.createCommunity("Duration $unique", "duration-$unique", author.id!!)
+        val nullDuration = seedPublishedReadyTutorial(author, community.id!!, "Null Duration $unique", unique)
+        val zeroDuration = seedPublishedReadyTutorial(author, community.id!!, "Zero Duration $unique", unique)
         val nullDurationVideoId = tutorialsMapper.findById(nullDuration.tutorialId)?.primaryVideoId!!
         val zeroDurationVideoId = tutorialsMapper.findById(zeroDuration.tutorialId)?.primaryVideoId!!
         contentJdbc.update("UPDATE videos SET duration_ms = NULL WHERE id = ?", nullDurationVideoId)
         contentJdbc.update("UPDATE videos SET duration_ms = 0 WHERE id = ?", zeroDurationVideoId)
 
-        val homeBody = mockMvc.perform(get("/api/tutorials").param("page", "1").param("size", "100"))
+        val homeBody = mockMvc.perform(get("/api/tutorials").param("keyword", unique).param("page", "1").param("size", "100"))
             .andExpect(status().isOk)
             .andReturn().response.contentAsString
         val items = objectMapper.readTree(homeBody)["data"]["items"]
@@ -737,17 +740,17 @@ class P0PlaybackHomeApiTest {
         mockMvc.perform(get("/api/communities/$communityId/tutorials").param("page", "1").param("size", "20"))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.total").value(greaterThanOrEqualTo(1)))
-            .andExpect(jsonPath("$.data.items[0].id").value(nullDuration.tutorialId))
-            .andExpect(jsonPath("$.data.items[0].durationMs").doesNotExist())
+            .andExpect(jsonPath("$.data.items[?(@.id == ${nullDuration.tutorialId})]").exists())
+            .andExpect(jsonPath("$.data.items[?(@.id == ${nullDuration.tutorialId})][0].durationMs").doesNotExist())
         mockMvc.perform(get("/api/search").param("q", nullDuration.title).param("type", "TUTORIAL"))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.items[0].tutorial.id").value(nullDuration.tutorialId))
-            .andExpect(jsonPath("$.data.items[0].tutorial.durationMs").doesNotExist())
+            .andExpect(jsonPath("$.data.items[?(@.tutorial.id == ${nullDuration.tutorialId})]").exists())
+            .andExpect(jsonPath("$.data.items[?(@.tutorial.id == ${nullDuration.tutorialId})][0].tutorial.durationMs").doesNotExist())
         mockMvc.perform(get("/api/users/${nullDuration.author.id}/tutorials").param("page", "1").param("size", "20"))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.total").value(greaterThanOrEqualTo(1)))
-            .andExpect(jsonPath("$.data.items[0].id").value(nullDuration.tutorialId))
-            .andExpect(jsonPath("$.data.items[0].durationMs").doesNotExist())
+            .andExpect(jsonPath("$.data.items[?(@.id == ${nullDuration.tutorialId})]").exists())
+            .andExpect(jsonPath("$.data.items[?(@.id == ${nullDuration.tutorialId})][0].durationMs").doesNotExist())
 
         mockMvc.perform(get("/api/tutorials/${nullDuration.tutorialId}/workspace"))
             .andExpect(status().isOk)
