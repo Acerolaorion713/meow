@@ -203,7 +203,7 @@ interface TutorialsMapper {
             updated_at = #{now}
         WHERE id = #{tutorialId}
           AND (
-            (status = 'DRAFT' AND review_status IN ('PENDING_REVIEW', 'REJECTED', 'APPROVED'))
+            (status = 'DRAFT' AND review_status IN ('PENDING_REVIEW', 'REJECTED'))
             OR (status = 'PUBLISHED' AND review_status = 'APPROVED')
           )
         """

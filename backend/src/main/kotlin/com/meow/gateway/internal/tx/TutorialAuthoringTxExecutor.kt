@@ -149,7 +149,7 @@ class TutorialAuthoringTxExecutor(
         if (!canAct(command.actorUserId, command.actorIsAdmin, tutorial)) {
             return@inTransaction TutorialDraftMutationResult.Forbidden
         }
-        val allowed = (tutorial.status == "DRAFT" && tutorial.reviewStatus in setOf("PENDING_REVIEW", "REJECTED", "APPROVED")) ||
+        val allowed = (tutorial.status == "DRAFT" && tutorial.reviewStatus in setOf("PENDING_REVIEW", "REJECTED")) ||
             (tutorial.status == "PUBLISHED" && tutorial.reviewStatus == "APPROVED")
         if (!allowed) {
             return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
@@ -263,7 +263,8 @@ class TutorialAuthoringTxExecutor(
         if (!canAct(command.actorUserId, command.actorIsAdmin, tutorial)) {
             return@inTransaction TutorialDraftMutationResult.Forbidden
         }
-        if (tutorial.status in setOf("PUBLISHED", "ARCHIVED", "DELETED") || tutorial.reviewStatus in setOf("PENDING_REVIEW", "APPROVED")) {
+        val allowed = tutorial.status == "DRAFT" && tutorial.reviewStatus in setOf("DRAFT", "WITHDRAWN")
+        if (!allowed) {
             return@inTransaction TutorialDraftMutationResult.InvalidTutorialStatus
         }
         tutorialsMapper.softDelete(command.tutorialId, OffsetDateTime.now())

@@ -442,6 +442,9 @@ class ResourceTxExecutor(
         if (sourceUrl.isNullOrBlank() || resourcesMapper.findByUrl(sourceUrl)?.status != "READY") {
             return@inTransaction ApproveTutorialReviewResult.SourceNotReady
         }
+        if (videoTracksMapper.listByVideoId(videoId).any { it.kind == "SUBTITLE" && (!it.rawUrl.isNullOrBlank() || !it.vttUrl.isNullOrBlank()) && it.status != "READY" }) {
+            return@inTransaction ApproveTutorialReviewResult.SubtitleInvalid
+        }
         val record = TutorialReviewRecords(
             tutorialId = command.tutorialId,
             communityId = tutorial.communityId,

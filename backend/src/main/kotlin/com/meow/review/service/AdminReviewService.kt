@@ -149,7 +149,7 @@ class AdminReviewService(
             updatedAt = requireNotNull(updatedAt).toString(),
             creator = author.toDto(),
             community = toCommunityDto(),
-            primaryVideo = AdminReviewVideoSummaryDTO(video.id, video.playbackType, video.durationMs),
+            primaryVideo = AdminReviewVideoSummaryDTO(video.id, video.playbackType, video.durationMs, video.posterUrl),
             hasSource = !sourceUrl.isNullOrBlank() && source?.status == "READY",
             hasSubtitle = hasReadyVtt(),
         )
@@ -264,9 +264,8 @@ class AdminReviewService(
     private fun analyze(text: String, durationMs: Long, hasReadySubtitle: Boolean, coverUploaded: Boolean): AdminStructureCheckDTO {
         val issues = mutableListOf<AdminStructureIssueDTO>()
         val steps = parseSteps(text, durationMs, issues)
-        if (text.isBlank()) issues += issue("ERROR", "SOURCE_NOT_FOUND", "source markdown is empty", null, null)
-        if (steps.isEmpty()) issues += issue("ERROR", "STEP_EMPTY", "at least one step is required", null, null)
-        if (!hasReadySubtitle) issues += issue("INFO", "SUBTITLE_NOT_UPLOADED", "未上传字幕，发布后不会显示字幕开关", null, null)
+        if (text.isBlank()) issues += issue("ERROR", "SOURCE_NOT_FOUND", "Markdown 内容为空。", null, null, suggestion = "请先保存一份 Markdown 草稿。")
+        if (steps.isEmpty()) issues += issue("ERROR", "STEP_REQUIRED", "未检测到任何步骤标题。", null, null, suggestion = "请至少添加一个 `## 第一步`。")
         if (!coverUploaded) issues += issue("INFO", "COVER_NOT_UPLOADED", "cover is not uploaded", null, null)
         val firstError = issues.firstOrNull { it.level == "ERROR" }
         val counts = AdminStepsCheckDTO(
@@ -274,9 +273,9 @@ class AdminReviewService(
             withTimestamp = steps.count { it.timestamp.status == "PARSED" },
             withoutTimestamp = steps.count { it.timestamp.status == "MISSING" },
             invalidTimestamp = steps.count { it.timestamp.status == "INVALID" },
-            overlapped = steps.count { step -> step.issues.any { it.code == "STEP_TIMESTAMP_OVERLAP" } },
+            overlapped = steps.count { step -> step.issues.any { it.code == "STEP_TIME_OVERLAP" } },
             outOfRange = steps.count { it.timestamp.status == "OUT_OF_RANGE" },
-            gaps = steps.count { step -> step.issues.any { it.code == "STEP_TIMESTAMP_GAP" } },
+            gaps = 0,
         )
         return AdminStructureCheckDTO(
             markdown = AdminCheckStatusDTO(if (firstError == null) "SUCCESS" else "FAILED", firstError?.message),
@@ -297,7 +296,7 @@ class AdminReviewService(
             val trimmed = line.trimStart()
             if (trimmed.startsWith("##")) Heading(index, trimmed.removePrefix("##").trim().takeIf { it.isNotBlank() }) else null
         }
-        var previousEnd: Long? = null
+        var previousStep: AdminParsedStepDTO? = null
         return headings.mapIndexed { stepIndex, heading ->
             val next = headings.getOrNull(stepIndex + 1)?.lineIndex ?: lines.size
             val before = lines.take(heading.lineIndex)
@@ -305,7 +304,16 @@ class AdminReviewService(
             val content = lines.subList(heading.lineIndex + 1, next).joinToString("\n")
             val stepIssues = mutableListOf<AdminStructureIssueDTO>()
             val brief = block?.firstOrNull { it.trim().startsWith(">-") && it.trim().endsWith("<-") }?.trim()?.removePrefix(">-")?.removeSuffix("<-")?.trim()
-            if (brief.isNullOrBlank()) stepIssues += issue("INFO", "STEP_BRIEF_EMPTY", "step brief is empty", stepIndex, heading.title)
+            if (brief.isNullOrBlank()) {
+                stepIssues += issue(
+                    "INFO",
+                    "STEP_BRIEF_EMPTY",
+                    "第 ${stepIndex + 1} 步《${heading.title ?: "未命名步骤"}》缺少省流摘要，建议补充。",
+                    stepIndex,
+                    heading.title,
+                    suggestion = "请在该步骤前的元信息块中补充 `>- 省流摘要 <-`。",
+                )
+            }
             val rawTimestamp = block?.firstOrNull { isTimestampCandidate(it.trim()) }?.trim()
                 ?: OLD_TIMESTAMP.find(content)?.value
             val parsed = rawTimestamp?.let { parseTimestampRange(it.removePrefix("[").removeSuffix("]")) }
@@ -314,32 +322,80 @@ class AdminReviewService(
                     stepIssues += issue("WARNING", "STEP_TIMESTAMP_MISSING", "step timestamp is missing", stepIndex, heading.title)
                     AdminStepTimestampDTO(null, null, null, "MISSING")
                 }
-                parsed == null || parsed.second <= parsed.first -> {
-                    stepIssues += issue("ERROR", "STEP_TIMESTAMP_INVALID", "timestamp format is invalid", stepIndex, heading.title)
+                parsed == null -> {
+                    stepIssues += issue(
+                        "ERROR",
+                        "STEP_TIME_FORMAT_INVALID",
+                        "时间戳格式无法解析：`${rawTimestamp}`。",
+                        stepIndex,
+                        heading.title,
+                        suggestion = "请使用 `HH:mm:ss.SSS - HH:mm:ss.SSS` 格式。",
+                    )
+                    AdminStepTimestampDTO(rawTimestamp, null, null, "INVALID")
+                }
+                parsed.second < parsed.first -> {
+                    stepIssues += issue(
+                        "ERROR",
+                        "STEP_TIME_REVERSED",
+                        "结束时间 ${formatTimestamp(parsed.second)} 早于开始时间 ${formatTimestamp(parsed.first)}。",
+                        stepIndex,
+                        heading.title,
+                        startTime = formatTimestamp(parsed.first),
+                        endTime = formatTimestamp(parsed.second),
+                        suggestion = "请将结束时间调整为大于或等于开始时间。",
+                    )
                     AdminStepTimestampDTO(rawTimestamp, null, null, "INVALID")
                 }
                 parsed.first > durationMs || parsed.second > durationMs -> {
-                    stepIssues += issue("ERROR", "STEP_TIMESTAMP_OUT_OF_RANGE", "timestamp exceeds video duration", stepIndex, heading.title)
+                    stepIssues += issue(
+                        "ERROR",
+                        "STEP_TIME_EXCEEDS_VIDEO_DURATION",
+                        "结束时间 ${formatTimestamp(parsed.second)} 超过视频总时长 ${formatTimestamp(durationMs)}。",
+                        stepIndex,
+                        heading.title,
+                        startTime = formatTimestamp(parsed.first),
+                        endTime = formatTimestamp(parsed.second),
+                        suggestion = "请将该步骤时间调整到视频时长范围内。",
+                    )
                     AdminStepTimestampDTO(rawTimestamp, parsed.first, parsed.second, "OUT_OF_RANGE")
                 }
-                previousEnd != null && parsed.first < previousEnd!! -> {
-                    stepIssues += issue("WARNING", "STEP_TIMESTAMP_OVERLAP", "timestamp overlaps previous step", stepIndex, heading.title)
-                    previousEnd = parsed.second
-                    AdminStepTimestampDTO(rawTimestamp, parsed.first, parsed.second, "PARSED")
-                }
-                previousEnd != null && parsed.first - previousEnd!! > GAP_THRESHOLD_MS -> {
-                    stepIssues += issue("WARNING", "STEP_TIMESTAMP_GAP", "timestamp gap is large", stepIndex, heading.title)
-                    previousEnd = parsed.second
+                previousStep?.timestamp?.endMs != null && parsed.first < requireNotNull(previousStep?.timestamp?.endMs) -> {
+                    val previous = requireNotNull(previousStep)
+                    val previousEnd = requireNotNull(previous.timestamp.endMs)
+                    stepIssues += issue(
+                        "ERROR",
+                        "STEP_TIME_OVERLAP",
+                        "开始时间 ${formatTimestamp(parsed.first)} 早于第 ${previous.index + 1} 步《${previous.title ?: "未命名步骤"}》的结束时间 ${formatTimestamp(previousEnd)}，两个步骤时间范围发生重叠。",
+                        stepIndex,
+                        heading.title,
+                        startTime = formatTimestamp(parsed.first),
+                        endTime = formatTimestamp(parsed.second),
+                        relatedStepIndex = previous.index,
+                        relatedStepTitle = previous.title,
+                        relatedStartTime = previous.timestamp.startMs?.let(::formatTimestamp),
+                        relatedEndTime = formatTimestamp(previousEnd),
+                        suggestion = "请调整当前步骤开始时间，或缩短上一个步骤结束时间。",
+                    )
                     AdminStepTimestampDTO(rawTimestamp, parsed.first, parsed.second, "PARSED")
                 }
                 else -> {
-                    previousEnd = parsed.second
                     AdminStepTimestampDTO(rawTimestamp, parsed.first, parsed.second, "PARSED")
                 }
             }
-            if (content.isBlank()) stepIssues += issue("WARNING", "STEP_EMPTY_CONTENT", "step content is empty", stepIndex, heading.title)
+            if (content.isBlank()) {
+                stepIssues += issue(
+                    "WARNING",
+                    "STEP_EMPTY_CONTENT",
+                    "第 ${stepIndex + 1} 步《${heading.title ?: "未命名步骤"}》正文为空，建议补充操作说明。",
+                    stepIndex,
+                    heading.title,
+                    suggestion = "请补充该步骤的操作说明、注意事项或代码片段。",
+                )
+            }
             issues += stepIssues
-            AdminParsedStepDTO(stepIndex, heading.title, brief, timestamp, contentStats(content), stepIssues)
+            AdminParsedStepDTO(stepIndex, heading.title, brief, timestamp, contentStats(content), stepIssues).also { parsedStep ->
+                if (timestamp.startMs != null && timestamp.endMs != null) previousStep = parsedStep
+            }
         }
     }
 
@@ -387,8 +443,28 @@ class AdminReviewService(
         warningBlockCount = content.lines().count { it.trimStart().startsWith(">") },
     )
 
-    private fun issue(level: String, code: String, message: String, stepIndex: Int?, stepTitle: String?) =
-        AdminStructureIssueDTO(level, code, message, stepIndex, stepTitle)
+    private fun issue(
+        level: String,
+        code: String,
+        message: String,
+        stepIndex: Int?,
+        stepTitle: String?,
+        startTime: String? = null,
+        endTime: String? = null,
+        relatedStepIndex: Int? = null,
+        relatedStepTitle: String? = null,
+        relatedStartTime: String? = null,
+        relatedEndTime: String? = null,
+        suggestion: String? = null,
+    ) = AdminStructureIssueDTO(level, code, message, stepIndex, stepTitle, startTime, endTime, relatedStepIndex, relatedStepTitle, relatedStartTime, relatedEndTime, suggestion)
+
+    private fun formatTimestamp(ms: Long): String {
+        val hours = ms / 3_600_000
+        val minutes = (ms % 3_600_000) / 60_000
+        val seconds = (ms % 60_000) / 1000
+        val millis = ms % 1000
+        return "%02d:%02d:%02d.%03d".format(hours, minutes, seconds, millis)
+    }
 
     private data class Heading(val lineIndex: Int, val title: String?)
 
@@ -396,7 +472,6 @@ class AdminReviewService(
         val REVIEW_SCOPE = setOf("PENDING_REVIEW", "APPROVED", "REJECTED")
         val SORTS = setOf("SUBMITTED_DESC", "SUBMITTED_ASC", "REVIEWED_DESC", "UPDATED_DESC")
         const val MAX_SOURCE_BYTES = 1024 * 1024L
-        const val GAP_THRESHOLD_MS = 5000L
         val TIMESTAMP = Regex("""\s*(\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?)\s*-\s*(\d{1,2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?)\s*""")
         val OLD_TIMESTAMP = Regex("""\[(\d{1,2}:\d{2}(?::\d{2})?)\s*-\s*(\d{1,2}:\d{2}(?::\d{2})?)]""")
     }

@@ -74,6 +74,7 @@ data class AdminReviewVideoSummaryDTO(
     val id: Long,
     val playbackType: String,
     val durationMs: Long,
+    val posterUrl: String? = null,
 )
 
 data class AdminReviewVideoDTO(
@@ -139,6 +140,13 @@ data class AdminStructureIssueDTO(
     val message: String,
     val stepIndex: Int?,
     val stepTitle: String?,
+    val startTime: String? = null,
+    val endTime: String? = null,
+    val relatedStepIndex: Int? = null,
+    val relatedStepTitle: String? = null,
+    val relatedStartTime: String? = null,
+    val relatedEndTime: String? = null,
+    val suggestion: String? = null,
 )
 
 data class AdminParsedStepDTO(

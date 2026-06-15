@@ -158,6 +158,7 @@ sealed interface ApproveTutorialReviewResult {
     data object PlaybackNotReady : ApproveTutorialReviewResult
     data object DurationNotReady : ApproveTutorialReviewResult
     data object SourceNotReady : ApproveTutorialReviewResult
+    data object SubtitleInvalid : ApproveTutorialReviewResult
     data object InvalidReviewState : ApproveTutorialReviewResult
 }
 

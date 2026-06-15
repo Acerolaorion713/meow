@@ -60,6 +60,7 @@ import com.meow.gateway.transaction.CreateCommentResult
 import com.meow.gateway.transaction.DeleteCommentCommand
 import com.meow.gateway.transaction.DeleteCommentResult
 import com.meow.gateway.transaction.approveTutorialReview
+import com.meow.review.service.AdminReviewService
 import com.meow.gateway.transaction.createComment
 import com.meow.gateway.transaction.deleteComment
 import com.meow.gateway.transaction.setTutorialLike
@@ -103,6 +104,7 @@ class TutorialMediaService(
     private val dataGateway: DataGateway,
     private val privateReadUrlSigner: PrivateReadUrlSigner,
     private val currentUserStatusGuard: CurrentUserStatusGuard,
+    private val adminReviewService: AdminReviewService,
 ) {
     fun approveReview(tutorialId: Long): ReviewApproveResponse {
         val loginUser = SecurityUtil.getCurrentLoginUser()
@@ -121,6 +123,7 @@ class TutorialMediaService(
             ApproveTutorialReviewResult.PlaybackNotReady -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video playbackUrl is not ready")
             ApproveTutorialReviewResult.DurationNotReady -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video duration is not ready")
             ApproveTutorialReviewResult.SourceNotReady -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "source not ready")
+            ApproveTutorialReviewResult.SubtitleInvalid -> throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "subtitle invalid")
             ApproveTutorialReviewResult.InvalidReviewState -> throw BusinessException(ApiErrorCodes.STATUS_INVALID, "tutorial review status must be PENDING_REVIEW")
         }
         val detail = when (val result = dataGateway.query.findAuthoringTutorialDetail(FindAuthoringTutorialDetailQuery(tutorialId, loginUser.userId, true))) {
@@ -157,6 +160,14 @@ class TutorialMediaService(
         if (video.durationMs == null) throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "primary video duration is not ready")
         if (detail.sourceUrl.isNullOrBlank() || detail.source?.status != "READY") {
             throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "source not ready")
+        }
+        if (detail.tracks.any { it.kind == "SUBTITLE" && (it.rawUrl != null || it.vttUrl != null) && it.status != "READY" }) {
+            throw BusinessException(ApiErrorCodes.RESOURCE_NOT_READY, "subtitle invalid")
+        }
+        val structureCheck = adminReviewService.structureCheck(tutorialId)
+        val firstError = structureCheck.issues.firstOrNull { it.level == "ERROR" }
+        if (firstError != null) {
+            throw BusinessException(ApiErrorCodes.PARAM_INVALID, firstError.message)
         }
     }
 
