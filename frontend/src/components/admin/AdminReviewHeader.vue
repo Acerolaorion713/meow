@@ -1,22 +1,17 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
-const props = defineProps<{
+defineProps<{
     title: string
     status: { label: string; icon: string; className: string }
     reviewedCount: number
     draftCount: number
     approveDisabled: boolean
     approveDisabledReason?: string
-    mode?: 'review' | 'takeDown' | 'delisted' | 'none'
     actionMode?: 'review' | 'takeDown' | 'delisted' | 'none'
     approveLoading?: boolean
     rejectLoading?: boolean
     takeDownLoading?: boolean
     restoreLoading?: boolean
 }>()
-
-const resolvedActionMode = computed(() => props.actionMode ?? props.mode)
 
 const emit = defineEmits<{
     back: []
@@ -40,7 +35,7 @@ const emit = defineEmits<{
             <span class="admin-review-count">已审核 {{ reviewedCount }} / {{ draftCount }} 步</span>
         </div>
         <div class="admin-review-top-actions">
-            <template v-if="resolvedActionMode === 'delisted'">
+            <template v-if="actionMode === 'delisted'">
                 <span class="admin-review-status admin-status--delisted">
                     <v-icon icon="mdi-delete-clock-outline" size="16" />
                     已下架
@@ -57,7 +52,7 @@ const emit = defineEmits<{
                     恢复上架
                 </v-btn>
             </template>
-            <template v-else-if="resolvedActionMode === 'review'">
+            <template v-else-if="actionMode === 'review'">
                 <v-btn
                     class="admin-review-reject-btn"
                     variant="outlined"
@@ -85,7 +80,7 @@ const emit = defineEmits<{
                     </template>
                 </v-tooltip>
             </template>
-            <template v-else-if="resolvedActionMode === 'takeDown'">
+            <template v-else-if="actionMode === 'takeDown'">
                 <v-btn
                     class="admin-review-reject-btn"
                     color="error"
