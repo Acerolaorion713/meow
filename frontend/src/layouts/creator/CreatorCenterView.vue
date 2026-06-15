@@ -3,6 +3,7 @@ import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getCommunityPageApi } from '@/api/community'
 import { creatorRepository } from '@/api/creator'
+import AppPagination from '@/components/common/AppPagination.vue'
 import CreatorListToolbar from '@/components/creator/CreatorListToolbar.vue'
 import CreatorTutorialTable from '@/components/creator/CreatorTutorialTable.vue'
 import { useCreatorTutorials } from '@/composables/creator'
@@ -257,11 +258,13 @@ async function confirmDeleteDraft(): Promise<void> {
         />
 
         <div v-if="!loading && page.total > page.size" class="creator-pagination">
-            <v-pagination
-                :model-value="currentPage"
-                :length="Math.ceil(page.total / page.size)"
-                rounded="circle"
-                @update:model-value="updateFilters({ page: $event })"
+            <AppPagination
+                :page="currentPage"
+                :total="page.total"
+                :size="page.size"
+                :disabled="loading"
+                aria-label="创作中心分页"
+                @update:page="updateFilters({ page: $event })"
             />
         </div>
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useCopyCode } from 'markdown-it-copy-code'
+import AppPagination from '@/components/common/AppPagination.vue'
 import { parseDSL, TutorialCompileError } from '@/utils/compiler'
 import { parseTimestampToMs } from '@/utils/time'
 
@@ -21,6 +22,7 @@ const props = defineProps<{
     currentTime: number
     activePage: number
     tldrMode: boolean
+    paginationMode?: 'dots' | 'pages'
 }>()
 
 const emit = defineEmits<{
@@ -69,6 +71,7 @@ const currentStep = computed(() => {
     return steps.value.find((step) => step.order === props.activePage) ?? steps.value[0] ?? null
 })
 
+const usePagePagination = computed(() => props.paginationMode === 'pages')
 const pageDots = computed(() => steps.value.map((step) => step.order))
 
 function applyHighlight(): void {
@@ -292,31 +295,42 @@ onMounted(() => {
                 <div v-else :data-step-index="currentStep.order - 1" v-html="currentStep.htmlContent" />
             </div>
 
-            <div class="canvas-tutorial__footer">
-                <v-btn
-                    icon="mdi-chevron-left"
-                    variant="outlined"
-                    density="compact"
-                    size="small"
-                    :disabled="activePage <= 1"
-                    @click="go(-1)"
-                />
-                <div class="canvas-tutorial__dots">
-                    <button
-                        v-for="page in pageDots"
-                        :key="page"
-                        :class="{ 'canvas-tutorial__dot--active': page === activePage }"
-                        @click="setPage(page)"
+            <div class="canvas-tutorial__footer" :class="{ 'canvas-tutorial__footer--pages': usePagePagination }">
+                <template v-if="usePagePagination">
+                    <AppPagination
+                        :page="activePage"
+                        :total="steps.length"
+                        :size="1"
+                        aria-label="教程步骤分页"
+                        @update:page="setPage"
                     />
-                </div>
-                <v-btn
-                    icon="mdi-chevron-right"
-                    variant="outlined"
-                    density="compact"
-                    size="small"
-                    :disabled="activePage >= steps.length"
-                    @click="go(1)"
-                />
+                </template>
+                <template v-else>
+                    <v-btn
+                        icon="mdi-chevron-left"
+                        variant="outlined"
+                        density="compact"
+                        size="small"
+                        :disabled="activePage <= 1"
+                        @click="go(-1)"
+                    />
+                    <div class="canvas-tutorial__dots">
+                        <button
+                            v-for="page in pageDots"
+                            :key="page"
+                            :class="{ 'canvas-tutorial__dot--active': page === activePage }"
+                            @click="setPage(page)"
+                        />
+                    </div>
+                    <v-btn
+                        icon="mdi-chevron-right"
+                        variant="outlined"
+                        density="compact"
+                        size="small"
+                        :disabled="activePage >= steps.length"
+                        @click="go(1)"
+                    />
+                </template>
             </div>
         </template>
     </div>
@@ -490,6 +504,10 @@ onMounted(() => {
     padding-top: 16px;
     border-top: 1px solid rgba(var(--v-theme-on-surface), 0.08);
     flex-shrink: 0;
+}
+
+.canvas-tutorial__footer--pages {
+    justify-content: center;
 }
 
 .canvas-tutorial__footer :deep(.v-btn) {
