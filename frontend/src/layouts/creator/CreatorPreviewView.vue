@@ -18,6 +18,7 @@ const router = useRouter()
 const successDialog = ref(false)
 const detail = ref<AuthoringTutorialDetailDTO | null>(null)
 const actionError = ref<string | null>(null)
+const actionErrorVisible = ref(false)
 const draftActionDialog = ref<'withdraw' | 'delete' | null>(null)
 const draftActionLoading = ref(false)
 let redirectTimer: number | null = null
@@ -65,10 +66,19 @@ function displayError(caught: unknown, fallback: string): string {
 }
 
 async function handleSubmitReview(): Promise<void> {
-    if (submitBlocked.value) return
+    if (submitBlocked.value) {
+        actionError.value = blockers.value[0] ?? withdrawRequiredMessage.value
+        actionErrorVisible.value = true
+        return
+    }
     actionError.value = null
     try {
-        await submitReview()
+        const ok = await submitReview()
+        if (!ok) {
+            actionError.value = blockers.value[0] ?? '提交审核前还有需要处理的问题'
+            actionErrorVisible.value = true
+            return
+        }
         successDialog.value = true
         if (redirectTimer) {
             window.clearTimeout(redirectTimer)
@@ -78,6 +88,7 @@ async function handleSubmitReview(): Promise<void> {
         }, 1200)
     } catch (caught) {
         actionError.value = displayError(caught, '提交审核失败，请检查教程结构后重试')
+        actionErrorVisible.value = true
     }
 }
 
@@ -99,6 +110,7 @@ async function confirmDraftAction(): Promise<void> {
         await router.replace('/creator')
     } catch (caught) {
         actionError.value = displayError(caught, draftActionDialog.value === 'withdraw' ? '当前暂时无法撤回，请稍后再试' : '当前暂时无法删除草稿，请稍后再试')
+        actionErrorVisible.value = true
     } finally {
         draftActionLoading.value = false
     }
@@ -146,9 +158,9 @@ onBeforeUnmount(() => {
                     </div>
                 </div>
             </v-alert>
-            <v-alert v-if="actionError" type="error" variant="tonal" class="creator-preview-alert">
+            <v-snackbar v-model="actionErrorVisible" color="error" location="top right" timeout="3600">
                 {{ actionError }}
-            </v-alert>
+            </v-snackbar>
             <v-skeleton-loader v-if="loading" class="creator-preview-loader" type="article, article" />
 
             <v-card v-else-if="!workspace" class="creator-flow-card creator-preview-alert" variant="flat">

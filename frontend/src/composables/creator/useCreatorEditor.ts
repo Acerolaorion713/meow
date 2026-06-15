@@ -3,6 +3,7 @@ import { useRoute } from 'vue-router'
 import { creatorRepository } from '@/api/creator'
 import type { AuthoringTutorialDetailDTO, SourceValidationDTO } from '@/types/creator'
 import { normalizeCreatorMarkdownSource } from '@/utils/creatorMarkdownMeta'
+import { ensureDefaultMarkdownSource } from './useDefaultMarkdownSource'
 
 export function useCreatorEditor() {
     const route = useRoute()
@@ -13,6 +14,8 @@ export function useCreatorEditor() {
     const loading = ref(false)
     const saving = ref(false)
     const error = ref<string | null>(null)
+    const autoDraftMessage = ref<string | null>(null)
+    const autoDraftSaveFailed = ref(false)
 
     async function load(): Promise<void> {
         if (!tutorialId.value) {
@@ -23,15 +26,34 @@ export function useCreatorEditor() {
         }
         loading.value = true
         error.value = null
+        autoDraftMessage.value = null
+        autoDraftSaveFailed.value = false
         try {
-            const detailData = await creatorRepository.getTutorial(tutorialId.value)
+            let detailData = await creatorRepository.getTutorial(tutorialId.value)
+            detail.value = detailData
+
+            if (!detailData.sourceUrl) {
+                saving.value = true
+                try {
+                    detailData = await ensureDefaultMarkdownSource(tutorialId.value, detailData)
+                    detail.value = detailData
+                    autoDraftMessage.value = '已自动创建默认文本草稿，你可以继续编辑。'
+                } catch {
+                    autoDraftSaveFailed.value = true
+                    error.value = '默认文本草稿创建失败，请稍后重试或手动保存。'
+                    source.value = ''
+                    return
+                } finally {
+                    saving.value = false
+                }
+            }
+
             let sourceData = ''
             try {
                 sourceData = await creatorRepository.getSource(tutorialId.value)
             } catch {
-                sourceData = ''
+                error.value = 'Markdown 内容加载失败，请稍后重试。'
             }
-            detail.value = detailData
             source.value = normalizeCreatorMarkdownSource(sourceData, detailData.title)
         } catch {
             error.value = '编辑数据加载失败，请稍后重试'
@@ -54,5 +76,5 @@ export function useCreatorEditor() {
         validation.value = await creatorRepository.validateSource(tutorialId.value, source.value)
     }
 
-    return { tutorialId, detail, source, validation, loading, saving, error, load, save, validate }
+    return { tutorialId, detail, source, validation, loading, saving, error, autoDraftMessage, autoDraftSaveFailed, load, save, validate }
 }

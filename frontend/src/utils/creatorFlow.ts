@@ -1,8 +1,12 @@
-import type { AuthoringTutorialDetailDTO, AuthoringTutorialListItemDTO } from '@/types/creator'
+import type { AuthoringTutorialDetailDTO, AuthoringTutorialListItemDTO, TutorialReviewStatus, TutorialStatus } from '@/types/creator'
 
 export type CreatorDraftEntryStep = 'UPLOAD' | 'EDIT' | 'PREVIEW' | 'WITHDRAW_REQUIRED' | 'READONLY' | 'PUBLIC_VIEW'
 export type CreatorEntryAction = 'CONTINUE_EDIT' | 'WITHDRAW_REQUIRED' | 'READONLY_PREVIEW' | 'PUBLIC_VIEW' | 'DELETED'
 type EditableCreatorDraftStep = 'UPLOAD' | 'EDIT' | 'PREVIEW'
+export interface CreatorStatusLike {
+    status: TutorialStatus
+    reviewStatus: TutorialReviewStatus
+}
 
 export const TEMP_CREATOR_TITLE = '未命名教程'
 export const TEMP_CREATOR_SUMMARY = '待填写简介'
@@ -46,13 +50,13 @@ export function hasValidCreatorBasicInfo(tutorial: AuthoringTutorialListItemDTO 
     return (
         hasValidText(tutorial.title, TEMP_CREATOR_TITLE) &&
         hasValidText(tutorial.summary, TEMP_CREATOR_SUMMARY) &&
-        Boolean(tutorial.community?.id)
+        Boolean(tutorial.community.id)
     )
 }
 
 export function hasReadyCreatorVideo(tutorial: AuthoringTutorialListItemDTO | AuthoringTutorialDetailDTO | null | undefined): boolean {
     const video = tutorial?.primaryVideo
-    return Boolean(video && video.status === 'READY' && (video.playbackUrl || video.posterUrl))
+    return Boolean(video?.status === 'READY' && video.playbackUrl)
 }
 
 function isReadonlyCreatorTutorial(tutorial: AuthoringTutorialListItemDTO | AuthoringTutorialDetailDTO): boolean {
@@ -62,23 +66,28 @@ function isReadonlyCreatorTutorial(tutorial: AuthoringTutorialListItemDTO | Auth
     )
 }
 
-export function isCreatorWithdrawRequired(tutorial: AuthoringTutorialListItemDTO | AuthoringTutorialDetailDTO | null | undefined): boolean {
-    if (!tutorial) return false
-    if (tutorial.status === 'DELETED' || tutorial.status === 'ARCHIVED') return false
-    return (
-        tutorial.reviewStatus === 'PENDING_REVIEW' ||
-        tutorial.reviewStatus === 'REJECTED' ||
-        tutorial.reviewStatus === 'APPROVED' ||
-        tutorial.status === 'PUBLISHED'
-    )
-}
-
-export function isCreatorEditableDraft(tutorial: AuthoringTutorialListItemDTO | AuthoringTutorialDetailDTO | null | undefined): boolean {
+export function isCreatorEditableDraft(tutorial: CreatorStatusLike | null | undefined): boolean {
     return tutorial?.status === 'DRAFT' && (tutorial.reviewStatus === 'DRAFT' || tutorial.reviewStatus === 'WITHDRAWN')
 }
 
-export function canDeleteCreatorDraft(tutorial: AuthoringTutorialListItemDTO | AuthoringTutorialDetailDTO | null | undefined): boolean {
-    return tutorial?.status === 'DRAFT' && ['DRAFT', 'WITHDRAWN', 'REJECTED'].includes(tutorial.reviewStatus)
+export function canDeleteCreatorDraft(tutorial: CreatorStatusLike | null | undefined): boolean {
+    return isCreatorEditableDraft(tutorial)
+}
+
+export function canWithdrawCreatorToDraft(tutorial: CreatorStatusLike | null | undefined): boolean {
+    if (!tutorial) return false
+    return (
+        (tutorial.status === 'DRAFT' && (tutorial.reviewStatus === 'PENDING_REVIEW' || tutorial.reviewStatus === 'REJECTED')) ||
+        (tutorial.status === 'PUBLISHED' && tutorial.reviewStatus === 'APPROVED')
+    )
+}
+
+export function isReadonlyCreatorItem(tutorial: CreatorStatusLike | null | undefined): boolean {
+    return !isCreatorEditableDraft(tutorial) && !canWithdrawCreatorToDraft(tutorial)
+}
+
+export function isCreatorWithdrawRequired(tutorial: CreatorStatusLike | null | undefined): boolean {
+    return canWithdrawCreatorToDraft(tutorial)
 }
 
 export function resolveCreatorEntryAction(tutorial: AuthoringTutorialListItemDTO | AuthoringTutorialDetailDTO | null | undefined): CreatorEntryAction {

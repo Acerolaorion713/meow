@@ -12,6 +12,7 @@ import { ApiRequestError } from '@/utils/api'
 import {
     clearCreatorDraftStep,
     canDeleteCreatorDraft,
+    isCreatorEditableDraft,
     isCreatorWithdrawRequired,
     resolveCreatorDraftEntryStep,
     resolveCreatorStepRoute,
@@ -30,7 +31,6 @@ const {
     tutorialId,
     detail,
     loading,
-    error: detailError,
     primaryVideoId,
     progress,
     status,
@@ -54,7 +54,6 @@ const form = reactive<CreatorUploadForm>({
     summary: '',
     communityId: Number.isFinite(initialCommunityId) ? initialCommunityId : 0,
 })
-const draftSaved = ref(false)
 const restoredFormDraft = ref(false)
 const restoredVideoDraft = ref(false)
 const videoInputRef = ref<HTMLInputElement | null>(null)
@@ -69,9 +68,9 @@ const videoCleared = ref(false)
 const coverCropOpen = ref(false)
 const coverCropFile = ref<File | null>(null)
 const actionError = ref<string | null>(null)
+const actionErrorVisible = ref(false)
 const savingDraft = ref(false)
 const continuing = ref(false)
-const videoRequiredDialog = ref(false)
 const assetSlotStates = reactive<Partial<Record<CreatorUploadCardViewModel['purpose'], NonNullable<CreatorUploadCardViewModel['state']>>>>({})
 const removeDialog = reactive<{
     show: boolean
@@ -109,7 +108,7 @@ const hasSubtitleAsset = computed(() => {
     return (
         Boolean(detail.value?.hasSubtitle) ||
         restoredAssetDrafts.SUBTITLE === true ||
-        Boolean(detail.value?.tracks?.some((track) => track.kind === 'SUBTITLE' && (track.rawUrl || track.vttUrl || track.url || track.status === 'UPLOADED' || track.status === 'READY')))
+        Boolean(detail.value?.tracks.some((track) => track.kind === 'SUBTITLE' && Boolean(track.rawUrl ?? track.vttUrl ?? track.url ?? (track.status === 'UPLOADED' || track.status === 'READY' ? track.status : null))))
     )
 })
 const hasCustomCover = computed(() => Boolean(customCoverUrl.value))
@@ -195,8 +194,8 @@ const hasReadyVideo = computed(() => {
     const current = currentTranscode.value
     if (videoCleared.value) return false
     return (
-        (currentDetail?.primaryVideo?.status === 'READY' && Boolean(currentDetail.primaryVideo.playbackUrl ?? currentDetail.primaryVideo.posterUrl)) ||
-        ((current?.videoStatus === 'READY' || current?.status === 'READY') && Boolean(current.playbackUrl ?? current.posterUrl))
+        (currentDetail?.primaryVideo?.status === 'READY' && Boolean(currentDetail.primaryVideo.playbackUrl)) ||
+        ((current?.videoStatus === 'READY' || current?.status === 'READY') && Boolean(current.playbackUrl))
     )
 })
 const canGoNext = computed(() => canEnterEditMode.value && !savingDraft.value && !continuing.value)
@@ -206,12 +205,17 @@ const withdrawRequiredMessage = computed(() => {
     if (detail.value?.reviewStatus === 'PENDING_REVIEW') return '该投稿正在审核中，需先撤回草稿后才能继续编辑。'
     return '该作品已通过或已发布，需先撤回为草稿后才能继续编辑。'
 })
-const canEnterEditMode = computed(() => !detail.value || (detail.value.status === 'DRAFT' && ['DRAFT', 'WITHDRAWN'].includes(detail.value.reviewStatus)))
+const canEnterEditMode = computed(() => !detail.value || isCreatorEditableDraft(detail.value))
 const canDeleteDraft = computed(() => canDeleteCreatorDraft(detail.value))
 const uploadDisabled = computed(() => loading.value || isTranscoding.value || !tutorialId.value || !detail.value || primaryVideoId.value == null || !canEnterEditMode.value)
 
 function displayError(caught: unknown, fallback: string): string {
     return caught instanceof ApiRequestError || caught instanceof Error ? caught.message : fallback
+}
+
+function showActionError(message: string): void {
+    actionError.value = message
+    actionErrorVisible.value = true
 }
 
 function applyDetailToForm(): void {
@@ -327,7 +331,7 @@ async function uploadVideoFile(file: File): Promise<void> {
         if (primaryVideoId.value == null) return
         await startTranscode(primaryVideoId.value)
     } catch (caught) {
-        actionError.value = displayError(caught, '视频上传或转码启动失败，请稍后重试')
+        showActionError(displayError(caught, '视频上传或转码启动失败，请稍后重试'))
     }
 }
 
@@ -382,11 +386,11 @@ async function uploadAssetFile(purpose: CreatorUploadCardViewModel['purpose'], f
         persistUploadDraft()
     } catch (caught) {
         assetSlotStates[purpose] = 'FAILED'
-        actionError.value = displayError(caught, '素材上传失败，请稍后重试')
+        showActionError(displayError(caught, '素材上传失败，请稍后重试'))
     }
 }
 
-async function saveDraft(): Promise<boolean> {
+async function saveDraft(options: { showError?: boolean } = {}): Promise<boolean> {
     actionError.value = null
     if (savingDraft.value) return false
     savingDraft.value = true
@@ -397,31 +401,27 @@ async function saveDraft(): Promise<boolean> {
             communityId: form.communityId,
         })
     } catch (caught) {
-        actionError.value = displayError(caught, '草稿保存失败，请稍后重试')
+        if (options.showError) showActionError(displayError(caught, '草稿保存失败，请稍后重试'))
         return false
     } finally {
         savingDraft.value = false
     }
     persistUploadDraft()
-    draftSaved.value = true
-    window.setTimeout(() => {
-        draftSaved.value = false
-    }, 1600)
     return true
 }
 
 async function goNext(): Promise<void> {
     if (continuing.value || !canEnterEditMode.value) return
     if (!hasRequiredInfo.value) {
-        actionError.value = '请先填写标题、简介和社区。'
+        showActionError('请先填写标题、简介和社区。')
         return
     }
     if (!hasReadyVideo.value) {
-        videoRequiredDialog.value = true
+        showActionError('请先上传视频，并等待转码完成后再继续编辑。')
         return
     }
     continuing.value = true
-    const saved = await saveDraft()
+    const saved = await saveDraft({ showError: true })
     continuing.value = false
     if (!saved) return
     writeCreatorDraftStep(tutorialId.value, 'EDIT')
@@ -496,7 +496,7 @@ async function confirmDraftAction(): Promise<void> {
         draftActionDialog.show = false
         await router.replace('/creator')
     } catch (caught) {
-        actionError.value = displayError(caught, draftActionDialog.kind === 'withdraw' ? '当前暂时无法撤回，请稍后再试' : '当前暂时无法删除草稿，请稍后再试')
+        showActionError(displayError(caught, draftActionDialog.kind === 'withdraw' ? '当前暂时无法撤回，请稍后再试' : '当前暂时无法删除草稿，请稍后再试'))
     } finally {
         draftActionDialog.loading = false
     }
@@ -587,17 +587,6 @@ async function confirmDraftAction(): Promise<void> {
             </v-card>
         </v-dialog>
 
-        <v-dialog v-model="videoRequiredDialog" max-width="430">
-            <v-card class="creator-confirm-dialog" variant="flat">
-                <v-card-title>视频尚未上传或未处理完成</v-card-title>
-                <v-card-text>请先上传视频，并等待转码完成后再继续编辑。</v-card-text>
-                <v-card-actions>
-                    <v-spacer />
-                    <v-btn color="primary" variant="flat" @click="videoRequiredDialog = false">知道了</v-btn>
-                </v-card-actions>
-            </v-card>
-        </v-dialog>
-
         <v-dialog v-model="draftActionDialog.show" max-width="460">
             <v-card class="creator-confirm-dialog" variant="flat">
                 <v-card-title>{{ draftActionDialog.kind === 'withdraw' ? '确认撤回这个未通过的投稿？' : '确认删除这个草稿？' }}</v-card-title>
@@ -617,20 +606,10 @@ async function confirmDraftAction(): Promise<void> {
             </v-card>
         </v-dialog>
 
-        <v-alert v-if="detailError" type="warning" variant="tonal" class="mt-4">
-            <div class="d-flex align-center justify-space-between ga-4">
-                <span>当前投稿信息暂时无法完整加载。</span>
-                <v-btn variant="text" color="warning" @click="reloadUploadDetail">重试</v-btn>
-            </div>
-        </v-alert>
 
-        <v-alert v-if="actionError" type="warning" variant="tonal" class="mt-4">
+        <v-snackbar v-model="actionErrorVisible" color="error" location="top right" timeout="3600">
             {{ actionError }}
-        </v-alert>
-
-        <v-alert v-if="draftSaved" class="creator-draft-toast" type="success" variant="tonal" density="compact">
-            草稿已保存，返回后会保留当前基础信息和视频状态。
-        </v-alert>
+        </v-snackbar>
 
         <CreatorFlowFooter
             :can-go-next="canGoNext"

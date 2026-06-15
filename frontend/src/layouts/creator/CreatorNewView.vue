@@ -22,7 +22,7 @@ async function createAndEnterUpload(): Promise<void> {
         const queryCommunityId = Number.parseInt(String(route.query.communityId ?? ''), 10)
         const page = await getCommunityPageApi({ view: 'ALL', page: 1, size: 100 })
         const preferred = Number.isFinite(queryCommunityId)
-            ? page.items.find((community) => Number(community.id) === queryCommunityId)?.id
+            ? page.items.find((community) => community.id === queryCommunityId)?.id
             : null
         const communityId = preferred ?? page.items[0]?.id
         if (communityId == null) {

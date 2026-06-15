@@ -9,6 +9,8 @@ import { useCreatorTutorials } from '@/composables/creator'
 import { getApiErrorMessage } from '@/utils/api'
 import {
     clearCreatorDraftStep,
+    canDeleteCreatorDraft,
+    canWithdrawCreatorToDraft,
     readCreatorDraftStep,
     resolveCreatorDraftEntryStep,
     resolveCreatorStepRoute,
@@ -17,6 +19,7 @@ import {
     writeCreatorDraftStep,
 } from '@/utils/creatorFlow'
 import type { AuthoringStatusFilter } from '@/types/creator'
+import type { CreatorStatusLike } from '@/utils/creatorFlow'
 import '@/styles/creator.scss'
 
 const router = useRouter()
@@ -50,6 +53,9 @@ const statuses: { value: AuthoringStatusFilter; label: string }[] = [
     { value: 'REJECTED', label: '未通过' },
     { value: 'WITHDRAWN', label: '已撤回' },
 ]
+
+const WITHDRAW_STATUS_MESSAGE = '当前投稿状态不允许撤回，请刷新后重试。'
+const DELETE_STATUS_MESSAGE = '只有草稿可以删除，请先撤回为草稿。'
 
 function notifyError(message: string): void {
     notification.color = 'error'
@@ -87,7 +93,7 @@ async function goEdit(id: string | number): Promise<void> {
         const detail = await creatorRepository.getTutorial(id)
         const step = resolveCreatorDraftEntryStep(detail, readCreatorDraftStep(id))
         if (step === 'WITHDRAW_REQUIRED') {
-            withdrawReview(id)
+            openWithdrawDialog(id, detail)
             return
         }
         await router.push(resolveCreatorStepRoute(id, step))
@@ -102,30 +108,76 @@ function goPreview(id: string | number): void {
     void router.push(`/creator/${String(id)}/preview`)
 }
 
-function withdrawReview(id: string | number): void {
-    const item = page.value.items.find((item) => String(item.id) === String(id))
+function findListItem(id: string | number) {
+    return page.value.items.find((item) => String(item.id) === String(id))
+}
+
+function openWithdrawDialog(id: string | number, item: CreatorStatusLike): void {
+    if (!canWithdrawCreatorToDraft(item)) {
+        notifyError(WITHDRAW_STATUS_MESSAGE)
+        return
+    }
     withdrawDialog.tutorialId = id
-    withdrawDialog.kind = item?.reviewStatus === 'REJECTED'
+    withdrawDialog.kind = item.reviewStatus === 'REJECTED'
         ? 'rejected'
-        : item?.reviewStatus === 'APPROVED' || item?.status === 'PUBLISHED'
+        : item.status === 'PUBLISHED' && item.reviewStatus === 'APPROVED'
           ? 'published'
           : 'pending'
     withdrawDialog.show = true
 }
 
-function deleteDraft(id: string | number): void {
+async function withdrawReview(id: string | number): Promise<void> {
+    const item = page.value.items.find((item) => String(item.id) === String(id))
+    if (item) {
+        openWithdrawDialog(id, item)
+        return
+    }
+    try {
+        const detail = await creatorRepository.getTutorial(id)
+        openWithdrawDialog(id, detail)
+    } catch (caught) {
+        notifyError(getApiErrorMessage(caught, '暂时无法打开该投稿，请稍后再试'))
+    }
+}
+
+function openDeleteDialog(id: string | number, item: CreatorStatusLike): void {
+    if (!canDeleteCreatorDraft(item)) {
+        notifyError(DELETE_STATUS_MESSAGE)
+        return
+    }
     deleteDialog.tutorialId = id
     deleteDialog.show = true
+}
+
+async function deleteDraft(id: string | number): Promise<void> {
+    const item = findListItem(id)
+    if (item) {
+        openDeleteDialog(id, item)
+        return
+    }
+    try {
+        const detail = await creatorRepository.getTutorial(id)
+        openDeleteDialog(id, detail)
+    } catch (caught) {
+        notifyError(getApiErrorMessage(caught, '暂时无法打开该投稿，请稍后再试'))
+    }
 }
 
 async function confirmWithdrawToDraft(): Promise<void> {
     if (withdrawDialog.tutorialId === null) return
     withdrawDialog.loading = true
     try {
+        const detail = await creatorRepository.getTutorial(withdrawDialog.tutorialId)
+        if (!canWithdrawCreatorToDraft(detail)) {
+            notifyError(WITHDRAW_STATUS_MESSAGE)
+            withdrawDialog.show = false
+            await load()
+            return
+        }
         await creatorRepository.withdrawReview(withdrawDialog.tutorialId)
         clearCreatorDraftStep(withdrawDialog.tutorialId)
         notification.color = 'success'
-        notification.message = '草稿已撤回，可以继续编辑。'
+        notification.message = '已撤回为草稿，可以继续编辑。'
         notification.show = true
         withdrawDialog.show = false
         await load()
@@ -142,6 +194,13 @@ async function confirmDeleteDraft(): Promise<void> {
     if (deleteDialog.tutorialId === null) return
     deleteDialog.loading = true
     try {
+        const detail = await creatorRepository.getTutorial(deleteDialog.tutorialId)
+        if (!canDeleteCreatorDraft(detail)) {
+            notifyError(DELETE_STATUS_MESSAGE)
+            deleteDialog.show = false
+            await load()
+            return
+        }
         await creatorRepository.deleteDraft(deleteDialog.tutorialId)
         clearCreatorDraftStep(deleteDialog.tutorialId)
         notification.color = 'success'

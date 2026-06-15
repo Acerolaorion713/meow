@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import type { PageResponse } from '@/types/api'
 import type { AuthoringTutorialListItemDTO } from '@/types/creator'
+import { canDeleteCreatorDraft, canWithdrawCreatorToDraft, isCreatorEditableDraft } from '@/utils/creatorFlow'
 
 const props = defineProps<{
     page: PageResponse<AuthoringTutorialListItemDTO>
@@ -41,15 +42,11 @@ function statusLabel(item: AuthoringTutorialListItemDTO): string {
 
 function canWithdraw(item: AuthoringTutorialListItemDTO): boolean {
     if (isAdminDelisted(item)) return false
-    return (
-        item.authorOwned !== false &&
-        !item.deletedAt &&
-        (item.reviewStatus === 'PENDING_REVIEW' || item.reviewStatus === 'REJECTED' || item.reviewStatus === 'APPROVED' || item.status === 'PUBLISHED')
-    )
+    return item.authorOwned !== false && !item.deletedAt && canWithdrawCreatorToDraft(item)
 }
 
 function canDeleteDraft(item: AuthoringTutorialListItemDTO): boolean {
-    return item.authorOwned !== false && item.status === 'DRAFT' && ['DRAFT', 'WITHDRAWN', 'REJECTED'].includes(item.reviewStatus)
+    return item.authorOwned !== false && !item.deletedAt && canDeleteCreatorDraft(item)
 }
 
 function isAdminDelisted(item: AuthoringTutorialListItemDTO): boolean {
@@ -58,7 +55,7 @@ function isAdminDelisted(item: AuthoringTutorialListItemDTO): boolean {
 
 function canEdit(item: AuthoringTutorialListItemDTO): boolean {
     if (isAdminDelisted(item)) return false
-    return item.canEdit !== false && item.reviewStatus !== 'REJECTED'
+    return item.canEdit !== false && isCreatorEditableDraft(item)
 }
 
 function canPreview(item: AuthoringTutorialListItemDTO): boolean {
@@ -82,7 +79,7 @@ function canViewRejectReason(item: AuthoringTutorialListItemDTO): boolean {
 }
 
 function withdrawLabel(item: AuthoringTutorialListItemDTO): string {
-    if (item.status === 'PUBLISHED' || item.reviewStatus === 'APPROVED') return '撤回为草稿'
+    if (item.status === 'PUBLISHED' || item.reviewStatus === 'APPROVED') return '撤回草稿'
     return item.reviewStatus === 'REJECTED' ? '撤回草稿' : '撤回审核'
 }
 

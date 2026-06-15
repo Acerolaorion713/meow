@@ -53,6 +53,19 @@ export interface AuthoringTutorialListItemDTO {
 export interface AuthoringTutorialDetailDTO extends AuthoringTutorialListItemDTO {
     createdAt: string
     tracks: AuthoringVideoTrackDTO[]
+    source?: AuthoringResourceRefDTO | null
+    sourceUrl?: string | null
+    publicSourceUrl?: string | null
+}
+
+export interface AuthoringResourceRefDTO {
+    resourceId?: number | string | null
+    url: string
+    resourceType?: string | null
+    status?: string | null
+    contentType?: string | null
+    sha256?: string | null
+    updatedAt?: string | null
 }
 
 export interface AuthoringVideoDTO {
@@ -80,7 +93,11 @@ export interface AuthoringVideoTrackDTO {
 export interface SourceValidationIssueDTO {
     code: string
     message: string
+    line?: number | null
+    severity?: 'ERROR' | 'WARNING' | 'INFO'
     stepIndex?: number | null
+    stepTitle?: string | null
+    suggestion?: string | null
 }
 
 export interface SourceValidationDTO {

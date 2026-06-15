@@ -52,14 +52,14 @@ function resolveVideoUploadUiState(input: {
     if (input.localStatus === 'CANCELLED') return 'CANCELED'
 
     if (input.hasCurrentTranscode && ['CREATED', 'QUEUED', 'RUNNING'].includes(input.pipelineStatus ?? '')) return 'PROCESSING'
-    if (input.hasCurrentTranscode && input.pipelineStatus === 'SUCCEEDED') return (input.playbackUrl ?? input.posterUrl) ? 'READY' : 'FAILED'
+    if (input.hasCurrentTranscode && input.pipelineStatus === 'SUCCEEDED') return input.playbackUrl ? 'READY' : 'FAILED'
     if (input.hasCurrentTranscode && (input.pipelineStatus === 'FAILED' || input.pipelineStatus === 'CANCELED')) return 'FAILED'
 
     const status = input.videoStatus
     if (!status || status === 'EMPTY' || status === 'CREATED' || status === 'REPLACED' || status === 'DELETED') return 'EMPTY'
     if (status === 'UPLOADED') return input.sourceUrl || input.localStatus === 'COMPLETED' ? 'UPLOADED' : 'EMPTY'
     if (status === 'PROCESSING') return 'PROCESSING'
-    if (status === 'READY') return (input.playbackUrl ?? input.posterUrl) ? 'READY' : 'FAILED'
+    if (status === 'READY') return input.playbackUrl ? 'READY' : 'FAILED'
 
     return 'FAILED'
 }

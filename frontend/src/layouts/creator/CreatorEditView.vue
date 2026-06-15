@@ -8,15 +8,14 @@ import CreatorMarkdownPreview from '@/components/creator/CreatorMarkdownPreview.
 import CreatorTimestampEditor from '@/components/creator/CreatorTimestampEditor.vue'
 import CreatorValidationPanel from '@/components/creator/CreatorValidationPanel.vue'
 import CreatorVideoPanel from '@/components/creator/CreatorVideoPanel.vue'
-import { useCreatorTimestamp } from '@/composables/creator'
-import { useCreatorEditor } from '@/composables/creator'
+import { ensureDefaultMarkdownSource, useCreatorEditor, useCreatorTimestamp } from '@/composables/creator'
 import { ApiRequestError } from '@/utils/api'
-import { canDeleteCreatorDraft, clearCreatorDraftStep, isCreatorWithdrawRequired, resolveCreatorDraftEntryStep, resolveCreatorStepRoute, writeCreatorDraftStep } from '@/utils/creatorFlow'
+import { canDeleteCreatorDraft, clearCreatorDraftStep, isCreatorEditableDraft, isCreatorWithdrawRequired, resolveCreatorDraftEntryStep, resolveCreatorStepRoute, writeCreatorDraftStep } from '@/utils/creatorFlow'
 import '@/styles/creator.scss'
 
 type EditorMode = 'source' | 'preview' | 'split'
 
-const { tutorialId, detail, source, validation, loading, saving, error, load, save } = useCreatorEditor()
+const { tutorialId, detail, source, validation, loading, saving, error, autoDraftMessage, autoDraftSaveFailed, load, save } = useCreatorEditor()
 const router = useRouter()
 const activePage = ref(1)
 const currentTime = ref(0)
@@ -33,14 +32,14 @@ let loadedOnce = false
 const timestamp = useCreatorTimestamp({ source, activePage, currentTime })
 const currentStep = timestamp.currentStep
 const videoStatus = computed(() => detail.value?.primaryVideo?.status ?? 'EMPTY')
-const canContinue = computed(() => canEnterEditMode.value && videoStatus.value === 'READY')
+const canContinue = computed(() => canEnterEditMode.value && videoStatus.value === 'READY' && Boolean(detail.value?.primaryVideo?.playbackUrl))
 const withdrawRequired = computed(() => isCreatorWithdrawRequired(detail.value))
 const withdrawRequiredMessage = computed(() => {
     if (detail.value?.reviewStatus === 'REJECTED') return '该投稿未通过审核，需先撤回草稿后才能继续编辑。'
     if (detail.value?.reviewStatus === 'PENDING_REVIEW') return '该投稿正在审核中，需先撤回草稿后才能继续编辑。'
     return '该作品已通过或已发布，需先撤回为草稿后才能继续编辑。'
 })
-const canEnterEditMode = computed(() => !detail.value || (detail.value.status === 'DRAFT' && ['DRAFT', 'WITHDRAWN'].includes(detail.value.reviewStatus)))
+const canEnterEditMode = computed(() => !detail.value || isCreatorEditableDraft(detail.value))
 const canDeleteDraft = computed(() => canDeleteCreatorDraft(detail.value))
 
 function displayError(caught: unknown, fallback: string): string {
@@ -108,6 +107,12 @@ async function goPreview(): Promise<void> {
         await saveDraft()
         if (actionError.value) return
     }
+    try {
+        detail.value = await ensureDefaultMarkdownSource(tutorialId.value, detail.value)
+    } catch (caught) {
+        actionError.value = displayError(caught, '默认文本草稿创建失败，请稍后重试')
+        return
+    }
     writeCreatorDraftStep(tutorialId.value, 'PREVIEW')
     await router.push(resolveCreatorStepRoute(tutorialId.value, 'PREVIEW'))
 }
@@ -123,6 +128,7 @@ watch(source, () => {
 
 onMounted(async () => {
     await load()
+    if (autoDraftSaveFailed.value) dirty.value = true
     const entryStep = resolveCreatorDraftEntryStep(detail.value, 'EDIT')
     if (entryStep === 'UPLOAD' || entryStep === 'READONLY' || entryStep === 'PUBLIC_VIEW') {
         await router.replace(resolveCreatorStepRoute(tutorialId.value, entryStep))
@@ -137,6 +143,7 @@ onMounted(async () => {
 <template>
     <v-container class="creator-page creator-editor-page" fluid>
         <v-alert v-if="error" type="error" variant="tonal" class="mb-3" :text="error" />
+        <v-alert v-if="autoDraftMessage" type="success" variant="tonal" class="mb-3" :text="autoDraftMessage" />
         <v-alert v-if="withdrawRequired" type="warning" variant="tonal" class="mb-3">
             <div class="d-flex align-center justify-space-between ga-4">
                 <div>
