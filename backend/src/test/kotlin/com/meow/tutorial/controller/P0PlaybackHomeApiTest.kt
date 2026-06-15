@@ -932,10 +932,11 @@ class P0PlaybackHomeApiTest {
         val recommendedIds = homeIds("RECOMMENDED")
         val hotIds = homeIds("HOT")
         val latestIds = homeIds("LATEST")
+        val latestExpectedId = baseRecommendedOrder.last().tutorialId
 
         assertThat(recommendedIds.take(seeds.size)).containsExactlyElementsOf(recommendedOrder.map { it.tutorialId })
         assertThat(hotIds.first()).isNotEqualTo(recommendedIds.first())
-        assertThat(latestIds.first()).isEqualTo(recommendedOrder.last().tutorialId)
+        assertThat(latestIds.first()).isEqualTo(latestExpectedId)
     }
 
     private fun createAndCompleteUpload(token: String, resourceType: String, ownerType: String, ownerId: Long, purpose: String, fileName: String, url: String, contentType: String): Long {
