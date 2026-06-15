@@ -18,6 +18,7 @@ export function getApiErrorMessage(error: unknown, fallback = '操作失败，�
     if (error instanceof ApiRequestError) {
         if (error.code === 40300) return '你没有权限执行该操作。'
         if (error.code === 40302) return '当前账号状态不可用，无法继续该操作。'
+        if (error.code === 40303) return '账号已被锁定。'
         if (error.code === 40400) return '投稿不存在或已被删除。'
         if (error.code === 40920) return '当前投稿状态不允许该操作，请刷新后重试。'
         if (error.code === 40936) return '资源尚未就绪，请稍后再试。'

@@ -783,12 +783,6 @@
     background: color-mix(in srgb, rgb(var(--v-theme-primary)) 88%, rgb(var(--v-theme-surface))) !important;
 }
 
-.creator-draft-toast {
-    margin: 0 0 12px auto;
-    max-width: 460px;
-    border-radius: 14px;
-}
-
 .creator-editor-page {
     max-width: 1440px;
     height: calc(100vh - var(--v-layout-top));
