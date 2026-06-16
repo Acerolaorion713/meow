@@ -7,6 +7,7 @@ import com.meow.gateway.transaction.AddCommunityFollowResult
 import com.meow.gateway.transaction.RemoveCommunityFollowCommand
 import com.meow.gateway.transaction.RemoveCommunityFollowResult
 import org.springframework.beans.factory.annotation.Qualifier
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.stereotype.Component
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
@@ -22,7 +23,11 @@ class CommunityFollowTxExecutor(
         if (communityFollowsMapper.existsByUserIdAndCommunityId(command.userId, command.communityId)) {
             return@inTransaction AddCommunityFollowResult.AlreadyFollowed
         }
-        communityFollowsMapper.insert(CommunityFollows(userId = command.userId, communityId = command.communityId))
+        try {
+            communityFollowsMapper.insert(CommunityFollows(userId = command.userId, communityId = command.communityId))
+        } catch (_: DuplicateKeyException) {
+            return@inTransaction AddCommunityFollowResult.AlreadyFollowed
+        }
         AddCommunityFollowResult.Succeeded
     }
 

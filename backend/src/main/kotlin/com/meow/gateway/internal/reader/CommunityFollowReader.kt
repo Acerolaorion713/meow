@@ -28,6 +28,12 @@ class CommunityFollowReader(
 
     fun countFollowedCommunities(userId: Long): Long = communityFollowsMapper.countFollowedCommunities(userId)
 
+    fun listFollowedCommunities(userId: Long, communityIds: List<Long>, offset: Int, limit: Int): List<com.meow.record.entity.CommunityFollows> =
+        if (communityIds.isEmpty()) emptyList() else communityFollowsMapper.listByUserIdAndCommunityIds(userId, communityIds, limit, offset)
+
+    fun countFollowedCommunities(userId: Long, communityIds: List<Long>): Long =
+        if (communityIds.isEmpty()) 0 else communityFollowsMapper.countFollowedCommunitiesByCommunityIds(userId, communityIds)
+
     fun countAllFollowsForActiveCommunityIds(communityIds: List<Long>): Long =
         if (communityIds.isEmpty()) 0 else communityFollowsMapper.countByCommunityIds(communityIds).sumOf { it.followerCount }
 }

@@ -600,6 +600,27 @@ class ProfileServiceTest {
         assertThat(result.items[0].community.name).isEqualTo("Tina Community")
     }
 
+    @Test
+    fun `listFollowingCommunities should only count active existing communities`() {
+        val user = authTestDataFactory.createUserWithPassword("tina_active", "Tina Active", "tina-active@test.com", "123456")
+        loginAs(user.id!!, user.username, user.role)
+        val active = createCommunity("Tina Active Community", "tina-active-community")
+        val archived = createCommunity("Tina Archived Community", "tina-archived-community", status = "ARCHIVED")
+
+        communityFollowsMapper.insert(CommunityFollows(userId = user.id!!, communityId = active.id!!, createdAt = OffsetDateTime.now()))
+        communityFollowsMapper.insert(CommunityFollows(userId = user.id!!, communityId = archived.id!!, createdAt = OffsetDateTime.now()))
+        communityFollowsMapper.insert(CommunityFollows(userId = user.id!!, communityId = 999999L, createdAt = OffsetDateTime.now()))
+
+        val overview = profileService.getProfileOverview()
+        val result = profileService.listFollowingCommunities(1, 5)
+
+        assertThat(overview.stats.followingCommunityCount).isEqualTo(1)
+        assertThat(result.total).isEqualTo(1)
+        assertThat(result.items).hasSize(1)
+        assertThat(result.items[0].community.id).isEqualTo(active.id)
+        assertThat(result.items[0].community.name).isEqualTo("Tina Active Community")
+    }
+
     // ──────────────────────────────────────────────
     // 12.1  listSubmissions
     // ──────────────────────────────────────────────
@@ -815,9 +836,9 @@ class ProfileServiceTest {
             UsernamePasswordAuthenticationToken(LoginUser(userId, username, role), null, emptyList())
     }
 
-    private fun createCommunity(name: String, slug: String): Communities {
+    private fun createCommunity(name: String, slug: String, status: String = "ACTIVE"): Communities {
         val now = OffsetDateTime.now()
-        val c = Communities(name = name, slug = slug, status = "ACTIVE", createdBy = 1, createdAt = now, updatedAt = now)
+        val c = Communities(name = name, slug = slug, status = status, createdBy = 1, createdAt = now, updatedAt = now)
         communitiesMapper.insert(c)
         return c
     }

@@ -197,6 +197,10 @@ class CommunityControllerTest {
                 .andExpect(jsonPath("$.message").value("该 Slug 为系统保留字段，请更换"))
         }
 
+        mockMvc.perform(create("Numeric Slug", "123"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.code").value(ApiErrorCodes.PARAM_INVALID))
+
         mockMvc.perform(create("Frontend", "frontend-copy"))
             .andExpect(status().isConflict)
             .andExpect(jsonPath("$.code").value(ApiErrorCodes.COMMUNITY_NAME_EXISTS))

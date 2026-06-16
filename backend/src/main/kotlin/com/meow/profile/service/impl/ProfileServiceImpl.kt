@@ -438,7 +438,10 @@ class ProfileServiceImpl(
         val followerMap = dataGateway.query.recordReader.countFollowers(setOf(userId))
         val followerCount = followerMap[userId] ?: 0L
         val followingUserCount = dataGateway.query.recordReader.countFollowedUsersByFollowerUserId(userId)
-        val followingCommunityCount = dataGateway.query.communityFollowReader.countFollowedCommunities(userId)
+        val followingCommunityCount = dataGateway.query.communityFollowReader.countFollowedCommunities(
+            userId,
+            dataGateway.query.communityReader.listActiveIds(),
+        )
 
         val self = viewerUserId == userId
         val followed = if (authenticated && !self) {
