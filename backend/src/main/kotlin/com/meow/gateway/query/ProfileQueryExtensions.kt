@@ -120,7 +120,7 @@ fun DataQuery.countProfileStats(query: CountProfileStatsQuery): ProfileStatsSnap
     val savesCount = countRecords(savedTutorialIds) { recordReader.countSavesByUserId(query.userId, it) }
     val likesCount = countRecords(likedTutorialIds) { recordReader.countLikesByUserId(query.userId, it) }
     val followingUsersCount = recordReader.countFollowedUsersByFollowerUserId(query.userId)
-    val followingCommunitiesCount = communityFollowReader.countFollowedCommunities(query.userId)
+    val followingCommunitiesCount = communityFollowReader.countFollowedCommunities(query.userId, communityReader.listActiveIds())
     val learningCount = countRecords(learningTutorialIds) { recordReader.countProgressByUserId(query.userId, null, it) }
     val completedLearningCount = countRecords(completedTutorialIds) { recordReader.countProgressByUserId(query.userId, "COMPLETED", it) }
     val submissionCount = workspaceReader.countAuthoringTutorials(query.userId, null, null, null)
@@ -201,8 +201,9 @@ fun DataQuery.listProfileFollowingCommunities(query: ListProfileFollowingCommuni
     val normalizedPage = query.page.coerceAtLeast(1)
     val normalizedSize = query.size.coerceIn(1, 20)
     val offset = (normalizedPage - 1) * normalizedSize
-    val items = communityFollowReader.listFollowedCommunities(query.userId, offset, normalizedSize)
-    val total = communityFollowReader.countFollowedCommunities(query.userId)
+    val activeCommunityIds = communityReader.listActiveIds()
+    val items = communityFollowReader.listFollowedCommunities(query.userId, activeCommunityIds, offset, normalizedSize)
+    val total = communityFollowReader.countFollowedCommunities(query.userId, activeCommunityIds)
     return PageResult(normalizedPage, normalizedSize, total, items)
 }
 

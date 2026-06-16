@@ -2,6 +2,7 @@ import { ApiRequestError, getApiErrorMessage } from '@/utils/api'
 
 const AUTH_ERROR_CODES = [40101, 40102, 40103]
 const SLUG_PATTERN_MESSAGE = 'Slug 只能包含小写字母、数字和短横线，且不能以短横线开头或结尾'
+const SLUG_NUMERIC_MESSAGE = 'Slug 不能为纯数字'
 const SLUG_RESERVED_MESSAGE = '该 Slug 为系统保留字段，请更换'
 
 export interface CommunityCreateFieldErrors {
@@ -39,6 +40,7 @@ export function mapCreateCommunityFieldErrors(error: unknown): CommunityCreateFi
 
     if (code === 40002 && lowerMessage.includes('slug')) {
         if (lowerMessage.includes('reserved') || message.includes('保留')) return { slug: SLUG_RESERVED_MESSAGE }
+        if (message.includes('纯数字')) return { slug: SLUG_NUMERIC_MESSAGE }
         return { slug: message || SLUG_PATTERN_MESSAGE }
     }
     if (code === 40002 || code === 40003) return { general: message || '表单参数错误' }
