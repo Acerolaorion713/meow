@@ -5,8 +5,10 @@ import { useAuthStore } from '@/stores/auth'
 import type { CreateCommunityRequest } from '@/types/community'
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const SLUG_NUMERIC_PATTERN = /^\d+$/
 const RESERVED_SLUGS = new Set(['overview', 'search', 'me'])
 const SLUG_PATTERN_MESSAGE = 'Slug 只能包含小写字母、数字和短横线，且不能以短横线开头或结尾'
+const SLUG_NUMERIC_MESSAGE = 'Slug 不能为纯数字'
 const SLUG_RESERVED_MESSAGE = '该 Slug 为系统保留字段，请更换'
 
 function suggestSlug(value: string): string {
@@ -103,6 +105,11 @@ export function useCreateCommunity() {
 
         if (!SLUG_PATTERN.test(slug)) {
             fieldErrors.value = { slug: SLUG_PATTERN_MESSAGE }
+            return false
+        }
+
+        if (SLUG_NUMERIC_PATTERN.test(slug)) {
+            fieldErrors.value = { slug: SLUG_NUMERIC_MESSAGE }
             return false
         }
 
