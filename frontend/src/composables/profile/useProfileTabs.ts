@@ -234,7 +234,10 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
 
     async function saveProfile(nickname: string): Promise<void> {
         await runSetting(async () => {
-            await updateProfile({ nickname, avatarUrl: avatarUrlDraft.value ?? null })
+            await updateProfile({
+                nickname,
+                ...(avatarUrlDraft.value !== undefined ? { avatarUrl: avatarUrlDraft.value } : {}),
+            })
             await authStore.refreshCurrentUser()
         }, '个人资料已更新')
     }
