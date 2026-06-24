@@ -228,8 +228,8 @@ export function useProfileTabs(refreshProfile: () => Promise<void>) {
         }
     }
 
-    function resetAvatarDraft(avatarUrl: string | null): void {
-        avatarUrlDraft.value = avatarUrl
+    function resetAvatarDraft(_avatarUrl?: string | null): void {
+        avatarUrlDraft.value = undefined
     }
 
     async function saveProfile(nickname: string): Promise<void> {
