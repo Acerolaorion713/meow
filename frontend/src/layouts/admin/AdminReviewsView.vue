@@ -7,6 +7,7 @@ import { getApiErrorMessage } from '@/utils/api'
 import { resolveFileUrl } from '@/utils/fileUrl'
 import type { AdminReviewListItemDTO, AdminReviewView } from '@/types/adminReview'
 import { PLACEHOLDER_COVER } from '@/config/assets'
+import AppPagination from '@/components/common/AppPagination.vue'
 import SearchHistoryCombobox from '@/components/common/SearchHistoryCombobox.vue'
 import { useSearchHistory } from '@/composables/common'
 import '@/styles/admin-review.scss'
@@ -309,11 +310,13 @@ function handleReviewCardKeydown(event: KeyboardEvent, id: string | number): voi
         </section>
 
         <div v-if="!loading && page.total > page.size" class="admin-pagination">
-            <v-pagination
-                :model-value="currentPage"
-                :length="Math.ceil(page.total / page.size)"
-                rounded="circle"
-                @update:model-value="updateFilters({ page: $event })"
+            <AppPagination
+                :page="currentPage"
+                :total="page.total"
+                :size="page.size"
+                :disabled="loading"
+                aria-label="审核中心分页"
+                @update:page="updateFilters({ page: $event })"
             />
         </div>
 

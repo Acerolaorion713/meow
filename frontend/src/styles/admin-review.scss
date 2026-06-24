@@ -175,6 +175,12 @@
     overflow: hidden;
 }
 
+.admin-pagination {
+    display: flex;
+    justify-content: center;
+    margin-top: 16px;
+}
+
 .review-course-card {
     display: grid;
     grid-template-columns: 150px minmax(0, 1fr) auto;
